@@ -24,6 +24,10 @@ internal sealed class Hands(Player player)
 
     public bool AreEmpty => Held() == null;
 
+    /// <summary>A gun was sent away and nothing else is done with it: the left hand can already leave it.</summary>
+    public bool IsGunLeaving => _stowed != null && Held() is { } held && held.Pointer == _stowed.Pointer
+        && player.HandsController?.TryCast<Player.FirearmController>() is { } gun && !gun.IsInReloadOperation();
+
     /// <summary>Going over something, with the left hand on it.</summary>
     public bool IsVaulting => player.CurrentStateName == EPlayerState.ClimbOver;
 

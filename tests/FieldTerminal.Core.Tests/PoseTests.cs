@@ -100,6 +100,14 @@ internal static class PoseTests
             var q = Holding(); q.PutAway(); Run(q, 0.4f); q.PutAway(2f); Run(q, 0.4f); True(!q.DeviceVisible, "hurried along");
             var r = Holding(); r.PutAway(2f); Run(r, 2f); r.Draw(); Run(r, 4f); r.PutAway(); Run(r, 0.6f); True(r.DeviceVisible, "calm again next time");
         });
+        test("the hand waits at the belt while a weapon is still being put away", () =>
+        {
+            var p = Player(); p.Draw();
+            for (int i = 0; i < 200; i++) p.Update(0.01f, false, handsFull: true);
+            True(p.Phase == PosePhase.Drawing && !p.DeviceVisible && p.Waits, "waits");
+            Run(p, 0.2f); True(p.DeviceVisible && !p.Waits, "takes it at once afterwards");
+            var q = Player(); q.Draw(); q.Update(0.3f, false, handsFull: true); True(!q.Waits, "still on its way"); q.Cancel(); True(!q.Waits, "cancelled");
+        });
         test("draw while drawing or holding does nothing", () =>
         {
             var p = Player(); p.Draw(); Run(p, 1.5f); float x = p.Current.X; p.Draw(); p.Update(0f, false); Near(x, p.Current.X);

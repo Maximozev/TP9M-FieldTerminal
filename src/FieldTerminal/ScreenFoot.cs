@@ -39,7 +39,8 @@ internal sealed class ScreenFoot
     public void Show(string message, string note, bool twoHands, PdaPage page, string place, TaskListView tasks, bool scrolls, float? zoom)
     {
         int lit = zoom is { } level ? 1 + Mathf.RoundToInt(level * (Steps - 1)) : 0;
-        string state = $"{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{lit}";
+        PdaPage before = PdaPages.Beside(page, -1, Plugin.Settings.Shows), after = PdaPages.Beside(page, 1, Plugin.Settings.Shows);
+        string state = $"{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{lit}|{before != page}|{after != page}";
         if (state == _shown) return;
         _shown = state;
 
@@ -72,8 +73,8 @@ internal sealed class ScreenFoot
             }
             if (page == PdaPage.Tasks && tasks.Count > 0) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
             if (map && lit > 0) hints.Add(("Wheel", "Zoom"));
-            if (PdaPages.Beside(page, -1) != page) hints.Add((Name(keys.Left.Value), PdaPages.Beside(page, 1) != page ? "" : "Tab"));
-            if (PdaPages.Beside(page, 1) != page) hints.Add((Name(keys.Right.Value), "Tab"));
+            if (before != page) hints.Add((Name(keys.Left.Value), after != page ? "" : "Tab"));
+            if (after != page) hints.Add((Name(keys.Right.Value), "Tab"));
         }
 
         while (_hints.Count < hints.Count) _hints.Add(New());

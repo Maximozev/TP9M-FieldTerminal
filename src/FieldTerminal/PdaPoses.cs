@@ -18,6 +18,10 @@ internal static class PdaPoses
     /// <summary>Added to OneHand while sprinting: lower and further left, out of the gun's way.</summary>
     public static readonly UnityEngine.Vector3 Sprint = new(-0.070f, -0.045f, 0f);
 
+    /// <summary>Added while sprinting, when the tablet is carried low: down to the chest and lying flatter.</summary>
+    public static readonly UnityEngine.Vector3 Carry = new(0f, -0.105f, -0.010f), CarryOneHand = new(-0.010f, -0.055f, -0.010f);
+    public const float CarryPitch = 26f, CarryPitchOneHand = 14f;
+
     public static readonly Pose Belt = At(-0.09f, -0.47f, 0.20f, 62f, 8f, 6f) with { Belt = 1f };
     private static readonly Pose Join = At(-0.050f, -0.290f, 0.270f, 58f, 7f, 16f) with { Belt = 0.30f };
     private static readonly Pose Raise = At(-0.012f, -0.155f, 0.272f, 35f, 2f, 5f) with { Belt = 0.05f };

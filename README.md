@@ -40,7 +40,11 @@ This is a client mod. It changes nothing on the server or in your profile.
 | Mouse wheel | Zoom the map, or scroll |
 | `-` / `=` (`+`) | Screen darker / brighter, with one or two hands. Your choice is saved. |
 
-Changing pages, scrolling and zooming need both hands on the device. All keys and the volume can be changed in `BepInEx/config/com.maximozev.fieldterminal.cfg`.
+Changing pages, scrolling and zooming need both hands on the device. All keys and the volume can be changed in the F12 menu or in `BepInEx/config/com.maximozev.fieldterminal.cfg`. More settings there:
+
+- **Sprint with the PDA out** (on): off means you cannot sprint until it is away again.
+- **Lower the PDA while sprinting** (on): off keeps it up where you can read it.
+- **Show Notifications tab** and **Show Stats tab** (on): off leaves the tab out.
 
 ## If something does not work
 
@@ -66,7 +70,7 @@ The sources of the model, sounds and hand poses are here too:
 
 ## Tests
 
-The rules that need no game are tested automatically (92 tests, all pass for 0.9.5). The rest has to be seen in a raid:
+The rules that need no game are tested automatically (94 tests, all pass for 0.9.6). The rest has to be seen in a raid:
 
 - [x] Taking out and putting away, with both hands and with a handgun
 - [x] Shooting and aiming with a handgun while holding the device
@@ -80,6 +84,11 @@ The rules that need no game are tested automatically (92 tests, all pass for 0.9
 - [ ] Taking it out does not make the game stutter, the first time and later (0.9.5)
 - [ ] Looking straight down, the device comes from behind the hip and goes back there (0.9.5)
 - [ ] A second raid without restarting the game: map, tasks and stats belong to the new raid (0.9.5)
+- [ ] Sprinting: the device goes down to the chest and comes back up, with one and two hands (0.9.6)
+- [ ] "Sprint with the PDA out" off: no sprinting while it is out, normal sprinting afterwards (0.9.6)
+- [ ] Tabs switched off in the settings are gone, also when changed during a raid (0.9.6)
+- [ ] Taking it out with a rifle in hand: the left hand already reaches for the belt while the rifle goes away (0.9.6)
+- [ ] Changing between one and two hands looks smooth (0.9.6)
 - [ ] Notifications: a finished objective, task or achievement appears
 - [ ] Brightness keys: with one and two hands, and the choice is still there after a restart
 - [x] Night vision: the screen is sharp, in both modes

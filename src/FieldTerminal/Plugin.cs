@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-[BepInPlugin(Id, "Maximozev-FieldTerminal", "0.9.5")]
+[BepInPlugin(Id, "Maximozev-FieldTerminal", "0.9.6")]
 [BepInDependency(DynamicMapsId, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
@@ -51,6 +51,13 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<KeyCode> Brighter = c.Bind("Keys", "Screen brighter", KeyCode.Equals, "Works while the PDA is out, with one or two hands. Hold it to go on.");
     public readonly ConfigEntry<float> Brightness = c.Bind("Screen", "PDA screen brightness", 1f,
         new ConfigDescription("1 is normal. The brightness keys change this too.", new AcceptableValueRange<float>(ScreenLight.Least, ScreenLight.Most)));
+    public readonly ConfigEntry<bool> ShowNotices = c.Bind("Screen", "Show Notifications tab", true, "Off: the PDA has no Notifications tab.");
+    public readonly ConfigEntry<bool> ShowStats = c.Bind("Screen", "Show Stats tab", true, "Off: the PDA has no Stats tab.");
+    public readonly ConfigEntry<bool> CanSprint = c.Bind("Sprinting", "Sprint with the PDA out", true, "Off: you cannot sprint until the PDA is away again.");
+    public readonly ConfigEntry<bool> LowerInSprint = c.Bind("Sprinting", "Lower the PDA while sprinting", true,
+        "On: the PDA goes down to the chest while you sprint. Off: it stays up where you can read it.");
     public readonly ConfigEntry<float> Volume = c.Bind("Sound", "PDA volume", 1f,
         new ConfigDescription("Volume of the PDA and pouch sounds. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
+
+    public bool Shows(PdaPage page) => page switch { PdaPage.Notices => ShowNotices.Value, PdaPage.Stats => ShowStats.Value, _ => true };
 }

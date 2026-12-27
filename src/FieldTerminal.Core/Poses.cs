@@ -113,6 +113,10 @@ public sealed class PosePlayer
     public PosePhase Phase { get; private set; }
     public Pose Current { get; private set; }
     public bool DeviceVisible { get; private set; }
+    /// <summary>The left hand is at the belt and waits.</summary>
+    public bool Waits { get; private set; }
+
+    private const float GrabMargin = 0.1f;
 
     public PosePlayer(PoseTimeline draw, PoseTimeline putAway, Pose hold, Pose aim, float grabTime, float releaseTime, float aimSeconds)
     {
@@ -206,6 +210,7 @@ public sealed class PosePlayer
         if (Phase == PosePhase.PuttingAway && speed > _speed) _speed = speed;
         if (Phase == PosePhase.Hidden || Phase == PosePhase.PuttingAway) return;
         _speed = speed;
+        Waits = false;
 
         if (DeviceVisible)
         {
@@ -223,7 +228,8 @@ public sealed class PosePlayer
         Refresh();
     }
 
-    public void Update(float deltaTime, bool aiming)
+    /// <param name="handsFull">The other hand still puts a weapon away: the left one waits at the belt before it takes the device.</param>
+    public void Update(float deltaTime, bool aiming, bool handsFull = false)
     {
         if (_fading)
         {
@@ -234,7 +240,10 @@ public sealed class PosePlayer
         switch (Phase)
         {
             case PosePhase.Drawing:
+                float before = _time;
                 _time += deltaTime;
+                Waits = handsFull && !DeviceVisible && _time > _grabTime - GrabMargin;
+                if (Waits) _time = Math.Max(before, _grabTime - GrabMargin);
                 if (_time >= _draw.Duration)
                 {
                     Phase = PosePhase.Holding;
@@ -262,7 +271,7 @@ public sealed class PosePlayer
     public void Cancel()
     {
         Phase = PosePhase.Hidden;
-        DeviceVisible = false;
+        DeviceVisible = Waits = false;
         _time = 0f;
         _aimAmount = 0f;
         EndFade();

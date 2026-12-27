@@ -119,6 +119,7 @@ internal sealed class PdaScreen
         // Lies over everything, so the map and the trader pictures keep their details. See Palette.Dim.
         _shade = Box(canvasRect, 0f, 0f, width, height, Color.black);
         SetLight(Plugin.Settings.Brightness.Value);
+        LayTabs();
         Show(PdaPage.Map);
 
         Shader? shader = Shader.Find("Unlit/Texture") ?? Shader.Find("UI/Default");
@@ -168,6 +169,28 @@ internal sealed class PdaScreen
         _glass[_shownGlass].localPosition = _inFront;
         Transform hidden = _glass[1 - _shownGlass];
         hidden.position = _glass[_shownGlass].position + right * 3f;
+    }
+
+    private int _laid = -1;
+
+    /// <summary>Puts the tabs that are switched on next to each other. The settings can change during a raid.</summary>
+    public void LayTabs()
+    {
+        int wanted = 0;
+        for (int i = 0; i < PdaPages.Count; i++) if (Plugin.Settings.Shows((PdaPage)i)) wanted |= 1 << i;
+        if (wanted == _laid) return;
+        _laid = wanted;
+        float x = 0f;
+        for (int i = 0; i < PdaPages.Count; i++)
+        {
+            bool on = (wanted & 1 << i) != 0;
+            _tabs[i].gameObject.SetActive(on);
+            _fills[i].gameObject.SetActive(on);
+            if (!on) continue;
+            _tabs[i].rectTransform.anchoredPosition = _fills[i].rectTransform.anchoredPosition = new Vector2(x, 0f);
+            x += Tabs[i].Width;
+            if ((PdaPage)i == PdaPage.Notices) _unread.rectTransform.anchoredPosition = new Vector2(x - 7f, _unread.rectTransform.anchoredPosition.y);
+        }
     }
 
     public void Show(PdaPage page)

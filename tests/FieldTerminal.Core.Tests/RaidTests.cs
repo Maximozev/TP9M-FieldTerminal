@@ -26,9 +26,17 @@ internal static class RaidTests
     {
         test("pages go one by one and stop at the ends", () =>
         {
-            Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Map, 1)); Eq(PdaPage.Notices, PdaPages.Beside(PdaPage.Tasks, 1));
-            Eq(PdaPage.Stats, PdaPages.Beside(PdaPage.Stats, 1)); Eq(PdaPage.Map, PdaPages.Beside(PdaPage.Map, -1));
-            Eq(PdaPage.Map, PdaPages.After(PdaPage.Stats));
+            Func<PdaPage, bool> all = _ => true;
+            Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Map, 1, all)); Eq(PdaPage.Notices, PdaPages.Beside(PdaPage.Tasks, 1, all));
+            Eq(PdaPage.Stats, PdaPages.Beside(PdaPage.Stats, 1, all)); Eq(PdaPage.Map, PdaPages.Beside(PdaPage.Map, -1, all));
+            Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Tasks, 0, all)); Eq(PdaPage.Map, PdaPages.After(PdaPage.Stats, all));
+        });
+        test("pages that are switched off are skipped", () =>
+        {
+            Func<PdaPage, bool> noNotices = p => p != PdaPage.Notices, two = p => p is PdaPage.Map or PdaPage.Tasks;
+            Eq(PdaPage.Stats, PdaPages.Beside(PdaPage.Tasks, 1, noNotices)); Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Stats, -1, noNotices));
+            Eq(PdaPage.Stats, PdaPages.After(PdaPage.Tasks, noNotices));
+            Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Tasks, 1, two)); Eq(PdaPage.Map, PdaPages.After(PdaPage.Tasks, two));
         });
         test("what was done before the raid is no news", () =>
         {
