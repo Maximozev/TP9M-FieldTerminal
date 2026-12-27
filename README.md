@@ -82,16 +82,16 @@ The rules that need no game are tested automatically (94 tests, all pass for 0.9
 - [x] Stats page with the character, changing while you play
 - [x] Map zoom
 - [x] Most valuable find: ignores what you brought and secure containers
-- [ ] Taking it out does not make the game stutter, the first time and later (0.9.5)
-- [ ] Looking straight down, the device comes from behind the hip and goes back there (0.9.5)
-- [ ] A second raid without restarting the game: map, tasks and stats belong to the new raid (0.9.5)
-- [ ] Sprinting: the device goes down to the chest and comes back up, with one and two hands (0.9.6)
-- [ ] "Sprint with the PDA out" off: no sprinting while it is out, normal sprinting afterwards (0.9.6)
-- [ ] Tabs switched off in the settings are gone, also when changed during a raid (0.9.6)
-- [ ] Taking it out with a rifle in hand: the left hand already reaches for the belt while the rifle goes away (0.9.6)
-- [ ] Changing between one and two hands looks smooth (0.9.6)
-- [ ] Speed, sway and holding distance at their lowest and highest, with one and two hands (0.9.6)
-- [ ] Map text stays light after taking the device out many times (0.9.6)
+- [x] Taking it out does not make the game stutter, the first time and later (0.9.5)
+- [x] Looking straight down, the device comes from behind the hip and goes back there (0.9.5)
+- [x] A second raid without restarting the game: map, tasks and stats belong to the new raid (0.9.5)
+- [x] Sprinting: the device goes down to the chest and comes back up, with one and two hands (0.9.6)
+- [x] "Sprint with the PDA out" off: no sprinting while it is out, normal sprinting afterwards (0.9.6)
+- [x] Tabs switched off in the settings are gone, also when changed during a raid (0.9.6)
+- [x] Taking it out with a rifle in hand: the left hand already reaches for the belt while the rifle goes away (0.9.6)
+- [x] Changing between one and two hands looks smooth (0.9.6)
+- [x] Speed, sway and holding distance at their lowest and highest, with one and two hands (0.9.6)
+- [x] Map text stays light after taking the device out many times (0.9.6)
 - [ ] Notifications: a finished objective, task or achievement appears
 - [ ] Brightness keys: with one and two hands, and the choice is still there after a restart
 - [x] Night vision: the screen is sharp, in both modes
