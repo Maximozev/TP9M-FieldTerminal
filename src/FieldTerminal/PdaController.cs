@@ -80,7 +80,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     private void Update()
     {
-        _sounds.Update(_poses.Waits ? 0f : Time.deltaTime);
+        _sounds.Update(_poses.Waits ? 0f : Time.deltaTime * Plugin.Settings.Speed.Value);
         // Nothing has moved the camera yet, so this is how far off the last picture was.
         if (_eye != null && _posedFrame == Time.frameCount - 1) _eyeMoved = Mathf.Max(_eyeMoved, Vector3.Distance(_eye.position, _eyeWhenPosed));
         Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
@@ -196,7 +196,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_left == null) return;
 
         float dt = Time.deltaTime;
-        _poses.Update(dt, false, mode == PdaMode.TwoHanded && !free);
+        _poses.Update(dt * Plugin.Settings.Speed.Value, false, mode == PdaMode.TwoHanded && !free);
         MeasureDrawing();
         if (_poses.Phase == PosePhase.Hidden) { Remove(); return; }
 
@@ -551,7 +551,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         // Everything is in the size of the game's arms, which are smaller than real ones.
         float scale = _left!.Scale, dt = Time.deltaTime;
-        Vector3 offset = new(pose.X, pose.Y, pose.Z);
+        // Nearer or farther along the line of sight, so it keeps its place in the picture. The belt and the crossed arms stay.
+        float distance = Mathf.Lerp(1f, Plugin.Settings.Distance.Value, (1f - aim) * (1f - pose.Belt));
+        Vector3 offset = new Vector3(pose.X, pose.Y, pose.Z) * distance;
+        offset.y += GunClearance.HalfHeight * (1f - distance); // its lower edge stays where it is, or the picture would cut it off
+        float swaying = Plugin.Settings.Sway.Value;
         Vector3 wrist = Quaternion.Inverse(eye.rotation) * (_right!.Palm.position - eye.position) / scale;
 
         // Weight: the hands trail a little when the view turns, breathe, and move with the gun hand's steps.
@@ -591,7 +595,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _turn = Mathf.Lerp(_turn, turn, 1f - Mathf.Exp((turn < _turn ? -24f : -7f) * dt));
         Quaternion swung = Quaternion.Euler(0f, _turn * swing, 0f);
         offset = _steadyWrist + swung * (offset - _steadyWrist) + _follow * swing;
-        offset.y += Mathf.Sin(Time.time * 1.7f) * 0.0018f;
+        offset.y += Mathf.Sin(Time.time * 1.7f) * 0.0018f * swaying;
 
         // Sprinting with the gun: the tablet goes lower and to the left, and further if this gun swings further.
         offset += PdaPoses.Sprint * (run * one * (1f - aim));
@@ -620,7 +624,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         float effort = _poses.Phase == PosePhase.Holding && _oneHand <= 0f ? Mathf.Max(run, walk) : 0f;
         Vector3 other = Quaternion.Inverse(eye.rotation) * (_left.Palm.position - eye.position) / scale;
         _stride.Update(effort, wrist.z - other.z, dt);
-        Vector3 stride = new Vector3(_stride.X, _stride.Y, 0f) * (1f + 0.8f * _carry), sway = _sway + stride;
+        Vector3 stride = new Vector3(_stride.X, _stride.Y, 0f) * ((1f + 0.8f * _carry) * swaying), sway = _sway * swaying + stride;
         _swayMost = Mathf.Max(_swayMost, sway.magnitude);
         offset += sway;
         sway -= stride * 0.5f; // two hands also hold it more level

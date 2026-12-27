@@ -56,6 +56,12 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<bool> CanSprint = c.Bind("Sprinting", "Sprint with the PDA out", true, "Off: you cannot sprint until the PDA is away again.");
     public readonly ConfigEntry<bool> LowerInSprint = c.Bind("Sprinting", "Lower the PDA while sprinting", true,
         "On: the PDA goes down to the chest while you sprint. Off: it stays up where you can read it.");
+    public readonly ConfigEntry<float> Speed = c.Bind("Handling", "Take out and put away speed", 1f,
+        new ConfigDescription("1 is normal, 2 is twice as fast.", new AcceptableValueRange<float>(0.7f, 2f)));
+    public readonly ConfigEntry<float> Sway = c.Bind("Handling", "Sway", 1f,
+        new ConfigDescription("How much the PDA moves with your steps and breath. 1 is normal, 0 is none.", new AcceptableValueRange<float>(0f, 2f)));
+    public readonly ConfigEntry<float> Distance = c.Bind("Handling", "Holding distance", 1f,
+        new ConfigDescription("How far from your eyes you hold the PDA. 1 is normal, less is closer and larger. Aiming does not change.", new AcceptableValueRange<float>(0.85f, 1.15f)));
     public readonly ConfigEntry<float> Volume = c.Bind("Sound", "PDA volume", 1f,
         new ConfigDescription("Volume of the PDA and pouch sounds. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
 
