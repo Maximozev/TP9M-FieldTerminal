@@ -66,7 +66,7 @@ The sources of the model, sounds and hand poses are here too:
 
 ## Tests
 
-The rules that need no game are tested automatically (89 tests, all pass for 0.9.4). The rest has to be seen in a raid:
+The rules that need no game are tested automatically (92 tests, all pass for 0.9.5). The rest has to be seen in a raid:
 
 - [x] Taking out and putting away, with both hands and with a handgun
 - [x] Shooting and aiming with a handgun while holding the device
@@ -77,6 +77,9 @@ The rules that need no game are tested automatically (89 tests, all pass for 0.9
 - [x] Stats page with the character, changing while you play
 - [x] Map zoom
 - [x] Most valuable find: ignores what you brought and secure containers
+- [ ] Taking it out does not make the game stutter, the first time and later (0.9.5)
+- [ ] Looking straight down, the device comes from behind the hip and goes back there (0.9.5)
+- [ ] A second raid without restarting the game: map, tasks and stats belong to the new raid (0.9.5)
 - [ ] Notifications: a finished objective, task or achievement appears
 - [ ] Brightness keys: with one and two hands, and the choice is still there after a restart
 - [x] Night vision: the screen is sharp, in both modes

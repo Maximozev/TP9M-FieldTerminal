@@ -17,6 +17,7 @@ internal sealed class PdaScreen
     private const float UiScale = 3.4f, BarHeight = 26f, FootHeight = 21f; // UiScale sets how large all texts are
 
     private readonly GameObject _root;
+    private readonly Camera _camera;
     private readonly RenderTexture _picture;
     private readonly HashSet<IntPtr> _outlined = [];
     private bool _reported;
@@ -50,8 +51,9 @@ internal sealed class PdaScreen
         catch (Exception e) { Plugin.Logger.LogWarning($"The screen stays a little softer: {e.Message}"); }
 
         _root = new GameObject("FieldTerminal screen");
+        UnityEngine.Object.DontDestroyOnLoad(_root);
         _root.transform.position = new Vector3(0f, -5000f, 0f);
-        Camera camera = _root.AddComponent<Camera>();
+        Camera camera = _camera = _root.AddComponent<Camera>();
         camera.orthographic = true;
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0.06f, 0.067f, 0.063f);
@@ -315,6 +317,16 @@ internal sealed class PdaScreen
     {
         t.gameObject.layer = UiLayer;
         for (int i = 0; i < t.childCount; i++) SetLayer(t.GetChild(i));
+    }
+
+    /// <summary>False after the game has cleared the map with everything on it.</summary>
+    public bool Exists => _root != null && _picture != null && _glass[0] != null;
+
+    /// <summary>Between two uses the screen is kept, but nothing is drawn.</summary>
+    public void Run(bool on)
+    {
+        if (!on) Stats.Pause();
+        if (_camera != null) _camera.enabled = on;
     }
 
     public void Destroy()

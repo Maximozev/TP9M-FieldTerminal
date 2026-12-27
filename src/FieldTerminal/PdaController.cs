@@ -47,6 +47,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private float _nextMapTry, _nextLayerPass, _nextReport, _restoreUntil;
     private int _posedFrame = -1, _playerFrame = -1, _cameraFrame = -1;
     private bool _cameraLast;
+    private float _slowest, _frames, _frameTime; // while the PDA is taken out
     private Transform? _eye;
     private Vector3 _eyeWhenPosed, _follow;
     private float _eyeMoved, _turn, _sprint, _clear;
@@ -83,7 +84,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
         if (player == null || !player.HealthController.IsAlive)
         {
-            if (_left != null) Remove();
+            if (_left != null || _screen != null) Discard();
+            _warm = Warm.Done;
             _sounds.Stop();
             _rules.Reset();
             _lastMode = PdaMode.Hidden;
@@ -97,13 +99,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         }
         if (_hands == null || _player == null || _player.Pointer != player.Pointer)
         {
+            if (_left != null || _screen != null) Discard();
             _hands = new Hands(player);
             _watch = new RaidWatch(player);
             _stats = new GameStats(player);
+            // The hideout has its own kind of player, and no map.
+            _warm = player.TryCast<HideoutPlayer>() == null ? Warm.Build : Warm.Done;
         }
         _player = player;
         _watch!.Step();
-        _stats!.Step(_screen != null && _page == PdaPage.Stats);
+        _stats!.Step(IsOut && _page == PdaPage.Stats);
+        if (_warm != Warm.Done) Prepare();
 
         try { UpdateMode(); }
         catch (Exception e)
@@ -119,7 +125,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         _rules.Reset();
         _lastMode = PdaMode.Hidden;
-        Remove();
+        Discard();
         _restoreWeapon = true;
         _restoreUntil = Time.time + 6f;
     }
@@ -162,10 +168,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             // Give up after a while: then the weapon never left the hands.
             _restoreWeapon = !_hands.Restore() && Time.time < _restoreUntil;
         }
-        if (_device == null) return;
+        if (_left == null) return;
 
         float dt = Time.deltaTime;
         _poses.Update(dt, false);
+        MeasureDrawing();
         if (_poses.Phase == PosePhase.Hidden) { Remove(); return; }
 
         bool holding = _poses.Phase == PosePhase.Holding, one = mode == PdaMode.OneHanded;
@@ -181,7 +188,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool carries = holding && mode == PdaMode.TwoHanded && _rightHand >= 1f;
         _vault = !carries ? 0f : Mathf.MoveTowards(_vault, _hands.IsVaulting ? 1f : 0f, dt / (_hands.IsVaulting ? 0.15f : 0.35f));
 
-        _device.SetActive(_poses.DeviceVisible && _lowered < OutOfView);
+        _device!.SetActive(_poses.DeviceVisible && _lowered < OutOfView);
         UpdatePress(dt);
         UpdateScreen(dt);
         if (Time.time >= _nextReport)
@@ -352,7 +359,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     /// <summary>True while the wheel belongs to the PDA, so it does not also change the walking speed.</summary>
-    internal bool UsesWheel => _screen != null && _rules.Mode == PdaMode.TwoHanded;
+    internal bool UsesWheel => IsOut && _rules.Mode == PdaMode.TwoHanded;
 
     private void UpdateScreen(float dt)
     {
@@ -414,12 +421,15 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     private void TakeOut()
     {
-        if (_device == null)
+        if (_left == null)
         {
+            EndWarming();
+            _slowest = _frames = _frameTime = 0f;
+            if (_device == null || _screen is not { Exists: true }) { Discard(); BuildDevice(); }
             _left = new ArmPoser(_player!, true);
             _right = new ArmPoser(_player!, false);
-            BuildDevice();
-            _mapShown = false;
+            _left.PutInHand(_device!.transform);
+            _screen!.Run(true);
             _measured = "";
             _oneHand = _aim = _rightHand = _lowered = _vault = _side = 0f;
             _inRightHand = false;
@@ -445,8 +455,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (!_mapShown && Plugin.HasDynamicMaps && Time.time >= _nextMapTry)
         {
             _nextMapTry = Time.time + 1f;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             _mapShown = DynamicMapsBridge.TryShow(_screen!.Host);
-            Plugin.Logger.LogInfo($"Dynamic Maps accepted the PDA screen: {_mapShown}");
+            Plugin.Logger.LogInfo($"Dynamic Maps accepted the PDA screen: {_mapShown}, {watch.Elapsed.TotalMilliseconds:F1} ms");
             _nextLayerPass = 0f;
         }
         if (_mapShown && Time.time >= _nextLayerPass)
@@ -583,11 +594,15 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Quaternion view = Quaternion.Slerp(_followedView, eye.rotation, aim);
         Quaternion body = Quaternion.Euler(0f, eye.eulerAngles.y, 0f);
         Quaternion frame = Quaternion.Slerp(view, body, pose.Belt);
-        Vector3 position = eye.position + frame * offset * scale;
+        // Looking down, the belt would be in view, and the tablet would appear there out of nothing.
+        float back = BeltReach.Turn(BeltTop, Mathf.Asin(Mathf.Clamp(-eye.forward.y, -1f, 1f)) * Mathf.Rad2Deg, camera.fieldOfView) * pose.Belt;
+        offset.x -= BeltReach.Aside(back);
+        Quaternion around = frame * Quaternion.Euler(back, 0f, 0f);
+        Vector3 position = eye.position + around * offset * scale;
         // The tablet gives a little under the thumb.
         float push = _press is > 0.4f and < 0.8f ? Mathf.Sin((_press - 0.4f) / 0.4f * Mathf.PI) : 0f;
         position += frame * new Vector3(0f, 0f, 0.003f * push);
-        Quaternion rotation = frame * swung * Quaternion.Euler(pose.Pitch - sway.y * 130f, pose.Yaw + 1.6f * push + sway.x * 90f, pose.Roll - sway.x * 130f);
+        Quaternion rotation = around * swung * Quaternion.Euler(pose.Pitch - sway.y * 130f, pose.Yaw + 1.6f * push + sway.x * 90f, pose.Roll - sway.x * 130f);
 
         Vector3 elbow = Vector3.Lerp(new Vector3(-0.8f, -1f, -0.1f), new Vector3(-0.6f, -1f, 0.1f), aim);
         elbow = Vector3.Lerp(elbow, new Vector3(-1f, -0.2f, -0.6f), pose.Belt);
@@ -631,6 +646,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         }
     }
 
+    /// <summary>The PDA is on the belt again. It is kept for the next time.</summary>
     private void Remove()
     {
         _focus.Update(false);
@@ -640,15 +656,120 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _left?.Restore();
         _right?.Restore();
         _left = _right = null;
+        _inRightHand = false;
+        if (_screen is { Exists: true }) _screen.Run(false);
+        if (_device == null) return;
+        _device.SetActive(false);
+        _device.transform.SetParent(null, false); // the game may take the arm apart meanwhile
+        DontDestroyOnLoad(_device);
+    }
+
+    private void Discard()
+    {
+        Remove();
         _screen?.Destroy();
         _screen = null;
         if (_device != null) Destroy(_device);
         _device = null;
     }
 
+    private enum Warm { Done, Build, Tasks, Notices, Map, MapSettles }
+    private Warm _warm;
+    private float _warmUntil, _warmNext;
+    private double _warmTotal, _warmMost;
+
+    /// <summary>
+    /// Makes the PDA ready while the raid still counts down, one part per frame. Doing it when the player takes it out
+    /// made the game stutter. What does not work here is done then, as before.
+    /// </summary>
+    private void Prepare()
+    {
+        if (_left != null) { EndWarming(); return; }
+        if (Time.time < _warmNext) return;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Warm step = _warm;
+        try { _warm = PrepareStep(step); }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The PDA could not be made ready early ({step}): {e}");
+            Discard();
+            _warm = Warm.Done;
+        }
+        double took = watch.Elapsed.TotalMilliseconds;
+        _warmTotal += took;
+        _warmMost = Math.Max(_warmMost, took);
+        if (_warm != Warm.Done) return;
+        EndWarming();
+        Plugin.Logger.LogInfo($"PDA made ready before use: {_warmTotal:F0} ms in all, {_warmMost:F0} ms at once, map: {_warmMap}, raid: {Singleton<AbstractGame>.Instance?.Status}");
+    }
+
+    private bool _warmMap;
+
+    private Warm PrepareStep(Warm step)
+    {
+        switch (step)
+        {
+            case Warm.Build:
+                _warmTotal = _warmMost = 0;
+                _warmMap = false;
+                _sounds.Prepare();
+                BuildDevice();
+                _tasks.Refresh();
+                _warmUntil = Time.time + 15f;
+                return Warm.Tasks;
+            case Warm.Tasks:
+                if (_tasks.Step(_player!) is not { } tasks) return Time.time < _warmUntil ? step : Warm.Notices;
+                _screen!.Tasks.SetTasks(tasks, _player!.Location);
+                _screen.Show(PdaPage.Tasks);
+                _screen.Tasks.Update(0f); // makes the rows, and asks for the traders' pictures
+                return Warm.Notices;
+            case Warm.Notices:
+                _screen!.Show(PdaPage.Notices);
+                _screen.Notices.Update(_watch!.Notices.All, _watch.Seconds, 0f);
+                return Plugin.HasDynamicMaps ? Warm.Map : Warm.Done;
+            case Warm.Map:
+                _screen!.Show(PdaPage.Map);
+                // The map is slow only the first time. While the PDA has it, the player's small map is gone, so give it back.
+                _warmNext = Time.time + 0.5f;
+                if (!DynamicMapsBridge.TryShow(_screen.Host)) return Time.time < _warmUntil && !DynamicMapsBridge.Failed ? step : Warm.Done;
+                _mapShown = _warmMap = true;
+                return Warm.MapSettles;
+            default:
+                _screen!.ShowNewParts();
+                return Warm.Done;
+        }
+    }
+
+    /// <summary>Also when the player is faster than the preparation.</summary>
+    private void EndWarming()
+    {
+        _warm = Warm.Done;
+        _warmNext = 0f;
+        if (_mapShown && _left == null) { DynamicMapsBridge.Hide(); _mapShown = false; }
+        if (_left == null && _screen is { Exists: true }) _screen.Run(false);
+    }
+
+    /// <summary>One line for each time the PDA is taken out: whether the game stuttered.</summary>
+    private void MeasureDrawing()
+    {
+        if (_frames < 0f) return;
+        if (_poses.Phase == PosePhase.Drawing)
+        {
+            _frames++;
+            _frameTime += Time.unscaledDeltaTime;
+            _slowest = Mathf.Max(_slowest, Time.unscaledDeltaTime);
+            return;
+        }
+        if (_frames > 0f) Plugin.Logger.LogInfo($"Taken out: slowest frame {_slowest * 1000f:F1} ms, usual {_frameTime / _frames * 1000f:F1} ms");
+        _frames = -1f;
+    }
+
+    private static readonly float BeltTop = BeltReach.TopAngle(PdaPoses.Belt, ArmPoser.DeviceWidth, ArmPoser.DeviceHeight, ArmPoser.DeviceDepth);
+
     private void BuildDevice()
     {
         _device = new GameObject("FieldTerminal");
+        DontDestroyOnLoad(_device); // it is made before the raid starts, and the game still clears things then. Discard removes it.
         bool modelled = _model.AddTo(_device.transform);
         if (!modelled)
         {
@@ -659,7 +780,6 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             box.transform.localScale = new Vector3(ArmPoser.DeviceWidth, ArmPoser.DeviceHeight, ArmPoser.DeviceDepth);
         }
 
-        _left!.PutInHand(_device.transform);
         _screen = new PdaScreen(_device.transform, modelled ? TabletModel.GlassFront : ArmPoser.DeviceDepth / 2f + 0.0008f);
         _device.SetActive(false);
     }

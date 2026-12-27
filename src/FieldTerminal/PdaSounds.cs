@@ -53,6 +53,12 @@ internal sealed class PdaSounds
 
     public void Stop() => _cues.Clear();
 
+    /// <summary>Reads the PDA's own sounds before the first one is needed.</summary>
+    public void Prepare()
+    {
+        foreach (string name in new[] { "pda_on", "pda_off", "pda_tab", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied" }) _own[name] = Load(name);
+    }
+
     public void Update(float deltaTime)
     {
         try { _game.Update(); }

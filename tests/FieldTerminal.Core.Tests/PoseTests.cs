@@ -143,6 +143,35 @@ internal static class PoseTests
             var p = Holding(); p.PutAway(); Run(p, 0.5f); p.Draw(); True(p.DeviceVisible, "kept"); Run(p, 0.5f);
             True(p.Phase == PosePhase.Holding, "holding"); Near(5f, p.Current.X);
         });
+        var onBelt = new Pose(-0.09f, -0.47f, 0.20f, 62f, 8f, 6f, 0f, 1f, 1f, 1f);
+        test("belt: level view changes nothing", () =>
+        {
+            float top = BeltReach.TopAngle(onBelt, 0.235f, 0.150f, 0.022f);
+            foreach (float view in new[] { 50f, 65f, 75f }) Near(0f, BeltReach.Turn(top, 0f, view));
+            Near(0f, BeltReach.Turn(top, -60f, 75f)); Near(0f, BeltReach.Aside(0f));
+        });
+        test("belt: never in view, however far down the player looks", () =>
+        {
+            float top = BeltReach.TopAngle(onBelt, 0.235f, 0.150f, 0.022f);
+            foreach (float view in new[] { 50f, 65f, 75f, 90f })
+                for (float down = -90f; down <= 90f; down += 1f)
+                    foreach (Pose p in new[] { onBelt, onBelt with { Y = -0.49f } })
+                        foreach (var (_, y, z) in BeltReach.Corners(p, 0.235f, 0.150f, 0.022f))
+                        {
+                            float below = BeltReach.Angle(y, z) + BeltReach.Turn(top, down, view) - down; // from the middle of the picture
+                            True(below > view / 2f + 4f && below < 360f - view / 2f - 4f, $"looking {down} down, view {view}: {below:F0}");
+                        }
+        });
+        test("belt: moves back without a jump", () =>
+        {
+            float top = BeltReach.TopAngle(onBelt, 0.235f, 0.150f, 0.022f), before = 0f, aside = 0f;
+            for (float down = 0f; down <= 90f; down += 1f)
+            {
+                float turn = BeltReach.Turn(top, down, 65f), left = BeltReach.Aside(turn);
+                True(turn >= before && turn - before < 1.01f && left >= aside && left - aside < 0.006f, $"at {down}: {turn}, {left}");
+                before = turn; aside = left;
+            }
+        });
         test("cancel hides at once", () => { var p = Holding(); p.Cancel(); True(p.Phase == PosePhase.Hidden, "hidden"); True(!p.DeviceVisible, "gone"); Near(0f, p.Current.Weight); });
     }
 }
