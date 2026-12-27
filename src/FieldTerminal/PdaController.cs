@@ -782,7 +782,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _screen!.Show(PdaPage.Map);
                 // The map is slow only the first time. While the PDA has it, the player's small map is gone, so give it back.
                 _warmNext = Time.time + 0.5f;
-                if (!DynamicMapsBridge.TryShow(_screen.Host)) return Time.time < _warmUntil && !DynamicMapsBridge.Failed ? step : Warm.Done;
+                if (!DynamicMapsBridge.TryShow(_screen.Host))
+                {
+                    // Dynamic Maps says no until the raid has really begun, and loading its map is the slowest part.
+                    if (Singleton<AbstractGame>.Instance?.Status != GameStatus.Started) _warmUntil = Time.time + 30f;
+                    return Time.time < _warmUntil && !DynamicMapsBridge.Failed ? step : Warm.Done;
+                }
                 _mapShown = _warmMap = true;
                 return Warm.MapSettles;
             default:

@@ -91,6 +91,7 @@ The rules that need no game are tested automatically (94 tests, all pass for 0.9
 - [ ] Taking it out with a rifle in hand: the left hand already reaches for the belt while the rifle goes away (0.9.6)
 - [ ] Changing between one and two hands looks smooth (0.9.6)
 - [ ] Speed, sway and holding distance at their lowest and highest, with one and two hands (0.9.6)
+- [ ] Map text stays light after taking the device out many times (0.9.6)
 - [ ] Notifications: a finished objective, task or achievement appears
 - [ ] Brightness keys: with one and two hands, and the choice is still there after a restart
 - [x] Night vision: the screen is sharp, in both modes

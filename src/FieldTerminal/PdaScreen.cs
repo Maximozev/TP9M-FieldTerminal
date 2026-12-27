@@ -19,8 +19,6 @@ internal sealed class PdaScreen
     private readonly GameObject _root;
     private readonly Camera _camera;
     private readonly RenderTexture _picture;
-    private readonly HashSet<IntPtr> _outlined = [];
-    private bool _reported;
 
     private readonly TMP_FontAsset? _font;
     private readonly GameObject?[] _panels = new GameObject?[PdaPages.Count]; // the map has none
@@ -313,27 +311,13 @@ internal sealed class PdaScreen
     }
 
     /// <summary>The screen camera only sees the UI layer; markers that Dynamic Maps adds later must be on it too.</summary>
+    /// <remarks>
+    /// The labels keep the outline that Dynamic Maps gives them. A thicker one covers the thin letters, and it only
+    /// showed up later, when the game made their materials again: then the text turned dark.
+    /// </remarks>
     public void ShowNewParts()
     {
         SetLayer(Host);
-        // Most labels are white on a nearly white map: a thick dark edge keeps them readable at arm's length.
-        // Labels that are not active yet have no material and would throw, so they wait for a later pass.
-        foreach (TMP_Text text in Host.GetComponentsInChildren<TMP_Text>(false))
-        {
-            if (_outlined.Contains(text.Pointer) || text.fontSharedMaterial == null) continue;
-            _outlined.Add(text.Pointer);
-            try
-            {
-                text.outlineColor = new Color32(0, 0, 0, 255);
-                text.outlineWidth = 0.28f;
-            }
-            catch (Exception e)
-            {
-                if (_reported) continue;
-                _reported = true;
-                Plugin.Logger.LogWarning($"A map label kept its thin outline: {e.Message}");
-            }
-        }
     }
 
     private static void SetLayer(Transform t)
