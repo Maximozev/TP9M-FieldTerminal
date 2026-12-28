@@ -8,8 +8,8 @@ namespace FieldTerminal.Core;
 /// <param name="Minutes">How long a full one keeps the screen on, unless the player chooses something else.</param>
 public sealed record BatteryType(string Template, string Name, int Minutes, BatteryShape Shape);
 
-/// <summary>What it looks like in the hand: two small cells, one long cell, or a flat pack.</summary>
-public enum BatteryShape { Cells, Cell, Pack }
+/// <summary>What it looks like in the hand: two AA cells, two green ones of the same size, or a flat pack.</summary>
+public enum BatteryShape { Cells, Green, Pack }
 
 /// <summary>How full a battery is, 0 to 1, and how long it keeps the screen on from now.</summary>
 public readonly record struct BatteryLeft(float Part, float Minutes);
@@ -22,7 +22,7 @@ public static class Batteries
     [
         new("5672cb124bdc2d1a0f8b4568", "AA", 20, BatteryShape.Cells),
         new("590a358486f77429692b2790", "Rechargeable", 45, BatteryShape.Pack),
-        new("5e2aedd986f7746d404f3aa4", "GreenBat", 180, BatteryShape.Cell),
+        new("5e2aedd986f7746d404f3aa4", "GreenBat", 180, BatteryShape.Green),
     ];
 
     public static BatteryType? Of(string? template) => All.FirstOrDefault(b => b.Template == template);

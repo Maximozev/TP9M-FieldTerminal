@@ -14,6 +14,9 @@ internal static class PdaPoses
     public static readonly Pose Hold = At(0f, -0.085f, 0.265f, 16f, 0f, 0f);
     /// <summary>Which way the left elbow points when that forearm has turned the PDA over. By JoelHauser.</summary>
     public static readonly UnityEngine.Vector3 BackElbow = new(-1.05f, -0.8f, 0.1f);
+    /// <summary>The hold that the battery change was made for, and where the elbows point during it. By JoelHauser.</summary>
+    public static readonly Pose ChangeHold = At(0f, -0.0545f, 0.245f, 11.25f, 0f, 0f);
+    public static readonly UnityEngine.Vector3 ChangeElbow = new(-0.7f, -1f, 0.3f), WorkElbow = new(-0.475f, -0.287f, -0.324f), PocketElbow = new(-0.9f, -0.75f, -0.45f);
     public static readonly Pose OneHand = At(-0.085f, -0.140f, 0.34f, 18f, -12f, 6f);
     public static readonly Pose Aim = At(0.180f, -0.145f, 0.36f, 16f, 10f, -14f);
 

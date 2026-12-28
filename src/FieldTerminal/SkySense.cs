@@ -52,5 +52,5 @@ internal sealed class SkySense
     }
 
     private static int _walls;
-    private static int Walls => _walls != 0 ? _walls : _walls = LayerMask.GetMask("HighPolyCollider", "LowPolyCollider", "Terrain", "DoorLowPolyCollider");
+    internal static int Walls => _walls != 0 ? _walls : _walls = LayerMask.GetMask("HighPolyCollider", "LowPolyCollider", "Terrain", "DoorLowPolyCollider");
 }

@@ -8,6 +8,7 @@ Parts that move (cover, power button, pad, its middle) and the two lights are me
 import bpy, json, math, os, sys, struct
 import numpy as np
 from mathutils import Vector as V, Matrix
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from camera import rear_camera
 out = os.path.abspath(sys.argv[sys.argv.index("--") + 1]); SIZE = int((sys.argv[sys.argv.index("--") + 2:] or [2048])[0])
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -16,6 +17,7 @@ W, H, D = .235, .146, .022
 F = -D / 2
 SX, SZ, SW, SH = -.0045, .0012, .1680, .1108          # the glass: middle and size
 GLASS = F - .0008                                    # the display stands a little higher than the case
+LENS, TORCH = (-.1057, .04725), (-.0895, .04725)        # the camera and the lamp on the back, where JoelHauser has them: no finger lies there
 POWER, PAD = (-.1040, .0080), (.0995, .0100)         # under the left and the right thumb
 
 # ---------------------------------------------------------------- where the case was used: pictures of the front and the back in case coordinates
@@ -57,7 +59,7 @@ def wear_maps():
             hugs += [(rect(x, z, .0128, .0150, .003), .0007, .8) for x, z in KEYS] + [(rect(-.1035, -.0400 - .0040*i, .0100, .0015, .0007), .0008, .9) for i in range(4)]
         else:
             rub = np.maximum.reduce([spot(-.050, .010, .030, .040) * .55, spot(.050, .010, .030, .040) * .55, spot(-.118, -.01, .010, .045) * .9, spot(.118, -.01, .010, .045) * .9, corner * .9]); press = spot(0, -.0125, .0075, .0018)
-            grease = np.maximum(spot(-.045, .005, .030, .030), spot(.045, .005, .030, .030)) * (.15 + .5*mid); hugs = [(rect(0, -.0300, .118, .040, .004), .0012, 1.), (rect(0, -.0125, .018, .005, .0015), .0008, .9)]
+            grease = np.maximum(spot(-.045, .005, .030, .030), spot(.045, .005, .030, .030)) * (.15 + .5*mid); hugs = [(rect(0, -.0300, .118, .040, .004), .0012, 1.), (rect(0, -.0125, .018, .005, .0015), .0008, .9), (rect(-.0982, .04725, .0310, .0155, .0040), .0011, 1.)]
         screws = SCREWS if front else SCREWS_BACK; hugs += [(np.hypot(X - x, Z - z) - .0033, .0008, 1.) for x, z, _ in screws]
         hugs.append((np.maximum(H/2 - .0040 - np.abs(Z), (np.abs(X) - .0700)), .0013, .9))                                                     # along the rubber
         grime = zero()
@@ -225,7 +227,7 @@ def decals():
     # back: name, number and voltage, and two bars as a unit's mark
     text("ТП-9М", 0, .0465, .0165, ink="pale"); text("ИЗДЕЛИЕ 417", 0, .0315, .0062, ink="pale")
     text("НЕ ВСКРЫВАТЬ", 0, -.0410, .0050, ink="pale"); text("7,4 В", .080, -.030, .0045, ink="pale")
-    for i in range(2): bar(-.0840 + .0070*i, .0385, .0034, .0190, "pale", -18)
+    for i in range(2): bar(-.0680 + .0070*i, .0385, .0034, .0190, "pale", -18)
     draw("back")
     bpy.data.scenes.remove(s2)
 decals()
@@ -350,6 +352,7 @@ now = "Pad"; solid("Pad", [(qx + .0122, qz + .0147), (qx - .0122, qz + .0147), (
 now = "Ok"; block("Ok", qx, qz, .0090, .0130, .0027, F + .0005, F - .0026, .0007, KEY, 5)
 now = "LedRed"; block("LedRed", -.1055, .0560, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 now = "LedGreen"; block("LedGreen", -.1055, .0495, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
+rear_camera(globals(), LENS, TORCH, D/2)              # parts Camera and Flash, by JoelHauser
 
 # The glass of the item in the inventory. In the hands the mod puts its own screen there.
 now = "Glass"; block("Glass", SX, SZ, SW + .0004, SH + .0004, .0006, F, GLASS, .0001, GLASS_, 2)

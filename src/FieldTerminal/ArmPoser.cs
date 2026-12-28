@@ -77,25 +77,14 @@ internal sealed class ArmPoser
     /// <summary>The middle of the battery in the PDA.</summary>
     public static readonly Vector3 Slot = new(0f, -0.030f, 0.003f);
 
-    // While the battery is changed the left hand holds only the corner of the case: further out, higher, and more along it, so
-    // that no finger is over the battery's place.
-    private const float SlideOut = 0.055f, SlideUp = 0.050f, SlideGap = 0.006f, SlidAngle = 80f * Mathf.Deg2Rad;
-    private static readonly ThumbPose AtEnd = new(new Quaternion(0.8570f, 0.1923f, 0.1676f, 0.4477f).normalized, 0f, 0f);
-    private static readonly float[] AroundEnd = [-8f, 39f, 28f, -8f, 54f, 28f, -8f, 49f, 28f, -8f, 44f, 28f];
+    // How the right hand lies at the battery, by JoelHauser: there its wrist is straight.
+    private static readonly Quaternion AtWork = Quaternion.Euler(12.8f, -7.2f, -6.6f);
+    private static readonly float[] ClosedAll = [.. Closed.Cast<float>()];
 
-    // At the battery the right hand is turned a little about the way it points, so that its forearm comes from the side.
-    private static readonly Quaternion FromSide = Quaternion.AngleAxis(-22f, Vector3.forward);
+    /// <summary>From the case to the hands that hold it, when it lies the other way round in them, 0 to 1: its upper edge came towards the player.</summary>
+    private static Quaternion TurnedOver(float over) => Quaternion.AngleAxis(180f * over, Vector3.right);
 
-    private Shape Grip(float slide)
-    {
-        var fingers = new float[12];
-        for (int i = 0; i < 12; i++) fingers[i] = Mathf.Lerp(Closed[i / 3, i % 3], AroundEnd[i], slide);
-        float angle = Mathf.Lerp(FingerAngle, SlidAngle, slide);
-        Vector3 along = new(Mathf.Sin(angle), Mathf.Cos(angle), 0f);
-        return new(new Vector3(-PalmToSide - SlideOut * slide, -PalmBelow + SlideUp * slide, DeviceDepth / 2f + PalmGap + SlideGap * slide) - along * WristToPalmCentre,
-            Quaternion.LookRotation(Vector3.Cross(-along, Vector3.forward), Vector3.forward), fingers,
-            new(Quaternion.Slerp(Rest.Root, AtEnd.Root, slide), Mathf.Lerp(Rest.Curl1, AtEnd.Curl1, slide), Mathf.Lerp(Rest.Curl2, AtEnd.Curl2, slide)));
-    }
+    private Shape Grip() => new(WristFromDevice(), HandInDevice(), ClosedAll, Rest);
 
     /// <summary>The hand that reaches for something: open, then closed around it.</summary>
     private static Shape Reaching(float grasp) => Shape.Blend(new(default, Quaternion.identity, [6f, 16f, 11f, 8f, 18f, 12f, 9f, 20f, 13f, 10f, 22f, 14f], Wide.Thumb with { Curl1 = 6f, Curl2 = 6f }),
@@ -127,23 +116,6 @@ internal sealed class ArmPoser
         return Vector3.Lerp(Vector3.Lerp(rest, turn, flat), Vector3.Lerp(turn, new Vector3(-2.09f, -2.08f, 1.38f), flat), flat);
     }
 
-    /// <summary>How the right hand's places at the battery are turned, from the PDA with its back up: see ChangeState.Far.</summary>
-    /// <param name="upright">The hold, as if the PDA was not turned over.</param>
-    public static Quaternion WorkSpace(Quaternion device, Quaternion upright, float far) => Quaternion.Slerp(device * Quaternion.Euler(180f, 0f, 0f), upright, far);
-
-    /// <summary>Where the right hand is at one moment of a battery change, while it is off its grip.</summary>
-    private (Vector3 Wrist, Quaternion Hand, Shape Shape) Working(Transform device, Quaternion upright, in ChangeState now)
-    {
-        Shape grip = Grip(0f), works = Shape.Blend(Shape.Blend(Thin, Wide, now.Gap), OnCover, now.Flat);
-        Quaternion lies = device.rotation, space = WorkSpace(lies, upright, now.Far), turned = space * FromSide;
-        Vector3 from = device.position + Sized(lies * WristFromDevice());
-        Vector3 to = device.TransformPoint(Slot) + Sized(space * new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-works.Wrist.x, works.Wrist.y, works.Wrist.z));
-        // Outwards on the way, so that neither the thumb nor the fingers go through the edge.
-        float turns = Mathf.SmoothStep(0f, 1f, (now.Work - 0.40f) / 0.60f); // when it is clear of the case
-        Vector3 wrist = Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, (now.Work - 0.20f) / 0.80f)) + Sized(lies * new Vector3(0.110f, 0f, 0.010f)) * Mathf.Sin(Mathf.PI * Mathf.Sqrt(now.Work));
-        return (wrist, Quaternion.Slerp(lies * HandInDevice(), turned * Mirrored(works.Hand), turns), Shape.Blend(grip, works, turns));
-    }
-
     /// <summary>
     /// The game makes the arms a fifth shorter in one direction only, and what they hold too. One average size for the way from the
     /// PDA to the wrist left the right hand so far off that its thumb missed the buttons.
@@ -155,7 +127,9 @@ internal sealed class ArmPoser
     private readonly Transform[,] _fingers = new Transform[5, 3];
     private readonly Transform[] _all;
     private readonly Quaternion[] _game, _before;
-    private Vector3 _shoulderRest, _shoulderSet;
+    private readonly Quaternion[] _held;
+    private readonly float _upperLength, _foreLength;
+    private Vector3 _shoulderRest, _shoulderSet, _shoulderFree;
 
     // A calm copy of the game's arm, as seen from the head: see Steady.
     private Vector3 _head, _calmShoulder;
@@ -177,8 +151,11 @@ internal sealed class ArmPoser
 
         _all = [_upper, _fore1, _fore2, _fore3, _palm, .. _fingers.Cast<Transform>()];
         _game = new Quaternion[_all.Length];
+        _held = new Quaternion[_all.Length];
+        _upperLength = _fore1.localPosition.magnitude;
+        _foreLength = _fore2.localPosition.magnitude + _fore3.localPosition.magnitude + _palm.localPosition.magnitude;
         _before = _all.Select(b => b.localRotation).ToArray();
-        _shoulderRest = _shoulderSet = _upper.localPosition;
+        _shoulderRest = _shoulderSet = _shoulderFree = _upper.localPosition;
     }
 
     private Transform Find(string end)
@@ -247,14 +224,10 @@ internal sealed class ArmPoser
     /// 0 to 1: on its way to the thing it reaches for, see reach. It goes there along a line around the edge of the tablet. Turning
     /// the joints from one pose to the other instead led it through the screen.
     /// </param>
-    /// <param name="change">
-    /// A battery change, or looking the PDA over. The left hand then turns it over, and the right hand leaves its grip.
-    /// </param>
     /// <param name="taps">0 to 1: idle, the left thumb is lifted off its rest to tap there.</param>
     /// <param name="join">For the right hand: how far it has come to the case, see HandJoin. low: where it comes from, out of view.</param>
     /// <param name="glove">For the right hand: it wipes the glass, see WipeMotion.</param>
-    /// <param name="turned">The PDA as the left hand holds it during a change, for the right hand.</param>
-    public float Hold(Vector3 device, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, float press = 0f, PadThumb? pad = null, float away = 0f, ChangeState? change = null, Transform? turned = null, (Vector3 Wrist, Quaternion Hand, float Grasp)? reach = null,
+    public float Hold(Vector3 device, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, float press = 0f, PadThumb? pad = null, float away = 0f, (Vector3 Wrist, Quaternion Hand, float Grasp)? reach = null,
         float taps = 0f, float join = 1f, (Vector3 Wrist, Quaternion Hand)? low = null, Pose? glove = null)
     {
         for (int i = 0; i < _all.Length; i++) _game[i] = _all[i].localRotation;
@@ -262,20 +235,6 @@ internal sealed class ArmPoser
         Shape? shape = null;
         Vector3 wrist = device + Sized(rotation * WristFromDevice());
         Quaternion hand = rotation * HandInDevice();
-        if (change is { } now)
-        {
-            if (_side > 0f && now.Slide > 0f)
-            {
-                Shape held = Grip(now.Slide);
-                (shape, wrist, hand) = (held, device + Sized(rotation * held.Wrist), rotation * held.Hand);
-            }
-            else if (_side < 0f && now.Work > 0f && turned != null)
-            {
-                (wrist, hand, Shape works) = Working(turned, rotation, now);
-                shape = works;
-            }
-            else if (_side < 0f && turned != null) (wrist, hand) = (turned.position + Sized(turned.rotation * WristFromDevice()), turned.rotation * HandInDevice());
-        }
         if (glove is { } wipes)
         {
             Quaternion holds = HandInDevice();
@@ -297,7 +256,7 @@ internal sealed class ArmPoser
             float around = Mathf.Sin(Mathf.PI * Mathf.Sqrt(away));
             wrist = Vector3.Lerp(wrist, goal.Wrist, away) + rotation * new Vector3(-0.055f * _side, -0.005f, 0.030f) * (around * Scale);
             hand = Quaternion.Slerp(hand, goal.Hand, away);
-            shape = Shape.Blend(shape ?? Grip(0f), Reaching(goal.Grasp), away);
+            shape = Shape.Blend(Grip(), Reaching(goal.Grasp), away);
         }
 
         StretchShoulder(wrist, weight);
@@ -339,11 +298,9 @@ internal sealed class ArmPoser
     }
 
     /// <summary>The tablet is a child of the left palm, so it cannot drift away from the hand, whatever the game scales later.</summary>
-    /// <param name="slide">For the left hand, see ChangeState.Slide.</param>
-    public void PutInHand(Transform tablet, float slide = 0f)
+    public void PutInHand(Transform tablet)
     {
         (Vector3 wrist, Quaternion hand) = (WristFromDevice(), HandInDevice());
-        if (slide > 0f) (wrist, hand, _, _) = Grip(slide);
         Quaternion toHand = Quaternion.Inverse(hand);
         if (tablet.parent != _palm) tablet.SetParent(_palm, false);
         tablet.localPosition = toHand * -wrist;
@@ -388,6 +345,125 @@ internal sealed class ArmPoser
 
     private Quaternion HandInDevice() => Quaternion.LookRotation(Vector3.Cross(-Fingers(), Vector3.forward), Vector3.forward);
 
+    /// <summary>
+    /// Where the right hand's wrist belongs at the battery and how the hand lies there, from the battery's place in a PDA with its back up,
+    /// and the hand itself: what it holds is drawn from it, see TabletModel.
+    /// </summary>
+    /// <param name="Away">0: the hand is at that place. 1: it carries what it holds somewhere else.</param>
+    public readonly record struct Carry(Transform Palm, Vector3 Wrist, Quaternion Hand, float Away);
+
+    /// <summary>How the forearm is turned, in degrees, and how the hand lies against it. Between two of them the arm moves as a real one: its turn never goes the long way round.</summary>
+    private readonly record struct Joint(float Turn, Quaternion Wrist)
+    {
+        public Quaternion InFore => Quaternion.AngleAxis(Turn, Vector3.right) * Wrist;
+
+        public static Joint Of(Quaternion inFore, Quaternion rest)
+        {
+            Quaternion turn = inFore * Quaternion.Inverse(rest);
+            if (turn.w < 0f) turn = new Quaternion(-turn.x, -turn.y, -turn.z, -turn.w);
+            float degrees = 2f * Mathf.Atan2(turn.x, turn.w) * Mathf.Rad2Deg;
+            return new(degrees, Quaternion.Inverse(Quaternion.AngleAxis(degrees, Vector3.right)) * inFore);
+        }
+
+        public static Joint Blend(in Joint a, in Joint b, float t) => t <= 0f ? a : t >= 1f ? b : new(Mathf.Lerp(a.Turn, b.Turn, t), Quaternion.Slerp(a.Wrist, b.Wrist, t));
+    }
+
+    /// <summary>The hand's turn during a battery change, mixed in its joints once the elbow is known. All in the world but the free arm.</summary>
+    private readonly record struct Mix(Quaternion OnCase, Quaternion AtBattery, FreeArm Arm, float Free, float Work, Quaternion Next, float Near)
+    {
+        public Quaternion InFore(Quaternion toFore, Quaternion rest)
+        {
+            Joint free = new(Arm.Turn, rest * Quaternion.AngleAxis(Arm.Bend, Vector3.forward) * Quaternion.AngleAxis(Arm.Tilt, Vector3.up));
+            Joint works = Joint.Blend(Joint.Of(toFore * AtBattery, rest), free, Free);
+            Joint now = Joint.Blend(Joint.Of(toFore * OnCase, rest), works, Work);
+            return Joint.Blend(now, Joint.Of(toFore * Next, rest), Near).InFore;
+        }
+    }
+
+    /// <summary>Somewhere else the hand is on its way to, in the world, and how far it is, 0 to 1.</summary>
+    public readonly record struct Place(Vector3 Wrist, Quaternion Hand, float Near);
+
+    /// <summary>The right hand at one moment of a battery change, while it is off its grip.</summary>
+    /// <param name="arm">The wrist of the free arm.</param>
+    /// <param name="weight">How far the arm has left what Hold made of it, which has to be called before. The two bend the arm a little differently.</param>
+    /// <param name="next">Out of view, when the hand sinks there or comes from there.</param>
+    /// <returns>What it takes to draw what the hand holds.</returns>
+    public Carry Work(Transform device, in ChangeState now, Vector3 arm, float weight, Quaternion frame, Vector3 elbowHint, Place next)
+    {
+        Shape holds = new(WristFromDevice(), HandInDevice(), ClosedAll, Rest), works = Shape.Blend(Shape.Blend(Thin, Wide, now.Gap), OnCover, now.Flat);
+        // The hand turns around where its fingertips meet, so what they hold or touch stays there.
+        Quaternion toHands = TurnedOver(now.Turn), lies = device.rotation * toHands, space = device.rotation * TurnedOver(1f), turned = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll) * AtWork, hand = turned * Mirrored(works.Hand);
+        Vector3 wrist = new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-works.Wrist.x, works.Wrist.y, works.Wrist.z);
+        Vector3 from = device.TransformPoint(toHands * holds.Wrist);
+        Vector3 to = device.TransformPoint(Slot) + Shrunk(space * wrist);
+        Shape shape = Shape.Blend(holds, works, now.Work);
+        if (now.Loose != 0f)
+        {
+            float bent = 1f - now.Loose;
+            shape = shape with { Fingers = shape.Fingers.Select(bend => bend * bent).ToArray() };
+        }
+        Vector3 elbow = Vector3.Lerp(elbowHint, Vector3.Lerp(PdaPoses.WorkElbow, PdaPoses.PocketElbow, now.Free), now.Work * (1f - next.Near));
+        Move(Vector3.Lerp(Vector3.Lerp(from, Vector3.Lerp(to, arm, now.Free), now.Work), next.Wrist, next.Near), weight, frame, elbow, shape,
+            new Mix(lies * holds.Hand, space * hand, now.Arm, now.Free, now.Work, next.Hand, next.Near));
+        return new(_palm, wrist, hand, Mathf.Clamp01(100f * Mathf.Max(now.Free, Mathf.Max(1f - now.Work, Mathf.Max(next.Near, 1f - weight)))));
+    }
+
+    /// <summary>The PDA in the left hand, which holds it as always, but the other way round.</summary>
+    /// <param name="over">1: its back is up, and the thumb lies on that.</param>
+    public void PutOver(Transform device, float over)
+    {
+        Quaternion toHand = Quaternion.Inverse(HandInDevice());
+        device.localPosition = toHand * -WristFromDevice();
+        device.localRotation = toHand * Quaternion.Inverse(TurnedOver(over));
+    }
+
+    /// <summary>A way in the space of the shoulder, where the arms and what they hold are shrunk.</summary>
+    private Vector3 Shrunk(Vector3 way) => _upper.parent.TransformVector(Quaternion.Inverse(_upper.parent.rotation) * way);
+
+    /// <summary>The whole arm at once, on top of what Hold has made of it. The way it is solved is JoelHauser's.</summary>
+    private void Move(Vector3 wrist, float weight, Quaternion frame, Vector3 elbowHint, in Shape shape, in Mix mix)
+    {
+        for (int i = 0; i < _all.Length; i++) _held[i] = _all[i].localRotation;
+        Vector3 heldShoulder = _upper.localPosition, heldWrist = _palm.position;
+
+        // Solved in the space of the shoulder, where nothing is shrunk, so once is exact.
+        Transform body = _upper.parent;
+        Quaternion toBody = Quaternion.Inverse(body.rotation);
+        elbowHint.x *= _side;
+        Vector3 hint = toBody * (frame * elbowHint), shoulder = _shoulderFree, target = body.InverseTransformPoint(wrist), way = target - shoulder;
+        float length = way.magnitude, missing = Mathf.Max(0f, length - (_upperLength + _foreLength) * 0.95f);
+        Vector3 direction = way / Mathf.Max(length, 0.001f);
+        shoulder += direction * missing;
+
+        float reach = Mathf.Max(length - missing, Mathf.Abs(_upperLength - _foreLength) + 0.001f);
+        float along = (_upperLength * _upperLength - _foreLength * _foreLength + reach * reach) / (2f * reach);
+        Vector3 elbow = shoulder + direction * along + Vector3.ProjectOnPlane(hint, direction).normalized * Mathf.Sqrt(Mathf.Max(0f, _upperLength * _upperLength - along * along));
+        // An elbow is a hinge: both parts of the arm share its axis, so the arm folds there and never bends sideways.
+        Vector3 up = (elbow - shoulder).normalized, fore = (target - elbow).normalized, axis = Vector3.Cross(fore, up).normalized;
+        Quaternion upper = Quaternion.LookRotation(axis, Vector3.Cross(axis, -up)), lower = Quaternion.LookRotation(axis, Vector3.Cross(axis, -fore));
+        // The turn of the wrist is shared between the two forearm bones, so the sleeve does not wring.
+        Quaternion inFore = mix.InFore(Quaternion.Inverse(lower) * toBody, Sided(WristRest)), turn = inFore * Quaternion.Inverse(Sided(WristRest));
+        if (turn.w < 0f) turn = new Quaternion(-turn.x, -turn.y, -turn.z, -turn.w);
+        Quaternion half = Quaternion.AngleAxis(Mathf.Atan2(turn.x, turn.w) * Mathf.Rad2Deg, Vector3.right);
+
+        void Set(int bone, Quaternion to) => _all[bone].localRotation = weight < 1f ? Quaternion.Slerp(_held[bone], to, weight) : to;
+        Set(0, upper);
+        Set(1, Quaternion.Inverse(upper) * lower);
+        Set(2, half);
+        Set(3, half);
+        Set(4, Quaternion.Inverse(half * half) * inFore);
+        Set(5, Sided(shape.Thumb.Root));
+        Set(6, Quaternion.AngleAxis(shape.Thumb.Curl1, Vector3.forward));
+        Set(7, Quaternion.AngleAxis(shape.Thumb.Curl2, Vector3.forward));
+        for (int i = 0; i < 12; i++) Set(8 + i, Quaternion.AngleAxis(shape.Fingers[i], Vector3.forward));
+
+        _upper.localPosition = Vector3.Lerp(heldShoulder, shoulder, weight);
+        // Between two ways to bend the arm the hand would leave its line.
+        if (weight < 1f) _upper.position += Vector3.Lerp(heldWrist, wrist, weight) - _palm.position;
+        _shoulderSet = _upper.localPosition;
+        Pulled = Vector3.Distance(_shoulderSet, _shoulderFree);
+    }
+
     /// <summary>The turn of a left hand for this one: seen in a mirror, with the bone's own z the other way.</summary>
     private Quaternion Mirrored(Quaternion q) => _side > 0f ? q : new Quaternion(q.x, -q.y, -q.z, q.w) * new Quaternion(0f, 1f, 0f, 0f);
 
@@ -419,6 +495,7 @@ internal sealed class ArmPoser
         if (_upper.localPosition == _shoulderSet) _upper.localPosition = _shoulderRest;
         else _shoulderRest = _upper.localPosition;
         Calm(weight);
+        _shoulderFree = _upper.localPosition;
 
         Vector3 toWrist = wrist - _upper.position;
         float length = Vector3.Distance(_upper.position, _fore1.position) + Vector3.Distance(_fore1.position, _palm.position);

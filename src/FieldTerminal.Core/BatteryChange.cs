@@ -1,119 +1,97 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-public enum ChangeCue { Turn, Cover, Out, Pouch, Take, Push, Swap, Close, TurnBack }
+public enum ChangeCue { Turn, Cover, Out, Stow, Take, Push, Swap, Shut, Close, TurnBack }
 
-/// <summary>One battery, or one of two cells: metres from its place in the PDA, in the space described at ChangeState. Held: it is in the right hand.</summary>
-public readonly record struct BatteryPart(bool Seen, float X, float Y, float Z, float Tilt, bool Held = false);
+/// <summary>One battery, or one of two cells: metres from its place in the PDA, in the space described at ChangeState, and how it is turned. Held: it is in the right hand.</summary>
+public readonly record struct BatteryPart(bool Seen, float X, float Y, float Z, float Pitch, float Yaw, float Roll, bool Held = false);
+
+/// <summary>
+/// The right arm on its way, away from the PDA. The wrist is in metres from the eyes, right, up and away from the player. The hand is not
+/// turned in space but against its forearm, in degrees, because there the limits of a wrist are: Turn is that of the forearm (above 0
+/// the palm comes to face the player), Bend towards the palm, Tilt towards the thumb.
+/// </summary>
+public readonly record struct FreeArm(float X, float Y, float Z, float Turn, float Bend, float Tilt);
 
 /// <summary>
 /// One moment of the change. Places are in metres from the battery's place, as the player sees the PDA with its back up:
 /// x right, y up, z away from the player.
 /// </summary>
-/// <param name="Look">What the left forearm adds to the hold when it turns the PDA over. Pitch, Yaw and Roll are one turn: the axis, as long as the degrees around it. HandAngle: 0 to 1, how far it is over.</param>
-/// <param name="Slide">1: the left hand holds only the end of the case, so that the battery is free.</param>
+/// <param name="Look">What the hands add to the hold, so that the right one can reach the battery. Pitch, Yaw and Roll are one turn: the axis, as long as the degrees around it. HandAngle: 0 to 1, how far the PDA is turned over in the left hand.</param>
 /// <param name="Work">0: the right hand is at its end of the case. 1: it works at the battery, or waits out of view.</param>
-/// <param name="X">Where the right hand's fingertips meet.</param>
+/// <param name="X">Where the right hand's fingertips meet, when it is at the battery.</param>
+/// <param name="Pitch">How the right hand is turned around its fingertips there, in degrees, with Yaw and Roll.</param>
+/// <param name="Free">1: the right arm hangs free, see FreeArm. 0: its fingertips are at the battery, at X, Y and Z.</param>
+/// <param name="Loose">1: its fingers are straight. 0: closed on what they hold.</param>
 /// <param name="Gap">Between thumb and finger, 0: a thin cell. 1: the pack, or two cells.</param>
 /// <param name="Flat">1: the fingertips lie on the cover instead.</param>
 /// <param name="Cover">0: closed. 1: slid open.</param>
-/// <param name="Push">How far the PDA gives way under a push, 0 to 1.</param>
-public readonly record struct ChangeState(Pose Look, float Slide, float Work, float X, float Y, float Z,
-    float Gap, float Flat, float Cover, float Push, BatteryPart Old1, BatteryPart Old2, BatteryPart New1, BatteryPart New2)
+/// <param name="Push">How far the PDA gives way under a push. Below 0 it swings back.</param>
+/// <param name="Down">1: both hands have it out of view, where it is turned over.</param>
+/// <param name="Open">How far it has gone from our hold to the one this movement was made for, 0 to 1.</param>
+public readonly record struct ChangeState(Pose Look, float Work, float Free, FreeArm Arm, float X, float Y, float Z, float Pitch, float Yaw, float Roll,
+    float Loose, float Gap, float Flat, float Cover, float Push, BatteryPart Old1, BatteryPart Old2, BatteryPart New1, BatteryPart New2, float Down = 0f, float Open = 0f)
 {
     /// <summary>0: the screen faces the player. 1: the back does.</summary>
     public float Turn => Look.HandAngle;
-
-    /// <summary>
-    /// 0: the right hand is at the battery and its places follow the turned PDA. 1: it is far from it, and they are as the
-    /// player sees them, so that the way to the pouch leads down out of view however the PDA is held.
-    /// </summary>
-    public float Far { get { float t = Math.Clamp((MathF.Sqrt(X * X + Y * Y) - 0.06f) / 0.18f, 0f, 1f); return t * t * (3f - 2f * t); } }
 }
 
 /// <summary>
-/// The left forearm turns the PDA over, as when looking at a watch, and the right hand changes its battery. Or it is only
-/// looked at from all sides. The turn and its poses are JoelHauser's InspectMotion, fitted to this PDA. When something interrupts it before the
-/// new battery is in, the same way is gone back, quickly, so the old battery ends up inside again.
+/// Both hands take the PDA down out of view, as when it is put away, and turn it over there. It comes up again in the left hand with
+/// its back up, held as it always is, and the right hand changes its battery. The hand is on one way
+/// from its grip to its grip: a swipe over the cover runs on into the reach for the battery, that comes out one end first, and
+/// so on. It rests only where it holds something still. The PDA answers all the time: it comes towards the hand, gives way under it, and
+/// sinks a little while it is gone. When something interrupts it before the new battery is in, the same way is gone back,
+/// quickly, so the old battery ends up inside again. By JoelHauser.
 /// </summary>
 public sealed class BatteryChange
 {
     /// <summary>How far the cover slides, and how far apart the middles of two cells lie.</summary>
     public const float CoverSlide = 0.038f, CellApart = 0.0255f;
 
-    private const float CellThick = 0.0073f, Away = -0.045f, Hover = -0.030f;
+    private const float CellThick = 0.0073f;
 
     /// <summary>The hand comes from the right and holds things there, so that they can be seen.</summary>
     private const float CoverHold = 0.030f;
 
-    /// <summary>Where the right hand is out of view, at the pouch.</summary>
-    private const float AsideX = 0.12f, AsideY = -0.34f;
-    private static float HoldAt(BatteryShape shape, bool both) => shape != BatteryShape.Cells ? 0.034f : both ? 0.012f : 0.010f;
+    /// <summary>Two cells one behind the other, or one pack.</summary>
+    private static bool IsPair(BatteryShape shape) => shape != BatteryShape.Pack;
 
-    private sealed class Track(float start)
-    {
-        private readonly List<(float From, float To, float Value)> _moves = [];
+    private static float HoldAt(BatteryShape shape) => IsPair(shape) ? 0.010f : 0.034f;
 
-        public void Move(float from, float to, float value) => _moves.Add((from, to, value));
+    /// <summary>From the fingertips to the far end, around which it is tilted out and in.</summary>
+    private static float Lever(BatteryShape shape) => HoldAt(shape) + (IsPair(shape) ? 0.0252f : 0.0506f);
 
-        public float At(float time)
-        {
-            float value = start;
-            foreach ((float from, float to, float next) in _moves)
-            {
-                if (time <= from) break;
-                float t = Math.Clamp((time - from) / (to - from), 0f, 1f);
-                value += (next - value) * PoseTimeline.Sweep(t);
-            }
-            return value;
-        }
-    }
+    /// <summary>How far the fingertips are up when the far end still lies in the PDA.</summary>
+    private static float Tilted(float lever, float yaw) => -lever * MathF.Sin(yaw * MathF.PI / 180f);
 
     private readonly List<(float At, ChangeCue Cue)> _cues = [], _heard = [];
-    private Track _turn = new(0f), _slide = new(0f), _work = new(0f), _x = new(0f), _y = new(0f), _z = new(0f), _gap = new(0f), _flat = new(0f),
-        _cover = new(0f), _push = new(0f), _tilt = new(0f), _first = new(0f), _second = new(0f);
+    private FlowPath _turn = new(), _over = new(), _down = new(), _work = new(), _free = new(), _armX = new(), _armY = new(), _armZ = new(), _armTurn = new(), _armBend = new(), _x = new(), _y = new(), _z = new(), _pitch = new(), _yaw = new(), _roll = new(),
+        _loose = new(), _gap = new(), _flat = new(), _first = new(), _second = new(), _outer = new(), _inner = new(), _lean = new(), _sink = new(), _tip = new();
+    private readonly List<(float At, float Most)> _bumps = [];
     private BatteryShape? _old, _new;
-    private float _time, _end, _grab, _gone, _arrives, _firstIn, _swapAt, _speed;
-    private bool _looks, _back;
+    private float _time, _end, _grab, _nextOut, _gone, _arrives, _firstIn, _swapAt, _speed, _rate, _opens, _opened, _closes, _closed;
+    private bool _back;
 
-    // JoelHauser's way of looking it over: a little to one side, a little to the other, then the forearm turns over.
-    private const float LetsGo = 1.75f, Over = 5.15f, Stays = 1.2f;
-    private static readonly Pose Left = At(0.030f, -0.032f, -0.003f, -11f, 19f, 6f), Right = At(-0.020f, -0.020f, -0.002f, -7f, -19f, -3f),
-        Back = At(0.008f, 0.005f, 0.036f, -100f, -82f, -11f, 1f);
-    private static readonly PoseTimeline Way = new(
-    [
-        new(0.00f, default, Ease.Linear),
-        new(1.05f, Pose.Lerp(default, Left, 0.96f), Ease.Sweep),
-        new(1.35f, Left, Ease.Sweep),
-        new(2.45f, Pose.Lerp(default, Right, 0.96f), Ease.Sweep),
-        new(2.75f, Right, Ease.Sweep),
-        new(4.45f, Pose.Lerp(default, Back, 0.95f), Ease.Sweep),
-        new(Over, Back, Ease.Sweep),
-    ]);
+    // A little further away and turned to the right hand. Found by JoelHauser: here, and with the hand as in ArmPoser.AtWork,
+    // both wrists are straight and both forearms in the middle of what they can turn.
+    private static readonly Pose Open = At(0.030f, 0f, 0.068f, 9.3f, -21.8f, 12.4f);
 
-    // For the battery the back comes further round and lies flatter, so that the right hand can reach it.
-    private static readonly Pose Open = At(0.010f, 0.020f, 0.055f, -146f, -34f, -6f, 1f);
-
-    // Coming back from looking: from where, and how far.
-    private Pose _from;
-    private float _fromWork, _return, _returns;
-
-    private static float Room(Pose look) => 0.10f * look.HandAngle * (1f - look.HandAngle);
+    // Out of view, on the way that both arms know from putting it away: the screen looks up.
+    public static readonly Pose Under = At(-0.010f, -0.280f, 0.010f, 36f, 0f, 0f);
 
     private static Pose At(float x, float y, float z, float pitch, float yaw, float roll, float over = 0f) => new(x, y, z, pitch, yaw, roll, over, 0f, 0f, 0f);
 
     public bool IsOn { get; private set; }
 
-    /// <summary>Only turned over to be looked at.</summary>
-    public bool IsLooking => IsOn && _looks;
-
     /// <summary>It goes back, or hurries to the end.</summary>
     public bool IsEnding { get; private set; }
 
     /// <summary>There is no battery in the PDA right now.</summary>
-    public bool IsOut => IsOn && !_looks && _time > _grab && _time < _swapAt;
+    public bool IsOut => IsOn && _time > _grab && _time < _swapAt;
 
     public BatteryShape? Old => _old;
     public BatteryShape? New => _new;
@@ -129,112 +107,189 @@ public sealed class BatteryChange
     {
         Clear();
         (_old, _new) = (old, fresh);
-        TurnOver();
-        // The right hand lets go, and comes back to the cover when the back is up.
-        _x.Move(1.05f, 1.85f, CoverHold);
-        _y.Move(1.05f, 1.85f, 0f);
-        _z.Move(1.80f, 2.04f, 0f);
-        Cue(2.08f, ChangeCue.Cover);
-        _cover.Move(2.10f, 2.48f, 1f);
-        _y.Move(2.10f, 2.48f, -CoverSlide);
 
-        float t = 2.54f;
+        // Down out of view with both hands, turned over there, and up again in the left one. The right one comes after it, to the cover.
+        Cue(0.22f, ChangeCue.Turn);
+        _down.To(0.04f, 0f).To(0.74f, 1f).To(1.50f, 0f);
+        _over.To(0.64f, 0f).To(0.84f, 1f);
+        _turn.To(0.70f, 0f).To(1.46f, 1f);
+        _work.To(0.64f, 0f).To(0.84f, 1f);
+        _free.To(1.00f, 1f).To(1.80f, 0f);
+        _armX.To(0.88f, 0.29f).By(1.35f, 0.32f).To(1.78f, 0.28f);
+        _armY.To(0.86f, -0.45f).To(1.78f, -0.12f);
+        _armZ.To(0.88f, 0.15f).To(1.78f, 0.21f);
+        _armTurn.To(0.88f, 20f).To(1.78f, -20f);
+        _armBend.To(0.88f, 0f).To(1.78f, 0f);
+        _x.To(1.08f, 0.075f);
+        _y.To(1.08f, 0.030f).By(1.66f, 0.012f);
+        _z.To(1.08f, -0.075f).By(1.70f, -0.026f);
+        _pitch.To(1.08f, 8f);
+        _yaw.To(1.08f, -5f);
+        _roll.To(1.08f, -5f);
+        _loose.To(0.64f, 0f).By(1.00f, 0.30f).To(1.76f, 0f);
+        _flat.To(0f, 1f);
+        _gap.To(0f, 0f);
+
+        // One swipe down: it touches the cover on its way, takes it along, and runs on when the cover has reached its end.
+        _opens = 1.84f;
+        _opened = 2.12f;
+        _x.To(_opens, CoverHold);
+        _y.By(_opens, 0f).By(_opened, -CoverSlide).By(_opened + 0.09f, -CoverSlide - 0.007f);
+        _z.To(_opens - 0.01f, 0f).To(_opened - 0.02f, 0f);
+        _pitch.By(_opens, 2f).By(_opened, -7f);
+        _yaw.To(_opens, 0f);
+        _roll.To(_opens, 0f);
+        Cue(_opens + 0.02f, ChangeCue.Cover);
+        Bump(_opened - 0.02f, 0.35f);
+
+        float t = _opened;
+        _flat.To(t + 0.02f, 1f);
         if (old is { } inside)
         {
-            _z.Move(t, t + 0.20f, Hover);
-            _y.Move(t + 0.02f, t + 0.34f, 0f);
-            _flat.Move(t, t + 0.30f, 0f);
-            _x.Move(t + 0.02f, t + 0.34f, HoldAt(inside, true));
-            _gap.Move(t, t + 0.25f, Width(inside) + 0.35f);
-            _z.Move(t + 0.20f, t + 0.42f, 0f);
-            _gap.Move(t + 0.40f, t + 0.50f, Width(inside));
-            _grab = t + 0.52f;
-            Cue(_grab, ChangeCue.Out);
-            _z.Move(_grab, _grab + 0.26f, Away);
-            t = _grab + 0.18f;
+            // It curls on up to the battery, open, and closes on it just as it arrives.
+            _grab = t + 0.50f;
+            bool two = IsPair(inside);
+            float hold = HoldAt(inside), lever = Lever(inside), first = two ? CellApart + hold : hold;
+            _flat.To(_grab - 0.10f, 0f);
+            _gap.Wait(t).By(t + 0.30f, Width(inside) + 0.40f).To(_grab, Width(inside));
+            _loose.Wait(t + 0.02f).By(t + 0.28f, 0.16f).To(_grab, 0f);
+            _x.Wait(t).To(_grab - 0.04f, first);
+            _y.By(t + 0.30f, -0.012f).To(_grab - 0.04f, 0f);
+            _z.By(t + 0.14f, -0.020f).By(t + 0.32f, -0.017f).To(_grab - 0.03f, 0f);
+            _pitch.By(t + 0.26f, 5f).To(_grab - 0.02f, 0f);
+            _yaw.Wait(t + 0.05f).By(t + 0.28f, -5f).To(_grab - 0.02f, 0f);
+            // The near end comes up first, around the other one. Then all of it leaves, down to the side.
+            const float Tilt = 11f;
+            Cue(_grab + 0.03f, ChangeCue.Out);
+            Bump(_grab + 0.06f, -0.45f);
+            float last = _grab;
+            if (two)
+            {
+                // One after the other: the outer one swings up into the hand and lies on the fingers there, while they reach on for the inner one.
+                last = _nextOut = _grab + 0.62f;
+                _yaw.By(_grab + 0.20f, 12.5f).By(_grab + 0.42f, 12f).To(last, 10f);
+                _z.By(_grab + 0.20f, Tilted(lever, 12.5f) - 0.001f).By(_grab + 0.40f, -0.028f).To(last, -0.013f);
+                _x.Wait(_grab + 0.22f).To(last - 0.02f, hold - CellApart);
+                _y.Wait(_grab + 0.24f).To(last - 0.02f, CellThick);
+                _outer.To(_grab + 0.24f, 0f).To(last - 0.04f, 1f);
+                _inner.To(last, 0f).To(last + 0.24f, 1f);
+                Cue(last + 0.05f, ChangeCue.Out);
+                Bump(last + 0.08f, -0.4f);
+            }
+            _yaw.By(last + 0.20f, two ? 14f : Tilt).By(last + 0.45f, 13f);
+            _z.By(last + 0.20f, Tilted(lever, two ? 14f : Tilt)).By(last + 0.36f, -0.052f);
+            _x.Wait(last + 0.10f).By(last + 0.36f, hold + 0.030f);
+            _y.Wait(last + 0.16f).By(last + 0.36f, -0.026f);
+            t = last + 0.36f;
         }
         else
         {
             _grab = t;
-            _z.Move(t, t + 0.20f, Away);
-            _flat.Move(t, t + 0.35f, 0f);
+            _flat.To(t + 0.45f, 0f);
+            _z.By(t + 0.18f, -0.035f);
+            _x.Wait(t).By(t + 0.22f, 0.052f);
+            _yaw.By(t + 0.22f, 8f);
+            t += 0.22f;
         }
-        _x.Move(t, t + 0.58f, AsideX);
-        _y.Move(t + 0.04f, t + 0.60f, AsideY);
-        _gone = _arrives = t + 0.62f;
-        if (old != null) Cue(_gone, ChangeCue.Pouch);
-        Cue(_gone + 0.25f, ChangeCue.Take);
 
-        // Out of view it takes the new one, and comes back up with it.
-        bool pair = fresh == BatteryShape.Cells;
-        _gap.Move(_gone, _gone + 0.10f, Width(fresh));
-        if (fresh == BatteryShape.Pack) _tilt.Move(_gone, _gone + 0.10f, 13f);
-        t = _gone + 0.40f;
-        _x.Move(t, t + 0.60f, HoldAt(fresh, false) - (pair ? CellApart : 0f));
-        _y.Move(t, t + 0.58f, pair ? CellThick : 0f);
-        t += 0.62f;
-        switch (fresh)
+        // Out of view it swings through its lowest place, and is on its way up again with the new one.
+        float deep = t + 0.62f;
+        _gone = _arrives = deep;
+        if (old != null) Cue(deep - 0.08f, ChangeCue.Stow);
+        Cue(deep + 0.12f, ChangeCue.Take);
+        // The arm sinks from where the hand let go, turns over at the pocket, and comes up on another way than it went down.
+        _free.Wait(t - 0.14f).To(deep - 0.10f, 1f).Wait(deep + 0.12f).To(deep + 0.78f, 0f);
+        _armX.To(t - 0.14f, 0.25f).By(deep, 0.275f).To(deep + 0.78f, 0.27f);
+        _armY.To(t - 0.14f, -0.13f).To(deep + 0.02f, -0.45f).To(deep + 0.78f, -0.12f);
+        _armZ.To(t - 0.14f, 0.22f).To(deep, 0.13f).To(deep + 0.78f, 0.21f);
+        _armTurn.To(t - 0.14f, -20f).To(deep, 5f).To(deep + 0.78f, -30f);
+        _armBend.To(t - 0.14f, -5f).To(deep, -14f).To(deep + 0.78f, 0f);
+        _loose.Wait(deep - 0.12f).By(deep + 0.02f, 0.35f).To(deep + 0.16f, 0f);
+        _gap.Wait(deep - 0.14f).To(deep + 0.14f, Width(fresh));
+
+        // Up in an arc from the side, and the far end goes in first.
+        bool pair = IsPair(fresh);
+        float held = HoldAt(fresh), arm = Lever(fresh), near = deep + 0.76f, tilt = pair ? 14f : 11f;
+        float toX = pair ? held - CellApart : held, toY = pair ? CellThick : 0f;
+        // While the arm is down, the places at the battery wait where the hand will come in: above it, and a little to the right.
+        _x.To(deep, toX + 0.052f).By(near - 0.10f, toX + 0.013f).To(near + 0.12f, toX);
+        _y.To(deep, toY - 0.030f).By(near - 0.08f, toY - 0.004f).To(near + 0.10f, toY);
+        _z.By(t + 0.22f, -0.105f).To(deep, Tilted(arm, tilt) - 0.095f).By(near - 0.06f, Tilted(arm, tilt) - 0.024f).By(near + 0.12f, Tilted(arm, tilt) - 0.001f);
+        _yaw.To(deep, tilt + 3f).By(near + 0.12f, tilt);
+        _pitch.To(deep, 7f).To(near + 0.12f, 0f);
+        _roll.To(deep, -6f).To(near + 0.10f, 0f);
+        t = near + 0.12f;
+        if (!pair)
         {
-            case BatteryShape.Cell:
-                _z.Move(t, t + 0.24f, -0.011f);
-                _z.Move(t + 0.30f, t + 0.39f, 0f);
-                _swapAt = t + 0.38f;
-                break;
-            case BatteryShape.Pack: // one end first, then flat
-                _z.Move(t, t + 0.26f, -0.014f);
-                _tilt.Move(t + 0.32f, t + 0.48f, 0f);
-                _z.Move(t + 0.32f, t + 0.48f, 0f);
-                _swapAt = t + 0.47f;
-                break;
-            default: // the thumb pushes the lower one out of the hand, then the other one follows
-                _z.Move(t, t + 0.24f, -0.016f);
-                _first.Move(t + 0.26f, t + 0.38f, 1f);
-                _firstIn = t + 0.38f;
-                Cue(_firstIn - 0.01f, ChangeCue.Push);
-                _z.Move(t + 0.42f, t + 0.62f, -0.034f);
-                _gap.Move(t + 0.46f, t + 0.66f, 0f);
-                _second.Move(t + 0.46f, t + 0.72f, 1f);
-                _x.Move(t + 0.44f, t + 0.78f, CellApart + HoldAt(fresh, false));
-                _y.Move(t + 0.44f, t + 0.78f, 0f);
-                _z.Move(t + 0.78f, t + 0.94f, -0.009f);
-                _z.Move(t + 0.98f, t + 1.08f, 0f);
-                _swapAt = t + 1.07f;
-                break;
+            _swapAt = t + 0.22f;
+            _yaw.To(_swapAt, 0f);
+            _z.To(_swapAt, 0f);
         }
-        if (_firstIn > 0f) Bump(_firstIn - 0.05f, 0.6f);
-        Bump(_swapAt - 0.05f, 1f);
+        else
+        {
+            // The thumb pushes the lower one out of the hand into its place. The other one rolls after it on the way to its own.
+            _firstIn = t + 0.18f;
+            _first.To(t - 0.04f, 0f).To(_firstIn, 1f);
+            Cue(_firstIn - 0.01f, ChangeCue.Push);
+            Bump(_firstIn - 0.04f, 0.5f);
+            _z.By(_firstIn, -0.013f).By(_firstIn + 0.18f, -0.029f);
+            _yaw.By(_firstIn, 10f).By(_firstIn + 0.18f, 13f);
+            _second.To(_firstIn - 0.02f, 0f).To(_firstIn + 0.32f, 1f);
+            _gap.Wait(_firstIn - 0.02f).To(_firstIn + 0.32f, 0f);
+            _x.Wait(_firstIn - 0.06f).To(_firstIn + 0.36f, CellApart + held);
+            _y.Wait(_firstIn - 0.04f).To(_firstIn + 0.34f, 0f);
+            _swapAt = _firstIn + 0.58f;
+            _z.By(_firstIn + 0.40f, Tilted(arm, tilt) - 0.001f).To(_swapAt, 0f);
+            _yaw.By(_firstIn + 0.40f, tilt - 1.5f).To(_swapAt, 0f);
+        }
         Cue(_swapAt, ChangeCue.Swap);
+        Bump(_swapAt - 0.05f, 1f);
 
-        t = _swapAt + 0.12f;
-        _gap.Move(t, t + 0.10f, Width(fresh) + 0.35f);
-        _z.Move(t + 0.04f, t + 0.24f, Hover);
-        _x.Move(t + 0.10f, t + 0.40f, CoverHold);
-        _y.Move(t + 0.10f, t + 0.40f, -CoverSlide);
-        _flat.Move(t + 0.08f, t + 0.38f, 1f);
-        _gap.Move(t + 0.12f, t + 0.38f, 0f);
-        _z.Move(t + 0.30f, t + 0.48f, 0f);
-        t += 0.52f;
-        _cover.Move(t, t + 0.28f, 0f);
-        _y.Move(t, t + 0.28f, 0f);
-        Cue(t + 0.24f, ChangeCue.Close);
-        t += 0.32f;
-        _z.Move(t, t + 0.20f, Hover);
-        _x.Move(t + 0.05f, t + 0.70f, AsideX);
-        _y.Move(t + 0.05f, t + 0.70f, AsideY);
-        TurnBack(t + 0.30f);
-        Sort();
-    }
+        // The fingers stay on it for the press, open, and fall onto the open cover. That goes home with one push.
+        t = _swapAt + 0.09f;
+        _closes = t + 0.44f;
+        _closed = _closes + 0.27f;
+        _gap.Wait(t).By(t + 0.14f, Width(fresh) + 0.35f).To(t + 0.38f, 0f);
+        _loose.Wait(t).By(t + 0.16f, 0.18f).To(_closes, 0f);
+        _flat.Wait(t + 0.02f).To(_closes - 0.04f, 1f);
+        _x.Wait(t + 0.02f).To(_closes, CoverHold);
+        _z.Wait(t).By(t + 0.18f, -0.022f).By(t + 0.32f, -0.017f).To(_closes, 0f).To(_closed + 0.01f, 0f);
+        _y.Wait(t + 0.02f).By(t + 0.28f, -CoverSlide - 0.002f).By(t + 0.38f, -CoverSlide - 0.004f).By(_closes, -CoverSlide).By(_closed, 0f).By(_closed + 0.10f, 0.009f);
+        _pitch.Wait(t).By(t + 0.24f, -8f).By(_closes, -5f).By(_closed, 4f);
+        _yaw.Wait(t).By(t + 0.22f, -5f).To(_closes, 0f);
+        _roll.Wait(_closed - 0.06f);
+        Cue(_closes + 0.01f, ChangeCue.Shut);
+        Cue(_closed - 0.03f, ChangeCue.Close);
+        Bump(_closed - 0.03f, 0.4f);
 
-    /// <summary>Turns it over, shows the back for a moment and turns it back.</summary>
-    public void Look()
-    {
-        Clear();
-        _looks = true;
-        _work.Move(LetsGo, LetsGo + 0.65f, 1f);
-        Cue(2.90f, ChangeCue.Turn);
-        _end = Over + Stays;
-        _swapAt = float.MaxValue;
-        Sort();
+        // The follow-through leads away to the side and down. The PDA follows, is turned over out of view, and comes up in both hands.
+        t = _closed;
+        Cue(t + 0.52f, ChangeCue.TurnBack);
+        _x.Wait(t + 0.01f).To(t + 0.50f, 0.095f);
+        _y.To(t + 0.45f, 0.022f);
+        _z.To(t + 0.40f, -0.070f);
+        _pitch.To(t + 0.45f, 8f);
+        _yaw.Wait(t + 0.02f).To(t + 0.45f, -6f);
+        _roll.To(t + 0.45f, -6f);
+        _loose.Wait(t + 0.04f).By(t + 0.50f, 0.30f).To(t + 1.12f, 0f);
+        _free.Wait(t + 0.04f).To(t + 0.60f, 1f);
+        _armX.To(t + 0.06f, 0.28f).By(t + 0.40f, 0.37f).To(t + 0.96f, 0.29f);
+        _armY.To(t + 0.10f, -0.12f).To(t + 1.00f, -0.45f);
+        _armZ.To(t + 0.06f, 0.21f).To(t + 0.96f, 0.15f);
+        _armTurn.To(t + 0.06f, -20f).To(t + 0.92f, 20f);
+        _armBend.To(t + 0.06f, 0f).To(t + 0.92f, 0f);
+        _turn.To(t + 0.20f, 1f).To(t + 1.00f, 0f);
+        _down.To(t + 0.28f, 0f).To(t + 1.02f, 1f).To(t + 1.78f, 0f);
+        _over.To(t + 0.92f, 1f).To(t + 1.12f, 0f);
+        _work.To(t + 0.92f, 1f).To(t + 1.12f, 0f);
+        _end = t + 1.79f;
+
+        // What the left hand does all the time.
+        float back = near + 0.05f;
+        _lean.To(0.9f, 0f).To(_opens - 0.02f, 0.8f).By(_opened + 0.05f, -0.9f).By(_grab + 0.10f, 0.35f).By(_gone, -0.6f).By(back, 1f).By(_swapAt + 0.05f, -0.5f).By(_closes, 0.3f).By(_closed + 0.02f, 0.9f).To(_closed + 0.7f, 0f);
+        _sink.To(0.9f, 0f).By(_grab + 0.30f, 0.15f).By(_gone + 0.05f, 1f).By(back, 0.1f).To(_swapAt + 0.4f, 0f);
+        _tip.To(0.8f, 0f).By(_opened, 0.5f).By(_grab + 0.24f, -0.8f).By(_gone + 0.1f, 0.6f).By(back, -0.6f).By(_swapAt + 0.08f, 0.7f).To(_closed, 0f);
+        _cues.Sort((a, b) => a.At.CompareTo(b.At));
     }
 
     /// <summary>
@@ -244,12 +299,6 @@ public sealed class BatteryChange
     public void End(float speed)
     {
         if (!IsOn) return;
-        if (_looks && !IsEnding)
-        {
-            // From wherever it is, straight to the hold: it does not go through the other sides again.
-            ChangeState now = At(_time);
-            (_from, _fromWork, _return, _returns) = (now.Look with { Z = now.Look.Z - Room(now.Look) }, now.Work, 0f, 0.70f + 0.90f * now.Look.HandAngle);
-        }
         _speed = IsEnding ? Math.Max(_speed, speed) : speed;
         IsEnding = true;
         _back = _time < _swapAt;
@@ -258,7 +307,7 @@ public sealed class BatteryChange
     /// <summary>The game did not take the new battery, so the hands go back with it.</summary>
     public void Refuse()
     {
-        if (!IsOn || _looks) return;
+        if (!IsOn) return;
         (_speed, _back, IsEnding) = (1.5f, true, true);
     }
 
@@ -273,14 +322,11 @@ public sealed class BatteryChange
     {
         _heard.Clear();
         if (!IsOn) return false;
-        if (_looks && IsEnding)
-        {
-            _return += seconds * _speed / _returns;
-            if (_return >= 1f) Reset();
-            return false;
-        }
         float before = _time;
-        _time += seconds * (_back ? -_speed : _speed);
+        // The hands cannot turn around or hurry from one moment to the next.
+        float change = seconds * 14f;
+        _rate = _back ? Math.Max(-_speed, Math.Min(_rate, 0f) - change) : Math.Min(_speed, _rate + change);
+        _time += seconds * _rate;
         if (_back)
         {
             if (_time <= 0f) Reset();
@@ -290,92 +336,118 @@ public sealed class BatteryChange
         bool swaps = before < _swapAt && _time >= _swapAt;
         if (_time < _end) return swaps;
         _time = _end;
-        if (_looks) { End(1f); _heard.Add((_end, ChangeCue.TurnBack)); }
-        else IsOn = false;
+        IsOn = false;
         return swaps;
     }
 
     public ChangeState At(float time)
     {
-        float x = _x.At(time), y = _y.At(time), z = _z.At(time), tilt = _tilt.At(time);
+        float x = _x.At(time), y = _y.At(time), z = _z.At(time), pitch = _pitch.At(time), yaw = _yaw.At(time), roll = _roll.At(time);
+        Quaternion turn = Quaternion.CreateFromYawPitchRoll(yaw * MathF.PI / 180f, pitch * MathF.PI / 180f, roll * MathF.PI / 180f);
+        // What the fingertips hold turns with the hand, around them.
+        BatteryPart Held(float fromX, float fromY)
+        {
+            Vector3 way = Vector3.Transform(new Vector3(fromX, fromY, 0f), turn);
+            return new(true, x + way.X, y + way.Y, z + way.Z, pitch, yaw, roll, true);
+        }
+        static BatteryPart Laid(BatteryPart part, float atX, float t)
+        {
+            float rest = 1f - t;
+            return t >= 1f ? new(true, atX, 0f, 0f, 0f, 0f, 0f) : new(true, atX + (part.X - atX) * rest, part.Y * rest, part.Z * rest, part.Pitch * rest, part.Yaw * rest, part.Roll * rest, true);
+        }
         BatteryPart old1 = default, old2 = default, new1 = default, new2 = default;
         if (_old is { } old && time < _gone)
         {
-            bool held = time >= _grab;
-            BatteryPart Place(float at) => new(true, at + (held ? x - HoldAt(old, true) : 0f), held ? y : 0f, held ? z : 0f, 0f, held);
-            if (old == BatteryShape.Cells) (old1, old2) = (Place(-CellApart), Place(CellApart));
-            else old1 = Place(0f);
-        }
-        if (!_looks && _new is { } fresh && time >= _arrives)
-        {
-            bool inside = time >= _swapAt;
-            float at = x - HoldAt(fresh, false);
-            if (fresh != BatteryShape.Cells) new1 = inside ? new(true, 0f, 0f, 0f, 0f) : new(true, at, y, z, tilt, true);
+            float to = -HoldAt(old);
+            if (!IsPair(old)) old1 = Laid(Held(to, 0f), 0f, time >= _grab ? 0f : 1f);
             else
             {
-                float first = _first.At(time), beside = 1f - _second.At(time);
-                new1 = time >= _firstIn ? new(true, -CellApart, 0f, 0f, 0f) : new(true, at, y - CellThick, z * (1f - first), 0f, true);
-                new2 = inside ? new(true, CellApart, 0f, 0f, 0f) : new(true, at, y + CellThick * beside, z, 0f, true);
+                old1 = Laid(Held(to, -CellThick), -CellApart, time >= _nextOut ? 1f - _inner.At(time) : 1f);
+                old2 = Laid(Held(to, CellThick * _outer.At(time)), CellApart, time >= _grab ? 0f : 1f);
             }
         }
-        Pose look;
-        float work = _work.At(time);
-        if (_looks)
+        if (_new is { } fresh && time >= _arrives)
         {
-            look = Way.Sample(time);
-            if (IsEnding)
+            float to = -HoldAt(fresh), inside = time >= _swapAt ? 1f : 0f;
+            if (!IsPair(fresh)) new1 = Laid(Held(to, 0f), 0f, inside);
+            else
             {
-                look = Pose.Lerp(_from, default, PoseTimeline.Sweep(Math.Clamp(_return, 0f, 1f)));
-                // The right hand is there again when the PDA is.
-                work = _fromWork * (1f - PoseTimeline.Sweep(Math.Clamp((_return - 0.45f) / 0.55f, 0f, 1f)));
+                new1 = Laid(Held(to, -CellThick), -CellApart, _first.At(time));
+                new2 = Laid(Held(to, CellThick * (1f - _second.At(time))), CellApart, inside);
             }
         }
-        else look = Pose.Lerp(default, Open, _turn.At(time));
-        // Halfway round its long side points at the face, so there it is a little further away.
-        look = look with { Z = look.Z + Room(look) };
-        return new(look, _slide.At(time), work, x, y, z, _gap.At(time), _flat.At(time), _cover.At(time), _push.At(time), old1, old2, new1, new2);
+        float turn_ = Math.Clamp(_turn.At(time), 0f, 1f), down = _down.At(time), over = Math.Clamp(_over.At(time), 0f, 1f), lean = _lean.At(time), sink = _sink.At(time), tip = _tip.At(time);
+        Pose look = Pose.Lerp(default, Open, turn_) with { HandAngle = over };
+        look = Pose.Add(look, Under, down);
+        look = look with
+        {
+            X = look.X + 0.004f * lean, Y = look.Y - 0.012f * sink + 0.002f * tip, Z = look.Z + 0.006f * sink,
+            Pitch = look.Pitch + 2.2f * tip, Yaw = look.Yaw + 2.6f * lean, Roll = look.Roll + 1.6f * lean - 2.4f * sink,
+        };
+        // The cover is where the fingertips are, for as long as they lie on it.
+        float cover = time < _opens || time > _closed ? 0f : time > _opened && time < _closes ? 1f : Math.Clamp(-y / CoverSlide, 0f, 1f);
+        return new(look, _work.At(time), _free.At(time), new(_armX.At(time), _armY.At(time), _armZ.At(time), _armTurn.At(time), _armBend.At(time), 0f), x, y, z, pitch, yaw, roll, _loose.At(time), _gap.At(time), _flat.At(time), cover, Push(time), old1, old2, new1, new2, down, turn_);
     }
 
-    private static float Width(BatteryShape shape) => shape switch { BatteryShape.Pack => 1f, _ => 0f };
-
-    private void TurnOver()
+    /// <summary>
+    /// With free look the player can look at the place where it is turned over. It then goes back around the eyes, towards the chest, just far
+    /// enough to stay below what the camera sees. Without free look this is 0.
+    /// </summary>
+    /// <param name="place">The middle of the PDA all the way down: from the eyes, as the body faces, in the size of the arms.</param>
+    /// <param name="gaze">Where the camera looks, as seen from the way the body faces.</param>
+    /// <param name="fov">The camera's vertical field of view in degrees.</param>
+    /// <returns>Degrees.</returns>
+    public static float GoesBack(Vector3 place, Quaternion gaze, float fov)
     {
-        _work.Move(0.05f, 0.75f, 1f);
-        Cue(0.30f, ChangeCue.Turn);
-        _turn.Move(0.20f, 1.75f, 1f);
-        _slide.Move(0.70f, 1.50f, 1f);
+        const float half = 0.12f, room = 0.095f; // of its width, and from its middle to the edge of the view: it is turned over there
+        float edge = fov * MathF.PI / 360f, most = 0f;
+        Vector3 below = Vector3.Transform(new Vector3(0f, -MathF.Cos(edge), -MathF.Sin(edge)), gaze);
+        foreach (float x in new[] { -half, half })
+        {
+            // How far that end is below the view when all of it is turned back by an angle: rest + a cos + b sin.
+            float need = room - below.X * (place.X + x), a = below.Y * place.Y + below.Z * place.Z, b = below.Z * place.Y - below.Y * place.Z;
+            if (a >= need) continue;
+            float far = MathF.Sqrt(a * a + b * b), angle = MathF.Atan2(b, a) - MathF.Acos(Math.Clamp(need / far, -1f, 1f));
+            most = Math.Max(most, angle * 180f / MathF.PI);
+        }
+        return Math.Min(most, 100f);
     }
 
-    private void TurnBack(float t)
+    /// <summary>How much of that it has gone back: all of it before it is turned over, and nothing while it is in front of the eyes.</summary>
+    public static float WentBack(float down)
     {
-        Cue(t + 0.10f, ChangeCue.TurnBack);
-        _slide.Move(t + 0.15f, t + 0.85f, 0f);
-        _turn.Move(t, t + 1.45f, 0f);
-        _work.Move(t + 0.85f, t + 1.55f, 0f);
-        _end = t + 1.56f;
+        float t = Math.Clamp(down / 0.9f, 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
-    private void Bump(float t, float most)
+    private static float Width(BatteryShape shape) => shape == BatteryShape.Pack ? 1f : 0f;
+
+    /// <summary>It gives way quickly, and swings back past its place once.</summary>
+    private static readonly FlowPath Give = new FlowPath().To(0f, 0f).By(0.07f, 1f).By(0.21f, -0.26f).By(0.35f, 0.06f).To(0.50f, 0f);
+
+    private float Push(float time)
     {
-        _push.Move(t, t + 0.06f, most);
-        _push.Move(t + 0.06f, t + 0.26f, 0f);
+        float push = 0f;
+        foreach ((float at, float most) in _bumps) push += most * Give.At(time - at);
+        return push;
     }
+
+    private void Bump(float at, float most) => _bumps.Add((at, most));
 
     private void Cue(float at, ChangeCue cue) => _cues.Add((at, cue));
 
-    private void Sort() => _cues.Sort((a, b) => a.At.CompareTo(b.At));
-
     private void Clear()
     {
-        (_turn, _slide, _work, _x, _y, _z) = (new(0f), new(0f), new(0f), new(AsideX), new(AsideY), new(Hover));
-        (_gap, _flat, _cover, _push, _tilt, _first, _second) = (new(0f), new(1f), new(0f), new(0f), new(0f), new(0f), new(0f));
+        (_turn, _over, _down, _work, _x, _y, _z, _pitch, _yaw, _roll) = (new(), new(), new(), new(), new(), new(), new(), new(), new(), new());
+        (_loose, _gap, _flat, _first, _second, _outer, _inner, _lean, _sink, _tip) = (new(), new(), new(), new(), new(), new(), new(), new(), new(), new());
+        (_free, _armX, _armY, _armZ, _armTurn, _armBend) = (new(), new(), new(), new(), new(), new());
+        _bumps.Clear();
         _cues.Clear();
         _heard.Clear();
         (_old, _new) = (null, null);
-        (_from, _fromWork, _return, _returns) = (default, 0f, 0f, 0f);
-        _time = _end = _grab = _gone = _arrives = _firstIn = _swapAt = 0f;
-        _speed = 1f;
-        _looks = _back = IsEnding = false;
+        _time = _end = _grab = _nextOut = _gone = _arrives = _firstIn = _swapAt = 0f;
+        _speed = _rate = 1f;
+        _back = IsEnding = false;
         IsOn = true;
     }
 }

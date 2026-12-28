@@ -20,6 +20,8 @@ internal sealed class PageScroll
         _bar.gameObject.SetActive(false);
     }
 
+    public float Now => _now;
+
     /// <param name="notches">Positive is down. False at the end.</param>
     public bool By(float notches)
     {

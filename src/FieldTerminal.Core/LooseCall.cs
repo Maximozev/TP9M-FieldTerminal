@@ -39,6 +39,10 @@ public static class LooseCall
         _ => throw new MissingMemberException(target.GetType().Name, name),
     };
 
+    /// <summary>The first of these names there is: another version may call the same part something else.</summary>
+    public static object? GetAny(object target, params string[] names) =>
+        Get(target, names.FirstOrDefault(n => Member(target.GetType(), n) != null) ?? names[0]);
+
     private static MemberInfo? Member(Type from, string name)
     {
         if (Members.TryGetValue((from, name), out MemberInfo? known)) return known;
@@ -49,6 +53,13 @@ public static class LooseCall
             if (known != null) break;
         }
         return Members[(from, name)] = known;
+    }
+
+    /// <summary>Changes a field, also a private one, also of a boxed value.</summary>
+    public static void Set(object target, string name, object value)
+    {
+        if (Member(target.GetType(), name) is not FieldInfo field) throw new MissingMemberException(target.GetType().Name, name);
+        field.SetValue(target, value);
     }
 
     /// <summary>

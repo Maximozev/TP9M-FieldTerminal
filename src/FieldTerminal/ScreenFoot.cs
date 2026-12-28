@@ -40,7 +40,8 @@ internal sealed class ScreenFoot
     {
         int lit = zoom is { } level ? 1 + Mathf.RoundToInt(level * (Steps - 1)) : 0;
         PdaPage before = PdaPages.Beside(page, -1, Plugin.Settings.Shows), after = PdaPages.Beside(page, 1, Plugin.Settings.Shows);
-        string state = $"{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{tasks.IsFiltering}|{tasks.Total}|{lit}|{options.IsChanging}|{options.IsSwitch}|{before != page}|{after != page}";
+        bool moved = page == PdaPage.Map && PdaMap.IsMoved;
+        string state = $"{moved}|{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{tasks.IsFiltering}|{tasks.Total}|{lit}|{options.IsChanging}|{options.IsSwitch}|{before != page}|{after != page}";
         if (state == _shown) return;
         _shown = state;
 
@@ -63,7 +64,11 @@ internal sealed class ScreenFoot
         Settings keys = Plugin.Settings;
         var hints = new List<(string, string)>();
         if (alone) { }
-        else if (!twoHands) hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
+        else if (!twoHands)
+        {
+            hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
+            if (keys.HasTorch.Value) hints.Add((Name(keys.Torch.Value), "Light"));
+        }
         else
         {
             bool filters = page == PdaPage.Tasks && tasks.IsFiltering;
@@ -81,7 +86,8 @@ internal sealed class ScreenFoot
                 hints.Add((Name(keys.Down.Value), page == PdaPage.Tasks ? "Pick" : "Scroll"));
             }
             if (page == PdaPage.Tasks && tasks.Count > 0 && !filters) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
-            if (map && lit > 0) hints.Add(("Wheel", "Zoom"));
+            if (map && lit > 0 && !moved) hints.Add(("Wheel", "Zoom"));
+            if (map && moved) hints.Add((Name(keys.Select.Value), "Back to you"));
             if (page == PdaPage.Settings)
             {
                 hints.Add((Name(keys.Up.Value), ""));
@@ -112,6 +118,8 @@ internal sealed class ScreenFoot
             hint.Edge.rectTransform.sizeDelta = new Vector2(cap, _height - 6f);
             hint.Face.rectTransform.sizeDelta = new Vector2(cap - 1.6f, _height - 7.6f);
             hint.What.rectTransform.anchoredPosition = new Vector2(cap + 4f, 0f);
+            // A long name of a map leaves less room: what would run into the zoom blocks is left out.
+            if (map && lit > 0 && x + cap + (what.Length > 0 ? 4f + Wide(hint.What) : 0f) > _zoom[0].rectTransform.anchoredPosition.x - 4f) { hint.Root.gameObject.SetActive(false); x = float.MaxValue / 2f; continue; }
             x += cap + (what.Length > 0 ? 4f + Wide(hint.What) + 10f : 3f);
         }
     }
@@ -130,6 +138,6 @@ internal sealed class ScreenFoot
     {
         KeyCode.UpArrow => "Up", KeyCode.DownArrow => "Down", KeyCode.LeftArrow => "Left", KeyCode.RightArrow => "Right",
         KeyCode.Return => "Enter", KeyCode.LeftControl or KeyCode.RightControl => "Ctrl", KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",
-        KeyCode.LeftShift or KeyCode.RightShift => "Shift", _ => key.ToString(),
+        KeyCode.LeftBracket => "[", KeyCode.RightBracket => "]", KeyCode.PageUp => "PgUp", KeyCode.PageDown => "PgDn", KeyCode.LeftShift or KeyCode.RightShift => "Shift", _ => key.ToString(),
     };
 }

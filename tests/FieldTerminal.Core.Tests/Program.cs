@@ -344,6 +344,9 @@ Test("reset clears everything", () => { var m = OneHanded(); m.Reset(); Eq(PdaMo
 
 PoseTests.Run(Test);
 RaidTests.Run(Test);
+BatteryTests.Run(Test);
+MapTests.Run(Test);
+CameraTests.Run(Test);
 MotionTests.Run(Test);
 WeatherTests.Run(Test);
 SatelliteTests.Run(Test);

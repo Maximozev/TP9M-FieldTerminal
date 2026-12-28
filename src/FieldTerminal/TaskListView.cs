@@ -152,6 +152,29 @@ internal sealed class TaskListView
         return true;
     }
 
+    /// <summary>A click there on the page: a filter goes on or off, a task is picked and unfolded or folded. False: nothing there.</summary>
+    public bool Click(float x, float y)
+    {
+        if (y < Bar)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                float left = Side + 38f + i * (ChipWide + 5f);
+                if (x < left || x > left + ChipWide) continue;
+                Plugin.Settings.Flip((TaskPlace)i);
+                Filter(Plugin.Settings.ShownTasks);
+                return true;
+            }
+            return false;
+        }
+        if (_stale || _cursor.At(y - Bar + _scroll, out float down) is not { } index) return false;
+        down -= StartsGroup(index) ? Header : 0f;
+        if (down is < 0f or > RowHeight) return false; // a heading, or the unfolded text
+        _filter.Leave();
+        _cursor.Pick(index);
+        return Toggle();
+    }
+
     public bool Scroll(float notches) => _cursor.ScrollBy(notches * RowHeight);
 
     /// <summary>Puts the texts in the rows and the card, and tells the cursor how tall everything will be.</summary>

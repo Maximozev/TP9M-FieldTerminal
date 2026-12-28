@@ -122,6 +122,12 @@ internal static class RaidTests
             try { LooseCall.Invoke(new Old(), "Gone"); } catch (MissingMethodException) { return; }
             throw new Exception("a missing function has to be an error");
         });
+        test("a part with another name in another version is found, and one with none of the names is an error", () =>
+        {
+            Eq(7, LooseCall.GetAny(new Newer(), "_gone", "_hidden")); Eq(7, LooseCall.GetAny(new Newer(), "_hidden", "_gone"));
+            try { LooseCall.GetAny(new Newer(), "_gone", "_lost"); } catch (MissingMemberException) { return; }
+            throw new Exception("a missing part has to be an error");
+        });
         test("a part of another mod is found by what it can do", () =>
         {
             object? part = LooseCall.FindPart(new Outer(), p => LooseCall.Has(p, "Turn"), t => t.IsNested);
@@ -151,7 +157,7 @@ internal static class RaidTests
             Eq(0, low.Step(null)); Eq(20, low.Step(15)); Eq(0, low.Step(90)); Eq(5, low.Step(3)); // straight past 20: only the more urgent one
             Eq(0, new LowBattery().Step(0));
         });
-        int Presses(ScreenPower p, float seconds, bool reach = true, bool power = true, bool slow = true)
+        int Presses(ScreenPower p, float seconds, bool reach = true, bool power = true, float slow = 2.2f)
         {
             int downs = 0;
             for (int i = 0; i < (int)Math.Round(seconds * 60f); i++) if (p.Step(1f / 60f, reach, power, slow)) downs++;
@@ -165,7 +171,7 @@ internal static class RaidTests
             Eq(0, Presses(p, 3f)); Eq(ScreenShows.Page, p.Shows); Eq(0f, p.Press);
             p.Off(); Eq(ScreenShows.Dark, p.Shows); Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Page, p.Shows);
             p.Reset(); Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Starting, p.Shows);
-            var q = new ScreenPower(); Presses(q, 0.5f, slow: false); Eq(ScreenShows.Page, q.Shows);
+            var q = new ScreenPower(); Presses(q, 0.5f, slow: 0f); Eq(ScreenShows.Page, q.Shows);
         });
         test("without power the button only shows why, and a key shows it again", () =>
         {
@@ -248,62 +254,6 @@ internal static class RaidTests
             Eq(1, Batteries.Choose(aa, [empty, half])); // less full, but it lasts longer
             Eq(-1, Batteries.Choose(green, [aa, half, green])); Eq(-1, Batteries.Choose(null, [empty])); Eq(-1, Batteries.Choose(null, []));
             Eq(3, Enum.GetValues<BatteryShape>().Count(s => Batteries.All.Any(b => b.Shape == s)));
-        });
-        float[] Moving(ChangeState s) => [s.Turn * 0.05f, s.Slide * 0.05f, s.Work * 0.05f, s.Look.X, s.Look.Y, s.Look.Z, s.Look.Pitch * 0.001f, s.Look.Yaw * 0.001f, s.X, s.Y, s.Z, s.Cover * BatteryChange.CoverSlide, s.Gap * 0.016f, s.Flat * 0.02f];
-        IEnumerable<BatteryPart> Parts(ChangeState s) => [s.Old1, s.Old2, s.New1, s.New2];
-        void Smooth(ChangeState a, ChangeState b, float most)
-        {
-            foreach (var (x, y) in Moving(a).Zip(Moving(b))) if (Math.Abs(x - y) > most) throw new Exception($"it jumped by {Math.Abs(x - y)}");
-            foreach (var (x, y) in Parts(a).Zip(Parts(b)))
-                if (x.Seen && y.Seen) { if (Math.Abs(x.X - y.X) + Math.Abs(x.Y - y.Y) + Math.Abs(x.Z - y.Z) > most * 1.8f) throw new Exception("a battery jumped"); }
-                else if (x.Seen != y.Seen && Math.Min(x.Seen ? x.Y : 0f, y.Seen ? y.Y : 0f) > -0.30f) throw new Exception("a battery came or went in view");
-        }
-        test("a battery change takes 7 to 9.5 seconds, never jumps, and puts the battery in once, for every pair of types", () =>
-        {
-            foreach (BatteryShape? old in new BatteryShape?[] { null, BatteryShape.Cells, BatteryShape.Cell, BatteryShape.Pack })
-                foreach (BatteryShape fresh in Enum.GetValues<BatteryShape>())
-                {
-                    var c = new BatteryChange(); c.Start(old, fresh); int swaps = 0, steps = 0; var heard = new List<ChangeCue>(); ChangeState last = c.Now;
-                    while (c.IsOn && steps++ < 2000)
-                    {
-                        if (c.Step(1f / 120f)) { swaps++; Eq(1f, c.Now.Turn); Eq(1f, c.Now.Cover); }
-                        heard.AddRange(c.Heard.Select(h => h.Cue));
-                        ChangeState now = c.IsOn ? c.Now : c.At(c.Seconds); Smooth(last, now, 0.011f); last = now;
-                    }
-                    Eq(1, swaps); Eq(1, heard.Count(h => h == ChangeCue.Swap)); Eq(old != null, heard.Contains(ChangeCue.Out));
-                    Eq(true, c.Seconds is > 6.5f and < 9.5f); Eq(true, Moving(last)[..8].All(v => v < 1e-4f)); Eq(0f, last.Cover);
-                    BatteryPart rest = last.New1; Eq((true, 0f, 0f), (rest.Seen, rest.Y, rest.Z)); Eq(fresh == BatteryShape.Cells, last.New2.Seen); Eq(false, last.Old1.Seen);
-                }
-        });
-        test("interrupted before the new battery is in, the old one goes back; afterwards the change is finished", () =>
-        {
-            foreach (float at in new[] { 0.3f, 1.8f, 3f, 4.3f })
-            {
-                var c = new BatteryChange(); c.Start(BatteryShape.Cell, BatteryShape.Pack); bool swapped = false; ChangeState last = default;
-                for (float t = 0; t < at; t += 1f / 120f) swapped |= c.Step(1f / 120f);
-                c.End(3f);
-                for (int i = 0; i < 400 && c.IsOn; i++) { last = c.Now; swapped |= c.Step(1f / 120f); }
-                Eq(false, swapped); Eq(false, c.IsOn); Eq((true, 0f), (last.Old1.Seen, last.Old1.Y)); Eq(false, last.New1.Seen);
-            }
-            var d = new BatteryChange(); d.Start(BatteryShape.Cell, BatteryShape.Cell); int n = 0; while (!d.Step(1f / 60f)) n++;
-            d.End(3f); int rest = 0; while (d.IsOn) { Eq(false, d.Step(1f / 60f)); rest++; }
-            Eq(true, rest < 60 && n > 200);
-        });
-        test("looking the PDA over shows the back for a moment, comes back by itself, and moves no battery", () =>
-        {
-            var c = new BatteryChange(); c.Look(); for (int i = 0; i < 330; i++) Eq(false, c.Step(1f / 60f));
-            Eq((true, true, 1f, 1f, 0f), (c.IsOn, c.IsLooking, c.Now.Turn, c.Now.Work, c.Now.Cover)); Eq(false, c.IsOut || Parts(c.Now).Any(p => p.Seen));
-            int back = 0, sounds = 0; while (c.IsOn && back++ < 600) { Eq(false, c.Step(1f / 60f)); sounds += c.Heard.Count(h => h.Cue == ChangeCue.TurnBack); }
-            Eq(true, back is > 120 and < 180); Eq(1, sounds);
-            // Ended at any moment it goes back from there, without a jump, and with the right hand on the case again.
-            for (float at = 0.2f; at < 5.2f; at += 0.35f)
-            {
-                var e = new BatteryChange(); e.Look(); ChangeState was = e.Now;
-                void Go() { e.Step(1f / 120f); ChangeState now = e.IsOn ? e.Now : default; Smooth(was with { X = now.X, Y = now.Y, Z = now.Z, Flat = now.Flat }, now, 0.006f); was = now; }
-                for (float t = 0; t < at; t += 1f / 120f) Go();
-                e.End(1f); int steps = 0; while (e.IsOn && steps++ < 300) Go();
-                Eq(true, steps < 200);
-            }
         });
         test("counters start at the raid, also when the game clears them later", () =>
         {

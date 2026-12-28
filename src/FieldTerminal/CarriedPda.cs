@@ -89,7 +89,7 @@ internal sealed class CarriedPda(Player player)
     }
 
     /// <summary>What is inside, for the hands. A battery that is not one of the three cannot be put in.</summary>
-    public BatteryShape? ShapeInside => _battery == null ? null : Batteries.Of(_battery.StringTemplateId)?.Shape ?? BatteryShape.Cell;
+    public BatteryShape? ShapeInside => _battery == null ? null : Batteries.Of(_battery.StringTemplateId)?.Shape ?? BatteryShape.Green;
 
     /// <summary>The battery from the pockets or the rig that should go in now, or null.</summary>
     public (Item Item, BatteryShape Shape)? BestAtHand()

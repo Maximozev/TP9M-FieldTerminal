@@ -80,6 +80,25 @@ internal sealed class SettingsView
         return moved;
     }
 
+    /// <summary>A click there on the page: a switch turns over, a number goes to that place on its bar, anything else to its next choice. False: nothing there.</summary>
+    public bool Click(float x, float y)
+    {
+        x -= Side;
+        y += _scroll.Now;
+        int index = _rows.FindIndex(r => y >= r.Top && y < r.Top + RowHeight);
+        if (index < 0 || x < 0f || x > _wide) return false;
+        _cursor.Leave();
+        _cursor.Pick(index);
+        PdaOption option = _rows[index].Option;
+        if (option.Part() == null) return option.Step(1);
+        float left = _wide - Pad - Arrow - BarWidth;
+        if (x > left - 6f) option.To((x - left) / BarWidth);
+        return true;
+    }
+
+    /// <summary>With the pointer the wheel moves the page, and not the picked line.</summary>
+    public bool Scroll(float notches) => _scroll.By(notches);
+
     public void Press() => _cursor.Press();
     public bool Change(int direction) => _cursor.Change(direction);
     public void Leave() => _cursor.Leave();

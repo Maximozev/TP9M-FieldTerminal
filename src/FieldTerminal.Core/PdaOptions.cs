@@ -21,6 +21,10 @@ public sealed class PdaOption
     private PdaOption(string section, string name, Func<string> value, Func<float?> part, Func<bool?> isOn, Func<int, bool> step) =>
         (Section, Name, Value, Part, IsOn, _step) = (section, name, value, part, isOn, step);
 
+    private Func<float, bool>? _to;
+    /// <summary>Sets a number by the place on its bar, 0 to 1. False when nothing changed.</summary>
+    public bool To(float part) => _to != null && _to(Math.Clamp(part, 0f, 1f));
+
     public PdaOption Shown(Func<int[]> colours) { Colours = colours; return this; }
 
     /// <summary>One step further (1) or back (-1). False when nothing changed.</summary>
@@ -51,7 +55,16 @@ public sealed class PdaOption
             if (Math.Abs(value - get()) < step * 0.01f) return false;
             set(value);
             return true;
-        });
+        })
+        {
+            _to = part =>
+            {
+                float value = MathF.Round(Math.Clamp(least + MathF.Round(part * (most - least) / step) * step, least, most) * 100f) / 100f;
+                if (Math.Abs(value - get()) < step * 0.01f) return false;
+                set(value);
+                return true;
+            },
+        };
     }
 }
 
@@ -69,6 +82,12 @@ public sealed class OptionCursor(IReadOnlyList<PdaOption> options)
         bool moved = next != Index || IsChanging;
         (Index, IsChanging) = (next, false);
         return moved;
+    }
+
+    public void Pick(int index)
+    {
+        if (index == Index || index < 0 || index >= options.Count) return;
+        (Index, IsChanging) = (index, false);
     }
 
     /// <summary>The select key: a switch turns over at once, anything else begins or ends being changed.</summary>

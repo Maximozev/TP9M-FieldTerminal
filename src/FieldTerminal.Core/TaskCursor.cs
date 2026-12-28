@@ -42,6 +42,22 @@ public sealed class TaskCursor
         return true;
     }
 
+    /// <summary>Which task lies there, measured from the top of the list. Null: none.</summary>
+    /// <param name="inRow">How far below its top.</param>
+    public int? At(float down, out float inRow)
+    {
+        inRow = 0f;
+        if (down < 0f || _heights.Length != _ids.Count) return null;
+        for (int i = 0; i < _heights.Length; i++)
+        {
+            if (down < _heights[i]) { inRow = down; return i; }
+            down -= _heights[i];
+        }
+        return null;
+    }
+
+    public void Pick(int index) { if (index >= 0 && index < _ids.Count) Index = index; }
+
     /// <summary>Next (1) or previous (-1) task. A long unfolded task is scrolled through first.</summary>
     public bool Move(int direction)
     {

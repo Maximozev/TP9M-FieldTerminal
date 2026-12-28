@@ -31,6 +31,13 @@ internal sealed class PdaSounds
         (2.10f, () => { if (beep) PowerOn(); }));
 
     public void PowerOn() => Own("pda_on");
+    public void PowerOff() => Own("pda_off");
+
+    /// <summary>A key under a thumb goes down.</summary>
+    public void Click() { if (Plugin.Settings.Clicks.Value) Own("pda_click" + UnityEngine.Random.Range(1, 4)); }
+
+    /// <summary>A photo is taken.</summary>
+    public void Shutter() => Own("pda_shutter");
 
     public void PutAway(float speed, bool beep) => Start(
         (0.00f, () => { if (beep) Own("pda_off"); }),
@@ -51,7 +58,7 @@ internal sealed class PdaSounds
                 case ChangeCue.Turn or ChangeCue.TurnBack: Item(Plastic, EInventorySoundType.pickup, 0.6f); break;
                 case ChangeCue.Cover: Item(Plastic, EInventorySoundType.drop, 0.7f); break;
                 case ChangeCue.Out: Item(Plastic, EInventorySoundType.pickup, 0.8f); break;
-                case ChangeCue.Pouch: Item(Pouch, EInventorySoundType.drop, 0.8f); break;
+                case ChangeCue.Stow: Item(Pouch, EInventorySoundType.drop, 0.8f); break;
                 case ChangeCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
                 case ChangeCue.Push: Item(Plastic, EInventorySoundType.drop, 0.6f); break;
                 case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 1f); break;
@@ -86,7 +93,7 @@ internal sealed class PdaSounds
     /// <summary>Reads the PDA's own sounds before the first one is needed.</summary>
     public void Prepare()
     {
-        foreach (string name in new[] { "pda_on", "pda_off", "pda_tab", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied" }) _own[name] = Load(name);
+        foreach (string name in new[] { "pda_on", "pda_off", "pda_tab", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_click1", "pda_click2", "pda_click3", "pda_shutter" }) _own[name] = Load(name);
     }
 
     public void Update(float deltaTime)

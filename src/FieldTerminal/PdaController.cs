@@ -91,6 +91,16 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private Vector3 _reachGoal; // what it reaches for, in the world
 
     private readonly BatteryChange _change = new();
+    private readonly LookOver _look = new();
+    private float _byWork; // 0 to 1: how far the right arm has gone over to the way it moves during a battery change
+    private bool IsTurning => _change.IsOn || _look.IsOn;
+    private readonly BackLight _lamp = new();
+    private readonly BackCamera _lens = new();
+    private bool _torch;
+    private bool _closing; // the thumb switches the PDA off, and then it goes away
+    private float _closeUntil;
+    private string _note = "";
+    private float _noteUntil;
     private Item? _fresh; // the battery that goes in
     private bool _changed; // the device was not held by its edge in the last frame
     private float _health;
@@ -127,6 +137,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             catch (Exception) { /* The game is still starting. */ }
         }
         // The old map is hidden by then, and the new one is shown like the first time.
+        if (_left == null) _lens.Step(); // the last photo or video may still be on its way
         if (PdaMap.Step()) (_mapShown, _nextMapTry, _contentMoves) = (false, 0f, 3);
         if (PdaMap.Paint(_mapShown && _screen is { Exists: true } && Plugin.Settings.MapColours.Value ? Plugin.Settings.Colours : null)) _contentMoves = 3;
         Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
@@ -195,6 +206,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (stop && player.IsSprintEnabled) player.EnableSprint(false); // the way the game itself ends it, such as for aiming
     }
 
+    /// <summary>A video that is being taken gets a moment to be finished.</summary>
+    private void OnApplicationQuit() => _lens.Finish();
+
     /// <summary>After an error: no PDA, and the weapon comes back.</summary>
     private void Fail()
     {
@@ -223,6 +237,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         PdaMode mode = _rules.Mode;
         UpdateChange(now, mode);
+        UpdateClosing(now, mode);
         if (mode != _lastMode)
         {
             Plugin.Logger.LogInfo($"PDA: {_lastMode} to {mode}");
@@ -270,11 +285,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         else if (_poses.Phase == PosePhase.Drawing) _side = Mathf.MoveTowards(_side, 0f, dt / 0.25f);
         _aim = Mathf.MoveTowards(_aim, one && holding && _player!.ProceduralWeaponAnimation.IsAiming ? 1f : 0f, dt / 0.40f);
         bool join = mode == PdaMode.TwoHanded && _hands.AreEmpty && _poses.Phase != PosePhase.PuttingAway && _poses.DeviceVisible && _poses.Current.Belt < 0.7f;
-        join |= _change.IsOn && _change.Now.Work > 0f && _rightHand > 0f; // it does not let go of a battery in the air
+        join |= _change.IsOn && _rightHand > 0f; // it does not let go of a battery in the air
+        if (_look.FreesRight) join = false;
         // Reading, it may let go for a moment. Whatever else happens to the hands ends that.
         UpdateWipe(dt, join);
         if (_wipeBroken) join = false;
-        _resting = join && holding && _rules.Visible && !_change.IsOn && !_wipe.IsOn && _reaching.Free <= 0f && _vault <= 0f && !_hands.IsVaulting && (_idle.FreesRight || _resting && _rightHand < 1f);
+        _resting = join && holding && _rules.Visible && !IsTurning && !_wipe.IsOn && _reaching.Free <= 0f && _vault <= 0f && !_hands.IsVaulting && (_idle.FreesRight || _resting && _rightHand < 1f);
         if (_resting && _idle.FreesRight) join = false;
         _rightHand = Mathf.MoveTowards(_rightHand, join ? 1f : 0f, dt / (join ? 0.55f : one ? 0.40f : 0.60f / _haste));
         if (_rightHand <= 0f) { _wipe.Reset(); _wipeBroken = false; }
@@ -282,8 +298,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool carries = holding && mode == PdaMode.TwoHanded && _rightHand >= 1f;
         bool vaults = _hands.IsVaulting;
         // A battery change ends first. That takes a moment, and both hands are at it.
-        vaults &= !_change.IsOn && !_wipe.IsOn;
-        _carries = carries && !vaults && !_change.IsOn;
+        vaults &= !IsTurning && !_wipe.IsOn;
+        _carries = carries && !vaults && !IsTurning;
         if (carries) _reaching.Step(dt); else _reaching.Reset();
         _vault = !carries ? 0f : Mathf.MoveTowards(_vault, vaults ? 1f : 0f, dt / (vaults ? 0.15f : 0.35f));
 
@@ -342,14 +358,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             }
         }
         ReadLight();
+        ReadTorch();
         NoteUse();
         if (ReadChange(now)) return;
+        ReadMouse(now);
         if (IsDark)
         {
             // Nothing to scroll. It shows once more why.
-            if (Input.GetKeyDown(keys.Left.Value) || Input.GetKeyDown(keys.Right.Value) || Input.GetKeyDown(keys.Up.Value) || Input.GetKeyDown(keys.Down.Value) || Input.GetKeyDown(keys.Select.Value)) _power.Ask();
+            if (Input.GetKeyDown(keys.Left.Value) || Input.GetKeyDown(keys.Right.Value) || Input.GetKeyDown(keys.Up.Value) || Input.GetKeyDown(keys.Down.Value) || Input.GetKeyDown(keys.Select.Value) || UsesMouse && Input.GetMouseButtonDown(0)) _power.Ask();
             return;
         }
+        if (ReadCamera(now)) return;
         if (_screen == null || now.LongAction || !BothHandsReady) return;
 
         int turn = (Input.GetKeyDown(keys.Right.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Left.Value) ? 1 : 0);
@@ -378,14 +397,20 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         float wheel = Input.mouseScrollDelta.y * (keys.InvertScroll.Value ? -1f : 1f);
         if (wheel != 0f && _page switch
         {
-            PdaPage.Map => _mapShown && PdaMap.Zoom(wheel), PdaPage.Tasks => _screen.Tasks.Scroll(-wheel),
-            PdaPage.Notices => _screen.Notices.Scroll(-wheel), PdaPage.Settings => _screen.Options.Move(wheel > 0f ? -1 : 1), _ => _screen.Stats.Scroll(-wheel),
+            PdaPage.Map => _mapShown && ZoomMap(wheel), PdaPage.Tasks => _screen.Tasks.Scroll(-wheel),
+            PdaPage.Notices => _screen.Notices.Scroll(-wheel), PdaPage.Settings => UsesMouse ? _screen.Options.Scroll(-wheel) : _screen.Options.Move(wheel > 0f ? -1 : 1), _ => _screen.Stats.Scroll(-wheel),
         })
         {
             _sounds.Scroll();
             if (!_thumb.IsOnItsWay && !IsHandAway) _thumb.Start(wheel > 0f ? PadKey.Up : PadKey.Down); // the thumb shows it, the page does not wait
         }
-        if (_page == PdaPage.Map) return;
+        if (_page == PdaPage.Map)
+        {
+            int level = (Input.GetKeyDown(keys.FloorUp.Value) ? 1 : 0) - (Input.GetKeyDown(keys.FloorDown.Value) ? 1 : 0);
+            if (level != 0 && _mapShown) Press(level > 0 ? PadKey.Up : PadKey.Down, () => ChangeLevel(level));
+            else if (SelectPressed(keys) && PdaMap.IsMoved) Press(PadKey.Ok, () => { if (_page == PdaPage.Map && PdaMap.Follow()) _contentMoves = 3; });
+            return;
+        }
 
         int step = (Input.GetKey(keys.Down.Value) ? 1 : 0) - (Input.GetKey(keys.Up.Value) ? 1 : 0);
         bool pressed = Input.GetKeyDown(keys.Down.Value) || Input.GetKeyDown(keys.Up.Value);
@@ -395,7 +420,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _nextStep = Time.time + 0.11f; // held down: keeps going
             Go(step);
         }
-        if ((Input.GetKeyDown(keys.Select.Value) || (keys.Select.Value == KeyCode.Return && Input.GetKeyDown(KeyCode.KeypadEnter)))
+        if (SelectPressed(keys)
             && _page is (PdaPage.Tasks or PdaPage.Settings)) Press(PadKey.Ok, () =>
             {
                 if (_page == PdaPage.Settings) _screen!.Options.Press();
@@ -409,6 +434,99 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             if (_page switch { PdaPage.Tasks => _screen!.Tasks.Move(by), PdaPage.Notices => _screen!.Notices.Scroll(by), PdaPage.Settings => _screen!.Options.Move(by), _ => _screen!.Stats.Scroll(by) }) _sounds.Scroll();
         }
+    }
+
+    private bool _dragging;
+    private float _looksUntil, _sensitivity = 0.5f;
+    private (float X, float Y)? _leans; // where the thumb leans while the pointer moves
+
+    /// <summary>The mouse buttons belong to the PDA: with the pointer switched on, from the moment both hands hold it until it goes down.</summary>
+    /// <remarks>Not while the game shows its own mouse for a menu, and not while the PDA is out of view because the hands do something else.</remarks>
+    internal bool HasButtons => (Plugin.Settings.UsesPointer.Value || _lens.IsOpen) && _screen != null && _rules.Mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding
+        && _lowered < OutOfView && _vault <= 0f && !_resting && !IsTurning && !Cursor.visible && !GamePlayerOwner.IgnoreInput;
+
+    /// <summary>The body does not turn with the mouse. The head still can, with the game's free look key.</summary>
+    internal bool KeepsView => HasButtons && !_lens.IsOpen && !Input.GetKey(Plugin.Settings.Look.Value);
+
+    /// <summary>The mouse moves the pointer.</summary>
+    private bool UsesMouse => KeepsView && Time.time >= _looksUntil;
+
+    /// <summary>The game's free look key is held and the mouse moves: the pointer waits.</summary>
+    internal void LooksFreely() => _looksUntil = Time.time + 0.12f;
+
+    private bool ZoomMap(float notches)
+    {
+        if (!UsesMouse) return PdaMap.Zoom(notches);
+        (float right, float up) = _screen!.OnMap;
+        return PdaMap.Zoom(notches, right, up);
+    }
+
+    /// <summary>The pointer goes with the mouse at once. A click happens when the thumb is down on the pad. After JoelHauser's.</summary>
+    private void ReadMouse(PlayerContext now)
+    {
+        if (_screen == null) return;
+        ScreenPointer pointer = _screen.Pointer;
+        bool uses = UsesMouse && !now.LongAction;
+        if (_screen.Point(HasButtons && !IsDark && !_lens.IsOpen)) _contentMoves = 3;
+        if (!uses)
+        {
+            _dragging = false;
+            _leans = null;
+            _nextSensitivity = 0f;
+            pointer.Rest();
+            return;
+        }
+        ReadSensitivity();
+        float distance = _eye != null && _device != null ? Vector3.Distance(_eye.position, _device.transform.position) : 0f;
+        float speed = ScreenPointer.PerAxis(_sensitivity, Mathf.Clamp(distance, 0.1f, 0.4f), PdaScreen.Unit * (_left?.Scale ?? 1f));
+        pointer.Move(Input.GetAxisRaw("Mouse X") * speed, Input.GetAxisRaw("Mouse Y") * speed, Time.unscaledDeltaTime);
+        bool moved = pointer.MovedX != 0f || pointer.MovedY != 0f;
+        _leans = Mathf.Abs(pointer.LeanX) + Mathf.Abs(pointer.LeanY) > 0.05f ? (Mathf.Clamp(pointer.LeanX, -0.7f, 0.7f), Mathf.Clamp(pointer.LeanY, -0.7f, 0.7f)) : null;
+        if (moved || Input.GetMouseButton(0)) _lastUse = Time.time;
+        if (IsDark) return;
+        if (_screen.Point(true)) _contentMoves = 3;
+
+        if (Input.GetMouseButtonDown(0) && BothHandsReady)
+        {
+            RunPressed(); // what the last press did decides what is under the pointer
+            _dragging = _page == PdaPage.Map && _screen.IsInPage;
+            if (_screen.TabUnder() is { } tab) { if (tab != _page) PressTab(tab, tab < _page); }
+            else if (_screen.IsInPage && _page is PdaPage.Tasks or PdaPage.Settings)
+            {
+                // What was pointed at counts, also when the mouse moves on before the thumb is down.
+                (float x, float y, PdaPage page) = (pointer.X, _screen.PageY, _page);
+                Press(PadKey.Ok, () =>
+                {
+                    if (_page != page || !(page == PdaPage.Tasks ? _screen!.Tasks.Click(x, y) : _screen!.Options.Click(x, y))) return;
+                    _contentMoves = 3;
+                    _sounds.Tab();
+                });
+            }
+        }
+        _dragging &= Input.GetMouseButton(0) && _page == PdaPage.Map && _mapShown;
+        if (_dragging && moved && PdaMap.Pan(pointer.MovedX, -pointer.MovedY)) _contentMoves = 3;
+    }
+
+    private float _nextSensitivity;
+
+    /// <summary>The pointer goes as fast as the player is used to from the game.</summary>
+    private void ReadSensitivity()
+    {
+        if (Time.time < _nextSensitivity) return;
+        _nextSensitivity = Time.time + 5f;
+        try { if (Singleton<EFT.Settings.SettingsManager>.Instance?.Control?.Settings?.MouseSensitivity is { } setting) _sensitivity = setting.Value; }
+        catch (Exception e) { Plugin.Logger.LogWarning($"Cannot read the game's mouse sensitivity, the pointer keeps {_sensitivity:F2}: {e.Message}"); _nextSensitivity = float.MaxValue; }
+    }
+
+    private static bool SelectPressed(Settings keys) => Input.GetKeyDown(keys.Select.Value) || keys.Select.Value == KeyCode.Return && Input.GetKeyDown(KeyCode.KeypadEnter);
+
+    private void ChangeLevel(int by)
+    {
+        if (_page != PdaPage.Map || !_mapShown) return;
+        MapLevel? level = PdaMap.ChangeLevel(by);
+        if (level is not { Changed: true }) _sounds.Refused();
+        Say(level?.Name ?? "Only one floor here");
+        _contentMoves = 3;
     }
 
     /// <summary>Brightness, with one or two hands. It is written to the settings file once the key is let go.</summary>
@@ -442,19 +560,20 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             || Input.GetKey(k.ChangeBattery.Value) || Input.GetKey(k.LookOver.Value) || Input.mouseScrollDelta.y != 0f) _lastUse = Time.time;
     }
 
-    private bool BothHandsReady => _rules.Mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding && (_rightHand >= 1f || _resting) && _vault <= 0f && _reaching.Free <= 0f && !_change.IsOn;
+    private bool BothHandsReady => _rules.Mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding && (_rightHand >= 1f || _resting) && _vault <= 0f && _reaching.Free <= 0f && !IsTurning;
 
     /// <summary>The keys for the battery and for looking at the back. True: no other key counts now.</summary>
     private bool ReadChange(PlayerContext now)
     {
         Settings keys = Plugin.Settings;
         bool battery = Input.GetKeyDown(keys.ChangeBattery.Value), look = Input.GetKeyDown(keys.LookOver.Value);
-        if (_change.IsOn)
+        if (_change.IsOn) return true;
+        if (_look.IsOn)
         {
-            if (_change.IsLooking && !_change.IsEnding && (battery || look || Input.GetKeyDown(keys.Left.Value) || Input.GetKeyDown(keys.Right.Value)
+            if (!_look.IsEnding && (battery || look || Input.GetKeyDown(keys.Left.Value) || Input.GetKeyDown(keys.Right.Value)
                 || Input.GetKeyDown(keys.Up.Value) || Input.GetKeyDown(keys.Down.Value) || Input.GetKeyDown(keys.Select.Value)))
             {
-                _change.End(1f);
+                _look.End(1f);
                 _sounds.Change(ChangeCue.TurnBack);
             }
             return true;
@@ -482,7 +601,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             return true;
         }
         if (!look) return false;
-        _change.Look();
+        _look.Start();
         return true;
     }
 
@@ -497,17 +616,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             if (_wipe.Wiped is { } glove) { _weather?.Wipe(glove); _lastWipe = Time.time; }
             return;
         }
-        if (_weather is not { } weather || !Plugin.Settings.Wipe.Value || !atEase || !WipeMotion.IsDue(weather.Cover, Time.time - _lastUse, Time.time - _lastWipe, weather.IsBad)) return;
+        if (_weather is not { } weather || !Plugin.Settings.Wipe.Value || !atEase || _lens.IsOpen || !WipeMotion.IsDue(weather.Cover, Time.time - _lastUse, Time.time - _lastWipe, weather.IsBad)) return;
         if (!BothHandsReady || IsHandAway || IsDark || !_rules.Visible || _oneHand > 0f || _thumb.IsOnItsWay || _thumb.IsDown || _power.Press > 0f || _hands!.IsReaching || _hands.IsVaulting || _player!.IsSprintEnabled) return;
         _wipe.Start(weather.Cover);
         _sounds.Wipe(_wipe, Plugin.Settings.Speed.Value);
         Plugin.Logger.LogInfo($"Wiping {(weather.IsSnow ? "snow" : "rain")} off the screen ({_wipe.Style}), {weather.Cover:P0} covered");
     }
 
-    /// <summary>Goes on with a battery change, or ends it when the hands are needed or the player is hit.</summary>
+    /// <summary>Goes on with a battery change or a look at the back, or ends it when the hands are needed or the player is hit.</summary>
     private void UpdateChange(PlayerContext now, PdaMode mode)
     {
-        if (!_change.IsOn) return;
+        if (!IsTurning) return;
         float health = _player!.HealthController.GetBodyPartHealth(EBodyPart.Common, false).Current, lost = _health - health;
         bool first = _health <= 0f;
         _health = health;
@@ -515,9 +634,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         string why = mode != PdaMode.TwoHanded ? "the PDA goes away" : now.LongAction || _hands!.IsVaulting || _hands.IsReaching ? "the hands are needed" : !first && lost >= 3f ? $"hit, {lost:F0} health" : "";
         if (why.Length > 0)
         {
-            if (!_change.IsEnding) Plugin.Logger.LogInfo($"Battery change interrupted: {why}");
-            _change.End(why[0] == 'h' ? 2.5f : 8f);
+            if (_change.IsOn && !_change.IsEnding) Plugin.Logger.LogInfo($"Battery change interrupted: {why}");
+            float hurry = why[0] == 'h' ? 2.5f : 8f;
+            _change.End(hurry);
+            _look.End(hurry);
         }
+        if (_look.Step(Time.deltaTime) is { } heard) _sounds.Change(heard);
         bool swaps = _change.Step(Time.deltaTime);
         foreach ((float _, ChangeCue cue) in _change.Heard) _sounds.Change(cue);
         if (swaps)
@@ -531,7 +653,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _sounds.Refused();
             }
         }
-        if (_change.IsOn) return;
+        if (IsTurning) return;
         _fresh = null;
         _health = 0f;
     }
@@ -554,7 +676,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool heals = item.TryCast<Meds>() != null || item.TryCast<FoodDrink>() != null;
         Plugin.Logger.LogInfo($"PDA makes way for {(heals ? "healing or food" : "another item")}");
         if (_rules.Mode != PdaMode.Hidden) { _rules.Reset(); _hurried = true; }
-        else { _haste = Hurry; _poses.PutAway(Hurry); }
+        else { _haste = Hurry; EndClosing(); _poses.PutAway(Hurry); }
         _noRestoreBefore = Time.time + 2f; // the item needs a moment to arrive in the hands
         if (!heals || !_poses.DeviceVisible) return true;
         Wait(start, false);
@@ -602,6 +724,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (BothHandsReady) Press(left ? PadKey.Left : PadKey.Right, () =>
         {
+            CloseCamera("another page");
             _page = page;
             _tasks.Refresh();
             _screen!.Show(_page);
@@ -638,7 +761,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (_rightHand <= 0f) { _whenPressed = null; _thumb.Reset(); }
         else if (!BothHandsReady || IsHandAway) LiftThumb();
-        _thumb.Stroll(BothHandsReady && !IsHandAway ? _idle.Strolls : null);
+        _thumb.Stroll(!BothHandsReady || IsHandAway ? null : _leans ?? _idle.Strolls);
         Settings keys = Plugin.Settings;
         KeyCode held = _thumb.Key switch
         {
@@ -648,6 +771,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             // The middle takes the firmest press.
             _feel.Press(0.8f + 0.2f * _thumb.X, _thumb.Y, 1f - 0.2f * Mathf.Clamp01(_thumb.X * _thumb.X + _thumb.Y * _thumb.Y));
+            _sounds.Click();
             RunPressed();
         }
         _feel.Update(dt);
@@ -696,7 +820,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         moving |= _screen!.SetLight(light);
         if (moving) _contentMoves = 3;
         else if (_contentMoves > 0) _contentMoves--;
-        _screen!.UpdateFoot(_rules.Message, Time.time < _lightShownUntil ? ScreenLight.Text(light) : Time.time < _lowUntil ? _lowText : "", _rules.Mode == PdaMode.TwoHanded, Traders.Place(_player!.Location), _mapShown ? PdaMap.ZoomLevel : null);
+        _screen!.UpdateFoot(_rules.Message, Time.time < _lightShownUntil ? ScreenLight.Text(light) : Time.time < _noteUntil ? _note : Time.time < _lowUntil ? _lowText : "", _rules.Mode == PdaMode.TwoHanded, Traders.Place(_player!.Location), _mapShown ? PdaMap.ZoomLevel : null);
         if (Time.time < _nextStatus) return;
         _nextStatus = Time.time + 1f;
         // Maps have see-through parts, so nothing may stay behind them.
@@ -727,12 +851,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             string? battery = item.BatteryId;
             if (battery != null && _poweredBy != null && battery != _poweredBy) _power.Restart();
             if (battery != null) _poweredBy = battery;
-            bool inReach = !_change.IsOn && _poses.DeviceVisible && _lowered <= 0f && _vault <= 0f && _reaching.Free <= 0f
+            bool inReach = !IsTurning && _poses.DeviceVisible && _lowered <= 0f && _vault <= 0f && _reaching.Free <= 0f
                 && (_poses.Phase == PosePhase.Holding || _poses.Phase == PosePhase.Drawing && _poses.Current.Belt < 0.15f);
             bool charged = item.Source == PowerSource.Charged && !_change.IsOut;
-            if (_power.Step(Mathf.Min(dt, 0.034f), inReach, charged, Plugin.Settings.StartScreen.Value))
+            if (_power.Step(Mathf.Min(dt, 0.034f), inReach, charged, Plugin.Settings.StartScreen.Value ? Plugin.Settings.StartTime.Value : 0f))
             {
-                if (charged) _sounds.PowerOn(); else _sounds.Refused();
+                if (_power.IsSwitchingOff) _sounds.PowerOff(); else if (charged) _sounds.PowerOn(); else _sounds.Refused();
                 _feel.Press(-0.9f, 0f, 1.1f);
                 Plugin.Logger.LogInfo($"Power button: {_power.Shows}, battery {item.Source} {item.Percent}%");
             }
@@ -770,6 +894,38 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _restoreUntil = Time.time + 6f;
         if (CarriedPda.IsNeeded) _item?.Report("when put away");
         if (_poses.Phase is not (PosePhase.Drawing or PosePhase.Holding)) return;
+        // Calm: the thumb switches it off first. In a hurry nobody does that.
+        if (!hurry && CarriedPda.NeedsBatteries && _power.Uses && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _vault <= 0f && _reaching.Free <= 0f && !IsTurning)
+        {
+            _power.SwitchOff();
+            _closing = true;
+            _closeUntil = Time.time + 0.7f;
+            return;
+        }
+        Leave(speed);
+    }
+
+    private void EndClosing()
+    {
+        if (!_closing) return;
+        _closing = false;
+        _power.Off();
+    }
+
+    /// <summary>The thumb is done with the button, or something else came in between.</summary>
+    private void UpdateClosing(PlayerContext now, PdaMode mode)
+    {
+        if (!_closing) return;
+        if (mode != PdaMode.Hidden || _poses.Phase != PosePhase.Holding) { EndClosing(); return; } // wanted again
+        bool hurry = now.HoldingOtherItem || _hands!.IsClimbing;
+        if (hurry) _haste = Hurry;
+        if (!hurry && _power.IsSwitchingOff && Time.time < _closeUntil) return;
+        _closing = false;
+        Leave(_haste);
+    }
+
+    private void Leave(float speed)
+    {
         if (_poses.DeviceVisible) _sounds.PutAway(speed, !CarriedPda.NeedsBatteries || _power.Uses); else _sounds.CancelReach();
         _power.Off();
         // Already out of view, for a container for example: it must not come up again only to go to the belt.
@@ -888,11 +1044,15 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Pose pose = Pose.Lerp(Pose.Lerp(now, place with { Weight = now.Weight }, one),
             Pose.Lerp(now, SidePath.At(now, PdaPoses.Hold, PdaPoses.Belt, place), beside), _side);
         aim *= one;
+        ChangeState? change = _change.IsOn ? _change.Now : null;
+        // The battery change was made for another hold, a little higher and closer.
+        float open = (change?.Open ?? 0f) * (1f - pose.Belt);
+        if (open > 0f) pose = Pose.Lerp(pose, PdaPoses.ChangeHold with { Weight = pose.Weight, Grip = pose.Grip, Belt = pose.Belt, HandAngle = pose.HandAngle }, open);
 
         // Everything is in the size of the game's arms, which are smaller than real ones.
         float scale = _left!.Scale, dt = Time.deltaTime;
         // Nearer or farther along the line of sight, so it keeps its place in the picture. The belt and the crossed arms stay.
-        float distance = Mathf.Lerp(1f, Plugin.Settings.Distance.Value, (1f - aim) * (1f - pose.Belt));
+        float distance = Mathf.Lerp(1f, Plugin.Settings.Distance.Value, (1f - aim) * (1f - pose.Belt) * (1f - open));
         Vector3 offset = new Vector3(pose.X, pose.Y, pose.Z) * distance;
         offset.y += GunClearance.HalfHeight * (1f - distance); // its lower edge stays where it is, or the picture would cut it off
         float swaying = Plugin.Settings.Sway.Value;
@@ -901,15 +1061,14 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         // Weight: the hands trail a little when the view turns, breathe, and move with the gun hand's steps.
         Quaternion hand = Quaternion.Inverse(eye.rotation) * _right.Palm.rotation;
         if (_followedView == Quaternion.identity) { _followedView = _lastView = eye.rotation; _steadyWrist = RestWrist; _steadyHand = hand; }
-        _followedView = Quaternion.Slerp(_followedView, eye.rotation, 1f - Mathf.Exp(-13f * dt));
-        _followedView = Quaternion.RotateTowards(eye.rotation, _followedView, 3.5f);
+        _followedView = Quaternion.RotateTowards(eye.rotation, _followedView, ViewLag.Step(Quaternion.Angle(eye.rotation, _followedView), dt));
         Quaternion turned = Quaternion.Inverse(_lastView) * eye.rotation;
         if (turned.w < 0f) turned = new Quaternion(-turned.x, -turned.y, -turned.z, -turned.w);
         float perSecond = dt > 0.0001f && turned.w > 0.9f ? 2f * Mathf.Rad2Deg / dt : 0f; // more than that is not a turn, but being moved
         // One hand has all of the weight: it comes along later, and swings on when the turn ends.
         if (perSecond > 0f) _trail.Update(turned.y * perSecond, turned.x * perSecond, dt); else if (dt > 0.0001f) _trail.Reset();
         float trails = Mathf.Min(1f, swaying);
-        Quaternion followed = Quaternion.Slerp(_followedView, eye.rotation * Quaternion.Euler(_trail.Pitch * trails, _trail.Yaw * trails, 0f), beside);
+        Quaternion followed = Quaternion.Slerp(Quaternion.Slerp(eye.rotation, _followedView, trails), eye.rotation * Quaternion.Euler(_trail.Pitch * trails, _trail.Yaw * trails, 0f), beside);
 
         // Learn where the gun hand rests, but only while the view is calm: a turn swings the gun far to the left.
         bool calm = Quaternion.Angle(_lastView, eye.rotation) < 12f * dt && _oneHand >= 1f && _aim <= 0f && _sprint <= 0f;
@@ -946,7 +1105,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         // Sprinting with the gun: the tablet goes lower and to the left, and further if this gun swings further.
         offset += PdaPoses.Sprint * (run * one * (1f - aim));
         // Carried low while sprinting, and up again afterwards. It eases in and out, however short the sprint is.
-        bool low = sprinting && Plugin.Settings.LowerInSprint.Value && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _thumb.IsIdle && !_change.IsOn;
+        bool low = sprinting && Plugin.Settings.LowerInSprint.Value && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _thumb.IsIdle && !IsTurning;
         _carry = Mathf.SmoothDamp(_carry, low ? 1f : 0f, ref _carrySpeed, low ? 0.16f : 0.20f, 10f, Mathf.Max(dt, 0.0001f));
         float carry = _carry * (1f - aim) * (1f - pose.Belt);
         offset += Vector3.Lerp(PdaPoses.Carry, PdaPoses.CarryOneHand, beside) * carry;
@@ -974,9 +1133,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _eyeHeight = eye.position.y;
         // How low it is carried in a sprint is a setting of its own, so nothing is said of that here.
         _body.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, 0f, wrist.z - other.z), dt);
-        bool works = _poses.Phase != PosePhase.Holding || _lowered > 0f || _change.IsOn || _wipe.IsOn || _reaching.Free > 0f || _vault > 0f || walk > 0.15f || run > 0f || aim > 0f;
-        _idle.Update(dt, works || !Plugin.Settings.Idle.Value || swaying <= 0f, Time.time - _lastUse < 1.5f || IsDark || _power.Press > 0f || _waiting != null || _rules.Mode == PdaMode.Hidden, _oneHand <= 0f && _rightHand >= 1f || _resting);
-        float heft = Heft * swaying * (1f - aim) * (1f - 0.6f * one) * (1f - pose.Belt) * (_change.IsOn ? 1f - 0.5f * _change.Now.Turn : 1f);
+        bool works = _poses.Phase != PosePhase.Holding || _lowered > 0f || IsTurning || _wipe.IsOn || _reaching.Free > 0f || _vault > 0f || walk > 0.15f || run > 0f || aim > 0f;
+        _idle.Update(dt, works || !Plugin.Settings.Idle.Value || swaying <= 0f, Time.time - _lastUse < 1.5f || _lens.IsOpen || IsDark || _power.Press > 0f || _waiting != null || _rules.Mode == PdaMode.Hidden, _oneHand <= 0f && _rightHand >= 1f || _resting);
+        float heft = Heft * swaying * (1f - aim) * (1f - 0.6f * one) * (1f - pose.Belt) * (1f - 0.5f * (change?.Turn ?? _look.Now.HandAngle));
         Pose moves = Pose.Add(Pose.Add(default, _body.Now, heft), _idle.Now, heft);
         moves = Pose.Add(moves, _wipe.Give, 1f);
         Vector3 sway = _sway * swaying, moving = new(moves.X, moves.Y, moves.Z);
@@ -998,9 +1157,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         offset += new Vector3(0.095f * aside, -0.095f * away, 0f);
         (Vector3, Quaternion, float)? reach = null;
         if (away > 0f) { (Vector3 at, Quaternion lies) = ReachPlace(eye, scale, leftReaches); reach = (at, lies, _reaching.Grasp); }
-        // The left forearm turns it over, as when looking at a watch.
-        ChangeState? change = _change.IsOn ? _change.Now : null;
-        Pose look = Pose.Lerp(default, change?.Look ?? default, 1f - pose.Belt);
+        // The left forearm turns it over, as when looking at a watch. For a battery both hands do it, below the picture.
+        Pose look = Pose.Lerp(default, change?.Look ?? _look.Now, 1f - pose.Belt);
         offset += new Vector3(look.X, look.Y, look.Z);
         bool toRight = _vault > 0f || leftAway > 0f;
         if (_inRightHand != toRight)
@@ -1015,6 +1173,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         // Looking down, the belt would be in view, and the tablet would appear there out of nothing.
         float back = BeltReach.Turn(BeltTop, Mathf.Asin(Mathf.Clamp(-eye.forward.y, -1f, 1f)) * Mathf.Rad2Deg, camera.fieldOfView) * pose.Belt;
         offset.x -= BeltReach.Aside(back);
+        if (change is { Down: > 0f } hides)
+        {
+            Vector3 there = offset + new Vector3(BatteryChange.Under.X, BatteryChange.Under.Y, BatteryChange.Under.Z) * (1f - hides.Down);
+            frame *= Quaternion.Euler(BatteryChange.GoesBack(new(there.x, there.y, there.z), System.Numerics.Quaternion.Identity, camera.fieldOfView) * BatteryChange.WentBack(hides.Down) * (1f - pose.Belt), 0f, 0f);
+        }
         Quaternion around = frame * Quaternion.Euler(back, 0f, 0f);
         Vector3 position = eye.position + around * offset * scale;
         // The tablet gives a little under the thumb.
@@ -1022,9 +1185,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         position += frame * new Vector3(0f, 0f, 0.0014f * push + _feel.Push + 0.004f * (change?.Push ?? 0f));
         Quaternion rotation = around * swung * Quaternion.Euler(moves.Pitch, moves.Yaw, moves.Roll)
             * Quaternion.Euler(pose.Pitch + flatter + 5f * arc - sway.y * 130f + _feel.Pitch, pose.Yaw - 0.6f * push + _feel.Yaw + sway.x * 90f + 7f * aside, pose.Roll - 6f * aside + 5f * arc - sway.x * 130f);
-        Quaternion upright = rotation;
         var over = new Vector3(look.Pitch, look.Yaw, look.Roll);
-        if (over != Vector3.zero) rotation = around * swung * Quaternion.AngleAxis(over.magnitude, over.normalized) * Quaternion.Inverse(around * swung) * upright;
+        if (over != Vector3.zero) rotation = around * swung * Quaternion.AngleAxis(over.magnitude, over.normalized) * Quaternion.Inverse(around * swung) * rotation;
 
         Vector3 elbow = Vector3.Lerp(new Vector3(-0.8f, -1f, -0.1f), new Vector3(-0.6f, -1f, 0.1f), aim);
         elbow = Vector3.Lerp(elbow, new Vector3(-1f, -0.2f, -0.6f), pose.Belt);
@@ -1033,12 +1195,10 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         float rate = Mathf.Lerp(14f, 1.2f, _effort);
         _left.Steady(eye, 1f - one, rate, dt);
         _right.Steady(eye, 1f - one, rate, dt);
-        float leftMiss = _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose), pose.Weight * (1f - freed) * (1f - vault), frame, Vector3.Lerp(elbow, PdaPoses.BackElbow, look.HandAngle), _power.Press, away: leftAway, change: change, reach: reach, taps: _idle.Tapping), rightMiss = 0f;
+        float leftMiss = _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose), pose.Weight * (1f - freed) * (1f - vault), frame, Vector3.Lerp(elbow, change != null ? PdaPoses.ChangeElbow : PdaPoses.BackElbow, look.HandAngle), _power.Press, away: leftAway, reach: reach, taps: _idle.Tapping), rightMiss = 0f;
         if (change is { } moment)
         {
-            if (!_inRightHand) _left.PutInHand(_device!.transform, moment.Slide);
-            Quaternion held = _device!.transform.rotation, backUp = held * Quaternion.Euler(180f, 0f, 0f);
-            _model.Show(moment, _change.Old, _change.New, Quaternion.Inverse(backUp) * ArmPoser.WorkSpace(held, upright, moment.Far));
+            if (!_inRightHand) _left.PutOver(_device!.transform, moment.Turn);
         }
         else if (_changed)
         {
@@ -1048,6 +1208,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _changed = change != null;
         if (_lowered <= 0f && _vault <= 0f) { _missed = Mathf.Max(_missed, leftMiss); _pulled = Mathf.Max(_pulled, _left.Pulled); }
         _screen!.PlaceGlass(eye.right, _contentMoves > 0);
+        ArmPoser.Carry? holds = null;
         if (_rightHand > 0f)
         {
             float sinking = HandJoin.Low(_rightHand);
@@ -1058,10 +1219,24 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             Pose? glove = _wipe.IsOn ? _wipe.Now : null;
             if (glove is { } wipes) elbow = ArmPoser.WipingElbow(elbow, wipes.HandAngle);
             // While the right hand carries the tablet, the tablet follows the hand and not the other way round.
-            rightMiss = _right.Hold(own ? position : held.position, change != null ? upright : own ? rotation : held.rotation, (glove?.Grip ?? HandJoin.Grip(_rightHand)) * (1f - 0.55f * _idle.RightLoose), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(elbow, lowElbow, sinking), pad: _thumb, away: rightAway, change: change, turned: held, reach: reach,
+            rightMiss = _right.Hold(own ? position : held.position, change != null || own ? rotation : held.rotation, (glove?.Grip ?? HandJoin.Grip(_rightHand)) * (1f - 0.55f * _idle.RightLoose), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(elbow, lowElbow, sinking), pad: _thumb, away: rightAway, reach: reach,
                 join: _rightHand, low: (eye.position + eye.rotation * LowWrist * scale, eye.rotation * LowHand), glove: glove);
+            _byWork = own ? 0f : Mathf.MoveTowards(_byWork, change != null ? 1f : 0f, dt / 0.25f);
+            if (_byWork > 0f)
+            {
+                ChangeState working = change ?? default;
+                holds = _right.Work(held, working, eye.position + frame * new Vector3(working.Arm.X, working.Arm.Y, working.Arm.Z) * scale, Mathf.SmoothStep(0f, 1f, _byWork) * HandJoin.Reach(_rightHand), frame, Vector3.Lerp(elbow, lowElbow, sinking),
+                    new(eye.position + eye.rotation * LowWrist * scale, eye.rotation * LowHand, sinking));
+            }
         }
-        else _right.Release();
+        else
+        {
+            _byWork = 0f;
+            _right.Release();
+        }
+        if (change is { } shown) _model.Show(shown, _change.Old, _change.New, holds); // what the hand holds is drawn from it
+        UpdateCamera(eye, dt);
+        UpdateTorch(eye, dt);
 
         // Once per hold: how close the hands came to where they should be.
         string hold = _poses.Phase != PosePhase.Holding ? "" : _aim >= 1f ? "aim" : _oneHand >= 1f && _aim <= 0f ? "one hand" : _rightHand >= 1f ? "two hands" : "";
@@ -1108,6 +1283,132 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         return true;
     }
 
+    /// <summary>The light on the back. It needs the pistol in the other hand: with both hands on it the PDA is held in front of the eyes.</summary>
+    private void ReadTorch()
+    {
+        Settings keys = Plugin.Settings;
+        if (_screen == null || !IsOut || !keys.HasTorch.Value || !Input.GetKeyDown(keys.Torch.Value)) return;
+        if (_rules.Mode != PdaMode.OneHanded) { Say("The light needs the pistol out"); _sounds.Refused(); return; }
+        _torch = !_torch;
+        _sounds.Click();
+    }
+
+    /// <summary>What the back of the PDA looks at. It lies askew in the hands, so mostly it is where the player looks.</summary>
+    private Quaternion Forward(Transform eye) => Quaternion.Slerp(eye.rotation, _device!.transform.rotation, 0.15f);
+
+    /// <summary>The camera on the back: photos and videos, by JoelHauser. True: it is open, so all other keys wait.</summary>
+    private bool ReadCamera(PlayerContext now)
+    {
+        Settings keys = Plugin.Settings;
+        bool key = keys.HasCamera.Value && Input.GetKeyDown(keys.CameraKey.Value);
+        if (!_lens.IsOpen)
+        {
+            if (!key || _screen == null || !IsOut || now.LongAction) return false;
+            if (_rules.Mode != PdaMode.TwoHanded) { Say("The camera needs both hands"); _sounds.Refused(); }
+            else if (BothHandsReady) Press(PadKey.Ok, OpenCamera);
+            return true;
+        }
+        if (now.LongAction || !BothHandsReady) return true;
+        if (Input.anyKeyDown) _lastUse = Time.time;
+        float wheel = Input.mouseScrollDelta.y * (keys.InvertScroll.Value ? -1f : 1f);
+        if (wheel != 0f) { _lens.Turn(wheel); _sounds.Scroll(); }
+        int step = (Input.GetKeyDown(keys.Up.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Down.Value) ? 1 : 0);
+        if (key) Press(PadKey.Ok, () => CloseCamera("key"));
+        else if (step != 0) Press(step > 0 ? PadKey.Up : PadKey.Down, () => _lens.Turn(step));
+        else if (Input.GetKeyDown(keys.Left.Value)) Press(PadKey.Left, () => keys.Flash.Value = keys.Flash.Value switch { PdaFlash.Off => PdaFlash.On, PdaFlash.On => PdaFlash.Automatic, _ => PdaFlash.Off });
+        else if (Input.GetKeyDown(keys.Right.Value)) Press(PadKey.Right, _lens.ChangeKind);
+        else if (SelectPressed(keys) || HasButtons && Input.GetMouseButtonDown(0)) Press(PadKey.Ok, TakePhoto);
+        return true;
+    }
+
+    private void OpenCamera()
+    {
+        if (_screen == null || _lens.IsOpen) return;
+        try
+        {
+            if (!_lens.Open()) { Say("The camera is not ready"); _sounds.Refused(); return; }
+            _screen.Viewfinder.Open(_lens.View!, _lens.Last);
+            _contentMoves = 3;
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The camera could not be opened: {e}");
+            CloseCamera("it does not work");
+            Say("The camera does not work");
+            _sounds.Refused();
+        }
+    }
+
+    private void CloseCamera(string why)
+    {
+        if (!_lens.IsOpen) return;
+        _lens.Close();
+        if (_screen is { Exists: true }) _screen.Viewfinder.Close();
+        _contentMoves = 3;
+        Plugin.Logger.LogInfo($"The PDA's camera was closed: {why}");
+    }
+
+    /// <summary>The shutter: a photo, or a video that begins or ends.</summary>
+    private void TakePhoto()
+    {
+        if (!_lens.IsOpen) return;
+        string place = Traders.Place(_player!.Location);
+        if (_lens.IsFilming) _lens.EndFilm("shutter");
+        else if (_lens.TakesVideos) _lens.Film(place);
+        else if (_lens.Shoot(place))
+        {
+            _sounds.Shutter();
+            _screen?.Viewfinder.Blink();
+        }
+    }
+
+    /// <summary>After the PDA has been placed. It closes as soon as the hands or the screen are needed for something else.</summary>
+    private void UpdateCamera(Transform eye, float dt)
+    {
+        try
+        {
+            if (_lens.IsOpen)
+            {
+                string? why = _lens.IsTaken ? "its camera is gone" : !Plugin.Settings.HasCamera.Value ? "switched off" : _rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA is put away or changes hands"
+                    : IsDark ? "the screen is off" : _lowered >= OutOfView || _vault > 0f ? "the PDA is down" : IsTurning ? "the PDA is turned over" : null;
+                if (why != null) CloseCamera(why);
+            }
+            if (_lens.Update(eye.position, _device!.transform.TransformPoint(TabletModel.Lens), Forward(eye), dt)) _contentMoves = 3;
+            if (!_lens.IsOpen) return;
+            CameraView view = _screen!.Viewfinder;
+            if (view.LastShown != _lens.Last) view.Last(_lens.Last);
+            view.Update($"{_lens.Zoom:F1} x", _lens.Note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, dt);
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The camera stopped: {e}");
+            CloseCamera("it does not work");
+        }
+    }
+
+    private void Say(string note)
+    {
+        _note = note;
+        _noteUntil = Time.time + 2.5f;
+    }
+
+    /// <summary>
+    /// After the PDA has been placed: where the lamp is now, and where it shines. It is fixed to the case, so it goes wherever the hand turns
+    /// that. It sits in the back at an angle, which makes up for how askew the case is held. By JoelHauser.
+    /// </summary>
+    private void UpdateTorch(Transform eye, float dt)
+    {
+        bool on = _torch && Plugin.Settings.HasTorch.Value && _rules.Mode == PdaMode.OneHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && _poses.DeviceVisible
+            && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && (!CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged);
+        static Quaternion Held(Pose pose) => Quaternion.Euler(pose.Pitch, pose.Yaw, pose.Roll);
+        Quaternion ahead = Quaternion.Euler(5f, -3f, 0f);
+        Quaternion lamp = Quaternion.Slerp(Quaternion.Inverse(Held(PdaPoses.OneHand)) * ahead, Quaternion.Inverse(Held(PdaPoses.Aim)) * ahead, Mathf.SmoothStep(0f, 1f, _aim));
+        Transform device = _device!.transform;
+        bool films = _lens.Shines && _poses.DeviceVisible; // for videos it shines where the lens looks
+        _lamp.Update(on || films, device.TransformPoint(TabletModel.Lamp), films ? Forward(eye) : device.rotation * lamp, dt);
+        _model.Flash(on || films);
+    }
+
     /// <param name="fingers">Which way the fingers point.</param>
     /// <param name="palm">Which way the palm looks.</param>
     private static Quaternion Lying(Vector3 fingers, Vector3 palm)
@@ -1150,6 +1451,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _focus.Update(false);
         _poses.Cancel();
         _change.Reset();
+        _look.Reset();
+        _byWork = 0f;
+        _closing = _torch = false;
+        CloseCamera("the PDA is away");
+        _lamp.Off();
+        _model.Flash(false);
         _fresh = null;
         _health = 0f;
         _changed = false;
@@ -1159,7 +1466,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _weather?.Clear();
         LightingMods.Leave();
         _room.Rest();
-        if (_mapShown) PdaMap.Hide();
+        if (_mapShown) PdaMap.Rest();
         _mapShown = false;
         _left?.Restore();
         _right?.Restore();
@@ -1175,6 +1482,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void Discard()
     {
         Remove();
+        _lens.Destroy();
+        PdaMap.Hide(); // the place for it is about to go
+        _lamp.Destroy();
         LightingMods.Leave();
         _weather?.Destroy();
         _weather = null;
@@ -1261,7 +1571,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         _warm = Warm.Done;
         _warmNext = 0f;
-        if (_mapShown && _left == null) { PdaMap.Hide(); _mapShown = false; }
+        if (_mapShown && _left == null) { PdaMap.Rest(); _mapShown = false; }
         if (_left == null && _screen is { Exists: true }) _screen.Run(false);
     }
 

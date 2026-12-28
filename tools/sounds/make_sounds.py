@@ -78,6 +78,14 @@ S["message"] = save("pda_message", speaker(place(.95, (0, .7 * clunk(.4, .05)), 
 # refused: one low buzz
 S["denied"] = save("pda_denied", speaker(place(.34, (0, .5 * np.tanh(2.2 * tone(147, .27, attack=.004, release=.04)))), lo=110, hi=1500), -10)
 
+# a rubber key over a dome switch: a soft low thud and a short tick, down and up
+for i, (low, tick) in enumerate(((150, 1.0), (138, .85), (162, .92)), 1):
+    x = t(.055); down = np.sin(2*np.pi*low*x) * np.exp(-85*x) + tick * .55 * band(rng.standard_normal(len(x)), 500, 1900) * np.exp(-420*x)
+    S[f"click{i}"] = save(f"pda_click{i}", place(.085, (0, down), (.048, .28 * down[:int(.03*SR)])), -15)
+
+# camera: a small mechanical shutter, opens and closes
+S["shutter"] = save("pda_shutter", place(.16, (0, .8 * clunk(.35, .03)), (.028, .22 * fade(static(.05), .004, .03)), (.078, .6 * clunk(.3, .035, .8))), -13)
+
 gap = silence(.7)
 order = ["on", "tab", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "off"]
 save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

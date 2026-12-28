@@ -42,6 +42,8 @@ internal sealed class PdaScreen
     public NoticeListView Notices { get; }
     public StatsView Stats { get; }
     public SettingsView Options { get; }
+    /// <summary>The camera on the back. While it is open it covers everything else.</summary>
+    public CameraView Viewfinder { get; }
 
     /// <param name="front">How far the glass is in front of the tablet's middle.</param>
     public PdaScreen(Transform device, Vector3 middle)
@@ -132,10 +134,19 @@ internal sealed class PdaScreen
         camera.backgroundColor = Palette.Ink;
         _width = width;
         _power = new PowerLayer(this, canvasRect, width, height, BarHeight);
+        Viewfinder = new CameraView(this, canvasRect, width, height);
+        // The arrow is JoelHauser's: the first of the six shapes in the picture, with its tip four of 64 from the corner.
+        _pointer = Place(canvasRect, 0f, 0f, PointerSize, PointerSize).gameObject.AddComponent<RawImage>();
+        try { _pointer.texture = TabletModel.ReadTexture("pointer.png", false); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The pointer has no picture: {e.Message}"); }
+        _pointer.uvRect = new Rect(0f, 0.5f, 1f / 3f, 0.5f);
+        _pointer.color = new Color(0.89f, 0.89f, 0.86f);
+        _pointer.raycastTarget = _pointer.enabled = false;
         _lines = Rows(canvasRect, width, height);
         // Lies over everything, so the map and the trader pictures keep their details. See Palette.Dim.
         _shade = Box(canvasRect, 0f, 0f, width, height, Color.black);
         SetLight(Plugin.Settings.Brightness.Value);
+        Pointer = new ScreenPointer(width, height);
         LayTabs();
         Show(PdaPage.Map);
 
@@ -192,7 +203,7 @@ internal sealed class PdaScreen
     /// <summary>Every part of the page is known by its old colour. The map keeps its own ones.</summary>
     private void Recolour(Transform part, Color[] old, Color[] now)
     {
-        if (part.Pointer == Host.Pointer) return;
+        if (part.Pointer == Host.Pointer || part.Pointer == Viewfinder.Root.Pointer) return;
         if (part.GetComponent<Graphic>() is { } graphic && graphic != null)
         {
             Color c = graphic.color;
@@ -206,6 +217,41 @@ internal sealed class PdaScreen
             }
         }
         for (int i = 0; i < part.childCount; i++) Recolour(part.GetChild(i), old, now);
+    }
+
+    private const float PointerSize = 13f, PointerTip = PointerSize * 4f / 64f;
+    private readonly RawImage _pointer;
+    public ScreenPointer Pointer { get; }
+
+    /// <summary>How large one unit of the page is on the glass.</summary>
+    public const float Unit = Width * UiScale / PixelsWide;
+
+    /// <summary>Shows the pointer where it is now. True when the picture changed.</summary>
+    public bool Point(bool visible)
+    {
+        var place = new Vector2(Pointer.X - PointerTip, PointerTip - Pointer.Y);
+        if (_pointer.enabled == visible && (!visible || _pointer.rectTransform.anchoredPosition == place)) return false;
+        _pointer.enabled = visible;
+        _pointer.rectTransform.anchoredPosition = place;
+        return true;
+    }
+
+    /// <summary>From the middle of the map to the pointer.</summary>
+    public (float Right, float Up) OnMap => (Pointer.X - _width / 2f, BarHeight + Host.sizeDelta.y / 2f - Pointer.Y);
+    /// <summary>The pointer is below the tabs and above the bottom line. Y is then from the top of the page.</summary>
+    public bool IsInPage => Pointer.Y >= BarHeight && Pointer.Y < BarHeight + Host.sizeDelta.y;
+    public float PageY => Pointer.Y - BarHeight;
+
+    /// <summary>The tab under the pointer.</summary>
+    public PdaPage? TabUnder()
+    {
+        if (Pointer.Y >= BarHeight) return null;
+        for (int i = 0; i < PdaPages.Count; i++)
+        {
+            float left = _fills[i].rectTransform.anchoredPosition.x;
+            if ((_laid & 1 << i) != 0 && Pointer.X >= left && Pointer.X < left + Tabs[i].Width) return (PdaPage)i;
+        }
+        return null;
     }
 
     private readonly Image _shade;
@@ -439,6 +485,7 @@ internal sealed class PdaScreen
     {
         Stats.Destroy();
         if (_root != null) UnityEngine.Object.Destroy(_root);
+        if (_pointer != null && _pointer.texture != null) UnityEngine.Object.Destroy(_pointer.texture);
         if (_lines != null) UnityEngine.Object.Destroy(_lines.texture);
         if (_picture != null) { _picture.Release(); UnityEngine.Object.Destroy(_picture); }
     }

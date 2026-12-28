@@ -13,7 +13,7 @@ internal sealed class TabletModel
     /// <summary>The glass: just in front of the case's own panel, and a little to the left of its middle.</summary>
     public static readonly Vector3 Glass = new(-0.0045f, 0.0012f, -0.0118f);
 
-    private enum Part { Power, Pad, Ok, LedRed, LedGreen }
+    private enum Part { Power, Pad, Ok, LedRed, LedGreen, Camera, Flash }
 
     // The middle of the pad, and how far things go in. The thumbs are fitted to these.
     private static readonly Vector3 PadAt = new(0.0995f, 0.0100f, -0.0110f);
@@ -32,8 +32,7 @@ internal sealed class TabletModel
     private readonly GameObject?[] _parts = new GameObject?[4];
     private readonly BatteryShape?[] _shapes = new BatteryShape?[4];
 
-    // The middle of a battery in its slot, in the case's own space: y up, z away from the player.
-    private const float SlotY = -0.030f, SlotZ = 0.003f, CoverLift = 0.0013f;
+    private const float CoverLift = 0.0013f;
 
     /// <summary>Pictures and the material made of them.</summary>
     private sealed class Skin(string name)
@@ -95,7 +94,7 @@ internal sealed class TabletModel
             foreach (Part part in Enum.GetValues<Part>()) _partMeshes[(int)part] = ReadMesh($"pda_{part.ToString().ToLowerInvariant()}.mesh");
             _body = new Skin("T_PDA");
             _cells[BatteryShape.Cells] = ReadMesh("pda_battery_aa.mesh");
-            _cells[BatteryShape.Cell] = ReadMesh("pda_battery_green.mesh");
+            _cells[BatteryShape.Green] = ReadMesh("pda_battery_green.mesh");
             _cells[BatteryShape.Pack] = ReadMesh("pda_battery_pack.mesh");
             _battery = new Skin("T_PDA_Battery");
             Plugin.Logger.LogInfo($"PDA model: {_mesh.vertexCount} points, textures {_body.Size}, batteries {_battery.Size}");
@@ -110,14 +109,14 @@ internal sealed class TabletModel
         Add("Case", device, _mesh, material);
         _cover = Add("Cover", device, _coverMesh, material).transform;
         foreach (Part part in Enum.GetValues<Part>()) _moving[(int)part] = Add(part.ToString(), device, _partMeshes[(int)part], material);
-        _isLit = false;
+        _isLit = _shines = false;
         for (int i = 0; i < _parts.Length; i++) (_parts[i], _shapes[i]) = (null, null);
         return true;
     }
 
     /// <summary>Puts the cover and the batteries where they are at this moment of a battery change.</summary>
-    /// <param name="hand">How far the right hand's places are turned from those in the PDA, see ArmPoser.WorkSpace.</param>
-    public void Show(in ChangeState now, BatteryShape? old, BatteryShape? fresh, Quaternion hand)
+    /// <param name="hand">The hand that holds them. Null: it is not there, and they are drawn where they belong.</param>
+    public void Show(in ChangeState now, BatteryShape? old, BatteryShape? fresh, ArmPoser.Carry? hand)
     {
         if (_cover == null) return;
         _cover.localPosition = new Vector3(0f, BatteryChange.CoverSlide * now.Cover, CoverLift * Mathf.Clamp01(now.Cover * 6f));
@@ -174,6 +173,20 @@ internal sealed class TabletModel
         light.GetComponent<MeshRenderer>().sharedMaterial = on ? _lit ??= Lit(new Color(0.07f, 0.52f, 0.10f)) ?? dark : dark;
     }
 
+    private Material? _shining;
+    private bool _shines;
+
+    /// <summary>The lamp on the back is on, and looks it.</summary>
+    public void Flash(bool on)
+    {
+        if (on == _shines || _moving[(int)Part.Flash] is not { } lamp || lamp == null || _body?.Material is not { } dark) return;
+        _shines = on;
+        lamp.GetComponent<MeshRenderer>().sharedMaterial = on ? _shining ??= Lit(new Color(0.95f, 0.97f, 1f)) ?? dark : dark;
+    }
+
+    // The lens and the lamp on the back, from the middle of the case. JoelHauser's model has them there.
+    public static readonly Vector3 Lens = new(-0.1057f, 0.04725f, 0.0124f), Lamp = new(-0.0895f, 0.04725f, 0.0131f);
+
     private Transform? Of(Part part) => _moving[(int)part] is { } thing && thing != null ? thing.transform : null;
 
     /// <summary>For a light: the same in any darkness.</summary>
@@ -188,9 +201,9 @@ internal sealed class TabletModel
     }
 
     /// <summary>Closed, with nothing to be seen inside.</summary>
-    public void Close() => Show(default, null, null, Quaternion.identity);
+    public void Close() => Show(default, null, null, null);
 
-    private void Show(int i, BatteryShape? shape, BatteryPart place, Quaternion hand)
+    private void Show(int i, BatteryShape? shape, BatteryPart place, in ArmPoser.Carry? hand)
     {
         GameObject? part = _parts[i];
         if (shape is not { } kind || !place.Seen || _battery?.Material is not { } material)
@@ -202,9 +215,18 @@ internal sealed class TabletModel
         else if (_shapes[i] != kind) part.GetComponent<MeshFilter>().sharedMesh = _cells[kind];
         _shapes[i] = kind;
         // The places are written for a PDA with its back up: there y and z point the other way.
-        Quaternion backUp = Quaternion.Euler(180f, 0f, 0f), held = place.Held ? hand : Quaternion.identity;
-        part.transform.localPosition = new Vector3(0f, SlotY, SlotZ) + backUp * (held * new Vector3(place.X, place.Y, place.Z));
-        part.transform.localRotation = backUp * held * Quaternion.Inverse(backUp) * Quaternion.Euler(0f, place.Tilt, 0f);
+        Quaternion backUp = Quaternion.Euler(180f, 0f, 0f), turn = Quaternion.Euler(place.Pitch, place.Yaw, place.Roll);
+        part.transform.localPosition = ArmPoser.Slot + backUp * new Vector3(place.X, place.Y, place.Z);
+        part.transform.localRotation = backUp * turn * Quaternion.Inverse(backUp);
+        if (place.Held && hand is { Away: > 0f } carry)
+        {
+            // Away from the PDA it stays as it lies in the hand.
+            Quaternion toHand = Quaternion.Inverse(carry.Hand);
+            Vector3 there = carry.Palm.TransformPoint(toHand * (new Vector3(place.X, place.Y, place.Z) - carry.Wrist));
+            Quaternion lies = carry.Palm.rotation * (toHand * turn * Quaternion.Inverse(backUp));
+            part.transform.position = Vector3.Lerp(part.transform.position, there, carry.Away);
+            part.transform.rotation = Quaternion.Slerp(part.transform.rotation, lies, carry.Away);
+        }
         part.SetActive(true);
     }
 
@@ -254,7 +276,7 @@ internal sealed class TabletModel
         return mesh;
     }
 
-    private static Texture2D ReadTexture(string name, bool linear)
+    internal static Texture2D ReadTexture(string name, bool linear)
     {
         using Stream stream = Open(name);
         var bytes = new byte[stream.Length];
