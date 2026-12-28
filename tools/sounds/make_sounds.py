@@ -1,5 +1,5 @@
-"""Makes the PDA's own sounds from scratch (no samples). The handling sounds come from the game itself.
-Run: python make_sounds.py <output folder>   (needs numpy)"""
+"""Makes the PDA's own sounds from scratch (no samples). The belt and pouch sounds come from the game itself.
+Run: blender -b --factory-startup -P make_sounds.py -- <output folder>   (Blender is only used for its numpy)"""
 import sys, os, wave
 import numpy as np
 
@@ -62,44 +62,30 @@ def save(name, s, peak_db):
     return s
 
 S = {}
-def button(sec=.10, weight=1.0):
-    """A sprung metal button: the dome snaps in, and lets go a little later."""
-    x = t(sec); n = rng.standard_normal(len(x))
-    ring = sum(g * np.sin(2*np.pi*f*x + p) * np.exp(-k*x) for f, g, k, p in ((1480, .20, 210, 0), (2350, .12, 300, 1), (760, .22, 150, 2)))
-    return .8 * band(n, 1100, 5200) * np.exp(-900*x) + ring + .7 * weight * np.sin(2*np.pi*(130 + 70*np.exp(-120*x)) * x) * np.exp(-65*x)
-def sweep(f0, f1, sec, bend=2.0):
-    """A coil or a picture tube changing its load."""
-    x = t(sec); f = f1 + (f0 - f1) * (1 - x / sec) ** bend; return np.sin(2*np.pi*np.cumsum(f) / SR)
-def blip(freq, sec=.030): return tone(freq, sec, decay=18, attack=.002, release=.012)
-
-# power on: button, and the page is there: one short soft tone as it unlocks
-S["on"] = save("pda_on", place(.36, (0, 1.0 * button()), (.115, .30 * button(.06, .5)), (.05, speaker(place(.24, (0, .22 * fade(static(.05), .002, .03)), (.02, .30 * tone(784, .11, decay=7)))))), -8)
-# power off: button, the picture falls together, the receiver cuts out
-S["off"] = save("pda_off", place(.62, (0, 1.0 * button()), (.115, .35 * button(.06, .5)), (.02, .16 * fade(sweep(3400, 240, .30, 1.6), .004, .10)),
-    (.05, speaker(place(.50, (0, .30 * tone(466, .07, decay=5)), (.10, .30 * tone(311, .11, decay=6)), (.24, .20 * fade(static(.10), .004, .07)))))), -8)
-# pad: mechanical only, no beeps
-S["tab"] = save("pda_tab", place(.17, (0, .9 * button(.08, .7)), (.07, .28 * button(.05, .3))), -12)
+# power on: stiff switch, supply hum, receiver opens for a moment, one low acknowledge tone
+S["on"] = save("pda_on", place(1.25, (0, 1.0 * clunk()), (.07, .13 * fade(hum(.95), .12, .5)), (.16, speaker(place(1.05,
+    (0, .30 * fade(static(.42), .02, .22)), (.50, .42 * tone(415, .15, decay=3)))))), -7)
+# power off: receiver cuts, lower tone, switch
+S["off"] = save("pda_off", place(.62, (0, speaker(place(.45, (0, .38 * tone(311, .12, decay=3)), (.13, .22 * fade(static(.14), .004, .10))))),
+    (.30, .9 * clunk(1.1, bright=.8)), (.02, .10 * fade(hum(.34), .02, .28))), -8)
+# keys: mechanical only, no beeps
+S["tab"] = save("pda_tab", place(.17, (0, .9 * clunk(.7)), (.085, .3 * clunk(.4, .07))), -11)
 for i, b in enumerate((.9, 1.0, .8), 1):
-    S[f"scroll{i}"] = save(f"pda_scroll{i}", b * button(.040, .4), -19)
+    S[f"scroll{i}"] = save(f"pda_scroll{i}", clunk(.35, .035, b), -19)
 # objective update: radio keys up, the same flat tone twice, radio drops
 S["message"] = save("pda_message", speaker(place(.95, (0, .7 * clunk(.4, .05)), (.02, .30 * fade(static(.20), .004, .12)), (.24, .45 * tone(466, .11)), (.42, .45 * tone(466, .11)),
     (.58, .26 * fade(static(.24), .01, .16)), (.80, .5 * clunk(.3, .05)))), -8)
 # refused: one low buzz
 S["denied"] = save("pda_denied", speaker(place(.34, (0, .5 * np.tanh(2.2 * tone(147, .27, attack=.004, release=.04)))), lo=110, hi=1500), -10)
 
-# What the plugin gets. Three were picked from make_candidates.py by ear, three are the ones above, and all have the
-# loudness at which they were picked. The first versions of the others are not used any more.
-import make_candidates as C
-final = {}
-folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sounds", "candidates")
-def heard(name):
-    with wave.open(os.path.join(folder, name + ".wav")) as w: return np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32767
-for name, event, sound in (("pda_on", "power", heard("power-made-rubber")), ("pda_pad", "pad", heard("pad-made-rubber")), ("pda_scroll", "scroll", heard("scroll-made-wheel")),
-                           ("pda_off", "off", S["off"]), ("pda_denied", "refused", S["denied"]), ("pda_message", "entry", S["message"])):
-    final[name], _, short = C.finish(sound, event); C.save(os.path.join(out, name + ".wav"), final[name]); print(f"{name:12} {C.loudness(final[name]):6.1f} dB, {short:.1f} under its level")
-for old in ("tab", "scroll1", "scroll2", "scroll3"): os.remove(os.path.join(out, f"pda_{old}.wav"))
+# a rubber key over a dome switch: a soft low thud and a short tick, down and up
+for i, (low, tick) in enumerate(((150, 1.0), (138, .85), (162, .92)), 1):
+    x = t(.055); down = np.sin(2*np.pi*low*x) * np.exp(-85*x) + tick * .55 * band(rng.standard_normal(len(x)), 500, 1900) * np.exp(-420*x)
+    S[f"click{i}"] = save(f"pda_click{i}", place(.085, (0, down), (.048, .28 * down[:int(.03*SR)])), -15)
+
+# camera: a small mechanical shutter, opens and closes
+S["shutter"] = save("pda_shutter", place(.16, (0, .8 * clunk(.35, .03)), (.028, .22 * fade(static(.05), .004, .03)), (.078, .6 * clunk(.3, .035, .8))), -13)
+
 gap = silence(.7)
-C.save(os.path.join(out, "preview_all.wav"), np.concatenate([np.concatenate((final["pda_" + k], silence(.09) if k == "scroll" else gap)) for k in ("on", "pad", "scroll", "scroll", "scroll", "pad", "message", "denied", "off")]))
-# the camera's shutter: the curtain opens and closes, a spring in a small metal box. Last, so that it changes no random number of the others
-shut = place(.26, (0, .9 * button(.05, .55)), (.012, .30 * fade(static(.05), .001, .035)), (.085, .8 * button(.07, .8)), (.095, .22 * fade(static(.07), .002, .05)))
-final["pda_shutter"], _, short = C.finish(shut, "pad"); C.save(os.path.join(out, "pda_shutter.wav"), final["pda_shutter"]); print(f"pda_shutter  {C.loudness(final['pda_shutter']):6.1f} dB, {short:.1f} under its level")
+order = ["on", "tab", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "off"]
+save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

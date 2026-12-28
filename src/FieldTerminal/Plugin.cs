@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-[BepInPlugin(Id, "Maximozev-FieldTerminal", "1.1.0")]
+[BepInPlugin(Id, "Maximozev-FieldTerminal", "1.2.0")]
 [BepInDependency(DynamicMapsId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(SatelliteId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(MagazineLoading.Id, BepInDependency.DependencyFlags.SoftDependency)]

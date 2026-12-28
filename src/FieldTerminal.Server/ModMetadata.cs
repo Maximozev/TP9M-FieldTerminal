@@ -16,6 +16,6 @@ public record ModMetadata : IModMetadata
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public string? Url { get; init; } = "https://github.com/JoelHauser/TP9M-FieldTerminal";
+    public string? Url { get; init; } = "https://github.com/Maximozev/TP9M-FieldTerminal";
     public string License { get; init; } = "MIT";
 }
