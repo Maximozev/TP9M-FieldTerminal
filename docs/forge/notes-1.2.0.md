@@ -25,7 +25,7 @@ For SPT 5.0. For SPT 4.1, use [JoelHauser's version](https://github.com/JoelHaus
 - Batteries are also taken from the backpack
 - The battery only drains while the PDA is in front of you with its screen on, not while it is lowered
 - `Tab` puts the PDA away first, and opens the inventory once it is away. You can switch that off
-- **Map in theme colors** and **Screen lines** are on for new players
+- **Map in theme colours** and **Screen lines** are on for new players
 - **Sway** is called **Motion**, and **Holding distance** is **Closeness**
 
 **Gone**
