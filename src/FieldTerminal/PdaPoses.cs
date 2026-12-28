@@ -50,6 +50,10 @@ internal static class PdaPoses
     /// <summary>Added to OneHand while sprinting: lower and further left, out of the gun's way.</summary>
     public static readonly Vector3 Sprint = new(-0.070f, -0.045f, 0f);
 
+    /// <summary>Added in a sprint while it is carried low: down to the chest and lying flatter.</summary>
+    public static readonly Vector3 Carry = new(0f, -0.105f, -0.010f), CarryOneHand = new(-0.010f, -0.055f, -0.010f);
+    public const float CarryPitch = 26f, CarryPitchOneHand = 14f;
+
     /// <summary>Added while the right hand alone holds it and the left one opens a door: further aside, and still looking at the eyes.</summary>
     public static readonly Vector3 Aside = new(0.045f, -0.055f, 0.010f);
     public const float AsidePitch = 14f, AsideYaw = 8f;

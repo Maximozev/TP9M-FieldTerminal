@@ -32,9 +32,10 @@ internal sealed class PdaScreen
 
     // Everything from here on is made anew when the PDA restarts with another interface.
     private readonly GameObject?[] _panels = new GameObject?[PdaPages.Count]; // the map has none
-    private readonly Tab[] _tabs = new Tab[PdaPages.Count];
+    private readonly Tab?[] _tabs = new Tab?[PdaPages.Count]; // null: that page is switched off
+    private int _tabsShown;
     private RectTransform? _under, _over; // what lies behind the map and in front of it
-    private Image _unread = null!;
+    private Image? _unread;
     private TextMeshProUGUI _placeName = null!, _raid = null!, _clock = null!, _raidName = null!, _notice = null!;
     private Image? _raidBox; // around the raid time, handheld only
     private ContextBar _context = null!;
@@ -241,7 +242,7 @@ internal sealed class PdaScreen
     private void Build()
     {
         (RectTransform? under, RectTransform? over, TaskListView? tasks, NoticeListView? notices, StatsView? stats, SettingsView? options) = (_under, _over, Tasks, Notices, Stats, Options);
-        _hasSign = NeedsBattery;
+        (_hasSign, _tabsShown) = (NeedsBattery, Plugin.Settings.ShownPages);
         Skin = Skin.Of(Plugin.Settings.Interface.Value, _hasSign);
         _colours = Plugin.Settings.Colours;
         Palette.Use(_colours);
@@ -365,13 +366,17 @@ internal sealed class PdaScreen
         const float slant = 8f;
         float[] wide = Skin.Kind switch { PdaInterface.Zone => [50f, 70f, 57f, 54f, 71f], _ => [66f, 76f, 72f, 70f, 82f] };
         float x = Skin.Kind switch { PdaInterface.Zone => Skin.TabStart, _ => 6f };
+        int place = 0;
+        _unread = null;
         for (int i = 0; i < _tabs.Length; i++)
         {
             string name = TabNames[i];
             var page = (PdaPage)i;
+            _tabs[i] = null;
+            if (!Plugin.Settings.Shows(page)) continue;
             Spot at = Skin.Kind switch
             {
-                PdaInterface.Zone => new(x, 3f, wide[i], 21f), PdaInterface.Handheld => new(x, Skin.Bottom + 1f, wide[i], 18f), _ => new(0f, 3f + i * Skin.TabStep, 50f, Skin.TabStep - 2f),
+                PdaInterface.Zone => new(x, 3f, wide[i], 21f), PdaInterface.Handheld => new(x, Skin.Bottom + 1f, wide[i], 18f), _ => new(0f, 3f + place++ * Skin.TabStep, 50f, Skin.TabStep - 2f),
             };
             Graphic?[] back, edges = [];
             Image top;
@@ -407,7 +412,7 @@ internal sealed class PdaScreen
             Buttons.Add(tab.Button = new ScreenButton(() => $"tab {name}", hit.X, hit.Y, hit.Wide, hit.High, () => true, () => _actions.Open(page)) { Does = DeviceUnit.For(page), Hover = over => { tab.Over = over; ColourTabs(); } });
             if (page == PdaPage.Notices) _unread = Skin.HasRail ? Box(on, at.X + 38f, at.Y + 5f, 5f, 5f, Palette.Rust) : Box(on, at.X + at.Wide - (Skin.IsZone ? 13f : 8f), at.Y + 4f, 4f, 4f, Palette.Rust);
         }
-        _unread.enabled = false;
+        if (_unread != null) _unread.enabled = false;
         _tabsFit = ("", 0);
     }
 
@@ -419,29 +424,32 @@ internal sealed class PdaScreen
     /// </summary>
     private void FitTabs()
     {
-        TextMeshProUGUI tasks = _tabs[(int)PdaPage.Tasks].Text;
+        TextMeshProUGUI? tasks = _tabs[(int)PdaPage.Tasks]?.Text;
         string name = Tasks.Total == 0 ? "Tasks" : $"Tasks {Tasks.Total}";
         var now = (name, _clock.text.Length);
         if (_tabsFit == now) return;
         _tabsFit = now;
         if (!Skin.IsZone)
         {
-            Fit(tasks, name, Skin.HasRail ? 10.5f : 13f, Skin.HasRail ? 40f : 64f, false);
+            if (tasks != null) Fit(tasks, name, Skin.HasRail ? 10.5f : 13f, Skin.HasRail ? 40f : 64f, false);
             return;
         }
-        Set(tasks, name);
+        if (tasks != null) Set(tasks, name);
         const float slant = 8f, overlap = slant - 1.5f, least = 14f, most = 22f, size = 13f;
         float[] wide = new float[_tabs.Length];
+        int tabs = 0;
         for (int i = 0; i < _tabs.Length; i++)
         {
-            _tabs[i].Text.fontSize = size;
-            wide[i] = _tabs[i].Text.GetPreferredValues(_tabs[i].Text.text).x;
+            if (_tabs[i]?.Text is not { } text) continue;
+            tabs++;
+            text.fontSize = size;
+            wide[i] = text.GetPreferredValues(text.text).x;
         }
         float x = Skin.TabStart, room = Skin.Clock.X + Skin.Clock.Wide - _clock.GetPreferredValues(_clock.text).x - 4f - overlap - x, names = wide.Sum();
-        float small = Mathf.Clamp((room - least * _tabs.Length) / names, 0.75f, 1f), space = Mathf.Clamp((room - names * small) / _tabs.Length, 0f, most);
+        float small = Mathf.Clamp((room - least * tabs) / names, 0.75f, 1f), space = Mathf.Clamp((room - names * small) / tabs, 0f, most);
         for (int i = 0; i < _tabs.Length; i++)
         {
-            Tab tab = _tabs[i];
+            if (_tabs[i] is not { } tab) continue;
             float all = wide[i] * small + space + overlap;
             tab.Text.fontSize = size * small;
             Lay(tab.Text, x, all);
@@ -472,6 +480,8 @@ internal sealed class PdaScreen
     /// <summary>1 is normal. Returns true when it changed.</summary>
     public bool SetLight(float light)
     {
+        // In steps, because the page is drawn again for each.
+        light *= Mathf.Round(RoomLight.Now * 20f) / 20f;
         if (Mathf.Approximately(light, _light)) return false;
         _light = light;
         _shade.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(Palette.Light * light));
@@ -498,7 +508,7 @@ internal sealed class PdaScreen
     /// <param name="body">The way the player's body faces, upright.</param>
     public void UpdateGlass(Camera camera, Quaternion body, float dt)
     {
-        _room.Update(camera);
+        _room.Update(camera, dt);
         float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, dt) : 0f;
         foreach (Glass surface in _surface) surface.Update(camera, hidden, dt);
     }
@@ -621,7 +631,7 @@ internal sealed class PdaScreen
     {
         for (int i = 0; i < _tabs.Length; i++)
         {
-            Tab tab = _tabs[i];
+            if (_tabs[i] is not { } tab) continue;
             bool shown = i == (int)_page;
             (Color ground, Color text) = Skin.Kind switch
             {
@@ -657,7 +667,7 @@ internal sealed class PdaScreen
             else { Build(); built = true; }
             return true;
         }
-        if (_hasSign != NeedsBattery && !_boot.IsOn) { Build(); return built = true; }
+        if ((_hasSign != NeedsBattery || _tabsShown != settings.ShownPages) && !_boot.IsOn) { Build(); return built = true; }
         // The old page closes in its own colours.
         if (_colours == settings.Colours || settings.Interface.Value != Skin.Kind) return changed;
         _colours = settings.Colours;
@@ -702,7 +712,7 @@ internal sealed class PdaScreen
     /// <summary>A mark on the tab: something was finished and not looked at yet.</summary>
     public void MarkUnread(bool unread)
     {
-        if (_unread.enabled == unread) return;
+        if (_unread == null || _unread.enabled == unread) return;
         _unread.enabled = unread;
         Touched = true;
     }

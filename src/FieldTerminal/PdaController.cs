@@ -118,6 +118,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool _resting; // idle, the right hand has let go for a moment. Keys and clicks work all the same, without the thumb
     private float _lastUse, _lastWipe = -100f;
     private float _eyeHeight;
+    private readonly HoldDistance _dips = new(); // 1: carried low in a sprint
     private (ArmPoser Left, ArmPoser Right, IntPtr Of)? _arms;
     private bool _inventoryKey; // it was pressed, and puts the PDA away
     private float _looksUntil; // the mouse turns the head until then
@@ -268,7 +269,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _work.Note("compiling ahead");
         Plugin.Settings.Save();
         ActionLog.Update();
-        _sounds.Update(Time.deltaTime);
+        _sounds.Update(Time.deltaTime, Plugin.Settings.Speed.Value);
         _work.Note("sounds");
         LoadModels();
         _work.Note("model");
@@ -316,7 +317,25 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             Fail();
         }
         _focus.Update(IsOut && _poses.DeviceVisible);
+        try { HoldSprint(player); }
+        catch (Exception e)
+        {
+            if (!_sprintFailed) Plugin.Logger.LogError($"Stopping the sprint failed: {e}");
+            _sprintFailed = true;
+        }
         _work.Note("hands");
+    }
+
+    private bool _sprintFailed;
+
+    /// <summary>The player whose sprint is off because of the PDA, or zero. The game asks for it (see SprintRule).</summary>
+    internal static IntPtr NoSprintFor;
+
+    private void HoldSprint(Player player)
+    {
+        bool stop = !Plugin.Settings.CanSprint.Value && (_rules.Mode != PdaMode.Hidden || IsOut && _poses.DeviceVisible);
+        NoSprintFor = stop ? player.MovementContext.Pointer : IntPtr.Zero;
+        if (stop && player.IsSprintEnabled) player.EnableSprint(false); // the way the game itself ends it, such as for aiming
     }
 
     /// <summary>The map can come from another mod from one frame to the next, also while the PDA is out, on its way or away.</summary>
@@ -354,6 +373,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _stats = null;
         _item = null;
         _numberKey = false;
+        NoSprintFor = IntPtr.Zero;
         _sounds.Stop();
         if (_left != null) Remove();
         Drop();
@@ -469,7 +489,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_device == null) return;
 
         float dt = Time.deltaTime;
-        _poses.Update(dt);
+        _poses.Update(dt * Plugin.Settings.Speed.Value);
         if (_poses.Phase == PosePhase.Hidden) { Remove(); return; }
 
         bool atEase = BothHandsWanted && _rules.Visible && !_hands.IsVaulting && !_reach.IsOn && !now.LongAction;
@@ -673,7 +693,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             }
             else if (pressed && !number && Input.GetKey(keys.TabModifier.Value))
             {
-                if (CanPress) Press(DeviceUnit.For(PdaPages.After(_page)), "key for the next page", () => Open(PdaPages.After(_page)));
+                if (CanPress) Press(DeviceUnit.For(PdaPages.After(_page, Plugin.Settings.Shows)), "key for the next page", () => Open(PdaPages.After(_page, Plugin.Settings.Shows)));
                 else
                 {
                     ActionLog.Did($"key for the next page, not possible now ({_rules.Mode}, {_poses.Phase})");
@@ -718,7 +738,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         int turn = (Input.GetKeyDown(keys.Right.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Left.Value) ? 1 : 0);
         bool layers = _page == PdaPage.Map && _screen.Layers.IsOpen;
         if (layers && turn < 0) Press(Deed.Left, "left key", () => { _screen?.Layers.Close("left key"); _contentMoves = 3; });
-        else if (PdaPages.Beside(_page, turn) != _page) Press(turn > 0 ? Deed.Right : Deed.Left, turn > 0 ? "right key" : "left key", () => Open(PdaPages.Beside(_page, turn)));
+        else if (PdaPages.Beside(_page, turn, Plugin.Settings.Shows) != _page) Press(turn > 0 ? Deed.Right : Deed.Left, turn > 0 ? "right key" : "left key", () => Open(PdaPages.Beside(_page, turn, Plugin.Settings.Shows)));
         else if (turn != 0) ActionLog.Did(turn > 0 ? "right key, this is the last page" : "left key, this is the first page");
 
         int level = _page != PdaPage.Map ? 0 : (Input.GetKeyDown(keys.LevelUp.Value) ? 1 : 0) - (Input.GetKeyDown(keys.LevelDown.Value) ? 1 : 0);
@@ -935,7 +955,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// <summary>What the buttons on the screen do.</summary>
     private PdaActions Actions() => new()
     {
-        Open = page => { if (page != _page) Open(page); else if (page == PdaPage.Map) FollowPlayer(); },
+        Open = page => { if (!Plugin.Settings.Shows(page)) Refuse("That page is switched off"); else if (page != _page) Open(page); else if (page == PdaPage.Map) FollowPlayer(); },
         Zoom = notches => { if (_mapShown && PdaMap.Zoom(notches)) { _contentMoves = 3; ActionLog.Goes("map zoomed", Where); } },
         ZoomTo = level => { if (_mapShown && PdaMap.ZoomTo(level)) { _contentMoves = 3; ActionLog.Goes("map zoomed", Where); } },
         // The map goes the other way than the view.
@@ -970,7 +990,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         IReadOnlyList<Notice> all = _watch!.Notices.All;
         if (all.Count <= _known) return;
         Settings show = Plugin.Settings;
-        bool shown = all.Take(all.Count - _known).Any(n => (n.Kind == NoticeKind.Achievement ? show.DiaryAchievements : show.DiaryObjectives).Value);
+        bool shown = show.ShowDiary.Value && all.Take(all.Count - _known).Any(n => (n.Kind == NoticeKind.Achievement ? show.DiaryAchievements : show.DiaryObjectives).Value);
         ActionLog.Did($"{all.Count - _known} new in the diary{(shown ? "" : ", hidden by the diary's switches")}");
         _known = all.Count;
         if (shown) _sounds.Entry();
@@ -1696,7 +1716,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     /// <summary>Something new in the diary, of a kind that is shown there.</summary>
-    private bool HasNews => _watch!.Notices.Unread(Plugin.Settings.DiaryObjectives.Value, Plugin.Settings.DiaryAchievements.Value) > 0;
+    private bool HasNews => Plugin.Settings.ShowDiary.Value && _watch!.Notices.Unread(Plugin.Settings.DiaryObjectives.Value, Plugin.Settings.DiaryAchievements.Value) > 0;
 
     /// <summary>True while the wheel belongs to the PDA, so it does not also change the walking speed.</summary>
     internal bool UsesWheel => _screen != null && _rules.Mode == PdaMode.TwoHanded;
@@ -1724,8 +1744,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_mapShown) _mapShown = PdaMap.Refit();
     }
 
+    /// <summary>A page can be switched off in the F12 menu while it is open.</summary>
+    private void KeepPageShown()
+    {
+        if (Plugin.Settings.Shows(_page)) return;
+        ActionLog.Did($"page {_page} is switched off, back to the map");
+        Open(PdaPage.Map);
+    }
+
     private void UpdateScreen(float dt)
     {
+        KeepPageShown();
         ShowMap();
         if (_contentMoves > 0 || _screen!.IsBooting || Time.time >= _nextBars) UpdateRestart(dt);
         if (_mapShown && _page == PdaPage.Map) PdaMap.Update(dt);
@@ -1845,6 +1874,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _gunMiddle = Vector3.zero;
             _sway = _swaySpeed = Vector3.zero;
             _sprint = 0f;
+            _dips.Set(0f);
             _clearance.Reset();
             _held = null;
             _early = false;
@@ -1865,6 +1895,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _bootStage = BootStage.None;
             if (!_comesBack) _page = PdaPages.First(Plugin.Settings.OpenOn.Value, _page);
             _comesBack = false;
+            if (!Plugin.Settings.Shows(_page)) _page = PdaPage.Map;
             _screen!.Show(_page);
             _tasks.Refresh();
         }
@@ -1985,6 +2016,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         float run = Mathf.SmoothStep(0f, 1f, _sprint), beside_ = (leaves ? beside : one) * (1f - aim), ready = Mathf.SmoothStep(0f, 1f, _gun.Now);
         // Sprinting with the gun: the PDA goes lower and to the left, out of the way of the arms.
         offset += PdaPoses.Sprint * (run * beside_);
+        // Carried low while sprinting, and up again afterwards. It eases in and out, however short the sprint is.
+        bool dips = sprinting && Plugin.Settings.LowerInSprint.Value && _poses.Phase == PosePhase.Holding && _lowered <= 0f && !_low && !_inspect.IsOn && !_wipe.IsOn && !_change.IsOn && !_lens.IsOpen && !Smokes;
+        _dips.Update(dips ? 1f : 0f, dt);
+        float dip = _dips.Now * (1f - aim) * (1f - pose.Away);
+        offset += Vector3.Lerp(PdaPoses.Carry, PdaPoses.CarryOneHand, beside) * dip;
+        float flatter = Mathf.Lerp(PdaPoses.CarryPitch, PdaPoses.CarryPitchOneHand, beside) * dip;
         Vector3 velocity = _player.Velocity;
         float walk = Mathf.Clamp01(Mathf.Sqrt(velocity.x * velocity.x + velocity.z * velocity.z) / 3.2f) * 0.75f, steps = Mathf.Max(run, walk);
         // Wherever this gun is held and swings to, the PDA stays clear of it. The place it then has is a calm one: it does not swing along.
@@ -1996,7 +2033,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Quaternion hangs = leaves && pose.Away > 0f ? Quaternion.Slerp(facing, body, pose.Away) : facing;
         Quaternion drops = Quaternion.Inverse(hangs) * body;
         Vector3 under = drops * new Vector3(stands.x, PdaPoses.Away.Y, PdaPoses.Away.Z);
-        float aside = _clearance.Update(_gunParts, _oneHand >= 1f ? FindGun(eyes, hangs, scale) : 0, Plain(stands), Plain(Quaternion.Euler(pose.Pitch, pose.Yaw, pose.Roll)), new(unit.Width, unit.Height, unit.Depth), steps > 0.05f, ready * (1f - aim), dt, leaves ? Plain(under) : null, Plain(drops * Quaternion.Euler(PdaPoses.Away.Pitch, PdaPoses.Away.Yaw, PdaPoses.Away.Roll)));
+        float aside = _clearance.Update(_gunParts, _oneHand >= 1f ? FindGun(eyes, hangs, scale) : 0, Plain(stands), Plain(Quaternion.Euler(pose.Pitch + flatter, pose.Yaw, pose.Roll)), new(unit.Width, unit.Height, unit.Depth), steps > 0.05f, ready * (1f - aim), dt, leaves ? Plain(under) : null, Plain(drops * Quaternion.Euler(PdaPoses.Away.Pitch, PdaPoses.Away.Yaw, PdaPoses.Away.Roll)));
         offset.x += aside * beside_;
         if (_gun.Now >= 1f && aim <= 0f) _closest = Mathf.Max(_closest, aside - _clearance.Needed);
 
@@ -2013,7 +2050,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _eyeHeight = eyes.y;
         Vector3 going = Quaternion.Inverse(Quaternion.Euler(0f, heading, 0f)) * velocity;
         float alone = 1f - 0.75f * beside; // beside the gun the trail does most of this
-        _carry.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, run * both, wrist.z - other.z), dt);
+        // How low it is carried in a sprint is a setting of its own, so nothing is said of that here.
+        _carry.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, 0f, wrist.z - other.z), dt);
         _idle.Update(dt, !Plugin.Settings.Idle.Value || _poses.Phase != PosePhase.Holding || _inspect.IsOn || _wipe.IsOn || _change.IsOn || Smokes || _reach.IsOn || _held != null || _dragging || effort > 0.15f || run > 0f || aim > 0f,
             Time.time - _lastUse < 1.5f || _low || _lens.IsOpen || _power.State != ScreenState.On || _waiting != null || _rules.Mode == PdaMode.Hidden, _oneHand <= 0f && _rightHand >= 1f || _resting, near > 0.4f);
         Pose moves = Pose.Add(Pose.Add(default, _carry.Now, heft), _idle.Now, heft);
@@ -2055,7 +2093,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         position += frame * new Vector3(0f, 0f, 0.0014f * rightPush + 0.0020f * leftPush + _feel.Push + 0.004f * (change?.Push ?? 0f));
         var over = new Vector3(seen.Pitch, seen.Yaw, seen.Roll);
         Quaternion look = over == Vector3.zero ? Quaternion.identity : Quaternion.AngleAxis(over.magnitude, over);
-        Quaternion unturned = Quaternion.Euler(moves.Pitch, moves.Yaw, moves.Roll) * Quaternion.Euler(pose.Pitch + PdaPoses.AsidePitch * reach - sway.y * 130f + _feel.Pitch, pose.Yaw + PdaPoses.AsideYaw * reach - 0.6f * rightPush + 0.9f * leftPush + _feel.Yaw + sway.x * 90f, pose.Roll - sway.x * 130f);
+        Quaternion unturned = Quaternion.Euler(moves.Pitch, moves.Yaw, moves.Roll) * Quaternion.Euler(pose.Pitch + PdaPoses.AsidePitch * reach - sway.y * 130f + _feel.Pitch + flatter, pose.Yaw + PdaPoses.AsideYaw * reach - 0.6f * rightPush + 0.9f * leftPush + _feel.Yaw + sway.x * 90f, pose.Roll - sway.x * 130f);
         Quaternion rotation = frame * look * unturned;
 
         Vector3 elbow = Vector3.Lerp(PdaPoses.LeftElbow, new Vector3(-0.6f, -1f, 0.1f), aim), rightElbow = PdaPoses.Way(ArmPoser.Unit.RightElbow);

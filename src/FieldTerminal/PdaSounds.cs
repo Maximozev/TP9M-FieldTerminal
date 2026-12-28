@@ -127,12 +127,13 @@ internal sealed class PdaSounds
 
     private bool _breaks; // the sounds under way belong to something that can be broken off
 
-    public void Update(float deltaTime)
+    /// <param name="speed">How fast it is taken out and put away. Looking it over and wiping keep their time.</param>
+    public void Update(float deltaTime, float speed)
     {
         try { _game.Update(); }
         catch (Exception e) { ReportOnce("game sounds", $"Reading the game's sounds failed: {e.Message}"); }
         if (_cues.Count == 0) return;
-        _time += deltaTime;
+        _time += deltaTime * (_breaks ? 1f : speed);
         while (_cues.Count > 0 && _cues[0].At <= _time)
         {
             Action play = _cues[0].Play;

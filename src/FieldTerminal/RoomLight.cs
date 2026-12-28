@@ -1,28 +1,47 @@
 using EFT.EnvironmentEffect;
 using EFT.Weather;
+using FieldTerminal.Compat;
 using FieldTerminal.Core;
 using UnityEngine;
 
 namespace FieldTerminal;
 
 /// <summary>
-/// How bright it is around the player. The camera on the back begins with it, and a case of metal mirrors as much.
+/// How bright it is around the player. The camera on the back begins with it, a case of metal mirrors as much, and with automatic brightness the screen follows it.
 /// </summary>
 internal sealed class RoomLight
 {
+    // With the brightness the player has picked on top, more than this only glares.
+    private const float Most = 3.2f;
+    // How bright the screen is in the dark and in full sun, as a part of the picked brightness.
+    private const float Dark = 0.5f, Sun = 1.8f;
+
+    private readonly ScreenGlow _glow = new();
     private readonly SkySense _above = new();
-    private float _nextLook, _clouds = 0.3f;
+    private float _nextLook, _nextTold, _clouds = 0.3f;
     private Vector3 _sun = new(0f, 0.5f, 0.87f);
     private bool _inside, _told;
 
     /// <summary>In stops: one more is twice as bright.</summary>
     public static float Stops { get; private set; } = -3f;
 
-    public void Update(Camera camera)
+    /// <summary>What the light of the page is multiplied with.</summary>
+    public static float Now { get; private set; } = 1f;
+
+    public void Update(Camera camera, float dt)
     {
         if (Time.time >= _nextLook) { _nextLook = Time.time + 0.3f; Look(); }
         _above.Update(camera.transform.position, _sun);
         Stops = Surroundings.Stops(_sun.y, _clouds, _above.Open, _above.Sunlit, _inside);
+        Settings set = Plugin.Settings;
+        bool on = set.AutoBrightness.Value;
+        float? exposure = EyeLight.Exposure(camera);
+        _glow.Update(on, Stops, exposure, Dark, Sun, dt);
+        float light = on || exposure != null ? Mathf.Min(_glow.Now, Mathf.Max(Most / set.Brightness.Value, Dark)) : 1f;
+        if (Mathf.Abs(light - Now) > 0.004f * Now) Now = light;
+        if (!on && exposure == null || Time.time < _nextTold) return;
+        _nextTold = Time.time + 30f;
+        ActionLog.Did($"light around the player {Stops:F1} stops, exposure {exposure?.ToString("F2") ?? "unknown"}, screen {Now:P0}");
     }
 
     /// <summary>The sun, the clouds and whether the game takes this for a building.</summary>
@@ -45,6 +64,7 @@ internal sealed class RoomLight
     public void Rest()
     {
         _above.Rest();
-        _nextLook = 0f;
+        _glow.Reset();
+        (_nextLook, _nextTold) = (0f, 0f);
     }
 }

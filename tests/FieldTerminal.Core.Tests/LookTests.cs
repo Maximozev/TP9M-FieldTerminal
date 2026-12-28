@@ -61,6 +61,17 @@ internal static class LookTests
             boot.StartUp(0.3f); Takes();
             boot.Start(); float again = Takes(); True(Math.Abs(again - Reboot.Closing - Reboot.Dark - Reboot.Loading - Reboot.Opening) < 0.05f, $"restart: {again} s");
         });
+        test("eye adaptation of a mod is evened out, with and without automatic brightness, and nothing changes without one", () =>
+        {
+            float Seen(bool on, float? exposure) { var glow = new ScreenGlow(); glow.Update(on, -3f, exposure, 0.5f, 1.8f, 1f); return glow.Now * (exposure ?? ScreenLight.Usual); }
+            True(Math.Abs(Seen(false, null) - ScreenLight.Usual) < 0.01f, "nothing changes");
+            foreach (bool on in new[] { false, true }) foreach (float exposure in new[] { 0.5f, 0.7f, 1.4f }) True(Math.Abs(Seen(on, exposure) / Seen(on, null) - 1f) < 0.02f, $"{on}, {exposure}: {Seen(on, exposure)}");
+        });
+        test("the screen goes from dark to bright with the light around the player", () =>
+        {
+            float sun = Surroundings.Stops(0.7f, 0f, 1f, true, false), night = Surroundings.Stops(-0.5f, 0f, 1f, false, false), room = Surroundings.Stops(0.7f, 0f, 0f, false, true);
+            True(ScreenGlow.Part(sun) > 0.98f && ScreenGlow.Part(night) < 0.02f && ScreenGlow.Part(room) is > 0.1f and < 0.4f, $"{ScreenGlow.Part(sun)} {ScreenGlow.Part(night)} {ScreenGlow.Part(room)}");
+        });
         test("starting a restart again does nothing while it runs, and it can be ended", () =>
         {
             var boot = new Reboot();
