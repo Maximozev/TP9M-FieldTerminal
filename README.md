@@ -4,23 +4,27 @@
 
 A worn, metal-cased PDA for your raids in SPT. Press `J` and your character takes it out, switches it on with a thumb and holds it up: **map, tasks, diary, stats and a camera**, while you keep walking. It is a real item that runs on batteries.
 
-**Download:** [for SPT 5.0](https://github.com/Maximozev/TP9M-FieldTerminal/releases/latest) (this version, 1.2.0) · [for SPT 4.1](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/latest) (JoelHauser's)
+**Download:** [for SPT 5.0](https://github.com/Maximozev/TP9M-FieldTerminal/releases/latest) (this version, 1.1.0) · [for SPT 4.1](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/latest) (JoelHauser's)
 
 *Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser).*
 
-**On this page:** [New in 1.2.0](#new-in-120) · [Install](#install) · [Keys](#keys) · [The PDA and its battery](#the-pda-and-its-battery) · [What it does](#what-it-does) · [Settings](#settings) · [Works with](#works-with) · [Problems](#if-something-does-not-work)
+**On this page:** [New in 1.1.0](#new-in-110) · [Install](#install) · [Keys](#keys) · [The PDA and its battery](#the-pda-and-its-battery) · [What it does](#what-it-does) · [Settings](#settings) · [Works with](#works-with) · [Problems](#if-something-does-not-work)
 
-## New in 1.2.0
+## New in 1.1.0
 
-This version is built on JoelHauser's version of the mod, with the features of Maximozev's 1.1.0 for SPT 5.0 added to it.
+This version is built on JoelHauser's version of the mod, with the features of Maximozev's version for SPT 5.0 added to it.
 
 - **New look:** JoelHauser's screen in three themes, more colours, and metal cases beside the paints
-- **New:** a list of map layers, closer or further with `Alt` and the mouse wheel, `L` looks the PDA over from all sides, a battery percentage, reflections on the glass
+- **New:** a camera for photos and videos, a light on the back, map levels, a list of map layers, and the mouse on the PDA's screen as an option
+- **New:** closer or further with `Alt` and the mouse wheel, a battery percentage, reflections on the glass
+- **Better:** changing the battery, looking the PDA over with `L`, and how it moves when you turn
 - **Works with** UI Fixes and Flogger
 - **Diary** takes the place of the Notifications tab
 - **Kept:** your PDA, its battery, Prapor's offers and your settings
 
-The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.0) has the full list.
+**Did you download 1.1.0 before it was replaced on 28 December 2026?** Download it again, this one is different.
+
+The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.0) has the full list.
 
 ## Install
 
