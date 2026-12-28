@@ -4,7 +4,7 @@
 
 Press `J` and your character takes it out, switches it on with a thumb and holds it up. **Map, tasks, diary, stats and a camera**, while you keep walking.
 
-**On SPT 4.1?** The new version for 4.1 is coming soon. Until then, take 1.0.0 in the Versions tab. It doesn't have the PDA item and the batteries yet.
+**SPT 4.1 and SPT 5.0:** both have 1.1.0 in the Versions tab. Take the one for your SPT.
 
 ![Device. Real buttons, real weight.](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/forge/1.1.0/tab-1-device.jpg)
 
@@ -12,9 +12,9 @@ Press `J` and your character takes it out, switches it on with a thumb and holds
 
 ## Use it like a real one
 
-- **Mouse:** works right on its screen, and the thumbs press the buttons for what you do. On SPT 5.0 the mouse, with the pointer you see in some pictures, is off at first: press `F12`, open **Mouse** and turn on **Use the mouse on the PDA**.
+- **Mouse:** works right on its screen, and the thumbs press the buttons for what you do. The mouse, with the pointer you see in some pictures, is off at first: press `F12`, open **Mouse** and turn on **Use the mouse on the PDA**.
 - **Movement:** it moves with your steps, trails when you turn and dips when you land.
-- **Wheel:** brings it closer, or lowers it out of the way. On SPT 5.0, hold `Alt` for that.
+- **Wheel:** hold `Alt` and it brings the PDA closer, or lowers it out of the way.
 
 ![The back of the PDA: light and lens](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/forge/1.1.0/device-back.jpg)
 
@@ -61,7 +61,7 @@ Press `J` and your character takes it out, switches it on with a thumb and holds
 ## Using the map
 
 - **It follows you** as you move.
-- **Look around:** drag it with the mouse. Hold `Alt` and use the wheel to zoom. On SPT 5.0, zoom with the wheel alone, and turn the mouse on first to drag.
+- **Look around:** zoom with the wheel. With the mouse turned on, you can drag the map too.
 - **Layers:** choose what is shown on it: extracts, tasks, teammates, loot and more.
 - **Colours:** the map changes with the theme you pick for the PDA.
 
@@ -137,8 +137,8 @@ This replaces older versions of TP9M-FieldTerminal.
 | `J` | Take it out or put it away |
 | `Ctrl` + `J` | Pistol beside the PDA |
 | `Alt` + `J` | Next page |
-| Mouse wheel | Closer or further away. On SPT 5.0: zoom the map, or scroll |
-| `Alt` + wheel | Zoom the map, or scroll. On SPT 5.0: closer or further away |
+| Mouse wheel | Zoom the map, or scroll |
+| `Alt` + wheel | Closer or further away |
 | Hold right mouse | Turn your view, while the mouse is on |
 | Arrow keys and `Enter` | Change pages, pick and open, without the mouse |
 | `PgUp` and `PgDn` | Map one level up or down |
