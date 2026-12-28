@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>FieldTerminal.Server</AssemblyName>
+    <OutputPath>bin\$(Configuration)\TP9M-FieldTerminal\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GameDir Condition="'$(GameDir)' == ''">D:\Games\SPT</GameDir>
+    <Server>$(GameDir)\SPT_Runtime</Server>
+  </PropertyGroup>
+  <ItemGroup>
+    <SptAssembly Include="$(Server)\SPTarkov.*.dll" Exclude="$(Server)\SPTarkov.Server.Core.Patched.dll" />
+    <SptAssembly Include="$(Server)\SemanticVersioning.dll" />
+    <Reference Include="@(SptAssembly)" Private="false" />
+    <None Include="bundles.json;bundles\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckGameDir" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(Server)\SPTarkov.Server.Core.dll')" Text="The SPT server was not found in '$(Server)'. Set GameDir to your SPT folder." />
+  </Target>
+</Project>

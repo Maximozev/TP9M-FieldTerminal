@@ -8,5 +8,6 @@ __pycache__/
 # Pictures the tools make again
 /tools/pose_preview/*.png
 /assets/model/build/review*.png
+/assets/model/original/review*.png
 # Release packages
 /dist/

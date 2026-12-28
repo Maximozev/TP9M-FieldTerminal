@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-/// <summary>The tasks page: rows with the trader's picture and the name, grouped by map. The picked one can be unfolded.</summary>
+/// <summary>The tasks page: rows with the trader's picture and the name, grouped by map. The picked one can be unfolded. Above them, which ones are shown.</summary>
 internal sealed class TaskListView
 {
-    private const float RowHeight = 34f, Gap = 3f, Header = 22f, Side = 6f;
+    private const float RowHeight = 34f, Gap = 3f, Header = 22f, Side = 6f, Bar = 25f, ChipWide = 98f, ChipHigh = 17f;
 
     private sealed class Row
     {
@@ -21,6 +21,8 @@ internal sealed class TaskListView
 
     private sealed record Group(RectTransform Root, TextMeshProUGUI Name, Image Line);
 
+    private sealed record Chip(Image Back, Image Edge, Image Mark, TextMeshProUGUI Name);
+
     private readonly PdaScreen _screen;
     private readonly RectTransform _content, _scrollBar;
     private readonly TextMeshProUGUI _empty, _emptyHint;
@@ -28,14 +30,22 @@ internal sealed class TaskListView
     private readonly List<Group> _groups = [];
     private readonly TaskCard _card;
     private readonly TaskCursor _cursor = new();
+    private readonly FilterCursor _filter = new();
+    private readonly Chip[] _chips = new Chip[3];
+    private readonly TextMeshProUGUI _how;
     private readonly float _width, _view;
-    private IReadOnlyList<PdaTask> _tasks = [];
+    private IReadOnlyList<PdaTask> _all = [], _tasks = []; // all of them, and those that are shown
+    private ShownTasks _shown = ShownTasks.All;
+    private string _chipsShown = "";
     private int[] _where = [];
     private string _location = "", _cardTask = "";
     private float _scroll, _open;
     private bool _stale;
 
+    /// <summary>How many the list shows, and how many there are.</summary>
     public int Count => _tasks.Count;
+    public int Total => _all.Count;
+    public bool IsFiltering => _filter.IsOn;
     /// <summary>How many tasks have something to do on this map.</summary>
     public int Here { get; private set; }
     public int Index => _cursor.Index;
@@ -48,6 +58,18 @@ internal sealed class TaskListView
     {
         _screen = screen;
         _width = width - 2f * Side;
+        PdaScreen.Set(screen.Text(panel, Side + 2f, 0f, 40f, Bar, 12f, Palette.Ash, TextAlignmentOptions.Left), "Show");
+        for (int i = 0; i < 3; i++)
+        {
+            Image back = PdaScreen.Box(panel, Side + 38f + i * (ChipWide + 5f), (Bar - ChipHigh) / 2f, ChipWide, ChipHigh, Palette.Raised);
+            _chips[i] = new Chip(back, PdaScreen.Box(back.transform, 5f, 4f, 9f, 9f, Palette.Edge), PdaScreen.Box(back.transform, 6f, 5f, 7f, 7f, Palette.Brass),
+                screen.Text(back.transform, 19f, 0f, ChipWide - 21f, ChipHigh, 12.5f, Palette.Text, TextAlignmentOptions.Left));
+        }
+        _how = screen.Text(panel, width - Side - 82f, 0f, 80f, Bar, 11f, Palette.Ash, TextAlignmentOptions.Right);
+        PdaScreen.Box(panel, 0f, Bar - 0.8f, width, 0.8f, Palette.Line);
+        height -= Bar;
+        panel = PdaScreen.Place(panel, 0f, Bar, width, height);
+        panel.gameObject.AddComponent<RectMask2D>();
         _cursor.View = _view = height;
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _card = new TaskCard(screen, _content, _width);
@@ -59,20 +81,71 @@ internal sealed class TaskListView
 
     public void SetTasks(IReadOnlyList<PdaTask> tasks, string location)
     {
-        _tasks = tasks;
+        _all = tasks;
         _location = location;
-        _where = tasks.Select(t => TaskListBuilder.Distance(t, location)).ToArray();
-        Here = _where.Count(w => w == 0);
-        _cursor.SetTasks(tasks.Select(t => t.Id).ToList());
-        PdaScreen.Set(_empty, tasks.Count == 0 ? TaskPage.Empty : "");
-        PdaScreen.Set(_emptyHint, tasks.Count == 0 ? TaskPage.EmptyHint : "");
+        Here = tasks.Count(t => TaskListBuilder.Distance(t, location) == 0);
+        Pick();
+    }
+
+    /// <summary>Which tasks are shown. The settings can change it too.</summary>
+    public void Filter(ShownTasks shown)
+    {
+        if (shown == _shown) return;
+        _shown = shown;
+        Pick();
+    }
+
+    private void Pick()
+    {
+        _tasks = _shown.Of(_all, _location);
+        _where = _tasks.Select(t => TaskListBuilder.Distance(t, _location)).ToArray();
+        _cursor.SetTasks(_tasks.Select(t => t.Id).ToList());
+        bool hidden = _all.Count > 0;
+        PdaScreen.Set(_empty, _tasks.Count > 0 ? "" : hidden ? "No tasks to show" : TaskPage.Empty);
+        PdaScreen.Set(_emptyHint, _tasks.Count > 0 ? "" : hidden ? "The switches above hide them." : TaskPage.EmptyHint);
         _stale = true;
     }
 
-    public bool Move(int direction) => _cursor.Move(direction);
+    public bool Move(int direction)
+    {
+        bool was = _filter.IsOn;
+        return _filter.Move(direction, _cursor.Selected == null || _cursor.Index == 0 && _cursor.Scroll < 1f, _tasks.Count) ? was != _filter.IsOn : _cursor.Move(direction);
+    }
+
+    /// <summary>Another one of the filters. Only while they are picked.</summary>
+    public bool PickFilter(int direction) => _filter.Pick(direction);
+
+    public void Leave() => _filter.Leave();
+
+    /// <summary>The filters: how many each has, which are on, and which one is picked.</summary>
+    private bool FillBar()
+    {
+        string how = _filter.IsOn ? "" : $"{ScreenFoot.Name(Plugin.Settings.Up.Value)} to change";
+        string state = $"{_filter.IsOn}|{_filter.Place}|{_shown}|{how}|{Palette.Bone}|" + string.Join(',', _all.Select(t => TaskListBuilder.Distance(t, _location)));
+        if (state == _chipsShown) return false;
+        _chipsShown = state;
+        PdaScreen.Set(_how, how);
+        for (int i = 0; i < 3; i++)
+        {
+            (Image back, Image edge, Image mark, TextMeshProUGUI name) = _chips[i];
+            bool picked = _filter.IsOn && (int)_filter.Place == i, on = _shown[(TaskPlace)i];
+            PdaScreen.Set(name, $"{(i == 0 ? "This map" : i == 1 ? "Any map" : "Other maps")} {_all.Count(t => TaskListBuilder.Distance(t, _location) == i)}");
+            back.color = picked ? Palette.Bone : Palette.Raised;
+            name.color = picked ? Palette.Ink : on ? Palette.Text : Palette.Ash;
+            edge.color = picked ? Palette.Ink : Palette.Edge;
+            mark.color = on ? picked ? Palette.Bone : Palette.Brass : picked ? Palette.Ash : Palette.Panel;
+        }
+        return true;
+    }
 
     public bool Toggle()
     {
+        if (_filter.IsOn)
+        {
+            Plugin.Settings.Flip(_filter.Place);
+            Filter(Plugin.Settings.ShownTasks);
+            return true;
+        }
         if (!_cursor.Toggle()) return false;
         Fill();
         _cursor.Reveal();
@@ -128,6 +201,7 @@ internal sealed class TaskListView
     public void Update(float deltaTime)
     {
         if (_stale) Fill();
+        bool filters = FillBar();
         bool open = _cursor.Opened != null, moving = Mathf.Abs(_scroll - _cursor.Scroll) > 0.15f;
         float openBefore = _open;
         _open = Mathf.MoveTowards(_open, open ? 1f : 0f, deltaTime / 0.22f);
@@ -143,7 +217,7 @@ internal sealed class TaskListView
             row.Root.anchoredPosition = new Vector2(0f, -top);
             top += RowHeight;
 
-            float lit = row.Id == _cursor.Selected ? 1f : 0f;
+            float lit = row.Id == _cursor.Selected && !_filter.IsOn ? 1f : 0f;
             moving |= row.Lit != lit;
             row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.09f);
             row.Back.color = Color.Lerp(Palette.Raised, Palette.Bone, row.Lit);
@@ -166,7 +240,7 @@ internal sealed class TaskListView
         }
         for (int i = groups; i < _groups.Count; i++) _groups[i].Root.gameObject.SetActive(false);
         _card.Update(deltaTime);
-        IsMoving = moving || _open != openBefore;
+        IsMoving = moving || filters || _open != openBefore;
 
         _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-16f * deltaTime));
         _content.anchoredPosition = new Vector2(Side, _scroll);

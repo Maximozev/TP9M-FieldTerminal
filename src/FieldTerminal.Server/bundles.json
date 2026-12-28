@@ -1,0 +1,8 @@
+{
+    "manifest": [
+        {
+            "key": "assets/content/items/fieldterminal/item_fieldterminal.bundle",
+            "dependencyKeys": [ "shaders", "cubemaps" ]
+        }
+    ]
+}

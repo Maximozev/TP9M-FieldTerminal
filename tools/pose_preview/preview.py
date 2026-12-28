@@ -40,8 +40,8 @@ def euler(pitch, yaw, roll):  # Unity order: z, x, y
     r = math.radians
     return Q((0, 1, 0), r(yaw)) @ Q((1, 0, 0), r(pitch)) @ Q((0, 0, 1), r(roll))
 
-LEN = dict(w=0.235, h=0.150, d=0.022)    # 9-inch rugged tablet
-SCREEN = (0.185, 0.122)
+LEN = dict(w=0.235, h=0.146, d=0.022)
+SCREEN = (0.168, 0.1108); GLASS = (-0.0045, 0.0012)
 GRIP_X, GRIP_Y = .09, .02            # palm centre: towards the edge and below the middle (set by the solver)
 PALM_GAP, PALM_LEN = 0.034, 0.075      # wrist bone to device back, wrist to palm centre
 

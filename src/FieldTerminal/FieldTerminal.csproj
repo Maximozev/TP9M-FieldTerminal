@@ -26,6 +26,6 @@
   </Target>
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\sounds\pda_*.wav" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\assets\model\build\pda_tablet.mesh;..\..\assets\model\build\T_PDA_DiffuseSpec.png;..\..\assets\model\build\T_PDA_NormalPacked.png;..\..\assets\model\build\T_PDA_Gloss.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\assets\model\build\pda_*.mesh;..\..\assets\model\build\T_PDA_DiffuseSpec.png;..\..\assets\model\build\T_PDA_NormalPacked.png;..\..\assets\model\build\T_PDA_Gloss.png;..\..\assets\model\build\T_PDA_Battery_DiffuseSpec.png;..\..\assets\model\build\T_PDA_Battery_NormalPacked.png;..\..\assets\model\build\T_PDA_Battery_Gloss.png" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

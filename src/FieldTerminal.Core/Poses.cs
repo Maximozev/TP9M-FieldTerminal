@@ -14,11 +14,16 @@ public readonly record struct Pose(float X, float Y, float Z, float Pitch, float
         a.Grip + (b.Grip - a.Grip) * t,
         a.Weight + (b.Weight - a.Weight) * t,
         a.Belt + (b.Belt - a.Belt) * t);
+
+    /// <summary>So much of b on top of a.</summary>
+    public static Pose Add(Pose a, Pose b, float amount) => new(a.X + b.X * amount, a.Y + b.Y * amount, a.Z + b.Z * amount,
+        a.Pitch + b.Pitch * amount, a.Yaw + b.Yaw * amount, a.Roll + b.Roll * amount,
+        a.HandAngle + b.HandAngle * amount, a.Grip + b.Grip * amount, a.Weight + b.Weight * amount, a.Belt + b.Belt * amount);
 }
 
 // Easing used between two keys.
 // Flow is a curve through all the keys: it does not stop at each one and never overshoots.
-public enum Ease { Linear, In, Out, InOut, Flow }
+public enum Ease { Linear, In, Out, InOut, Flow, Sweep }
 
 // State of the device animation.
 public enum PosePhase { Hidden, Drawing, Holding, PuttingAway }
@@ -82,11 +87,15 @@ public sealed class PoseTimeline
     private float Slope(int i, Func<Pose, float> field) =>
         (field(_keys[i + 1].Pose) - field(_keys[i].Pose)) / (_keys[i + 1].Time - _keys[i].Time);
 
+    /// <summary>One whole movement from rest to rest, as a hand makes it: speed rises and falls once, without a jerk. By JoelHauser.</summary>
+    public static float Sweep(float u) => u * u * u * (10f + u * (-15f + 6f * u));
+
     private static float EaseValue(float u, Ease ease) => ease switch
     {
         Ease.In => u * u,
         Ease.Out => 1f - (1f - u) * (1f - u),
         Ease.InOut => u * u * (3f - 2f * u),
+        Ease.Sweep => Sweep(u),
         _ => u
     };
 }

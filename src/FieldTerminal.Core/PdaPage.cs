@@ -2,11 +2,11 @@ using System;
 
 namespace FieldTerminal.Core;
 
-public enum PdaPage { Map, Tasks, Notices, Stats }
+public enum PdaPage { Map, Tasks, Notices, Stats, Settings }
 
 public static class PdaPages
 {
-    public const int Count = 4;
+    public const int Count = 5;
 
     /// <summary>The next page that is switched on, or the same page at either end.</summary>
     public static PdaPage Beside(PdaPage page, int direction, Func<PdaPage, bool> shown)

@@ -28,6 +28,9 @@ internal sealed class PageScroll
         return Mathf.Abs(before - _target) > 0.01f;
     }
 
+    /// <summary>Scrolls just far enough to show this part.</summary>
+    public void Reveal(float top, float height) => _target = Mathf.Clamp(Mathf.Clamp(_target, top + height - _view, top), 0f, Mathf.Max(0f, _height - _view));
+
     public void SetHeight(float height)
     {
         _height = height;

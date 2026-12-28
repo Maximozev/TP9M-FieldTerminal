@@ -29,4 +29,4 @@ public readonly record struct PlayerContext(
     bool HoldingOtherItem,
     bool ShortAction,
     bool LongAction,
-    bool Alive);
+    bool Alive, bool Inventory = false);

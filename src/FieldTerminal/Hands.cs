@@ -17,9 +17,29 @@ internal sealed class Hands(Player player)
             HasHandgun: handgun || IsHandgun(carried),
             HoldingHandgun: handgun,
             HoldingOtherItem: held != null && !handgun,
-            ShortAction: (player.HandsController?.TryCast<Player.FirearmController>()?.IsInReloadOperation() ?? false) || (handgun && IsVaulting),
+            ShortAction: NeedsBoth(player.HandsController?.TryCast<Player.FirearmController>()) || (handgun && IsVaulting),
             LongAction: player.IsInventoryOpened || IsClimbing,
-            Alive: true);
+            Alive: true,
+            Inventory: player.IsInventoryOpened);
+    }
+
+    private string _doing = "";
+
+    /// <summary>
+    /// Something is done with the gun that takes the other hand as well: reloading, looking into the magazine or the chamber,
+    /// emptying the chamber, clearing a jam, turning the gun over. Which ones was worked out by JoelHauser.
+    /// </summary>
+    private bool NeedsBoth(Player.FirearmController? gun)
+    {
+        string doing = gun == null ? "" : gun.IsInReloadOperation() ? "a reload" : gun.CurrentOperation is not { } now ? ""
+            : now.TryCast<Player.FirearmController.UtilityOperation>() is { } looks ? looks._utilityOperationType == Player.FirearmController.UtilityOperation.EUtilityType.CheckFireMode ? "" : "a check"
+            : now.TryCast<Player.FirearmController.RepairMalfunction>() != null ? "clearing a jam"
+            : now.TryCast<Player.FirearmController.ExamineMalfunctionTypeOperation>() != null ? "a look at a jam"
+            : now.TryCast<Player.FirearmController.DischargeOperation>() != null ? "emptying the chamber"
+            : now.TryCast<Player.FirearmController.RollCylinderOperation>() != null ? "the cylinder" : "";
+        if (doing != _doing) Plugin.Logger.LogInfo(doing.Length > 0 ? $"The gun takes both hands: {doing}" : "The gun is done with both hands");
+        _doing = doing;
+        return doing.Length > 0;
     }
 
     public bool AreEmpty => Held() == null;
@@ -30,6 +50,23 @@ internal sealed class Hands(Player player)
 
     /// <summary>Going over something, with the left hand on it.</summary>
     public bool IsVaulting => player.CurrentStateName == EPlayerState.ClimbOver;
+
+    /// <summary>
+    /// Reaching for an item, a door, a container, a body or a switch. The game plays all of them with the same function of
+    /// the hands, also while walking, and its state for it can end before the arm is back. So the arm's animation counts too.
+    /// </summary>
+    public bool IsReaching
+    {
+        get
+        {
+            bool now = player.CurrentStateName is EPlayerState.Pickup or EPlayerState.Loot or EPlayerState.Open or EPlayerState.Close or EPlayerState.Unlock
+                or EPlayerState.DoorInteraction or EPlayerState.Plant || (player.HandsController?.IsInInteraction() ?? false);
+            if (now != _reaching) Plugin.Logger.LogInfo($"Hands {(now ? "start" : "end")} an interaction, state {player.CurrentStateName}");
+            return _reaching = now;
+        }
+    }
+
+    private bool _reaching;
 
     /// <summary>Pulling oneself up with both hands.</summary>
     public bool IsClimbing => player.CurrentStateName == EPlayerState.ClimbUp;

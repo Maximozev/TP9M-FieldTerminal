@@ -24,9 +24,10 @@ internal sealed class GameTasks
 
     /// <summary>
     /// Reads one task, so that a long list does not cost frames. Returns the whole list for the
-    /// current map when the last one is read, then rests for a second.
+    /// current map when the last one is read, then rests for a while.
     /// </summary>
-    public IReadOnlyList<PdaTask>? Step(Player player)
+    /// <param name="shown">Their page is open, so they are read again sooner.</param>
+    public IReadOnlyList<PdaTask>? Step(Player player, bool shown)
     {
         if (UnityEngine.Time.time < _pauseUntil) return null;
         QuestBook? book = player.QuestController?.Quests;
@@ -48,14 +49,12 @@ internal sealed class GameTasks
 
         List<PdaTask> tasks = _reading;
         Refresh();
-        _pauseUntil = UnityEngine.Time.time + 1f;
+        _pauseUntil = UnityEngine.Time.time + (shown ? 1f : 4f);
         IReadOnlyList<PdaTask> here = TaskListBuilder.Build(tasks, player.Location);
         if (!_reported)
         {
             _reported = true;
             Plugin.Logger.LogInfo($"Tasks: {tasks.Count} active in the game, {here.Count} to show on {player.Location}, slowest step {_slowest:F1} ms");
-            foreach (PdaTask t in here)
-                Plugin.Logger.LogInfo($"  {t.Name}: " + string.Join("; ", t.Objectives.Select(o => $"{o.Text} {o.Current}/{o.Target} {o.Done}")));
         }
         return here;
     }

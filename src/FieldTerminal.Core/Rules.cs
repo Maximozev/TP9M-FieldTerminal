@@ -112,6 +112,9 @@ public sealed class PdaStateMachine
     public bool Visible { get; private set; }
     public string Message { get; private set; } = string.Empty;
 
+    /// <summary>The inventory or a container took its place, and it comes back by itself once that is closed.</summary>
+    public bool ComesBack { get; private set; }
+
     float messageTime;
     float graceTime;
 
@@ -122,6 +125,7 @@ public sealed class PdaStateMachine
         Message = string.Empty;
         messageTime = 0f;
         graceTime = 0f;
+        ComesBack = false;
     }
 
     /// <summary>Out or away. With a handgun in hand it stays there, and the PDA goes in the other hand.</summary>
@@ -176,11 +180,19 @@ public sealed class PdaStateMachine
             }
         }
 
-        if (Mode == PdaMode.Hidden) return;
+        if (Mode == PdaMode.Hidden)
+        {
+            if (!ComesBack || (c.Alive && c.LongAction)) return;
+            ComesBack = false;
+            // Whoever took something else in the hands meanwhile wants that now.
+            if (!c.HoldingOtherItem) ToggleDraw(c);
+            return;
+        }
 
         if (!c.Alive || c.LongAction)
         {
             Close();
+            ComesBack = c.Alive && c.Inventory;
             return;
         }
 

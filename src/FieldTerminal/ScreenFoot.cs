@@ -36,19 +36,19 @@ internal sealed class ScreenFoot
 
     /// <param name="message">Why something is not possible.</param>
     /// <param name="note">What was just set.</param>
-    public void Show(string message, string note, bool twoHands, PdaPage page, string place, TaskListView tasks, bool scrolls, float? zoom)
+    public void Show(string message, string note, bool twoHands, PdaPage page, string place, TaskListView tasks, SettingsView options, bool scrolls, float? zoom)
     {
         int lit = zoom is { } level ? 1 + Mathf.RoundToInt(level * (Steps - 1)) : 0;
         PdaPage before = PdaPages.Beside(page, -1, Plugin.Settings.Shows), after = PdaPages.Beside(page, 1, Plugin.Settings.Shows);
-        string state = $"{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{lit}|{before != page}|{after != page}";
+        string state = $"{message}|{note}|{twoHands}|{page}|{place}|{scrolls}|{tasks.Here}|{tasks.Count}|{tasks.Index}|{tasks.IsOpen}|{tasks.IsFiltering}|{tasks.Total}|{lit}|{options.IsChanging}|{options.IsSwitch}|{before != page}|{after != page}";
         if (state == _shown) return;
         _shown = state;
 
         bool refused = message.Length > 0, alone = refused || note.Length > 0, map = page == PdaPage.Map && !alone;
         PdaScreen.Set(_place, refused ? message : alone ? note : map ? place : "");
         _place.color = refused ? Palette.Rust : Palette.Text;
-        PdaScreen.Set(_here, map && tasks.Here > 0 ? tasks.Here == 1 ? "1 task here" : $"{tasks.Here} tasks here" : "");
-        PdaScreen.Set(_position, page == PdaPage.Tasks && !alone && tasks.Count > 0 ? $"{tasks.Index + 1} of {tasks.Count}" : "");
+        PdaScreen.Set(_here, map && tasks.Here > 0 && Plugin.Settings.ShowTasks.Value ? tasks.Here == 1 ? "1 task here" : $"{tasks.Here} tasks here" : "");
+        PdaScreen.Set(_position, page == PdaPage.Tasks && !alone && tasks.Count > 0 && !tasks.IsFiltering ? $"{tasks.Index + 1} of {tasks.Count}" : "");
         for (int i = 0; i < Steps; i++)
         {
             _zoom[i].enabled = map && lit > 0;
@@ -66,13 +66,34 @@ internal sealed class ScreenFoot
         else if (!twoHands) hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
         else
         {
-            if (page == PdaPage.Tasks ? tasks.Count > 0 : page is PdaPage.Notices or PdaPage.Stats && scrolls)
+            bool filters = page == PdaPage.Tasks && tasks.IsFiltering;
+            if (filters)
+            {
+                hints.Add((Name(keys.Left.Value), ""));
+                hints.Add((Name(keys.Right.Value), "Pick"));
+                hints.Add((Name(keys.Select.Value), "On or off"));
+                if (tasks.Count > 0) hints.Add((Name(keys.Down.Value), "Back to the tasks"));
+                before = after = page;
+            }
+            else if (page == PdaPage.Tasks ? tasks.Count > 0 : page is PdaPage.Notices or PdaPage.Stats && scrolls)
             {
                 hints.Add((Name(keys.Up.Value), ""));
                 hints.Add((Name(keys.Down.Value), page == PdaPage.Tasks ? "Pick" : "Scroll"));
             }
-            if (page == PdaPage.Tasks && tasks.Count > 0) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
+            if (page == PdaPage.Tasks && tasks.Count > 0 && !filters) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
             if (map && lit > 0) hints.Add(("Wheel", "Zoom"));
+            if (page == PdaPage.Settings)
+            {
+                hints.Add((Name(keys.Up.Value), ""));
+                hints.Add((Name(keys.Down.Value), "Pick"));
+                if (options.IsChanging)
+                {
+                    hints.Add((Name(keys.Left.Value), ""));
+                    hints.Add((Name(keys.Right.Value), "Change"));
+                }
+                hints.Add((Name(keys.Select.Value), options.IsChanging ? "Done" : options.IsSwitch ? "On or off" : "Change"));
+                if (options.IsChanging) before = after = page;
+            }
             if (before != page) hints.Add((Name(keys.Left.Value), after != page ? "" : "Tab"));
             if (after != page) hints.Add((Name(keys.Right.Value), "Tab"));
         }
@@ -105,7 +126,7 @@ internal sealed class ScreenFoot
             _screen.Text(root, 0f, 0f, 90f, _height, Size, Palette.Ash, TextAlignmentOptions.Left));
     }
 
-    private static string Name(KeyCode key) => key switch
+    internal static string Name(KeyCode key) => key switch
     {
         KeyCode.UpArrow => "Up", KeyCode.DownArrow => "Down", KeyCode.LeftArrow => "Left", KeyCode.RightArrow => "Right",
         KeyCode.Return => "Enter", KeyCode.LeftControl or KeyCode.RightControl => "Ctrl", KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",

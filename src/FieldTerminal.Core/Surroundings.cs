@@ -1,0 +1,27 @@
+using System;
+
+namespace FieldTerminal.Core;
+
+// By JoelHauser.
+
+/// <summary>How bright it is around the player, in stops: one more is twice as bright.</summary>
+public static class Surroundings
+{
+    // What gets in under a roof through doors and cracks, and what the lamps of a building give.
+    private const float Leaks = 0.03f, Lamps = -4.6f;
+
+    /// <param name="sun">How high the sun stands, -1 to 1: the upward part of the way to it.</param>
+    /// <param name="clouds">0 is a clear sky, 1 is covered.</param>
+    /// <param name="open">How much of the sky is above the player, 0 to 1.</param>
+    /// <param name="sunlit">Nothing stands between him and the sun.</param>
+    public static float Stops(float sun, float clouds, float open, bool sunlit, bool inside)
+    {
+        clouds = Math.Clamp(clouds, 0f, 1f);
+        // From the last light after sunset to a sun that stands well above the trees.
+        float day = Math.Clamp((sun + 0.10f) / 0.42f, 0f, 1f), light = -6.2f + 4.8f * MathF.Sqrt(day) - 1.2f * clouds * day;
+        // The clearer it is, the more of the light comes straight from the sun.
+        float straight = 0.40f * (1f - clouds) * day, reaches = (1f - straight) * (Leaks + (1f - Leaks) * MathF.Pow(Math.Clamp(open, 0f, 1f), 0.7f)) + (sunlit ? straight : 0f);
+        light += (float)Math.Log(reaches, 2);
+        return inside ? Math.Max(light, Lamps) : Math.Max(light, -7f);
+    }
+}

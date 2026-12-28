@@ -1,7 +1,7 @@
-"""Renders the baked tablet the way the game shows it. blender -b PDA_Tablet.blend -P review.py -- <folder>"""
+"""Renders the baked tablet the way the game shows it. blender -b PDA.blend -P review.py -- <folder>"""
 import bpy, sys, os, math
 from mathutils import Vector as V
-out = sys.argv[sys.argv.index("--") + 1]; sc = bpy.context.scene; ob = bpy.data.objects["SM_PDA_Tablet"]
+out = os.path.abspath(sys.argv[sys.argv.index("--") + 1]); sc = bpy.context.scene; ob = bpy.data.objects["SM_PDA"]
 m = bpy.data.materials.new("Baked"); m.use_nodes = True; t = m.node_tree; b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
 def tex(n, srgb):
     x = t.nodes.new("ShaderNodeTexImage"); x.image = bpy.data.images.load(os.path.join(out, n + ".png")); x.image.colorspace_settings.name = "sRGB" if srgb else "Non-Color"; x.image.alpha_mode = "CHANNEL_PACKED"; return x
@@ -10,7 +10,7 @@ t.links.new(d.outputs[0], b.inputs["Base Color"]); nm = t.nodes.new("ShaderNodeN
 inv = t.nodes.new("ShaderNodeInvert"); t.links.new(g.outputs[0], inv.inputs["Color"]); t.links.new(inv.outputs[0], b.inputs["Roughness"]); t.links.new(d.outputs[1], b.inputs["Specular IOR Level"])
 ob.data.materials.clear(); ob.data.materials.append(m)
 for p in ob.data.polygons: p.material_index = 0
-bpy.ops.mesh.primitive_plane_add(size=1, location=(0, -.0098, 0), rotation=(math.radians(90), 0, 0)); s = bpy.context.object; s.scale = (.185, .122, 1)
+bpy.ops.mesh.primitive_plane_add(size=1, location=(-.0045, -.0118, .0012), rotation=(math.radians(90), 0, 0)); s = bpy.context.object; s.scale = (.168, .1108, 1)
 sm = bpy.data.materials.new("Screen"); sm.use_nodes = True; e = sm.node_tree.nodes.new("ShaderNodeEmission"); e.inputs[0].default_value = (.10, .14, .115, 1); sm.node_tree.links.new(e.outputs[0], next(x for x in sm.node_tree.nodes if x.type == "OUTPUT_MATERIAL").inputs[0]); s.data.materials.append(sm)
 w = bpy.data.worlds.new("W"); sc.world = w; w.use_nodes = True; bg = next(x for x in w.node_tree.nodes if x.type == "BACKGROUND"); bg.inputs[0].default_value = (.55, .62, .70, 1); bg.inputs[1].default_value = .55
 def light(loc, e, size, c):

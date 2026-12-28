@@ -12,13 +12,14 @@ namespace FieldTerminal;
 /// </summary>
 internal sealed class PdaScreen
 {
-    public const float Width = 0.185f, Height = 0.122f;
+    public const float Width = 0.168f, Height = 0.1108f;
     private const int PixelsWide = 1480, PixelsHigh = 976, UiLayer = 5;
     private const float UiScale = 3.4f, BarHeight = 26f, FootHeight = 21f; // UiScale sets how large all texts are
 
     private readonly GameObject _root;
     private readonly Camera _camera;
     private readonly RenderTexture _picture;
+    public Texture Picture => _picture;
 
     private readonly TMP_FontAsset? _font;
     private readonly GameObject?[] _panels = new GameObject?[PdaPages.Count]; // the map has none
@@ -27,18 +28,23 @@ internal sealed class PdaScreen
     private readonly Image _unread;
     private readonly TextMeshProUGUI _raid, _clock, _raidName, _notice;
     private readonly ScreenFoot _foot;
+    private readonly RectTransform _canvas;
+    private readonly Image[] _sliders = new Image[6]; // the sign on the settings tab
+    private readonly RawImage _lines;
+    private PageColours _colours;
     private PdaPage _page;
 
-    private static readonly (string Name, float Width)[] Tabs = [("Map", 42f), ("Tasks", 68f), ("Notifications", 106f), ("Stats", 48f)];
+    private static readonly (string Name, float Width)[] Tabs = [("Map", 38f), ("Tasks", 62f), ("Notifications", 98f), ("Stats", 44f), ("", 26f)]; // the last one has a sign;
 
     public RectTransform Host { get; }
 
     public TaskListView Tasks { get; }
     public NoticeListView Notices { get; }
     public StatsView Stats { get; }
+    public SettingsView Options { get; }
 
     /// <param name="front">How far the glass is in front of the tablet's middle.</param>
-    public PdaScreen(Transform device, float front)
+    public PdaScreen(Transform device, Vector3 middle)
     {
         _picture = new RenderTexture(PixelsWide, PixelsHigh, 24, RenderTextureFormat.ARGB32)
         {
@@ -72,7 +78,9 @@ internal sealed class PdaScreen
         float width = PixelsWide / UiScale, height = PixelsHigh / UiScale;
         float viewHeight = height - BarHeight - FootHeight;
         _font = FindFont();
-        Palette.Use(MeasureColours(camera, canvasRect));
+        _canvas = canvasRect;
+        _colours = Plugin.Settings.Colours;
+        Palette.Use(_colours, MeasureColours(camera, canvasRect));
 
         _notice = Text(canvasRect, 0f, BarHeight + viewHeight / 2f - 10f, width, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
 
@@ -95,6 +103,7 @@ internal sealed class PdaScreen
         Tasks = new TaskListView(this, Panel(PdaPage.Tasks), width, viewHeight);
         Notices = new NoticeListView(this, Panel(PdaPage.Notices), width, viewHeight);
         Stats = new StatsView(this, Panel(PdaPage.Stats), width, viewHeight);
+        Options = new SettingsView(this, Panel(PdaPage.Settings), width, viewHeight);
 
         Box(canvasRect, 0f, 0f, width, BarHeight, Palette.Panel);
         Box(canvasRect, 0f, BarHeight - 0.8f, width, 0.8f, Palette.Line);
@@ -106,14 +115,24 @@ internal sealed class PdaScreen
             _tabs[i] = Text(canvasRect, x, 0f, wide, BarHeight, 13.5f, Palette.Ash, TextAlignmentOptions.Center, name);
             x += wide;
         }
+        for (int i = 0; i < 3; i++)
+        {
+            Transform tab = _fills[(int)PdaPage.Settings].transform.parent;
+            float y = 7.5f + i * 5f;
+            _sliders[i] = Box(tab, 0f, y, 13f, 1.2f, Palette.Ash);
+            _sliders[i + 3] = Box(tab, 0f, y - 1.4f, 3f, 4f, Palette.Ash);
+        }
         _unread = Box(canvasRect, Tabs[0].Width + Tabs[1].Width + Tabs[2].Width - 7f, 5f, 4.5f, 4.5f, Palette.Brass);
         _unread.enabled = false;
         _raidName = Text(canvasRect, width - 175f, 0f, 45f, BarHeight, 13f, Palette.Ash, TextAlignmentOptions.Right, "Raid");
         _raid = Text(canvasRect, width - 126f, 0f, 50f, BarHeight, 13.5f, Palette.Text, TextAlignmentOptions.Left);
-        Text(canvasRect, width - 84f, 0f, 36f, BarHeight, 13f, Palette.Ash, TextAlignmentOptions.Right, "Time");
+        _timeName = Text(canvasRect, width - 84f, 0f, 36f, BarHeight, 13f, Palette.Ash, TextAlignmentOptions.Right, "Time");
         _clock = Text(canvasRect, width - 44f, 0f, 40f, BarHeight, 13.5f, Palette.Text, TextAlignmentOptions.Left);
         _foot = new ScreenFoot(this, canvasRect, height - FootHeight, width, FootHeight);
         camera.backgroundColor = Palette.Ink;
+        _width = width;
+        _power = new PowerLayer(this, canvasRect, width, height, BarHeight);
+        _lines = Rows(canvasRect, width, height);
         // Lies over everything, so the map and the trader pictures keep their details. See Palette.Dim.
         _shade = Box(canvasRect, 0f, 0f, width, height, Color.black);
         SetLight(Plugin.Settings.Brightness.Value);
@@ -123,7 +142,7 @@ internal sealed class PdaScreen
         Shader? shader = Shader.Find("Unlit/Texture") ?? Shader.Find("UI/Default");
         if (shader == null) throw new InvalidOperationException("No shader found for the PDA screen");
         Plugin.Logger.LogInfo($"Screen shader: {shader.name}");
-        _inFront = new Vector3(0f, 0f, -front);
+        _inFront = middle;
         for (int i = 0; i < 2; i++)
         {
             GameObject glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -140,16 +159,89 @@ internal sealed class PdaScreen
         }
     }
 
+    /// <summary>Dark rows, 122 of them: fine enough for an old display, and wide enough not to flicker from further away.</summary>
+    private static RawImage Rows(RectTransform canvas, float width, float height)
+    {
+        var picture = new Texture2D(1, 4, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+        for (int i = 0; i < 4; i++) picture.SetPixel(0, i, new Color(0f, 0f, 0f, i < 2 ? 0f : 0.30f));
+        picture.Apply();
+        var rows = Place(canvas, 0f, 0f, width, height).gameObject.AddComponent<RawImage>();
+        rows.texture = picture;
+        rows.uvRect = new Rect(0f, 0f, 1f, PixelsHigh / 8f);
+        rows.raycastTarget = false;
+        rows.enabled = false;
+        return rows;
+    }
+
+    /// <summary>The chosen colours and lines. Returns true when they changed.</summary>
+    public bool UseLook(Settings settings)
+    {
+        bool changed = _lines.enabled != settings.Lines.Value;
+        if (changed) _lines.enabled = settings.Lines.Value;
+        PageColours wanted = settings.Colours;
+        if (wanted == _colours) return changed;
+        _colours = wanted;
+        Color[] old = Palette.All;
+        Palette.Use(wanted);
+        Recolour(_canvas, old, Palette.All);
+        _camera.backgroundColor = Palette.Ink;
+        Options.Forget();
+        return true;
+    }
+
+    /// <summary>Every part of the page is known by its old colour. The map keeps its own ones.</summary>
+    private void Recolour(Transform part, Color[] old, Color[] now)
+    {
+        if (part.Pointer == Host.Pointer) return;
+        if (part.GetComponent<Graphic>() is { } graphic && graphic != null)
+        {
+            Color c = graphic.color;
+            for (int i = 0; i < old.Length; i++)
+            {
+                if (!Palette.Same(old[i], c)) continue;
+                Color to = now[i];
+                to.a = c.a;
+                graphic.color = to;
+                break;
+            }
+        }
+        for (int i = 0; i < part.childCount; i++) Recolour(part.GetChild(i), old, now);
+    }
+
     private readonly Image _shade;
     private float _light = -1f;
 
     /// <summary>1 is normal. Returns true when it changed.</summary>
     public bool SetLight(float light)
     {
+        // In steps, because the page is drawn again for each.
+        light *= Mathf.Round(RoomLight.Now * 20f) / 20f;
         if (Mathf.Approximately(light, _light)) return false;
         _light = light;
         _shade.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(Palette.Light * light));
         return true;
+    }
+
+    private readonly PowerLayer _power;
+    private readonly TextMeshProUGUI _timeName;
+    private readonly float _width;
+    private bool? _hasSign;
+
+    /// <summary>The battery sign, or what lies over the page without power. Returns true when the picture changed.</summary>
+    public bool ShowPower(bool needed, ScreenPower power, PowerSource source, int? percent, bool hidden)
+    {
+        if (_hasSign != needed)
+        {
+            // The sign takes the place of the clock, and the clock that of its own name.
+            _hasSign = needed;
+            float moved = needed ? 4f : 0f;
+            _timeName.enabled = !needed;
+            At(_raidName, 175f + moved);
+            At(_raid, 126f + moved);
+            At(_clock, needed ? PowerLayer.SignWidth + 38f : 44f);
+            void At(TextMeshProUGUI label, float fromRight) => label.rectTransform.anchoredPosition = new Vector2(_width - fromRight, 0f);
+        }
+        return _power.Show(needed, power.Shows, power.Started, source, percent, hidden);
     }
 
     private readonly Transform[] _glass = new Transform[2];
@@ -184,9 +276,13 @@ internal sealed class PdaScreen
             bool on = (wanted & 1 << i) != 0;
             _tabs[i].gameObject.SetActive(on);
             _fills[i].gameObject.SetActive(on);
+            if ((PdaPage)i == PdaPage.Settings) foreach (Image part in _sliders) part.enabled = on;
             if (!on) continue;
             _tabs[i].rectTransform.anchoredPosition = _fills[i].rectTransform.anchoredPosition = new Vector2(x, 0f);
             x += Tabs[i].Width;
+            if ((PdaPage)i == PdaPage.Settings)
+                for (int n = 0; n < 6; n++)
+                    _sliders[n].rectTransform.anchoredPosition = new Vector2(x - Tabs[i].Width + 6.5f + (n < 3 ? 0f : n == 4 ? 7.5f : 2f), _sliders[n].rectTransform.anchoredPosition.y);
             if ((PdaPage)i == PdaPage.Notices) _unread.rectTransform.anchoredPosition = new Vector2(x - 7f, _unread.rectTransform.anchoredPosition.y);
         }
     }
@@ -201,6 +297,9 @@ internal sealed class PdaScreen
             _tabs[i].color = shown ? Palette.Ink : Palette.Ash;
             _fills[i].enabled = shown;
         }
+        foreach (Image part in _sliders) part.color = page == PdaPage.Settings ? Palette.Ink : Palette.Ash;
+        if (page != PdaPage.Settings) Options.Leave();
+        if (page != PdaPage.Tasks) Tasks.Leave();
     }
 
     /// <summary>A mark on the tab: something was finished and not looked at yet.</summary>
@@ -216,8 +315,8 @@ internal sealed class PdaScreen
     /// <summary>The bottom line: what is shown, and which keys work right now.</summary>
     public void UpdateFoot(string message, string note, bool twoHands, string place, float? zoom)
     {
-        Set(_tabs[(int)PdaPage.Tasks], Tasks.Count == 0 ? "Tasks" : $"Tasks {Tasks.Count}");
-        _foot.Show(message, note, twoHands, _page, place, Tasks, _page == PdaPage.Notices ? Notices.CanScroll : Stats.CanScroll, zoom);
+        Set(_tabs[(int)PdaPage.Tasks], Tasks.Total == 0 ? "Tasks" : $"Tasks {Tasks.Total}");
+        _foot.Show(message, note, twoHands, _page, place, Tasks, Options, _page == PdaPage.Notices ? Notices.CanScroll : Stats.CanScroll, zoom);
     }
 
     internal static void Set(TextMeshProUGUI label, string text) { if (label.text != text) label.text = text; }
@@ -340,6 +439,7 @@ internal sealed class PdaScreen
     {
         Stats.Destroy();
         if (_root != null) UnityEngine.Object.Destroy(_root);
+        if (_lines != null) UnityEngine.Object.Destroy(_lines.texture);
         if (_picture != null) { _picture.Release(); UnityEngine.Object.Destroy(_picture); }
     }
 }

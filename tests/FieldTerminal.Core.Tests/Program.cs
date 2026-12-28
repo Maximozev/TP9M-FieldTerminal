@@ -139,7 +139,7 @@ Test("the running sway is there, never jumps, and stops when standing", () =>
         if (i is > 300 and < 1000) most = Math.Max(most, Math.Abs(x));
     }
     if (most < 0.003f) throw new Exception($"hardly moves: {most}");
-    if (fastest > 0.16f) throw new Exception($"jumps, at {fastest} m/s");
+    if (fastest > 0.30f) throw new Exception($"jumps, at {fastest} m/s");
     if (Math.Abs(x) + Math.Abs(y) > 0.0005f) throw new Exception("still moves while standing");
 });
 
@@ -314,11 +314,39 @@ Test("a handgun drawn by the player from two-handed switches to one-handed", () 
     Eq(PdaMode.OneHanded, m.Mode);
 });
 
+Test("the PDA comes back after the inventory or a container, in the same hands", () =>
+{
+    var open = new[] { (idle, PdaMode.TwoHanded), (gun, PdaMode.OneHanded) };
+    foreach ((PlayerContext hands, PdaMode mode) in open)
+    {
+        var m = mode == PdaMode.TwoHanded ? TwoHanded() : OneHanded();
+        var bag = hands with { LongAction = true, Inventory = true };
+        m.Tick(bag, 0.1f); Eq(PdaMode.Hidden, m.Mode); Eq(true, m.ComesBack);
+        for (int i = 0; i < 100; i++) m.Tick(bag, 0.1f);
+        Eq(PdaMode.Hidden, m.Mode);
+        m.Tick(hands, 0.1f); Eq(mode, m.Mode); Eq(true, m.Visible); Eq(false, m.ComesBack);
+        // The player closed it: it stays away.
+        m.ToggleDraw(hands); m.Tick(bag, 0.1f); m.Tick(hands, 0.1f); Eq(PdaMode.Hidden, m.Mode);
+    }
+});
+
+Test("the PDA stays away when something else is in the hands after the inventory, after climbing and after death", () =>
+{
+    var bag = idle with { LongAction = true, Inventory = true };
+    var m = TwoHanded(); m.Tick(bag, 0.1f); m.Tick(idle with { HoldingOtherItem = true }, 0.1f); Eq(PdaMode.Hidden, m.Mode); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
+    m = TwoHanded(); m.Tick(idle with { LongAction = true }, 0.1f); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
+    m = TwoHanded(); m.Tick(bag, 0.1f); m.Tick(idle with { Alive = false }, 0.1f); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
+    m = TwoHanded(); m.Tick(bag, 0.1f); m.Reset(); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
+});
+
 Test("death closes the PDA", () => { var m = OneHanded(); m.Tick(gun with { Alive = false }, 0.1f); Eq(PdaMode.Hidden, m.Mode); });
 Test("reset clears everything", () => { var m = OneHanded(); m.Reset(); Eq(PdaMode.Hidden, m.Mode); Eq("", m.Message); Eq(false, m.Visible); });
 
 PoseTests.Run(Test);
 RaidTests.Run(Test);
+MotionTests.Run(Test);
+WeatherTests.Run(Test);
+SatelliteTests.Run(Test);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

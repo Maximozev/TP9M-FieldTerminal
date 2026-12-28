@@ -1,5 +1,6 @@
 using Comfort.Common;
 using EFT.UI;
+using FieldTerminal.Core;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
@@ -21,21 +22,50 @@ internal sealed class PdaSounds
     private readonly GameClips _game = new();
 
     /// <summary>Times match the keys in PdaPoses.</summary>
-    public void Draw() => Start(
+    /// <param name="beep">False: the beep comes with the power button instead.</param>
+    public void Draw(bool beep) => Start(
         (0.10f, () => Item(Cloth, EInventorySoundType.pickup, 0.9f)),
         (0.62f, () => Game(GameClips.HeavyDraw, 0.75f)),
         (0.95f, () => Game(GameClips.Draw, 1f)),
         (1.55f, () => Item(Plastic, EInventorySoundType.pickup, 0.8f)),
-        (2.10f, () => Own("pda_on")));
+        (2.10f, () => { if (beep) PowerOn(); }));
 
-    public void PutAway(float speed) => Start(
-        (0.00f, () => Own("pda_off")),
+    public void PowerOn() => Own("pda_on");
+
+    public void PutAway(float speed, bool beep) => Start(
+        (0.00f, () => { if (beep) Own("pda_off"); }),
         (0.75f / speed, () => Game(GameClips.PutAway, 1f)),
         (1.22f / speed, () => Item(Pouch, EInventorySoundType.drop, 1f)),
         (1.55f / speed, () => Item(Cloth, EInventorySoundType.drop, 0.8f)));
 
     /// <summary>One hand to two hands or back.</summary>
     public void ChangeHands() => Start((0f, () => Item(Plastic, EInventorySoundType.pickup, 0.7f)));
+
+    /// <summary>One moment of a battery change. These come from the movement itself, so an interrupted one stays silent.</summary>
+    public void Change(ChangeCue cue)
+    {
+        try
+        {
+            switch (cue)
+            {
+                case ChangeCue.Turn or ChangeCue.TurnBack: Item(Plastic, EInventorySoundType.pickup, 0.6f); break;
+                case ChangeCue.Cover: Item(Plastic, EInventorySoundType.drop, 0.7f); break;
+                case ChangeCue.Out: Item(Plastic, EInventorySoundType.pickup, 0.8f); break;
+                case ChangeCue.Pouch: Item(Pouch, EInventorySoundType.drop, 0.8f); break;
+                case ChangeCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
+                case ChangeCue.Push: Item(Plastic, EInventorySoundType.drop, 0.6f); break;
+                case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 1f); break;
+                case ChangeCue.Close: Item(Plastic, EInventorySoundType.drop, 0.8f); break;
+            }
+        }
+        catch (Exception e) { ReportOnce("change", $"A battery sound failed: {e.Message}"); }
+    }
+
+    /// <summary>The glove goes over the glass.</summary>
+    public void Wipe(WipeMotion wipe, float speed) => Start( // the sounds run faster with the speed of taking the PDA out, the wiping does not
+        (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
+        (wipe.Lands * speed, () => Item(Cloth, EInventorySoundType.drop, wipe.Style == WipeStyle.Light ? 0.5f : 0.8f)),
+        ((wipe.Length - 0.35f) * speed, () => Item(Plastic, EInventorySoundType.pickup, 0.40f)));
 
     public void Refused() => Own("pda_denied");
 
@@ -47,9 +77,9 @@ internal sealed class PdaSounds
     public void CancelReach() => Start((0f, () => Item(Cloth, EInventorySoundType.drop, 0.45f)));
 
     /// <summary>The PDA was on its way to the belt and comes back up.</summary>
-    public void Return() => Start(
+    public void Return(bool beep) => Start(
         (0f, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
-        (0.25f, () => Own("pda_on")));
+        (0.25f, () => { if (beep) PowerOn(); }));
 
     public void Stop() => _cues.Clear();
 

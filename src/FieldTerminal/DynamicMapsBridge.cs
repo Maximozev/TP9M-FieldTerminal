@@ -69,6 +69,27 @@ internal static class DynamicMapsBridge
         catch (Exception e) { Report("giving the map back", e); }
     }
 
+    private static readonly MapPaint Painter = new();
+    private static bool _paintFailed;
+
+    /// <summary>
+    /// Every frame, also while the PDA is away: draws the map in the colors of the page, and in its own again when the player's own map screen
+    /// may show it. Returns true when it looks different now.
+    /// </summary>
+    /// <param name="page">Null: its own colors.</param>
+    public static bool Paint(PageColours? page)
+    {
+        if (_screen == null || _paintFailed || page == null && !Painter.IsOn) return false;
+        try { return Painter.Update(_screen, page != null && IsVisible ? page : null); }
+        catch (Exception e)
+        {
+            _paintFailed = true;
+            Painter.Undo();
+            Report("the map in the theme's colors", e);
+            return true;
+        }
+    }
+
     private static void Report(string what, Exception e)
     {
         string version = "?";

@@ -13,26 +13,42 @@ public static class LooseCall
 {
     private const BindingFlags All = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
+    // Looking something up by its name takes far longer than using it, and the map is asked in every frame.
+    private static readonly Dictionary<(Type, string), (MethodInfo Method, ParameterInfo[] Parameters)[]> Methods = [];
+    private static readonly Dictionary<(Type, string), MemberInfo?> Members = [];
+
     public static object? Invoke(object target, string name, params object?[] args)
     {
+        var key = (target.GetType(), name);
         // Public functions first, then the ones with the fewest parameters we know nothing about.
-        foreach (MethodInfo method in Types(target.GetType()).SelectMany(t => t.GetMethods(All)).Where(m => m.Name == name && !m.IsGenericMethodDefinition)
-            .OrderBy(m => m.IsPublic ? 0 : 1).ThenBy(m => m.GetParameters().Length))
-            if (Fit(method.GetParameters(), args) is { } fitted) return method.Invoke(target, fitted);
+        if (!Methods.TryGetValue(key, out var methods))
+            Methods[key] = methods = Types(key.Item1).SelectMany(t => t.GetMethods(All)).Where(m => m.Name == name && !m.IsGenericMethodDefinition)
+                .Select(m => (Method: m, Parameters: m.GetParameters())).OrderBy(m => m.Method.IsPublic ? 0 : 1).ThenBy(m => m.Parameters.Length).ToArray();
+        foreach ((MethodInfo method, ParameterInfo[] parameters) in methods)
+            if (Fit(parameters, args) is { } fitted) return method.Invoke(target, fitted);
         throw new MissingMethodException(target.GetType().Name, name);
     }
 
     public static bool Has(object target, string method) => Types(target.GetType()).Any(t => t.GetMethods(All).Any(m => m.Name == method));
 
     /// <summary>A field or property, also a private one.</summary>
-    public static object? Get(object target, string name)
+    public static object? Get(object target, string name) => Member(target.GetType(), name) switch
     {
-        foreach (Type type in Types(target.GetType()))
+        FieldInfo field => field.GetValue(target),
+        PropertyInfo property => property.GetValue(target),
+        _ => throw new MissingMemberException(target.GetType().Name, name),
+    };
+
+    private static MemberInfo? Member(Type from, string name)
+    {
+        if (Members.TryGetValue((from, name), out MemberInfo? known)) return known;
+        foreach (Type type in Types(from))
         {
-            if (type.GetField(name, All) is { } field) return field.GetValue(target);
-            if (type.GetProperty(name, All) is { CanRead: true } property) return property.GetValue(target);
+            known = type.GetField(name, All);
+            if (known == null && type.GetProperty(name, All) is { CanRead: true } property) known = property;
+            if (known != null) break;
         }
-        throw new MissingMemberException(target.GetType().Name, name);
+        return Members[(from, name)] = known;
     }
 
     /// <summary>
