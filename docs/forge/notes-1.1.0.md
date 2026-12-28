@@ -54,4 +54,4 @@ Item ID: `6b2fa3d45e81c07b92f4d001`
 
 Not tested with Fika yet, and not in snow after using the camera.
 
-SHA-256: `c102edd9bbe24f6c95fbcdae21864205a3a4cbf47fc06d257962e6f539980753`
+SHA-256: `b76d61767f8fdeb81ca8c6719c0ffd0b75249b078873b3cca34b30989eccee81`

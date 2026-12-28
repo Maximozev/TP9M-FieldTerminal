@@ -1,6 +1,43 @@
 """Makes the release zip from the Release build. Run: python tools/package.py
 The zip is unpacked straight into the SPT folder."""
-import pathlib, re, sys, zipfile
+import pathlib, re, struct, sys, zipfile
+
+def heaps(dll):
+    """The heaps of a .NET DLL: "#US" has the texts written in the code, "#Blob" the values of attributes."""
+    start = dll.index(b"BSJB")
+    at = start + 16 + struct.unpack_from("<I", dll, start + 12)[0]
+    count, at, found = struct.unpack_from("<H", dll, at + 2)[0], at + 4, {}
+    for _ in range(count):
+        offset, size = struct.unpack_from("<II", dll, at)
+        end = dll.index(b"\0", at + 8)
+        found[dll[at + 8:end].decode()] = dll[start + offset:start + offset + size]
+        at += 8 + (end - at - 8) // 4 * 4 + 4
+    return found
+
+
+def texts(dll):
+    """Every text written in the code, whole."""
+    heap, at, found = heaps(dll)["#US"], 1, set()
+    while at < len(heap):
+        first = heap[at]
+        if first < 0x80: size, at = first, at + 1
+        elif first < 0xC0: size, at = (first & 0x3F) << 8 | heap[at + 1], at + 2
+        else: size, at = (first & 0x1F) << 24 | heap[at + 1] << 16 | heap[at + 2] << 8 | heap[at + 3], at + 4
+        if size > 1: found.add(heap[at:at + size - 1].decode("utf-16-le", "replace"))
+        at += size
+    return found
+
+
+def check(path, guid, version):
+    """The Forge reads the ID and the version from both DLLs without running them, so they have to be written out in each."""
+    with zipfile.ZipFile(path) as pack:
+        client, server = pack.read(folder + "FieldTerminal.dll"), pack.read(server_folder + "FieldTerminal.Server.dll")
+    text = lambda s: bytes([len(s)]) + s.encode()
+    wrong = [f"the server part does not write out {v}" for v in (guid, version) if v not in texts(server)]
+    blob = heaps(client)["#Blob"]
+    if not re.search(re.escape(b"\x01\x00" + text(guid)) + b"." + rb"[ -~]+" + re.escape(text(version)), blob, re.S): wrong.append(f"the game part does not declare {guid} {version}")
+    return wrong
+
 
 root = pathlib.Path(__file__).resolve().parent.parent
 folder = "BepInEx/plugins/TP9M-FieldTerminal/"
@@ -25,4 +62,8 @@ target.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as pack:
     for file in files: pack.write(file, folder + file.name)
     for file in server_files: pack.write(file, server_folder + file.relative_to(server).as_posix())
-print(target, target.stat().st_size)
+wrong = check(target, re.search(r'Id = "(.+?)"', (root / "src/FieldTerminal/Plugin.cs").read_text("utf-8"))[1], version)
+if wrong:
+    target.unlink()
+    sys.exit("The Forge would refuse this: " + "; ".join(wrong))
+print(target, target.stat().st_size, "- ID and version are the same in both parts")
