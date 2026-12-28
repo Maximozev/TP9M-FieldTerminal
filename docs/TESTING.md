@@ -1,6 +1,6 @@
 # Tests
 
-The rules that need no game are tested automatically (279 tests, all pass for 1.1.0 on both SPT 5.0 and SPT 4.1). This still has to be seen in a raid with 1.1.0:
+The rules that need no game are tested automatically (285 tests, all pass for 1.2.0 on SPT 5.0). This still has to be seen in a raid:
 
 - [ ] The PDA in the backpack, in the secure container and in a case: it comes out, and the battery change works
 - [ ] The charge on the PDA's icon in the inventory: as the battery drains, after a change, and without a battery

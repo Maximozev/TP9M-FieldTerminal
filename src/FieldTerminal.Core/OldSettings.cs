@@ -30,6 +30,16 @@ public static class OldSettings
         new("Weather", "Wipe the screen", "true", "Weather", "Automatically wipe screen"),
         new("Look", "Map in theme colors", "false", "Look", "Map in theme colours"),
         new("Sound", "Button clicks", "true", "Sound", "Key sounds"),
+        new("Satellite map", "Show", "Navigation", "Satellite view", "Show"),
+        new("Satellite map", "Least value of loot", "From50k", "Satellite loot", "Least value"),
+        new("Satellite map", "Which way is up", "NorthUp", "Satellite view", "Which way is up"),
+        new("Satellite map", "Closer indoors", "true", "Satellite view", "Closer indoors"),
+        new("Satellite map", "Floor", "MyFloor", "Satellite view", "Floor"),
+        new("Satellite map", "Light around a floor", "0.6", "Satellite view", "Light around a floor"),
+        new("Satellite map", "Brightness of the photographs", "1", "Satellite view", "Brightness"),
+        new("Satellite map", "Size of signs", "1", "Satellite view", "Size of signs"),
+        new("Satellite map", "Size of names", "1", "Satellite view", "Size of names"),
+        new("Satellite map", "Movement", "Normal", "Satellite view", "Movement"),
     ];
 
     /// <summary>Choices that are called something else now, in settings that kept their name.</summary>

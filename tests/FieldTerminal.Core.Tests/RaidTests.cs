@@ -138,7 +138,9 @@ internal static class RaidTests
                 if (!now.Contains(part)) throw new Exception($"{part} is not in {now}");
             Eq(false, now.Contains("Map level up")); // never changed
             Eq(1, now.Split("Look around = Mouse1").Length - 1); Eq(1, now.Split("Look around").Length - 2); // the new name was there already
-            Eq(4, told.Count); Eq(null, OldSettings.Carry(now, out _)); Eq(null, OldSettings.Carry("", out _)); Eq(null, OldSettings.Carry("[Look]\nTheme = Neon\nCase paint = Gold", out _));
+            Eq(4, told.Count); Eq(null, OldSettings.Carry(now, out _));
+            string maps = OldSettings.Carry("[Satellite map]\nShow = Loot\nLeast value of loot = From100k\nBrightness of the photographs = 1.4\nMovement = Normal\n", out told) ?? "";
+            Eq(3, told.Count); Eq(true, maps.Contains("[Satellite view]\n\nShow = Loot\n") && maps.Contains("[Satellite loot]\n\nLeast value = From100k\n") && maps.Contains("[Satellite view]\n\nBrightness = 1.4\n")); Eq(null, OldSettings.Carry("", out _)); Eq(null, OldSettings.Carry("[Look]\nTheme = Neon\nCase paint = Gold", out _));
         });
         test("the page to open on", () => { Eq(PdaPage.Stats, PdaPages.First(PdaStart.LastPage, PdaPage.Stats)); Eq(PdaPage.Notices, PdaPages.First(PdaStart.Diary, PdaPage.Map)); });
         test("a number setting goes in whole steps and stops at its ends", () =>
