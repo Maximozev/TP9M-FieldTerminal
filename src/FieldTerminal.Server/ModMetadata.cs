@@ -4,7 +4,7 @@ namespace FieldTerminal.Server;
 
 public record ModMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "com.maximozev.fieldterminal.server";
+    public string ModGuid { get; init; } = "com.maximozev.fieldterminal";
     public string Name { get; init; } = "FieldTerminal";
     public string Author { get; init; } = "Maximozev";
     public List<string>? Contributors { get; init; }

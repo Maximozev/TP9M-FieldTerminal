@@ -24,4 +24,4 @@ Item ID: `6b2fa3d45e81c07b92f4d001`
 
 Not tested with Fika yet.
 
-SHA-256: `326e5072da8e83d91514ddc838751d0c419290e932c9b428d2e6e98d017afed3`
+SHA-256: `e7cba1630cbe895a299aaac697aa7816746176ee76aae1eeebb8c595deb4a899`
