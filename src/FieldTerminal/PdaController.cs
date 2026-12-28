@@ -1998,15 +1998,16 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         // Weight: the hands trail a little when the view turns, breathe, and move with the gun hand's steps.
         if (_followedView is not { } followed) { followed = _lastView = facing; _gunMiddle = wrist; }
-        followed = Quaternion.RotateTowards(facing, Quaternion.Slerp(followed, facing, 1f - Mathf.Exp(-13f * dt)), 3.5f);
+        followed = Quaternion.RotateTowards(facing, followed, ViewLag.Step(Quaternion.Angle(facing, followed), dt));
         _followedView = followed;
+        float trails = Mathf.Min(1f, Plugin.Settings.Motion.Value / 0.7f); // 0.7 is the usual amount of movement, and 0 is none
 
         // The PDA and the arms are heavy: turning leaves them behind for a moment, and they swing back.
         Quaternion turned = Quaternion.Inverse(_lastView) * facing;
         if (turned.w < 0f) turned = new Quaternion(-turned.x, -turned.y, -turned.z, -turned.w);
         float perSecond = dt > 0.0001f && turned.w > 0.9f ? 2f * Mathf.Rad2Deg / dt : 0f; // more than that is not a turn, but being moved
         if (perSecond > 0f) _trail.Update(turned.y * perSecond, turned.x * perSecond, dt); else if (dt > 0.0001f) _trail.Reset();
-        followed = Quaternion.Slerp(followed, facing * Quaternion.Euler(_trail.Pitch, _trail.Yaw, 0f), beside);
+        followed = Quaternion.Slerp(Quaternion.Slerp(facing, followed, trails), facing * Quaternion.Euler(_trail.Pitch * trails, _trail.Yaw * trails, 0f), beside);
         float heft = Plugin.Settings.Motion.Value * (1f - aim) * (1f - 0.6f * one) * (1f - pose.Away) * (1f - 0.35f * near) * (1f - 0.6f * smoke) * (1f - 0.5f * (change?.Turn ?? 0f));
         _lastView = facing;
         // While the gun is drawn or reloaded it swings all over the view, and the PDA must not swing along.

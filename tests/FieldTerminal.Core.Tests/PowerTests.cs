@@ -23,6 +23,12 @@ internal static class PowerTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("turning, the PDA stays behind further the faster the turn is, without a hard stop, at any frame rate", () =>
+        {
+            float Behind(float speed, float fps) { float a = 0f; for (int i = 0; i < fps * 2f; i++) a = ViewLag.Step(a + speed / fps, 1f / fps); return a; }
+            float last = 0f; foreach (float speed in new[] { 20f, 50f, 100f, 200f, 400f, 800f, 1600f }) { float a = Behind(speed, 100f); True(a > last * 1.15f && a < 12f, $"{speed}: {a} after {last}"); last = a; }
+            True(Behind(100f, 100f) is > 2f and < 4f, "a usual turn feels as before"); True(MathF.Abs(Behind(300f, 60f) - Behind(300f, 144f)) < 1f && ViewLag.Step(5f, 0f) == 5f, "the same at any frame rate");
+        });
         test("every key of every device is pressed for something", () =>
         {
             foreach (PdaUnit kind in Enum.GetValues(typeof(PdaUnit)))
