@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 public enum MarkShape { Solid, Arrow, Person, Hostile, Boss, Dot, Cross, Exit, ExitShut, Transit, Drop, Car, Gem, Crate, Quest, QuestItem, Lock, Lever, Mine, Scope, Burst, Edge, Up, Down, Ring }
 
 /// <summary>

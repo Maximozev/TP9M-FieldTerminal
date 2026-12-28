@@ -1,13 +1,17 @@
 using FieldTerminal.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if NETFRAMEWORK
+using Unity.Collections;
+using UnityEngine.Experimental.Rendering;
+#endif
 
 namespace FieldTerminal.Compat;
 
 /// <summary>
 /// Brings the viewfinder's picture from the graphics card to the film, again and again, without the game waiting for it: several are on their way at
 /// a time and arrive a few frames later. When none is free, that picture is left out.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed unsafe class FilmReader
 {
     private const int Many = 8;
@@ -37,6 +41,46 @@ internal sealed unsafe class FilmReader
         }
     }
 
+#if NETFRAMEWORK
+    private readonly NativeArray<byte>[] _seen = new NativeArray<byte>[Many];
+    private readonly AsyncGPUReadbackRequest[] _requests = new AsyncGPUReadbackRequest[Many];
+    private readonly long[] _places = new long[Many];
+
+    /// <param name="from">With the card's small numbers, four bytes for each point.</param>
+    public FilmReader(RenderTexture from)
+    {
+        _from = from;
+        for (int i = 0; i < Many; i++) _seen[i] = new NativeArray<byte>(from.width * from.height * 4, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+    }
+
+    private void Send(int i, long place)
+    {
+        _places[i] = place;
+        _requests[i] = AsyncGPUReadback.RequestIntoNativeArray(ref _seen[i], _from, 0, GraphicsFormat.B10G11R11_UFloatPack32);
+    }
+
+    private static void Hurry() { }
+
+    private bool Arrived(int i, out bool good)
+    {
+        good = false;
+        if (!_requests[i].done) return false;
+        good = !_requests[i].hasError;
+        return true;
+    }
+
+    private long Fetch(int i, byte[] room)
+    {
+        NativeArray<byte>.Copy(_seen[i], room, _seen[i].Length);
+        return _places[i];
+    }
+
+    public void Drop()
+    {
+        for (; _count > 0; _count--, _first = (_first + 1) % Many) _requests[_first].WaitForCompletion();
+        foreach (NativeArray<byte> seen in _seen) if (seen.IsCreated) seen.Dispose();
+    }
+#else
     private readonly CardCopy.One*[] _all = new CardCopy.One*[Many];
     private readonly CommandBuffer _calls = new() { name = "FieldTerminal film" };
 
@@ -100,4 +144,5 @@ internal sealed unsafe class FilmReader
         _calls.Dispose();
         _count = 0;
     }
+#endif
 }

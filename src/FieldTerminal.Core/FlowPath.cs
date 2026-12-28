@@ -5,7 +5,7 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// One number over time that goes through its keys in one movement: place, speed and acceleration never jump. It only comes
-/// to rest at a key that asks for it, and at the first and the last one. By JoelHauser.
+/// to rest at a key that asks for it, and at the first and the last one.
 /// </summary>
 public sealed class FlowPath
 {

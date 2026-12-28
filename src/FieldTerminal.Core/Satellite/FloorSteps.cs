@@ -2,7 +2,7 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-/// <summary>Up and down through a building by hand. Above its highest floor lies the view from above, which is 0 as everywhere else. By JoelHauser.</summary>
+/// <summary>Up and down through a building by hand. Above its highest floor lies the view from above, which is 0 as everywhere else.</summary>
 public static class FloorSteps
 {
     /// <param name="floors">Lowest first.</param>

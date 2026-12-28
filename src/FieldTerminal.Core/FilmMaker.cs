@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace FieldTerminal.Core;
 
-/// <summary>When which picture of a film is due. By JoelHauser.</summary>
+/// <summary>When which picture of a film is due.</summary>
 public sealed class FilmPace(int rate)
 {
     private double _start = -1;

@@ -13,14 +13,13 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>
 /// The map of the mod Satellite, by Fums, on the PDA: photographs of the place from above, and what goes on there. Satellite has a page for
 /// the browser. This asks the player's own server for the same things that page does, and draws them itself. Nothing of Satellite is in here.
 /// </summary>
-internal sealed class SatelliteMap : IDisposable
+internal sealed class SatelliteMap : IMapSource, IDisposable
 {
+    public const string SatelliteId = "com.fums.satellite";
     /// <summary>Its licence asks for this wherever its pictures are shown.</summary>
     public const string Credit = "Map scans by Fums (Satellite), CC BY-NC 4.0";
     private const int UiLayer = 5;
@@ -51,6 +50,7 @@ internal sealed class SatelliteMap : IDisposable
     private bool _paintedOnce, _isVisible, _isMoving, _again = true, _isDirty, _byHand;
     private float _clock, _lastUpdate, _floorFor;
     private int _building = -1, _floor, _nextBuilding = -1, _nextFloor;
+    private (int Building, int Floor)? _picked; // with the keys. Until the player or the view has left that building
     private string _mapsMark = "", _place = "", _said = "";
     private string _broken = "", _lacking = "";
     private int _lackingIn, _raidOf; // the raid in which that was found, and the one the scene tells of
@@ -59,12 +59,11 @@ internal sealed class SatelliteMap : IDisposable
 
     public SatelliteMap(ConfigFile config) => _options = new SatelliteOptions(config);
 
-    public bool IsInstalled { get; } = IL2CPPChainloader.Instance.Plugins.ContainsKey(Plugin.SatelliteId);
-    // Picked with the keys. Until the player or the view has left that building.
-    private (int Building, int Floor)? _picked;
-    public bool IsMoved => _view.IsMoved || _picked != null;
-    public ConfigEntry<SatellitePreset> Shows => _options.Show;
+    public string Name => "Satellite";
+    public bool IsInstalled { get; } = IL2CPPChainloader.Instance.Plugins.ContainsKey(SatelliteId);
+    public IReadOnlyList<PdaOption> Options => _options.All;
     public bool IsVisible => _isVisible && _root != null;
+    public bool IsMoved => _view.IsMoved || _picked != null;
     public float? ZoomLevel => IsVisible && _scene.Map != null ? _view.Level : null;
 
     /// <summary>For good only when this version cannot do it. A map or server part that is missing can be there in the next raid, but not
@@ -114,6 +113,8 @@ internal sealed class SatelliteMap : IDisposable
         try { if (_root != null) _root.gameObject.SetActive(false); }
         catch (Exception e) { Report("hiding the map", e); }
     }
+
+    public void Rest() => Hide(); // showing it again is quick
 
     public bool Refit()
     {
@@ -444,6 +445,7 @@ internal sealed class SatelliteMap : IDisposable
     }
 
     public bool Zoom(float notches, float right = 0f, float up = 0f) => IsVisible && _scene.Map != null && _view.Zoom(notches, right, up);
+    public bool ZoomTo(float level) => IsVisible && _scene.Map != null && _view.ZoomTo(level);
 
     // ---- Colours ---------------------------------------------------------------------------------------------------------------------------
 

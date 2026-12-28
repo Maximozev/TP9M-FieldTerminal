@@ -9,7 +9,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// Listens to what this game plays, and to no other program: Windows hands out a copy of it. Needs Windows 10 from 2004 on. A thread of its own collects it
 /// until it is taken.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed unsafe class GameSound
 {
     [StructLayout(LayoutKind.Sequential)] private struct Wanted { public int Kind, Process, Mode; }

@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>Decides what is drawn over the photographs, and where: no more than can be told apart at arm's length.</summary>
 public sealed class SatellitePlan
 {
@@ -22,8 +20,8 @@ public sealed class SatellitePlan
     private int _floor;
     private float _halfW, _halfH, _size, _letters;
 
-    /// <summary>Kept free at the lower right, in units of the page.</summary>
-    public float Corner, CornerHigh;
+    /// <summary>Kept free at the lower right for the buttons of the map, in units of the page.</summary>
+    public float Corner = 53f, CornerHigh = 70f;
     public int MostNames = 30;
     /// <summary>Something is said at the upper left, such as the floor.</summary>
     public bool HasStatus;

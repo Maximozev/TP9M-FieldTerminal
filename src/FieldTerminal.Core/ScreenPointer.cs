@@ -2,7 +2,7 @@ using System;
 
 namespace FieldTerminal.Core;
 
-/// <summary>The mouse pointer on the screen, measured in units of the page from its top left corner. By JoelHauser.</summary>
+/// <summary>The mouse pointer on the screen, measured in units of the page from its top left corner.</summary>
 public sealed class ScreenPointer(float width, float height)
 {
     private const float Margin = 3f, PadsPerUnit = 1f / 55f;

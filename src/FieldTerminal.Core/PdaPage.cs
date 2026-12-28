@@ -25,4 +25,10 @@ public static class PdaPages
             if (shown((PdaPage)(((int)page + i) % Count))) return (PdaPage)(((int)page + i) % Count);
         return page;
     }
+
+    /// <summary>The page the PDA opens on.</summary>
+    public static PdaPage First(PdaStart start, PdaPage last) => start switch
+    {
+        PdaStart.Map => PdaPage.Map, PdaStart.Tasks => PdaPage.Tasks, PdaStart.Diary => PdaPage.Notices, PdaStart.Stats => PdaPage.Stats, _ => last,
+    };
 }

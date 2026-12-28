@@ -2,22 +2,29 @@ using System.Diagnostics;
 using System.Numerics;
 using FieldTerminal.Core;
 
-/// <summary>What rain and snow do to the PDA, with its real shape. JoelHauser's own tests.</summary>
+/// <summary>What rain and snow do to a device, with the real shapes of all three.</summary>
 internal static class WeatherTests
 {
     private const float Dt = 1f / 30f;
     private static void True(bool ok, string message) { if (!ok) throw new Exception(message); }
 
-    private static Relief Measure()
+    private static Relief Measure(PdaUnit kind)
     {
+        DeviceUnit unit = DeviceUnit.Of(kind);
         string root = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(root, "assets", "model"))) root = Path.GetDirectoryName(root.TrimEnd('\\', '/')) ?? throw new Exception("no assets");
-        using var reader = new BinaryReader(File.OpenRead(Path.Combine(root, "assets", "model", "build", "pda_body.mesh")));
-        var points = new float[reader.ReadInt32() * 8];
-        var corners = new int[reader.ReadInt32()];
-        for (int i = 0; i < points.Length; i++) points[i] = reader.ReadSingle();
-        for (int i = 0; i < corners.Length; i++) corners[i] = reader.ReadUInt16();
-        return new Relief(points, corners, default, DeviceUnit.Pda);
+        using var reader = new BinaryReader(File.OpenRead(Directory.GetFiles(Path.Combine(root, "assets", "model"), unit.Mesh, SearchOption.AllDirectories)[0]));
+        for (int left = reader.ReadInt32(); left > 0; left--)
+        {
+            string name = System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+            var pivot = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var points = new float[reader.ReadInt32() * 8];
+            var corners = new int[reader.ReadInt32()];
+            for (int i = 0; i < points.Length; i++) points[i] = reader.ReadSingle();
+            for (int i = 0; i < corners.Length; i++) corners[i] = reader.ReadUInt16();
+            if (name == "Body") return new Relief(points, corners, pivot, unit);
+        }
+        throw new Exception("no body");
     }
 
     /// <param name="back">How far the PDA leans back from upright, in degrees.</param>
@@ -44,7 +51,7 @@ internal static class WeatherTests
 
     public static void Run(Action<string, Action> test)
     {
-        Relief pda = Measure();
+        Relief pda = Measure(PdaUnit.FieldPda);
         Weathering Made(int seed = 5) => new(pda, WeatherLook.OnGlass, seed);
         bool Glass(int i) => pda.Kind[i] == Ground.Glass;
         bool Lower(int i) => Glass(i) && pda.At[i].Y < pda.Screen.Y - pda.Screen.Height / 2f + 0.008f;
@@ -81,11 +88,11 @@ internal static class WeatherTests
             True(runs > 40, $"{runs} runs in three minutes"); True(films > 15, $"{films} points");
             for (int i = 0; i < 900; i++) one.Update(new Weather(0f, false, 0f, -0.93f), 1f / 30f); True(!one.Streaks.Any(s => s.IsThere), "the streaks stay");
         });
-        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda }) foreach (WipeStyle style in Enum.GetValues<WipeStyle>()) foreach (bool snow in new[] { false, true })
+        foreach (PdaUnit unit in Enum.GetValues<PdaUnit>()) foreach (WipeStyle style in Enum.GetValues<WipeStyle>()) foreach (bool snow in new[] { false, true })
             test($"wiping {(snow ? "snow" : "rain")}, {unit}, {style}: smears that fade, and then nothing is left on the glass", () =>
             {
-                Relief r = Measure(); var w = new Weathering(r, WeatherLook.OnGlass, 5); var look = new WeatherLook(w, unit); Weather falls = Falling(1f, snow); Run(w, falls, 60f); True(w.Cover > 0.2f, "not wet");
-                var m = new WipeMotion(1); m.Start(style); int most = 0, wrong = 0, seen = 0; float lifted = 0f, widest = 0f, corner = -1f; Smear[] before = [];
+                Relief r = Measure(unit); var w = new Weathering(r, WeatherLook.OnGlass, 5); var look = new WeatherLook(w, DeviceUnit.Of(unit)); Weather falls = Falling(1f, snow); Run(w, falls, 60f); True(w.Cover > 0.2f, "not wet");
+                var m = new WipeMotion(1); m.Use(unit); m.Start(style); int most = 0, wrong = 0, seen = 0; float lifted = 0f, widest = 0f, corner = -1f; Smear[] before = [];
                 for (int i = 0; i < 400 && lifted < 1.4f; i++)
                 {
                     // It goes on falling all the time.
@@ -109,10 +116,10 @@ internal static class WeatherTests
             var s = new ShapeList(1, 8, 2); s.Dome(0, Vector3.Zero, -Vector3.UnitZ, 0.001f, 1f, 0.5f, Vector2.UnitY, new(0.5f, 0.5f), new(6f, 9f), 2.6f);
             for (int i = 1; i < s.At.Length; i++) True(s.At[i].X * (s.Places[i].X - 0.5f) <= 1e-9f && s.At[i].Y * (s.Places[i].Y - 0.5f) <= 1e-9f && s.At[i].Z <= 0f, $"point {i}");
         });
-        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda })
+        foreach (PdaUnit unit in Enum.GetValues<PdaUnit>())
             test($"weather, {unit}: the net fits the case and hides under it without snow", () =>
             {
-                Relief r = Measure(); DeviceUnit u = unit; int glass = r.Kind.Count(k => k == Ground.Glass), top = 0; float expected = u.Screen.Width * u.Screen.Height / (Relief.Cell * Relief.Cell);
+                Relief r = Measure(unit); DeviceUnit u = DeviceUnit.Of(unit); int glass = r.Kind.Count(k => k == Ground.Glass), top = 0; float expected = u.Screen.Width * u.Screen.Height / (Relief.Cell * Relief.Cell);
                 True(MathF.Abs(glass - expected) < 0.06f * expected, $"{glass} of {expected}"); True(r.Count < 65000 && r.Spots.Count > 120, $"{r.Count} {r.Spots.Count}");
                 for (int i = 0; i < r.Count; i++)
                 {
@@ -171,10 +178,10 @@ internal static class WeatherTests
             float C(float falls) { Weathering v = Made(); Run(v, Falling(falls, false), 60f); return v.Cover; }
             float hard = C(1f), light = C(0.25f); True(hard > 0.38f && light < 0.30f, $"{hard} {light}");
         });
-        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda })
+        foreach (PdaUnit unit in Enum.GetValues<PdaUnit>())
             test($"rain, {unit}: nothing pools at the lower edge, it runs over the case and drips off", () =>
             {
-                Relief r = Measure(); var w = new Weathering(r, WeatherLook.OnGlass, 5); var look = new WeatherLook(w, unit); float low = -r.Screen.Height / 2f, rim = r.Bottom; int edge = 0, above = 0, fell = 0, times = 0, ran = 0; float longest = 0f, jump = 0f; var was = new Runner[Runoff.Most];
+                Relief r = Measure(unit); var w = new Weathering(r, WeatherLook.OnGlass, 5); var look = new WeatherLook(w, DeviceUnit.Of(unit)); float low = -r.Screen.Height / 2f, rim = r.Bottom; int edge = 0, above = 0, fell = 0, times = 0, ran = 0; float longest = 0f, jump = 0f; var was = new Runner[Runoff.Most];
                 Run(w, Falling(1f, false), 60f);
                 for (float t = 0f; t < 90f; t += Dt)
                 {
@@ -204,68 +211,5 @@ internal static class WeatherTests
                 double each = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency / 6000; True(each < 0.25, $"{each:F3} ms a frame"); True(GC.CollectionCount(0) == garbage, "garbage");
             }
         });
-        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda }) foreach (WipeStyle style in Enum.GetValues<WipeStyle>())
-            test($"wiping, {style}: one smooth sweep from right to left, turning out of view before and after it", () =>
-            {
-                const float Dt = 1f / 480f;
-                foreach ((float pace, float higher) in new[] { (1f, 0f), (0.95f, -0.003f), (1.05f, 0.003f) })
-                {
-                    var m = new WipeMotion(1); Pose start = m.Now, last = start, speed = default, push = default; Glove? first = null, glove = null; m.Start(style, pace, higher); last = m.Now; True(m.IsOn && m.Wiped == null && m.Style == style, "starts dry");
-                    float length = m.Length; int n = 0; True(length is > 2.4f and < 3.6f, $"{length} s"); True(m.Lands < m.Lifts && m.Lifts < length, "in this order");
-                    for (; m.IsOn; n++)
-                    {
-                        m.Update(Dt); Pose now = m.IsOn ? m.Now : last, v = Pose.Add(default, Pose.Add(now, last, -1f), 1f / Dt), a = Pose.Add(default, Pose.Add(v, speed, -1f), 1f / Dt), jolt = Pose.Add(a, push, -1f);
-                        // Neither speed nor push jumps, from letting go to taking hold.
-                        True(MathF.Abs(v.X) + MathF.Abs(v.Y) + MathF.Abs(v.Z) < 1.8f, $"{v} at {m.Seconds}"); True(MathF.Abs(a.X) < 14f && MathF.Abs(a.Y) < 14f && MathF.Abs(a.Z) < 14f, $"{a} at {m.Seconds}");
-                        True(MathF.Abs(jolt.X) < 1.5f && MathF.Abs(jolt.Y) < 1.5f && MathF.Abs(jolt.Z) < 1.5f, $"jolt {jolt} at {m.Seconds}"); True(MathF.Abs(v.HandAngle) < 5f && MathF.Abs(a.HandAngle) < 45f && MathF.Abs(v.Belt) < 105f, $"turns {v} at {m.Seconds}");
-                        if (m.Wiped is { } on)
-                        {
-                            if (glove is { } was) True(was.TipX - on.TipX > -0.0001f, $"goes back at {m.Seconds}");
-                            True(on.TipY > on.HeelY + 0.08f, "the fingers point up"); True(now.HandAngle > 0.95f && now.Z < -0.05f, $"flat on the glass at {m.Seconds}"); first ??= on; glove = on;
-                        }
-                        // It turns over below the case, not in front of the player, and comes and goes below it.
-                        True(now.HandAngle is < 0.15f or > 0.75f || now.Y < -0.15f, $"turns in view at {m.Seconds}"); True(now.Y < 0f, "above the case");
-                        (last, speed, push) = (now, v, a); True(n < 5000, "ends");
-                    }
-                    True(first!.Value.TipX - glove!.Value.TipX > 0.08f, $"{first} to {glove}"); Eq(start, m.Now); True(m.Wiped == null, "over");
-                }
-            });
-        test("it never wipes the same way twice in a row, and the light way only when little is on the glass", () =>
-        {
-            var m = new WipeMotion(4); WipeStyle? last = null; var seen = new HashSet<WipeStyle>(); var lengths = new HashSet<float>();
-            for (int i = 0; i < 300; i++) { float cover = i % 2 == 0 ? 0.3f : 0.9f; m.Start(cover); True(m.Style != last, $"twice {last}"); True(cover < 0.5f || m.Style != WipeStyle.Light, "light on a wet glass"); last = m.Style; seen.Add(m.Style); lengths.Add(m.Length); m.Reset(); }
-            True(seen.Count == 3 && lengths.Count > 100, $"{seen.Count} ways, {lengths.Count} lengths");
-            string Order(int seed) { var w = new WipeMotion(seed); return string.Concat(Enumerable.Range(0, 20).Select(_ => { w.Start(0.3f); string name = $"{w.Style}{w.Length}"; w.Reset(); return name; })); }
-            Eq(Order(7), Order(7)); True(Order(7) != Order(8), "always the same");
-        });
-        test("the PDA is offered to the glove without a jump, and goes back when it is interrupted", () =>
-        {
-            foreach (WipeStyle style in Enum.GetValues<WipeStyle>())
-            {
-                var m = new WipeMotion(1); Eq(default, m.Give); m.Start(style); Pose last = m.Give; float most = 0f;
-                void Step(Action go) { go(); Pose now = m.Give; True(MathF.Abs(now.Yaw - last.Yaw) < 0.3f && MathF.Abs(now.Pitch - last.Pitch) < 0.2f && MathF.Abs(now.Z - last.Z) < 0.0008f && MathF.Abs(now.X - last.X) < 0.0006f, $"jumps at {m.Seconds}"); most = MathF.Max(most, m.Offered); last = now; }
-                while (m.IsOn) Step(() => m.Update(0.004f)); True(most > 0.99f, "never offered"); Eq(default, m.Give);
-                m.Start(style); while (m.Seconds < m.Lands + 0.25f) Step(() => m.Update(0.004f)); True(m.Offered > 0.9f, "offered"); for (int i = 0; i < 100; i++) Step(() => m.Interrupt(0.004f)); True(m.Offered == 0f && m.IsOn, "goes back"); m.Reset(); Eq(default, m.Give);
-            }
-        });
-        test("each way clears the middle of the glass, and only where the glove goes", () =>
-        {
-            foreach (DeviceUnit unit in new[] { DeviceUnit.Pda }) foreach (WipeStyle style in Enum.GetValues<WipeStyle>())
-            {
-                Area s = unit.Screen; float wide = s.Width / 0.168f, high = s.Height / 0.1108f;
-                var g = new WetGlass(90, s.Width / 2f, s.Height / 2f, 3); for (int i = 0; i < 1200; i++) g.Update(new Weather(1f, false, 0f, -0.95f), 1f / 30f);
-                float wet = g.Cover; var m = new WipeMotion(1); var hands = new List<Glove>(); m.Start(style); while (m.IsOn) { m.Update(1f / 30f); if (m.Wiped?.Moved(-s.X, -s.Y) is { } now) { hands.Add(now); g.Wipe(now); } }
-                bool Under(Bead b) => hands.Any(h => h.Covers(b.X, b.Y)); True(g.Beads.Where(b => b.IsThere && Under(b)).All(b => b.R < 0.0009f), "left some"); True(g.Beads.Any(b => b.R > 0.001f && !Under(b)), "took drops it never touched"); True(g.Mist.All(m => m.R <= 0f || !hands[^1].Covers(m.X, m.Y)), "left mist");
-                for (float x = -0.03f; x <= 0.041f; x += 0.01f) for (float y = -0.02f; y <= 0.041f; y += 0.01f) True(hands.Any(h => h.Covers(x * wide, y * high)), $"{unit} {style} misses {x:F2}, {y:F2}");
-                g.Update(new Weather(0f, false, 0f, -1f), 1f / 30f); True(g.Cover < 0.45f * wet, $"{unit} {style}: {wet} to {g.Cover}");
-            }
-        });
-        test("it is wiped when it is wet and the hands are free, and not again at once", () =>
-        {
-            True(WipeMotion.IsDue(0.6f, 2f, 60f, true), "wet"); True(!WipeMotion.IsDue(0.3f, 9f, 60f, true), "a few drops"); True(!WipeMotion.IsDue(0.6f, 1f, 60f, true), "in use"); True(WipeMotion.IsDue(0.9f, 1f, 60f, true), "very wet"); True(!WipeMotion.IsDue(1f, 9f, 10f, true), "just wiped");
-            True(WipeMotion.IsDue(0.4f, 2f, 100f, true) && !WipeMotion.IsDue(0.3f, 9f, 1000f, true), "a light rain, after a while"); True(!WipeMotion.IsDue(1f, 60f, 1000f, false) && !WipeMotion.IsDue(0f, 60f, 1000f, false) && !WipeMotion.IsDue(0f, 60f, 1000f, true), "in dry weather, or with a clean screen");
-        });
     }
-
-    private static void Eq<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
 }

@@ -9,7 +9,7 @@ namespace FieldTerminal;
 /// <summary>The stats page: the character on the left, the numbers of this raid on the right.</summary>
 internal sealed class StatsView
 {
-    private const float Left = 146f, Pad = 10f, RowStep = 17f, Between = 14f, KillStep = 31f;
+    private const float Pad = 10f, RowStep = 17f, Between = 14f, KillStep = 31f;
     private const int MostLast = 10;
 
     private sealed record Row(TextMeshProUGUI Name, TextMeshProUGUI Value);
@@ -20,43 +20,44 @@ internal sealed class StatsView
     private readonly CharacterView _character;
     private readonly PageScroll _scroll;
     private readonly float _wide;
-    private readonly TextMeshProUGUI _who, _level, _value, _gained, _total, _best, _bestValue;
+    private readonly TextMeshProUGUI _value, _gained, _total, _best, _bestValue;
     private readonly List<Heading> _headings = [];
     private readonly List<Row> _rows = [], _last = [];
     private readonly string _rubles;
     private StatsPage? _shown;
 
+    public PageScroll Scrolling => _scroll;
     public bool CanScroll => _scroll.CanScroll;
 
-    public StatsView(PdaScreen screen, RectTransform panel, float width, float height)
+    /// <param name="before">The same page before it was made anew.</param>
+    public StatsView(PdaScreen screen, RectTransform panel, float width, float height, StatsView? before)
     {
+        // The window of the field interface is narrower, and the numbers need their place.
+        float left = screen.Skin.HasRail ? 98f : 128f;
         _screen = screen;
         _rubles = screen.Has('₽') ? " ₽" : " RUB";
 
-        PdaScreen.Box(panel, 0f, 0f, Left, height, Palette.Panel);
-        _character = new CharacterView(screen, panel, 3f, 2f, Left - 6f, height - 40f);
-        _who = screen.Text(panel, 6f, height - 37f, Left - 12f, 18f, 14f, Palette.Text, TextAlignmentOptions.Center);
-        _who.overflowMode = TextOverflowModes.Ellipsis;
-        _level = screen.Text(panel, 6f, height - 20f, Left - 12f, 16f, 12f, Palette.Ash, TextAlignmentOptions.Center);
-        PdaScreen.Box(panel, Left, 0f, 0.8f, height, Palette.Line);
+        PdaScreen.Box(panel, 0f, 0f, left, height, Palette.Panel);
+        _character = new CharacterView(screen, panel, 3f, 2f, left - 6f, height - 4f);
+        PdaScreen.Box(panel, left, 0f, 0.8f, height, Palette.Line);
 
         // Its own window, so that scrolling numbers do not run over the character's part.
-        RectTransform window = PdaScreen.Place(panel, Left + 1f, 0f, width - Left - 1f, height);
+        RectTransform window = PdaScreen.Place(panel, left + 1f, 0f, width - left - 1f, height);
         window.gameObject.AddComponent<RectMask2D>();
-        _content = PdaScreen.Place(window, Pad, 0f, width - Left - 1f - 2f * Pad, 10f);
-        _scroll = new PageScroll(window, _content, width - Left - 1f, height);
-        _wide = width - Left - 1f - 2f * Pad;
+        _content = PdaScreen.Place(window, Pad, 0f, width - left - 1f - 2f * Pad, 10f);
+        _scroll = new PageScroll(_content, height, before?._scroll);
+        _wide = width - left - 1f - 2f * Pad;
 
         Label(0f, 7f, "Carried value", TextAlignmentOptions.Left, 12f, Palette.Ash);
         Label(0f, 7f, "Kills", TextAlignmentOptions.Right, 12f, Palette.Ash);
-        _value = Label(0f, 21f, "", TextAlignmentOptions.Left, 24f, Palette.Bone, 28f);
-        _total = Label(0f, 21f, "", TextAlignmentOptions.Right, 24f, Palette.Bone, 28f);
+        _value = Label(0f, 21f, "", TextAlignmentOptions.Left, 24f, Palette.Bright, 28f);
+        _total = Label(0f, 21f, "", TextAlignmentOptions.Right, 24f, Palette.Bright, 28f);
         _gained = Label(0f, 49f, "", TextAlignmentOptions.Left, 12.5f, Palette.Ash);
         Label(0f, 72f, "Most valuable find", TextAlignmentOptions.Left, 12f, Palette.Ash);
         _best = Label(0f, 87f, "", TextAlignmentOptions.Left, 14.5f, Palette.Text, 18f);
         _best.rectTransform.sizeDelta = new Vector2(_wide - 92f, 18f);
         _best.overflowMode = TextOverflowModes.Ellipsis;
-        _bestValue = Label(0f, 87f, "", TextAlignmentOptions.Right, 13.5f, Palette.Brass, 18f);
+        _bestValue = Label(0f, 87f, "", TextAlignmentOptions.Right, 13.5f, Palette.Accent, 18f);
     }
 
     private TextMeshProUGUI Label(float x, float y, string text, TextAlignmentOptions align, float size, Color color, float height = 16f) =>
@@ -70,8 +71,6 @@ internal sealed class StatsView
         bool changed = _character.Update(player) | _scroll.Update(deltaTime);
         if (ReferenceEquals(page, _shown)) return changed;
         _shown = page;
-        ProfileInfo info = player.Profile.Info;
-        changed |= Put(_who, TaskPage.Plain(info.Nickname)) | Put(_level, $"Level {info.Level}");
         changed |= Put(_value, RaidStats.Number(page.Value) + _rubles) | Put(_total, RaidStats.Number(page.Kills.Count));
         changed |= Put(_gained, $"{RaidStats.Change(page.Gained)} since the raid started");
         _gained.color = page.Gained >= 0.5 ? Palette.Green : page.Gained <= -0.5 ? Palette.Rust : Palette.Ash;
@@ -115,12 +114,17 @@ internal sealed class StatsView
             _last[i].Name.rectTransform.anchoredPosition = new Vector2(0f, -top);
             _last[i].Value.rectTransform.anchoredPosition = new Vector2(0f, -(top + 15f));
             changed |= Put(_last[i].Name, kill.Name.Length > 0 ? $"{kill.Name}, {kind}" : kind) | Put(_last[i].Value, RaidStats.Details(kill));
+            _last[i].Name.enabled = _last[i].Value.enabled = true;
             top += KillStep;
         }
+        for (int i = last; i < _last.Count; i++) _last[i].Name.enabled = _last[i].Value.enabled = false;
         for (int i = 0; i < _headings.Count; i++) _headings[i].Text.enabled = _headings[i].Line.enabled = i < heading;
         _scroll.SetHeight(top + 4f);
         return changed;
     }
+
+    /// <summary>The character is drawn together with the page.</summary>
+    public void Draw(bool due) => _character.Draw(due);
 
     /// <summary>Another page is shown.</summary>
     public void Pause() => _character.Pause();
@@ -129,7 +133,7 @@ internal sealed class StatsView
 
     private bool Head(int i, string title, float top)
     {
-        if (i == _headings.Count) _headings.Add(new Heading(Label(0f, 0f, "", TextAlignmentOptions.Left, 12f, Palette.Brass), PdaScreen.Box(_content, 0f, 0f, 10f, 0.8f, Palette.Line)));
+        if (i == _headings.Count) _headings.Add(new Heading(Label(0f, 0f, "", TextAlignmentOptions.Left, 12f, Palette.Accent), PdaScreen.Box(_content, 0f, 0f, 10f, 0.8f, Palette.Line)));
         Heading heading = _headings[i];
         bool changed = Put(heading.Text, title);
         heading.Text.rectTransform.anchoredPosition = new Vector2(0f, -top);

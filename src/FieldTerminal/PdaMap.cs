@@ -1,118 +1,155 @@
 using BepInEx.Configuration;
-using BepInEx.Unity.IL2CPP;
 using FieldTerminal.Core;
 using UnityEngine;
 
 namespace FieldTerminal;
 
 /// <summary>
-/// The map on the PDA, from the mod the player has chosen: Dynamic Maps, or Satellite when it is installed. The rest of the PDA only
-/// knows this class. When the chosen one is missing or does not work, the other one is used.
+/// The map on the PDA, from whichever mod the player has chosen. The rest of the PDA only knows this class. The player can change over at any
+/// time, also in a raid, and when the chosen mod is missing or does not work, the other one is used instead.
 /// </summary>
 internal static class PdaMap
 {
-    /// <summary>Where the PDA's own settings page has what belongs to the map.</summary>
-    public const string Section = "Map";
-    private static bool _hasDynamicMaps;
-    private static DynamicMapsBridge? _dynamic;
+    private static readonly List<ConfigEntryBase> _entries = []; // what the maps have added to our settings
+    private static readonly HashSet<IMapSource> _broken = []; // they threw, which they must not
+    private static DynamicMapsBridge? _dynamicMaps;
     private static SatelliteMap? _satellite;
-    private static PdaMapFrom? _now;
-    private static string _told = "";
+    private static int _lines = -1;
+    private static IMapSource? _toldOf;
+    private static string? _toldWhy;
 
-    /// <summary>Some map mod is installed.</summary>
-    public static bool Exists => _now != null;
-    private static SatelliteMap? Satellite => _now == PdaMapFrom.Satellite ? _satellite : null;
+    /// <summary>The one in use. Null: none is installed.</summary>
+    public static IMapSource? Now { get; private set; }
 
+    /// <summary>Once, when the game starts and all other mods can be found.</summary>
     public static void Begin(ConfigFile config)
     {
-        _hasDynamicMaps = IL2CPPChainloader.Instance.Plugins.ContainsKey(Plugin.DynamicMapsId);
-        _dynamic = new DynamicMapsBridge(config, Section);
+        var before = new HashSet<ConfigDefinition>(config.Keys);
+        try { _dynamicMaps = new DynamicMapsBridge(config); }
+        catch (Exception e) { Plugin.Logger.LogError($"Dynamic Maps cannot be used on the PDA: {e}"); }
         try { _satellite = new SatelliteMap(config); }
-        catch (Exception e) { Plugin.Logger.LogWarning($"Satellite cannot be used on the PDA: {e}"); }
+        catch (Exception e) { Plugin.Logger.LogError($"Satellite cannot be used on the PDA: {e}"); }
+        _entries.AddRange(config.Keys.Where(k => !before.Contains(k)).Select(k => config[k]));
         Step();
     }
 
-    /// <summary>Every frame: is this still the right map? True when it is another one now. The old one is hidden by then.</summary>
+    /// <summary>What the maps have added goes back to how it came, except keys.</summary>
+    public static void Reset() { foreach (ConfigEntryBase e in _entries) if (e.SettingType != typeof(KeyCode)) e.BoxedValue = e.DefaultValue; }
+
+    /// <summary>Every frame, also while the PDA is away: is this still the right map? True when it is another one now, or has other settings. The old one is hidden and given back by then.</summary>
     public static bool Step()
     {
         PdaMapFrom wanted = Plugin.Settings.MapFrom.Value;
-        bool has = _satellite is { IsInstalled: true };
-        PdaMapFrom? next = MapChoice.Of(wanted, _hasDynamicMaps, !_dynamic!.Failed, has, has && !_satellite!.Failed);
-        string told = $"{Name(next)}{(next == wanted ? "" : $", because {Name(wanted)} {(wanted == PdaMapFrom.Satellite ? has ? $"cannot be used ({_satellite!.Why})" : "is not installed" : _hasDynamicMaps ? "does not work" : "is not installed")}")}";
-        if (told != _told) Plugin.Logger.LogInfo($"The PDA's map comes from: {told}");
-        _told = told;
-        if (next == _now) return false;
-        Hide();
-        _now = next;
-        return true;
-    }
-
-    private static string Name(PdaMapFrom? map) => map switch { PdaMapFrom.DynamicMaps => "Dynamic Maps", PdaMapFrom.Satellite => "Satellite", _ => "no map mod" };
-    public static string Current => Name(_now);
-
-    public static bool Failed => _now == null || (Satellite is { } s ? s.Failed : _dynamic!.Failed);
-    public static bool TryShow(RectTransform host) => _now != null && (Satellite is { } s ? s.TryShow(host) : _dynamic!.TryShow(host));
-    public static bool IsVisible => _now != null && (Satellite is { } s ? s.IsVisible : _dynamic!.IsVisible);
-
-    public static void Hide()
-    {
-        if (Satellite is { } s) s.Hide();
-        else if (_now != null) _dynamic!.Hide();
-    }
-
-    /// <summary>Every frame while the map page is open. True when it moves, so that the page has to be drawn again.</summary>
-    public static bool Update(float deltaTime)
-    {
-        if (Satellite is { } s)
+        IMapSource? next = MapChoice.Of(wanted, Has(_dynamicMaps), Works(_dynamicMaps), Has(_satellite), Works(_satellite)) switch
         {
-            s.Update(deltaTime);
-            return s.IsMoving;
+            PdaMapFrom.Satellite => _satellite, PdaMapFrom.DynamicMaps => _dynamicMaps, _ => null,
+        };
+        bool other = !ReferenceEquals(next, Now);
+        if (other)
+        {
+            IMapSource? old = Now;
+            Now = next;
+            if (old != null) GiveBack(old);
         }
-        _dynamic!.Update(deltaTime);
-        return _dynamic!.IsMoving;
+        string why = Instead(wanted, next);
+        if (why != _toldWhy || !ReferenceEquals(next, _toldOf))
+        {
+            (_toldOf, _toldWhy) = (next, why);
+            string told = (next?.Name ?? "none") + why;
+            ActionLog.Did($"map from {told}");
+            if (why.Length > 0) Plugin.Logger.LogWarning($"The PDA's map comes from {told}");
+            else Plugin.Logger.LogInfo($"The PDA's map comes from: {told}");
+        }
+        int lines = Options.Count;
+        bool changed = other || lines != _lines;
+        _lines = lines;
+        return changed;
     }
 
-    /// <summary>The PDA is put away. What takes long to open again stays ready, as long as the player's own map does not need it.</summary>
-    public static void Rest()
+    private static string Instead(PdaMapFrom wanted, IMapSource? used)
     {
-        if (Satellite is { } s) { s.Follow(); s.Hide(); } // showing it again is quick
-        else if (_now != null) _dynamic!.Rest();
+        IMapSource? asked = wanted switch { PdaMapFrom.DynamicMaps => _dynamicMaps, PdaMapFrom.Satellite => _satellite, _ => Has(_satellite) ? _satellite : _dynamicMaps };
+        if (ReferenceEquals(asked, used) || wanted == PdaMapFrom.Automatic && !Has(asked)) return "";
+        return $", because {asked?.Name ?? wanted.ToString()} {(Has(asked) ? $"does not work ({WhyNot(asked!)})" : "is not installed")}";
     }
 
-    /// <param name="right">The point that stays where it is, from the middle of the map in units of the page. Without a pointer the player stays in the middle.</param>
-    public static bool Zoom(float notches, float right = 0f, float up = 0f) => _now != null && (Satellite is { } s ? s.Zoom(notches, right, up) : _dynamic!.Zoom(notches, right, up));
-
-    /// <summary>Moves the map under the pointer.</summary>
-    public static bool Pan(float right, float up) => _now != null && (Satellite is { } s ? s.Pan(right, up) : _dynamic!.Pan(right, up));
-
-    /// <summary>It was moved away from the player, or shows another floor.</summary>
-    public static bool IsMoved => _now != null && (Satellite is { } s ? s.IsMoved : _dynamic!.IsMoved);
-    public static bool Follow() => _now != null && (Satellite is { } s ? s.Follow() : _dynamic!.Follow());
-
-    /// <summary>One floor up (1) or down (-1). It stays with that one until it follows the player again. Null: there is only one here.</summary>
-    public static MapLevel? ChangeLevel(int by) => _now == null ? null : Satellite is { } s ? s.ChangeLevel(by) : _dynamic!.ChangeLevel(by);
-
-    public static float? ZoomLevel => _now == null ? null : Satellite is { } s ? s.ZoomLevel : _dynamic!.ZoomLevel;
-
-    /// <summary>Every frame, also while the PDA is away: Satellite closes its line to the server here, and Dynamic Maps gets its own colors back.</summary>
-    public static bool Paint(PageColours? page)
+    /// <summary>For the line in the settings where it is chosen: what is used, when that is not what the line says.</summary>
+    public static string Note => Now is not { } now ? "none installed" : Plugin.Settings.MapFrom.Value switch
     {
-        bool changed = _dynamic != null && _dynamic.Paint(_now == PdaMapFrom.DynamicMaps ? page : null);
-        return _satellite is { IsInstalled: true } s && s.Paint(page) || changed;
-    }
+        PdaMapFrom.Automatic => $"now {now.Name}",
+        PdaMapFrom.DynamicMaps when now != _dynamicMaps => Has(_dynamicMaps) ? "does not work" : "not installed",
+        PdaMapFrom.Satellite when now != _satellite => Has(_satellite) ? "does not work" : "not installed",
+        _ => "",
+    };
 
-    /// <summary>For the settings page of the PDA: what is on the map, for each map mod that is installed.</summary>
-    public static IEnumerable<PdaOption> Options(string section)
-    {
-        foreach (PdaOption option in _dynamic?.Options ?? []) yield return option;
-        if (_satellite is { IsInstalled: true } s) yield return PdaOption.Choice(section, "Satellite shows", () => s.Shows.Value, v => s.Shows.Value = v);
-    }
+    private static bool Has(IMapSource? map) => map is { IsInstalled: true };
+    private static bool Works(IMapSource? map) => Has(map) && !map!.Failed && !_broken.Contains(map);
+    private static string WhyNot(IMapSource map) => _broken.Contains(map) || map.Why.Length == 0 ? $"{map.Name} does not work with this PDA version" : map.Why;
 
     /// <summary>What the page says while there is no map on it. Empty: there is one.</summary>
-    public static string Notice(bool shown) => _now == null ? "Install Dynamic Maps to see the map here" : shown && IsVisible ? ""
-        : Satellite is { Failed: true } s ? s.Why : Failed ? "This Dynamic Maps version has no map for the PDA" : "Finding your position";
-}
+    public static string Notice(bool shown) => Now is not { } now ? "Install Dynamic Maps or Satellite to see a map here" : !Works(now) ? WhyNot(now) : shown && IsVisible ? "" : "Finding your position";
 
-/// <summary>The floor that the map shows now.</summary>
-/// <param name="Changed">False: it was the last one in that direction.</param>
-internal readonly record struct MapLevel(string Name, bool Changed);
+    public static string Name => Now?.Name ?? "No map mod";
+    public static bool TryShow(RectTransform host) => Works(Now) && Ask(static (m, at) => m.TryShow(at), host, false);
+    public static bool IsVisible => Ask(static (m, _) => m.IsVisible, 0, false);
+    public static void Hide() { if (Now is { } now) GiveBack(now); }
+    public static void Rest() { if (Now is { } now) Guard(now, static m => m.Rest()); }
+    public static bool Refit() => Ask(static (m, _) => m.Refit(), 0, false);
+    public static void Update(float deltaTime) => Ask(static (m, dt) => { m.Update(dt); return true; }, deltaTime, false);
+    public static bool IsMoving => Ask(static (m, _) => m.IsMoving, 0, false);
+    public static bool IsMoved => Ask(static (m, _) => m.IsMoved, 0, false);
+    public static bool Follow() => Ask(static (m, _) => m.Follow(), 0, false);
+    public static bool Pan(float right, float up) => Ask(static (m, way) => m.Pan(way.right, way.up), (right, up), false);
+    public static bool Zoom(float notches, float right = 0f, float up = 0f) => Ask(static (m, at) => m.Zoom(at.notches, at.right, at.up), (notches, right, up), false);
+    public static bool ZoomTo(float level) => Ask(static (m, to) => m.ZoomTo(to), level, false);
+    public static MapLevel? ChangeLevel(int by) => Ask(static (m, way) => m.ChangeLevel(way), by, null);
+    public static float? ZoomLevel => Ask(static (m, _) => m.ZoomLevel, 0, null);
+    public static IReadOnlyList<PdaOption> Options => Ask(static (m, _) => m.Options, 0, []);
+
+    /// <summary>Only Dynamic Maps needs help with its names. Now and then, when something was added to the page.</summary>
+    public static void Dress(RectTransform host) { if (Now is DynamicMapsBridge map) map.Dress(host); }
+
+    /// <summary>Every frame. The one that is not in use gets its own colours back, which can take a few frames.</summary>
+    public static bool Paint(PageColours? page)
+    {
+        bool changed = Ask(static (m, colours) => m.Paint(colours), page, false);
+        if (_dynamicMaps != null && _dynamicMaps != Now) _dynamicMaps.Paint(null);
+        if (_satellite != null && _satellite != Now) Guard(_satellite, static m => m.Paint(null));
+        return changed;
+    }
+
+    /// <summary>The plugin goes away while the game runs on.</summary>
+    public static void Release()
+    {
+        if (_dynamicMaps != null) Guard(_dynamicMaps, static m => ((DynamicMapsBridge)m).Release());
+        if (_satellite != null) { GiveBack(_satellite); Guard(_satellite, static m => { m.Paint(null); (m as IDisposable)?.Dispose(); }); }
+        (Now, _dynamicMaps, _satellite) = (null, null, null);
+    }
+
+    private static void GiveBack(IMapSource map) => Guard(map, static m => m.Hide());
+
+    private static void Guard(IMapSource map, Action<IMapSource> what)
+    {
+        try { what(map); }
+        catch (Exception e) { Break(map, e); }
+    }
+
+    private static TResult Ask<TWith, TResult>(Func<IMapSource, TWith, TResult> what, TWith with, TResult otherwise)
+    {
+        if (Now is not { } now || _broken.Count > 0 && _broken.Contains(now)) return otherwise;
+        try { return what(now, with); }
+        catch (Exception e)
+        {
+            Break(now, e);
+            return otherwise;
+        }
+    }
+
+    /// <summary>From the next frame on the other one is used, if there is one.</summary>
+    private static void Break(IMapSource map, Exception e)
+    {
+        if (!_broken.Add(map)) return;
+        Plugin.Logger.LogError($"{map.Name} stopped working on the PDA. The rest of the PDA is not affected. {e}");
+        GiveBack(map);
+    }
+}

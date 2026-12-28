@@ -1,15 +1,14 @@
-"""Builds, textures and exports the PDA. The model is JoelHauser's field PDA (MIT, https://github.com/JoelHauser/TP9M-FieldTerminal,
-assets/model/build_pda.py), used with thanks. Ours: the battery compartment with a cover that opens, the olive paint, the stencils and the wear.
-The batteries that go in, and the first model, are made by original/build_tablet.py.
+"""Builds, textures and exports the PDA: a worn metal handheld with rubber grips, in the style of S.T.A.L.K.E.R. All of it is
+made here; nothing is taken from those games.
 Run: blender -b --factory-startup -P build_pda.py -- <output folder> [texture size]
 Blender axes: x right, z up, y away from the player (front face at y = -0.011). Metres, real size.
 The hands are fitted to a 0.235 x 0.146 x 0.022 case, so nothing may stick out where they hold it.
-Parts that move (cover, power button, pad, its middle) and the two lights are meshes of their own that share the textures."""
+Parts that move (battery cover, power button, pad, its middle) and the two lights are meshes of their own that share the textures."""
 import bpy, json, math, os, sys, struct
 import numpy as np
 from mathutils import Vector as V, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from camera import rear_camera
-out = os.path.abspath(sys.argv[sys.argv.index("--") + 1]); SIZE = int((sys.argv[sys.argv.index("--") + 2:] or [2048])[0])
+out = sys.argv[sys.argv.index("--") + 1]; SIZE = int((sys.argv[sys.argv.index("--") + 2:] or [2048])[0])
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene; col = bpy.data.collections.new("COL_PDA"); sc.collection.children.link(col)
@@ -17,8 +16,8 @@ W, H, D = .235, .146, .022
 F = -D / 2
 SX, SZ, SW, SH = -.0045, .0012, .1680, .1108          # the glass: middle and size
 GLASS = F - .0008                                    # the display stands a little higher than the case
-LENS, TORCH = (-.1057, .04725), (-.0895, .04725)        # the camera and the lamp on the back, where JoelHauser has them: no finger lies there
 POWER, PAD = (-.1040, .0080), (.0995, .0100)         # under the left and the right thumb
+LENS, TORCH = (-.1057, .04725), (-.0895, .04725)        # the camera and the lamp on the back: where no finger lies, beside the sticker
 
 # ---------------------------------------------------------------- where the case was used: pictures of the front and the back in case coordinates
 KEYS = [(.0928, .0330), (.1053, .0310), (.0928, -.0130), (.1053, -.0110)]
@@ -48,7 +47,7 @@ def wear_maps():
     k = .0035; s = 0                                                                       # depth inside the outline of the case, soft at the corners
     for (ax, az), (bx, bz) in zip(OUTLINE, OUTLINE[1:] + OUTLINE[:1]): l = math.hypot(bx - ax, bz - az); s = s + np.exp(-((X - ax)*-(bz - az) + (Z - az)*(bx - ax)) / l / k)
     inside = -k * np.log(s)
-    for side, seed in (("front", 17), ("back", 41)):
+    for side, seed in (("front", 11), ("back", 23)):
         rng = np.random.default_rng(seed); front = side == "front"; zero = lambda: np.zeros_like(X); fine, deep = zero(), zero(); big, mid, small = cloud(rng, 30), cloud(rng, 7), cloud(rng, 1.6)
         corner = np.maximum.reduce([spot(sx*W/2, sz*H/2, .020) for sx in (-1, 1) for sz in (-1, 1)])
         if front:
@@ -91,7 +90,7 @@ def wear_maps():
         rust = np.maximum(rust, step(chips, .1, .9) * step(mid*.6 + small*.4, .64, .80) * .35)
         worn = np.clip(step(small*.6 + mid*.4, .60, .74) * .85 + fine*.7 + deep + step(small, .52, .72) * np.clip(press*1.1, 0, 1) * .55, 0, 1)
         if front: keep = np.maximum(spot(POWER[0], POWER[1] - .0121, .008, .004), spot(-.075, -.0655, .016, .005)); worn *= 1 - .65*np.clip(keep*1.5, 0, 1); worn *= np.where(X > .084, .75, 1); chips *= 1 - .8*np.clip(keep*1.4, 0, 1); grime *= 1 - .5*keep; grease *= (1 - .75*np.clip(keep*1.4, 0, 1)) * (1 - .8*(np.hypot(X - POWER[0], Z - POWER[1]) < .0062))
-        else: worn *= 1 - .8*np.clip(spot(0, .036, .075, .014)*1.6, 0, 1)
+        else: worn *= 1 - .8*np.clip(spot(.012, .031, .075, .012)*1.6, 0, 1); dx, dz = X - (-.076 - .0143), Z - (.036 - .0112); worn = np.maximum(worn, step(-(dx*.6 + dz*.8) + .0035*(mid - .5), -.0085, -.0080) * (rect(-.076, .036, .036, .036, .001) < 0)) # a corner of the sticker is torn off
         for name, ch in dict(marks=(fine, deep, chips), use=(np.maximum(rub*.75, press), grime, dust), more=(worn, grease, rust)).items():
             im = bpy.data.images.new(f"wear_{side}_{name}", MW, MH, alpha=False); im.colorspace_settings.name = "Non-Color"; a = np.ones((MH, MW, 4), np.float32)
             for i, v in enumerate(ch): a[..., i] = np.clip(v, 0, 1)
@@ -160,11 +159,12 @@ def material(name, base, worn, edge=(.155, .145, .125), chips=.5, rough=.6, spec
     if brushed:                                                                          # the grain of the sheet, faint through the paint
         streak = add(mul(noise(26, 3, (1, 1, 60)), .6), mul(noise(90, 2, (.35, 1, 14)), .4)); tone = mix(mul(n_map(streak, .36, .66), brushed), tone, dark(base, .70)); tone = mix(mul(n_map(noise(9, 4), .46, .72), .45), tone, dark(base, .62))
     tone = mix(mul(rub, add(.55, mul(n_map(noise(140, 4), .30, .70), .45)), polish), tone, rubbed or worn)
+    inked = 0.
     if decal:
         for side, sign in (("front", 1), ("back", -1)):
             cb2 = n("ShaderNodeCombineXYZ"); L.new(math_("MULTIPLY_ADD", sep.outputs[0], sign / W, .5), cb2.inputs[0]); L.new(math_("MULTIPLY_ADD", sep.outputs[2], 1 / W, .5), cb2.inputs[1])
             img = n("ShaderNodeTexImage", image=DECALS[side], extension="CLIP"); L.new(cb2.outputs[0], img.inputs[0])
-            ink = mul(img.outputs[1], n_map(mul(ny, -sign), .8, .95), math_("SUBTRACT", 1, gone, clamp=True)); tone = mix(mul(ink, .90), tone, img.outputs[0])
+            ink = mul(img.outputs[1], n_map(mul(ny, -sign), .8, .95), math_("SUBTRACT", 1, gone, clamp=True)); inked = ink if inked == 0. else math_("MAXIMUM", inked, ink); tone = mix(mul(ink, .90), tone, img.outputs[0])
     c = mix(mul(fine, .68), tone, tuple(min(1, x * 1.7 + .03) for x in worn))
     if chips: c = mix(mul(rim, .75), c, primer or dark(base, .45))
     metal = mix(n_map(noise(210, 5), .36, .66), dark(edge, .50), edge)
@@ -184,7 +184,19 @@ def material(name, base, worn, edge=(.155, .145, .125), chips=.5, rough=.6, spec
     bsdf = n("ShaderNodeBsdfPrincipled"); L.new(c, bsdf.inputs["Base Color"]); L.new(sub(1, gloss), bsdf.inputs["Roughness"]); L.new(bump.outputs[0], bsdf.inputs["Normal"])
     em = n("ShaderNodeEmission"); o = n("ShaderNodeOutputMaterial"); L.new(bsdf.outputs[0], o.inputs[0])
     def grey(v): x = n("ShaderNodeCombineColor"); [L.new(v, x.inputs[i]) for i in range(3)]; return x.outputs[0]
-    SOCK[m.name] = dict(color=c, spec=grey(sp), gloss=grey(gloss), em=em, bsdf=bsdf, out=o)
+    paint = n("ShaderNodeCombineColor"); paint.inputs[0].default_value = float(name in ("Case", "Bezel", "Shell"))        # what a metal finish takes the place of, and the letters on it
+    if inked != 0.: L.new(inked, paint.inputs[1])
+    # The same part as bare metal. No skin of paint, no chips and no grime in patches: a mirror turns every unevenness into a blotch. Scratches are only lines in its sheen.
+    dip = 0.
+    for at, size, depth in DENTS if dents else ():
+        q = n("ShaderNodeVectorMath", operation="DISTANCE"); L.new(co, q.inputs[0]); q.inputs[1].default_value = at; dip = add(dip, mul(sub(1, n_map(q.outputs["Value"], 0, size)), depth * .8 * dents))
+    smooth = n("ShaderNodeBump"); smooth.inputs["Strength"].default_value = .60; smooth.inputs["Distance"].default_value = .00022; L.new(sub(0., dip), smooth.inputs["Height"])
+    turned = n("ShaderNodeBsdfPrincipled"); L.new(smooth.outputs[0], turned.inputs["Normal"])
+    # red: how open the place is, green: the brushing of the sheet along the case, about a half, less in scratches
+    def lines(*ways): return add(mul(noise(1, 2, ways[0]), .6), mul(noise(1, 2, ways[1]), .4))
+    end = n_map(math_("ABSOLUTE", nz.outputs[0]), .60, .80); brush = add(mul(lines((30, 3600, 3600), (70, 1500, 1500)), sub(1, end)), mul(lines((3600, 3600, 30), (1500, 1500, 70)), end))        # on the ends upwards, or it would be specks
+    sheen = n("ShaderNodeCombineColor"); L.new(sub(1, mul(n_map(cavity, .12, .85), .85)), sheen.inputs[0]); L.new(math_("SUBTRACT", brush, add(mul(fine, .18), mul(deep, .22)), clamp=True), sheen.inputs[1])
+    SOCK[m.name] = dict(paint=paint.outputs[0], color=c, spec=grey(sp), gloss=grey(gloss), sheen=sheen.outputs[0], em=em, bsdf=bsdf, metal=turned, out=o)
     return m
 SOCK, DECALS = {}, {}
 
@@ -214,25 +226,28 @@ def decals():
         for ob in objs: bpy.data.objects.remove(ob)
         objs.clear()
     # front: names of the lights and keys, arrows on the pad, signs on the four keys
-    text("ТП-9М", -.0860, -.0655, .0042, "LEFT", "pale"); text("ПОЛЕВОЙ ТЕРМИНАЛ", -.0610, -.0655, .0034, "LEFT", "pale"); text("№ 0417", .0770, -.0655, .0038, "RIGHT", "pale")
-    px, pz = POWER; text("ВКЛ", px - .0010, pz - .0121, .0041, ink="pale")
+    text("ПДА-7М", -.0860, -.0655, .0042, "LEFT"); text("№ 0417", .0770, -.0655, .0038, "RIGHT")
+    px, pz = POWER; text("ПИТ", px - .0010, pz - .0121, .0041)
     qx, qz = PAD; a = .0011
     for dx, dz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         c = (qx + dx * .0076, qz + dz * .0108); shape([(c[0] + dx*a*1.2, c[1] + dz*a*1.2), (c[0] - dx*a*.7 - dz*a*1.2, c[1] - dz*a*.7 + dx*a*1.2), (c[0] - dx*a*.7 + dz*a*1.2, c[1] - dz*a*.7 - dx*a*1.2)], "dark")
-    for i in range(3): bar(KEYS[0][0] - .0002, KEYS[0][1] + .0018 - .0018*i, .0048, .0009, "dark")
+    for i in range(3): bar(KEYS[0][0] - .0002, KEYS[0][1] + .0018 - .0018*i, .0048, .0009, "red")
     x, z = KEYS[1]; [bar(x + s*.0013, z + .0002, .0007, .0040, "dark", s*28) for s in (-1, 1)]; bar(x, z - .0018, .0040, .0006, "dark")
-    x, z = KEYS[2]; bar(x, z, .0048, .0010, "dark"); bar(x, z, .0010, .0048, "dark")
+    x, z = KEYS[2]; bar(x, z, .0048, .0010, "green"); bar(x, z, .0010, .0048, "green")
     x, z = KEYS[3]; arc(x, z, .0014, .0021, 0, 360, "dark")
     draw("front")
-    # back: name, number and voltage, and two bars as a unit's mark
-    text("ТП-9М", 0, .0465, .0165, ink="pale"); text("ИЗДЕЛИЕ 417", 0, .0315, .0062, ink="pale")
-    text("НЕ ВСКРЫВАТЬ", 0, -.0410, .0050, ink="pale"); text("7,4 В", .080, -.030, .0045, ink="pale")
-    for i in range(2): bar(-.0680 + .0070*i, .0385, .0034, .0190, "pale", -18)
+    # back: name, warning, radiation sign on a yellow sticker, and a count somebody kept
+    text("ПДА-7М", -.012, .047, .0135, ink="dark"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", -.012, .0345, .0040); text("ИЗГОТОВЛЕНО В СССР   3,6 В", -.012, .0275, .0036)
+    x, z = .076, .036; shape([(x + .0165*math.cos(math.radians(90 + 120*i)), z - .003 + .0165*math.sin(math.radians(90 + 120*i))) for i in range(3)], "black", -.002)
+    shape([(x + .0140*math.cos(math.radians(90 + 120*i)), z - .003 + .0140*math.sin(math.radians(90 + 120*i))) for i in range(3)], "yellow", -.001)
+    arc(x, z - .003, 0, .0011, 0, 360, "black"); [arc(x, z - .003, .0017, .0056, 60 + 120*i, 120 + 120*i, "black", 10) for i in range(3)]
+    for i in range(4): bar(-.0850 + .0032*i, -.043, .0006, .0085, "pale", 3 - 2*i)
+    bar(-.0800, -.043, .0150, .0006, "pale", 24)
     draw("back")
     bpy.data.scenes.remove(s2)
 decals()
-METAL = material("Case", (.066, .072, .043), (.100, .101, .062), edge=(.265, .263, .248), chips=1.0, rough=.60, spec=.30, edge_spec=.80, grain=.55, dirt=1.05, scratches=1., decal=True, rust=.45, brushed=.35, rubbed=(.128, .128, .084), polish=.75, dust=.7, primer=(.034, .031, .026))
-BRIGHT = material("Bezel", (.040, .043, .029), (.058, .060, .041), edge=(.205, .203, .19), chips=.95, rough=.60, spec=.28, edge_spec=.75, grain=.35, dirt=1.05, scratches=1., brushed=.3, rubbed=(.13, .13, .125), dust=.9, rust=.25, primer=(.036, .033, .028))
+METAL = material("Case", (.074, .079, .073), (.093, .097, .089), edge=(.265, .263, .248), chips=1.0, rough=.60, spec=.30, edge_spec=.80, grain=.55, dirt=1.05, scratches=1., decal=True, rust=.45, brushed=.8, rubbed=(.138, .141, .134), polish=.75, dust=.7, primer=(.034, .031, .026))
+BRIGHT = material("Bezel", (.052, .055, .053), (.068, .071, .067), edge=(.205, .203, .19), chips=.95, rough=.60, spec=.28, edge_spec=.75, grain=.35, dirt=1.05, scratches=1., brushed=.3, rubbed=(.13, .13, .125), dust=.9, rust=.25, primer=(.036, .033, .028))
 FRAME = material("Frame", (.012, .013, .013), (.020, .020, .020), edge=(.050, .049, .046), chips=.6, rough=.70, spec=.14, edge_spec=.2, grain=.30, dirt=.4, dust=.6)
 RUBBER = material("Rubber", (.018, .019, .019), (.030, .030, .028), edge=(.070, .067, .060), chips=.55, rough=.84, spec=.08, edge_spec=.08, grain=1.1, scratches=.6, dirt=.7, rubbed=(.024, .024, .023), dust=.65, primer=(.024, .024, .023))
 KEY = material("Keys", (.112, .116, .109), (.130, .133, .125), edge=(.25, .245, .225), chips=.88, rough=.62, spec=.24, edge_spec=.45, grain=.25, scratches=.6, dirt=1.05, decal=True, rubbed=(.170, .168, .156), polish=.8, dust=.45, dents=0, primer=(.075, .072, .062))
@@ -240,7 +255,6 @@ STEEL = material("Steel", (.120, .114, .102), (.075, .063, .049), edge=(.22, .21
 DARK = material("Dark", (.008, .008, .008), (.012, .012, .011), chips=0, rough=.85, spec=.05, dirt=.3, scratches=0, dust=.5, dents=0)
 RED = material("Red", (.150, .018, .012), (.110, .017, .012), edge=(.30, .13, .095), chips=.75, rough=.58, spec=.18, edge_spec=.25, dirt=.75, scratches=.6, rubbed=(.330, .098, .070), polish=1., dust=.3, dents=0, primer=(.10, .015, .011))
 TAPE = material("Tape", (.200, .172, .112), (.120, .098, .060), edge=(.085, .068, .044), chips=.85, rough=.86, spec=.06, edge_spec=.05, grain=1.6, dirt=1.2, scratches=.5, dust=.8, dents=0, primer=(.075, .058, .036))
-GLASS_ = material("Glass", (.006, .008, .007), (.008, .010, .009), chips=0, rough=.16, spec=.55, dirt=.12, grain=0, scratches=.25, dust=.10, dents=0)
 LAMP = material("Lamp", (.05, .05, .05), (.05, .05, .05), chips=0, rough=.2, spec=.6, dirt=0, scratches=0, dust=0, dents=0)
 
 # ---------------------------------------------------------------- geometry: lofts of rounded outlines
@@ -282,16 +296,17 @@ def block(name, cx, cz, w, h, r, y_back, y_front, b, mat, seg=4, matrix=None): r
 R_, T_ = W/2, H/2
 CASE = rounded(OUTLINE, [.026, .026, .0145, .0145, .026, .026], 7); b = .0028
 stack("Case", CASE, [(.0038, D/2), (b, D/2), (b*.6, D/2 - b*.08), (b*.29, D/2 - b*.29), (b*.08, D/2 - b*.6), (0, D/2 - b), (0, .0018), (.0009, .0012), (.0009, .0002), (0, -.0004), (0, F + b), (b*.08, F + b*.6), (b*.29, F + b*.29), (b*.6, F + b*.08), (b, F), (.0038, F)], METAL)
-# battery compartment in the back: a hole with springs at its ends, and room for 104 x 32 x 15 mm
-SLOT = (0, -.030, .110, .034, .0155)            # middle x and z, width, height, depth from the back
+# The battery compartment in the back: a hole with contacts at its ends, room for 104 x 32 x 15 mm. Place, size and depth are those of the mod's author
+# (https://github.com/Maximozev/TP9M-FieldTerminal, MIT), because the hands that change the batteries are fitted to them.
+SLOT = (0, -.030, .110, .034, .0155)                 # middle x and z, width, height, depth from the back
 case = parts[0]; case.data.materials.append(DARK)
-block("Cut", SLOT[0], SLOT[1], SLOT[2], SLOT[3], .0025, D/2 + .004, D/2 - SLOT[4], .0004, DARK, 4); cut = parts.pop()
-md = case.modifiers.new("Slot", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = cut; md.material_mode = "TRANSFER"
+block("Cut", SLOT[0], SLOT[1], SLOT[2], SLOT[3], .0025, D/2 + .004, D/2 - SLOT[4], .0004, DARK, 4); hole = parts.pop()
+md = case.modifiers.new("Slot", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = hole; md.material_mode = "TRANSFER"
 bpy.context.view_layer.update(); hollow = bpy.data.meshes.new_from_object(case.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-case.modifiers.clear(); case.data = hollow; bpy.data.objects.remove(cut)
+case.modifiers.clear(); case.data = hollow; bpy.data.objects.remove(hole)
 if "part" not in hollow.attributes: hollow.attributes.new("part", "INT", "FACE")
 for sx in (-1, 1):
-    for z in (-.0365, -.0235): block(f"Contact_{sx}{z}", sx*.0541, z, .0014, .0080, .0005, D/2 - .0035, D/2 - .0125, .0003, STEEL, 2)
+    for z in (-.0365, -.0235): block(f"Contact_{sx}{z}", sx*.0545, z, .0014, .0080, .0005, D/2 - .0035, D/2 - .0125, .0003, STEEL, 2)
 # display: a bright metal surround, then a black frame with cut corners, then the glass
 def cut(g, c): w, h = SW/2 + g, SH/2 + g; return [(SX + w, SZ + h - c), (SX + w - c, SZ + h), (SX - w + c, SZ + h), (SX - w, SZ + h - c), (SX - w, SZ - h + c), (SX - w + c, SZ - h), (SX + w - c, SZ - h), (SX + w, SZ - h + c)]
 stack("Surround", rounded(cut(.0056, .0040), [.0066] * 8, 4), [(0, F + .001), (0, F - .0008), (.0003, F - .0015), (.0009, F - .0020), (.0016, F - .0022), (.0025, F - .0022), (.0030, F - .0019), (.0031, F - .0002)], BRIGHT)
@@ -338,24 +353,25 @@ turned("AntennaBase", -.0900, .001, [(.0074, -.002), (.0074, .0030), (.0068, .00
 prof = [(.0046, .005)]
 for k in range(3): z = .0068 + .0030*k; prof += [(.0050, z), (.0050, z + .0015), (.0042, z + .0019), (.0042, z + .0027)]
 turned("Antenna", -.0900, .001, prof + [(.0041, .0240), (.0036, .0252), (.0022, .0258)], RUBBER)
-# tape around the antenna corner, and over the edge of the battery cover
+# tape around the antenna corner
 rot = lambda a, x, z: Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radians(a), 4, "Y") @ Matrix.Translation((-x, 0, -z))
 TM = rot(-3, .0755, .0690); solid("Tape", [(.0840, .0736), (.0670, .0736), (.0670, .0644), (.0803, .0644), (.0840, .0676)], .0004, D/2 + .00035, F - .00045, .0003, TAPE, 2, TM)
 hinge = V((.0803, F - .00025, .0644)); axis = V((.0037, 0, .0032)).normalized()                # one corner has come loose
 solid("TapeLoose", [(.0842, .0673), (.0840, .0676), (.0803, .0644), (.0806, .0641), (.0834, .0643)][::-1], .00012, F - .00005, F - .00035, .0001, TAPE, 2, TM @ Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(24), 4, axis) @ Matrix.Translation(-hinge))
 # parts that move. Everything above is one body.
-# The battery cover slides off with its latch and the tape that holds it, nearly flat because the fingers lie there.
-now = "Cover"; block("Battery", 0, -.030, .118, .040, .0040, D/2 + .0002, D/2 - .002, .0004, METAL, 5); block("Latch", 0, -.0125, .018, .0050, .0015, D/2 + .0008, D/2 - .001, .0004, STEEL, 4)
-block("TapeBack", -.050, -.0300, .0120, .0380, .0004, D/2 + .00045, D/2 - .001, .0002, TAPE, 2, rot(-7, -.050, -.030))
+# The battery cover slides up with its latch and the tape on it, nearly flat because the fingers lie there: a plate over the batteries, with a rim that
+# only stands in the case where the hole is not. It is out of the case when the mod has lifted it by 1.3 mm.
+now = "Cover"; CX, CZ, CW, CH = 0, -.0300, .118, .040
+block("Battery", CX, CZ, CW, CH, .0040, D/2 + .0004, D/2 - .0004, .0003, RUBBER, 5); block("Latch", 0, -.0125, .018, .0050, .0015, D/2 + .0008, D/2 - .0004, .0004, STEEL, 4)
+for i, s in enumerate((-1, 1)): block(f"RimSide{i}", s*(CW/2 - .00165), CZ, .0021, CH - .0080, .0003, D/2, D/2 - .0011, .0002, RUBBER, 2); block(f"RimLong{i}", 0, CZ + s*(CH/2 - .00140), CW - .0080, .0016, .0003, D/2, D/2 - .0011, .0002, RUBBER, 2)
+block("TapeBack", .0500, CZ, .0120, .0380, .0004, D/2 + .00055, D/2 + .0001, .0002, TAPE, 2, rot(6, .0500, CZ))
 now = "Power"; block("Power", px, pz, .0122, .0122, .0061, F + .0010, F - .0030, .0010, RED, 8)
 now = "Pad"; solid("Pad", [(qx + .0122, qz + .0147), (qx - .0122, qz + .0147), (qx - .0122, qz - .0147), (qx + .0122, qz - .0147)], .0072, F + .0010, F - .0018, .0009, KEY, 7); block("PadWell2", qx, qz, .0104, .0144, .0032, F - .001, F - .00192, .00005, DARK, 5)
 now = "Ok"; block("Ok", qx, qz, .0090, .0130, .0027, F + .0005, F - .0026, .0007, KEY, 5)
 now = "LedRed"; block("LedRed", -.1055, .0560, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 now = "LedGreen"; block("LedGreen", -.1055, .0495, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
-rear_camera(globals(), LENS, TORCH, D/2)              # parts Camera and Flash, by JoelHauser
-
-# The glass of the item in the inventory. In the hands the mod puts its own screen there.
-now = "Glass"; block("Glass", SX, SZ, SW + .0004, SH + .0004, .0006, F, GLASS, .0001, GLASS_, 2)
+more, told = rear_camera(globals(), LENS, TORCH, D/2)
+PIVOT = dict(**more, Cover=(0, 0, 0), Power=(px, pz, F), Pad=(qx, qz, F), Ok=(qx, qz, F), LedRed=(-.1055, .0560, F), LedGreen=(-.1055, .0495, F), Body=(0, 0, 0))
 
 # ---------------------------------------------------------------- one mesh, normals, UVs
 for o in parts: o.select_set(True)
@@ -369,17 +385,19 @@ uv = me.uv_layers.active.data
 # Faces nobody can see (backs of parts, what lies under the glass) get next to no texture. A face is seen if a ray leaves the case.
 from mathutils.bvhtree import BVHTree
 g = GLASS - 1e-5; pts = [v.co.copy() for v in me.vertices] + [V((SX + a*(SW/2 - .0002), g, SZ + b_*(SH/2 - .0002))) for a, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-covers = [v.value == NAMES.index("Cover") for v in me.attributes["part"].data]
+covers = [v.value == NAMES.index("Cover") for v in me.attributes["part"].data]          # each seen as if the other was not there: the cover comes off
 trees = [BVHTree.FromPolygons(pts, [tuple(p.vertices) for p, c in zip(me.polygons, covers) if c == k] + ([] if k else [tuple(range(len(pts) - 4, len(pts)))])) for k in (False, True)]; turn = [V((math.cos(i*2.4)*math.sqrt(1 - z*z), math.sin(i*2.4)*math.sqrt(1 - z*z), z)) for i, z in ((i, (i + .5) / 24) for i in range(24))]
 def seen(p):
     tree = trees[covers[p.index]]; q = p.normal.to_track_quat("Z", "Y"); ways = [q @ w for w in turn]
     for at in [p.center] + [p.center.lerp(me.vertices[v].co, .96) for v in p.vertices]:
         if any(tree.ray_cast(at + p.normal * 2e-5, w)[0] is None for w in ways): return True
     return False
-glass = [v.value == NAMES.index("Glass") for v in me.attributes["part"].data]
 visible = [seen(p) for p in me.polygons]; print("hidden faces", visible.count(False), "of", len(visible))
+def rarely(p):
+    """The inside of the compartment and of its cover: dark, and only seen for a moment."""
+    c = p.center; return p.normal.y < .5 if covers[p.index] and c.y < D/2 + .0001 else abs(c.x - SLOT[0]) < SLOT[2]/2 + 1e-4 and abs(c.z - SLOT[1]) < SLOT[3]/2 + 1e-4 and -.0050 < c.y < D/2 - 1e-4
 for p in me.polygons:
-    k = .02 if not visible[p.index] and not glass[p.index] else .2 if glass[p.index] else 1.0 if p.normal.y < -.2 or p.normal.z > .5 else .75
+    k = .02 if not visible[p.index] else .4 if rarely(p) else 1.0 if p.normal.y < -.2 or p.normal.z > .5 else .75
     if k < 1:
         for i in p.loop_indices: uv[i].uv *= k
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=.0025, rotate=True); bpy.ops.object.mode_set(mode="OBJECT")
@@ -390,6 +408,7 @@ me = tab.data; me.calc_loop_triangles(); print("tris", len(me.loop_triangles), "
 # ---------------------------------------------------------------- bake
 sc.render.engine = "CYCLES"; cy = sc.cycles
 try:
+    if "cpu" in sys.argv: raise RuntimeError("asked for")                    # beside a running game
     pr = bpy.context.preferences.addons["cycles"].preferences
     for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
         try: pr.compute_device_type = kind
@@ -404,45 +423,55 @@ def bake(kind, what, samples, size=SIZE):
     img = bpy.data.images.new("bake_" + (what or kind), size, size, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"; cy.samples = samples; sc.render.bake.margin = 12 * size // SIZE
     for m in me.materials:
         t = m.node_tree; s = SOCK[m.name]; tn = t.nodes.new("ShaderNodeTexImage"); tn.image = img; t.nodes.active = tn; s["node"] = tn
-        if what: t.links.new(s[what], s["em"].inputs[0]); t.links.new(s["em"].outputs[0], s["out"].inputs[0])
+        if what == "metal": t.links.new(s[what].outputs[0], s["out"].inputs[0])
+        elif what: t.links.new(s[what], s["em"].inputs[0]); t.links.new(s["em"].outputs[0], s["out"].inputs[0])
     bpy.ops.object.bake(type=kind)
     for m in me.materials: s = SOCK[m.name]; m.node_tree.nodes.remove(s["node"]); m.node_tree.links.new(s["bsdf"].outputs[0], s["out"].inputs[0])
     a = np.empty(size*size*4, np.float32); img.pixels.foreach_get(a); bpy.data.images.remove(img); return a.reshape(size, size, 4)
 def fine_bake(kind, what, samples): a = bake(kind, what, samples, SIZE * 2); return a.reshape(SIZE, 2, SIZE, 2, 4).mean((1, 3))      # twice the size, then averaged: thin scratches stay whole
-color, spec, gloss, normal, ao = fine_bake("EMIT", "color", 12), fine_bake("EMIT", "spec", 12), fine_bake("EMIT", "gloss", 12), fine_bake("NORMAL", None, 12), bake("AO", None, 64)
-def shift_cover(y):
-    """The inside of the compartment is only lit with the cover off."""
-    for v in {v for p, c in zip(me.polygons, covers) if c for v in p.vertices}: me.vertices[v].co.y += y
-    me.update()
-shift_cover(.3); ao = np.maximum(ao, bake("AO", None, 64) * .6); shift_cover(-.3)
-length = np.linalg.norm(normal[..., :3] * 2 - 1, axis=-1, keepdims=True); normal[..., :3] = np.where(length > .2, (normal[..., :3] * 2 - 1) / np.maximum(length, .2) * .5 + .5, normal[..., :3])
 def save(name, rgba, srgb=False):
     rgba = np.clip(rgba, 0, 1).astype(np.float32); s = rgba.shape[0]
     if srgb: c = rgba[..., :3]; rgba[..., :3] = np.where(c <= .0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1/2.4) - .055)
     im = bpy.data.images.new(name, s, s, alpha=True); im.alpha_mode = "CHANNEL_PACKED"; im.colorspace_settings.name = "Non-Color"; im.pixels.foreach_set(rgba.ravel()); im.filepath_raw = os.path.join(out, name + ".png"); im.file_format = "PNG"; im.save(); return im
-occ = np.clip(ao[..., :1], 0, 1) ** .8
-save("T_PDA_DiffuseSpec", np.concatenate([color[..., :3] * (.35 + .65 * occ), spec[..., :1]], -1), True)
-one = np.ones_like(occ); save("T_PDA_Normal", np.concatenate([normal[..., :3], one], -1))
-save("T_PDA_NormalPacked", np.concatenate([one, normal[..., 1:2], one, normal[..., 0:1]], -1))       # x in alpha, y in green: what the game's shaders read
-save("T_PDA_Gloss", np.concatenate([np.repeat(gloss[..., :1], 3, -1), one], -1)[::2, ::2])
+if "finish" in sys.argv:                                                    # only which parts are paint, for the metal finishes
+    p = fine_bake("EMIT", "paint", 4); save("T_PDA_Finish", np.concatenate([p[..., :3], np.ones_like(p[..., :1])], -1))
+elif "metal" in sys.argv:                                                   # the relief and the sheen of the metal finishes
+    normal = fine_bake("NORMAL", "metal", 4)[..., :3] * 2 - 1; normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), .2); one = np.ones_like(normal[..., :1])
+    save("T_PDA_MetalRelief", np.concatenate([normal * .5 + .5, one], -1)); save("T_PDA_MetalSheen", np.concatenate([fine_bake("EMIT", "sheen", 8)[..., :3], one], -1))
+else:
+    color, spec, gloss, normal, ao = fine_bake("EMIT", "color", 12), fine_bake("EMIT", "spec", 12), fine_bake("EMIT", "gloss", 12), fine_bake("NORMAL", None, 12), bake("AO", None, 64)
+    def shift_cover(y):
+        for v in {v for p, c in zip(me.polygons, covers) if c for v in p.vertices}: me.vertices[v].co.y += y
+        me.update()
+    shift_cover(.3); ao = np.maximum(ao, bake("AO", None, 64) * .6); shift_cover(-.3)          # the inside is only lit with the cover off
+    length = np.linalg.norm(normal[..., :3] * 2 - 1, axis=-1, keepdims=True); normal[..., :3] = np.where(length > .2, (normal[..., :3] * 2 - 1) / np.maximum(length, .2) * .5 + .5, normal[..., :3])
+    occ = np.clip(ao[..., :1], 0, 1) ** .8
+    save("T_PDA_DiffuseSpec", np.concatenate([color[..., :3] * (.35 + .65 * occ), spec[..., :1]], -1), True)
+    one = np.ones_like(occ); save("T_PDA_Normal", np.concatenate([normal[..., :3], one], -1))
+    save("T_PDA_NormalPacked", np.concatenate([one, normal[..., 1:2], one, normal[..., 0:1]], -1))       # x in alpha, y in green: what the game's shaders read
+    save("T_PDA_Gloss", np.concatenate([np.repeat(gloss[..., :1], 3, -1), one], -1)[::2, ::2])
 
-# ---------------------------------------------------------------- meshes for the mod: Unity axes (x, z, y), so the winding flips. One file for each part, all in the case's space.
-me.calc_loop_triangles(); uvs = me.uv_layers.active.data; cn = me.corner_normals; part_of = [v.value for v in me.attributes["part"].data]
-for pi, name in enumerate(NAMES):
-    if name == "Glass": continue
-    table, vb, ib = {}, [], []
-    for t in me.loop_triangles:
-        if part_of[t.polygon_index] != pi: continue
-        ids = []
-        for li in t.loops:
-            c = me.vertices[me.loops[li].vertex_index].co; nn = cn[li].vector; u = uvs[li].uv
-            k = tuple(round(x, 6) for x in (c.x, c.z, c.y, nn.x, nn.z, nn.y, u.x, u.y))
-            if k not in table: table[k] = len(vb); vb.append(k)
-            ids.append(table[k])
-        ib += [ids[0], ids[2], ids[1]]
-    assert 0 < len(vb) < 65536
-    with open(os.path.join(out, f"pda_{name.lower()}.mesh"), "wb") as fh:
-        fh.write(struct.pack("<ii", len(vb), len(ib))); fh.write(np.array(vb, "<f4").tobytes()); fh.write(np.array(ib, "<u2").tobytes())
-    print(name, "verts", len(vb), "tris", len(ib) // 3)
+# ---------------------------------------------------------------- meshes for the mod: Unity axes (x, z, y), so the winding flips
+# File: number of parts; for each its name, pivot, points, corners. Points are relative to the pivot.
+me.calc_loop_triangles(); uvs = me.uv_layers.active.data; cn = me.corner_normals; part_of = np.empty(len(me.polygons), np.int32); me.attributes["part"].data.foreach_get("value", part_of)
+total = 0
+with open(os.path.join(out, "pda.mesh"), "wb") as fh:
+    fh.write(struct.pack("<i", len(NAMES)))
+    for pi, name in enumerate(NAMES):
+        table, vb, ib = {}, [], []; ox, oz, oy = PIVOT[name] if name != "Body" else (0, 0, 0)
+        for t in me.loop_triangles:
+            if part_of[t.polygon_index] != pi: continue
+            ids = []
+            for li in t.loops:
+                c = me.vertices[me.loops[li].vertex_index].co; nn = cn[li].vector; u = uvs[li].uv
+                k = tuple(round(x, 6) for x in (c.x - ox, c.z - oz, c.y - oy, nn.x, nn.z, nn.y, u.x, u.y))
+                if k not in table: table[k] = len(vb); vb.append(k)
+                ids.append(table[k])
+            ib += [ids[0], ids[2], ids[1]]
+        assert 0 < len(vb) < 65536
+        raw = name.encode(); fh.write(struct.pack("<i", len(raw))); fh.write(raw); fh.write(struct.pack("<3f", ox, oz, oy)); fh.write(struct.pack("<ii", len(vb), len(ib))); fh.write(np.array(vb, "<f4").tobytes()); fh.write(np.array(ib, "<u2").tobytes())
+        print(name, "verts", len(vb), "tris", len(ib) // 3)
+json.dump(dict(screen=dict(x=SX, y=SZ, w=SW, h=SH, z=GLASS), power=[*POWER, F - .0030], pad=[*PAD, F - .0018], ok=[*PAD, F - .0026], **told), open(os.path.join(out, "layout.json"), "w"), indent=1)
+if "finish" in sys.argv or "metal" in sys.argv: sys.exit()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "PDA.blend"), compress=True)
 bpy.ops.export_scene.fbx(filepath=os.path.join(out, "SM_PDA.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=True)

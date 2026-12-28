@@ -8,8 +8,6 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>
 /// Draws the map of Dynamic Maps in the colours of the page. The player's own map screen shows the very same map, so
 /// everything keeps its own colour here and gets it back as soon as the map is not on the PDA.
@@ -100,7 +98,7 @@ internal sealed class MapPaint
         if (!_told && _sheets.Count > 0)
         {
             _told = true;
-            Plugin.Logger.LogInfo(page == null ? "The map has its own colors again" : $"The map is drawn in the theme's colours: {_sheets.Count} sheets, {_sheets.Values.Sum(s => s.Own?.Length ?? 0)} points, {_parts.Count} markers and names");
+            ActionLog.Did(page == null ? "map has its own colours again" : $"map drawn in the theme's colours: {_sheets.Count} sheets, {_sheets.Values.Sum(s => s.Own?.Length ?? 0)} points, {_parts.Count} markers and names");
         }
         if (page == null) Forget();
         return changed;
@@ -172,7 +170,7 @@ internal sealed class MapPaint
             foreach (object batch in (IEnumerable)LooseCall.Get(drawing, "_batches")!)
             {
                 if (!_sheets.TryGetValue(batch, out Sheet? sheet))
-                    _sheets[batch] = sheet = new Sheet { Mesh = (Mesh)LooseCall.Get(batch, "Mesh")!, Graphic = (Graphic)LooseCall.GetAny(batch, "Graphic", "Image")! }; // 1.4.1 and 1.4.0
+                    _sheets[batch] = sheet = new Sheet { Mesh = (Mesh)LooseCall.Get(batch, "Mesh")!, Graphic = (Graphic)LooseCall.GetAny(batch, "Graphic", "Image")! };
                 sheet.Seen = _looks;
             }
         }

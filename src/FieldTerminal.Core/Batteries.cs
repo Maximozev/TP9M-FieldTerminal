@@ -14,9 +14,10 @@ public enum BatteryShape { Cells, Green, Pack }
 /// <summary>How full a battery is, 0 to 1, and how long it keeps the screen on from now.</summary>
 public readonly record struct BatteryLeft(float Part, float Minutes);
 
+/// <summary>Which batteries there are, how long they last and which one is taken, as Maximozev has it.</summary>
 public static class Batteries
 {
-    public const float LeastMinutes = 0.5f, MostMinutes = 600f;
+    public const float LeastMinutes = 0.5f, MostMinutes = 600f, LeastLife = 0.25f, MostLife = 10f;
 
     public static readonly IReadOnlyList<BatteryType> All =
     [
@@ -62,5 +63,61 @@ public sealed class LowBattery
         _last = now;
         if (now <= 0) return 0; // that is not a warning any more
         return now <= Nearly && before > Nearly ? Nearly : now <= Low && before > Low ? Low : 0;
+    }
+}
+
+/// <summary>How the battery on the screen changes while it is used up.</summary>
+public enum PdaBatteryColours { Theme, GreenToRed, Plain }
+
+/// <summary>What the battery on the screen looks like.</summary>
+public static class BatteryLook
+{
+    private const int Amber = 0xE6A93A, Green = 0x5FC060, Orange = 0xE07E34;
+
+    /// <summary>Of what is left in it, as it is to be seen.</summary>
+    public static int Colour(int percent, PdaBatteryColours colours, in PageColours page) => colours switch
+    {
+        PdaBatteryColours.Plain => percent <= LowBattery.Low ? page.Rust : page.Text,
+        PdaBatteryColours.GreenToRed => Between(percent, (10, page.Rust), (25, Orange), (45, Amber), (75, Green)),
+        _ => Between(percent, (10, page.Rust), (26, Amber), (36, Amber), (44, page.Accent)),
+    };
+
+    /// <summary>On a bar of the accent's colour: as the text there, and a warning colour only where it stands out from the bar.</summary>
+    public static int OnTitle(int percent, PdaBatteryColours colours, in PageColours page)
+    {
+        int colour = colours == PdaBatteryColours.Plain && percent > LowBattery.Low ? page.Ink : Colour(percent, colours, page with { Accent = page.Ink }), bar = page.Accent;
+        // A dark red on a dark blue: a little of the text's colour makes it readable.
+        int clearer = PageColours.Mix(colour, page.Ink, 0.4f);
+        return StandsOut(colour, bar) ? colour : StandsOut(clearer, bar) ? clearer : page.Ink;
+    }
+
+    private static bool StandsOut(int colour, int bar) =>
+        Math.Abs((colour >> 16 & 255) - (bar >> 16 & 255)) + Math.Abs((colour >> 8 & 255) - (bar >> 8 & 255)) + Math.Abs((colour & 255) - (bar & 255)) >= 200
+        && Math.Abs(PageColours.Shine(colour) - PageColours.Shine(bar)) >= 0.12f;
+
+    /// <summary>With a number on it the battery is solid: the colour of what is left, a grey for what is used up, and the number.</summary>
+    public static (int Left, int Used, int Number) Solid(int percent, PdaBatteryColours colours, in PageColours page)
+    {
+        bool light = PageColours.Shine(page.Ink) > PageColours.Shine(page.Text);
+        (int dark, int pale) = light ? (page.Text, page.Ink) : (page.Ink, page.Text);
+        int left = colours == PdaBatteryColours.Plain && percent > LowBattery.Low ? pale : Colour(percent, colours, page);
+        // Dark on something bright. Light on a dark grey once there is little left, or when the theme's own colour is dark.
+        float shine = PageColours.Shine(left);
+        return percent <= LowBattery.Low || PageColours.Shine(pale) - shine > shine - PageColours.Shine(dark) ? (left, PageColours.Mix(dark, pale, 0.36f), pale) : (left, PageColours.Mix(dark, pale, 0.66f), dark);
+    }
+
+    /// <summary>How much of it is filled, 0 to 1. The last bit stays wide enough to be seen.</summary>
+    public static float Filled(int percent) => percent <= 0 ? 0f : Math.Max(0.08f, Math.Min(100, percent) / 100f);
+
+    private static int Between(int percent, params (int At, int Colour)[] steps)
+    {
+        if (percent <= steps[0].At) return steps[0].Colour;
+        for (int i = 1; i < steps.Length; i++)
+        {
+            if (percent > steps[i].At) continue;
+            float part = (percent - steps[i - 1].At) / (float)(steps[i].At - steps[i - 1].At);
+            return PageColours.Mix(steps[i - 1].Colour, steps[i].Colour, part);
+        }
+        return steps[^1].Colour;
     }
 }

@@ -42,6 +42,19 @@ public static class TaskListBuilder
         return s;
     }
 
+    /// <summary>Nothing about them has changed since they were last read.</summary>
+    public static bool Same(IReadOnlyList<PdaTask> a, IReadOnlyList<PdaTask> b)
+    {
+        static bool Equal<T>(IReadOnlyList<T>? x, IReadOnlyList<T>? y, Func<T, T, bool> same)
+        {
+            if (x == null || y == null || x.Count != y.Count) return ReferenceEquals(x, y);
+            for (int i = 0; i < x.Count; i++) if (!same(x[i], y[i])) return false;
+            return true;
+        }
+        return Equal(a, b, (p, q) => p with { Objectives = q.Objectives, Stages = q.Stages } == q
+            && Equal(p.Objectives, q.Objectives, (m, n) => m with { Maps = n.Maps } == n && Equal(m.Maps, n.Maps, (u, v) => u == v)) && Equal(p.Stages, q.Stages, (u, v) => u == v));
+    }
+
     static bool SameMap(string locationId, string currentLocation)
     {
         return string.Equals(Normalize(locationId), Normalize(currentLocation), StringComparison.Ordinal);
@@ -92,15 +105,6 @@ public static class TaskListBuilder
 
     static IEnumerable<TaskObjective> WithMap(PdaTask stage) =>
         IsAny(stage.LocationId) ? stage.Objectives : stage.Objectives.Select(o => o.Maps == null ? o with { Maps = [stage.LocationId!] } : o);
-
-    public static string ProgressText(TaskObjective objective)
-    {
-        if (objective.Target <= 1.0) return string.Empty;
-
-        double current = objective.Done ? objective.Target : objective.Current;
-        current = Math.Clamp(current, 0.0, objective.Target);
-        return $"{(int)Math.Floor(current)}/{(int)Math.Floor(objective.Target)}";
-    }
 }
 
 // Opens, closes and switches the PDA between two-handed and one-handed poses.
@@ -112,9 +116,6 @@ public sealed class PdaStateMachine
     public bool Visible { get; private set; }
     public string Message { get; private set; } = string.Empty;
 
-    /// <summary>The inventory or a container took its place, and it comes back by itself once that is closed.</summary>
-    public bool ComesBack { get; private set; }
-
     float messageTime;
     float graceTime;
 
@@ -125,10 +126,9 @@ public sealed class PdaStateMachine
         Message = string.Empty;
         messageTime = 0f;
         graceTime = 0f;
-        ComesBack = false;
     }
 
-    /// <summary>Out or away. With a handgun in hand it stays there, and the PDA goes in the other hand.</summary>
+    /// <summary>Out or away. With a handgun in the hand it comes out beside it, in one hand. Anything else that is held is put away for it.</summary>
     public void ToggleDraw(PlayerContext c)
     {
         if (Mode != PdaMode.Hidden)
@@ -149,6 +149,8 @@ public sealed class PdaStateMachine
     public void ToggleHands(PlayerContext c)
     {
         if (Mode == PdaMode.Hidden) return;
+        Message = string.Empty; // of something else that was refused before
+        messageTime = 0f;
 
         if (Mode == PdaMode.OneHanded)
         {
@@ -164,7 +166,13 @@ public sealed class PdaStateMachine
             return;
         }
 
-        Message = "No handgun equipped";
+        Refuse("No handgun equipped");
+    }
+
+    /// <summary>Shows for a moment why something is not possible.</summary>
+    public void Refuse(string why)
+    {
+        Message = why;
         messageTime = GraceSeconds;
     }
 
@@ -180,19 +188,11 @@ public sealed class PdaStateMachine
             }
         }
 
-        if (Mode == PdaMode.Hidden)
-        {
-            if (!ComesBack || (c.Alive && c.LongAction)) return;
-            ComesBack = false;
-            // Whoever took something else in the hands meanwhile wants that now.
-            if (!c.HoldingOtherItem) ToggleDraw(c);
-            return;
-        }
+        if (Mode == PdaMode.Hidden) return;
 
         if (!c.Alive || c.LongAction)
         {
             Close();
-            ComesBack = c.Alive && c.Inventory;
             return;
         }
 

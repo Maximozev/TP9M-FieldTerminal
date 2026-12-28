@@ -2,7 +2,6 @@ using System.IO.Compression;
 using FieldTerminal.Core;
 
 
-/// <summary>The camera on the back, with its tests by JoelHauser: developing photos, the files, the stabilizer.</summary>
 internal static class CameraTests
 {
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
@@ -28,6 +27,31 @@ internal static class CameraTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("the hand beside the gun turns without a jolt, at any frame rate", () =>
+        {
+            foreach (float speed in new[] { 60f, 120f, 200f, 350f, -120f, -200f })
+            {
+                float end = 0f;
+                foreach (int rate in new[] { 30, 60, 144 })
+                {
+                    var trail = new TurnTrail();
+                    float before = 0f, slip = 0f, most = 0f, dt = 1f / rate;
+                    for (float t = 0f; t < 3f; t += dt)
+                    {
+                        float view = t < 1f ? speed : 0f;
+                        trail.Update(view, 0f, dt);
+                        float world = (trail.Yaw - before) / dt + view; // the hand's own speed
+                        if (t > 0f && MathF.Abs(speed) <= 200f && rate == 60) most = MathF.Max(most, MathF.Abs(world - slip) / dt);
+                        (before, slip) = (trail.Yaw, world);
+                        True(trail.Yaw <= TurnTrail.Right * 1.26f && trail.Yaw >= -TurnTrail.Left * 1.26f, $"{speed}: {trail.Yaw} degrees off");
+                        if (rate == 60 && MathF.Abs(t - 1.1f) < dt / 2f) end = trail.Yaw;
+                    }
+                    True(MathF.Abs(trail.Yaw) < 0.05f, $"does not come to rest, {trail.Yaw}");
+                    True(most < 3400f, $"{speed}: a jolt of {most} degrees/s2");
+                }
+                True(MathF.Sign(end) == MathF.Sign(speed), $"{speed}: it stops dead, {end}");
+            }
+        });
         test("the stabilizer takes the shake away, follows turns, and is the same at any frame rate", () =>
         {
             const float rad = MathF.PI / 180f;
@@ -93,6 +117,25 @@ internal static class CameraTests
         {
             byte[] dark = Seen(8, 8, (_, _) => 0f), half = Seen(8, 8, (x, _) => x < 4 ? float.NaN : 0.3f), all = Seen(8, 8, (_, _) => float.PositiveInfinity);
             Same(0f, Darkroom.Broken(dark, 64)); Same(0f, Darkroom.Broken(Seen(8, 8, (_, _) => 900f), 64)); Same(0.5f, Darkroom.Broken(half, 64)); Same(1f, Darkroom.Broken(all, 64)); Same(0f, Darkroom.Broken([], 64));
+        });
+        test("the light around the player: sun, shade, clouds, dusk, night, rooms", () =>
+        {
+            float sun = Surroundings.Stops(0.7f, 0f, 1f, true, false), shade = Surroundings.Stops(0.7f, 0f, 0.6f, false, false), grey = Surroundings.Stops(0.7f, 1f, 1f, false, false), dusk = Surroundings.Stops(0f, 0f, 1f, false, false),
+                night = Surroundings.Stops(-0.5f, 0f, 1f, false, false), window = Surroundings.Stops(0.7f, 0f, 0.2f, false, true), room = Surroundings.Stops(0.7f, 0f, 0f, false, true), dark = Surroundings.Stops(-0.5f, 0f, 0f, false, true);
+            float[] order = [sun, shade, window, room]; for (int i = 1; i < order.Length; i++) True(order[i] < order[i - 1] - 0.3f, $"{i}: {string.Join(" ", order)}");
+            True(grey < sun - 0.8f && grey > window && dusk < shade && night < dusk && dark >= room - 0.01f, $"{dusk} {night} {dark}");
+            for (float s = -1f, before = -99f; s <= 1f; s += 0.01f) { float now = Surroundings.Stops(s, 0.3f, 1f, false, false); True(now >= before - 0.04f && now - before < (before < -90f ? 999f : 1.2f), $"{s}: {before} to {now}"); before = now; }
+        });
+        test("put away beside the gun, the whole way down is made free first", () =>
+        {
+            var room = new GunClearance();
+            // Nothing is in the way where it is held, but on its way down there is the gun.
+            GunClearance.Ball[] gun = [new(new(-0.02f, -0.30f, 0.30f), 0.04f)];
+            System.Numerics.Vector3 held = new(-0.087f, -0.125f, 0.328f), size = new(0.13f, 0.08f, 0.02f);
+            for (int i = 0; i < 60; i++) room.Update(gun, 1, held, System.Numerics.Quaternion.Identity, size, false, 1f, 1f / 60f);
+            True(MathF.Abs(room.Now) < 0.001f, $"held it stays, {room.Now}");
+            for (int i = 0; i < 30; i++) room.Update(gun, 1, held, System.Numerics.Quaternion.Identity, size, false, 1f, 1f / 60f, held with { Y = -0.44f }, System.Numerics.Quaternion.Identity);
+            True(held.X + room.Now + size.X / 2f < -0.06f && room.Now >= -GunClearance.MostDown, $"to the left by {room.Now}");
         });
         test("flash: off, on, and by itself only in the dark", () =>
         {

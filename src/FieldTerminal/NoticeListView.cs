@@ -26,32 +26,46 @@ internal sealed class NoticeListView
     private readonly float _width;
     private IReadOnlyList<Notice> _notices = [];
     private int _filled = -1;
+    private float _nextLook;
 
+    public PageScroll Scrolling => _scroll;
     public int Count { get; private set; }
     public bool IsMoving { get; private set; }
     public bool CanScroll => _scroll.CanScroll;
 
-    public NoticeListView(PdaScreen screen, Transform panel, float width, float height)
+    /// <param name="before">The same page before it was made anew.</param>
+    public NoticeListView(PdaScreen screen, Transform panel, float width, float height, NoticeListView? before)
     {
         _screen = screen;
         _width = width - 2f * Side;
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
-        _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center, "Nothing finished yet");
-        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center, "Achievements and objectives you finish in this raid show up here.");
-        _scroll = new PageScroll(panel, _content, width, height);
+        _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
+        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _scroll = new PageScroll(_content, height, before?._scroll);
     }
 
     /// <param name="notches">Positive is down.</param>
     public bool Scroll(float notches) => _scroll.By(notches);
 
     /// <summary>Every frame while the page is shown.</summary>
-    public void Update(IReadOnlyList<Notice> notices, float seconds, float deltaTime)
+    public void Update(IReadOnlyList<Notice> notices, bool objectives, bool achievements, float seconds, float deltaTime)
     {
-        _notices = notices;
-        Count = notices.Count;
-        bool changed = _filled != Count;
+        // Notices are only ever added, so their number tells whether something changed.
+        int state = notices.Count * 4 + (objectives ? 2 : 0) + (achievements ? 1 : 0);
+        bool changed = _filled != state;
+        if (changed)
+        {
+            _notices = notices.Where(n => n.Kind == NoticeKind.Achievement ? achievements : objectives).ToList();
+            _filled = state;
+            PdaScreen.Set(_empty, notices.Count > 0 ? "Nothing to show" : "Nothing finished yet");
+            PdaScreen.Set(_emptyHint, notices.Count > 0 ? "The buttons above hide it." : "Achievements and objectives you finish in this raid show up here.");
+        }
+        Count = _notices.Count;
         if (changed) Fill();
-        for (int i = 0; i < Count; i++)
+        // The minutes and the pictures that arrive do not have to be looked at in every frame.
+        bool look = changed || Time.time >= _nextLook;
+        if (look) _nextLook = Time.time + 0.5f;
+        for (int i = 0; look && i < Count; i++)
         {
             Row row = _rows[i];
             Notice notice = _notices[i];
@@ -71,7 +85,6 @@ internal sealed class NoticeListView
 
     private void Fill()
     {
-        _filled = Count;
         _empty.enabled = _emptyHint.enabled = Count == 0;
         while (_rows.Count < Count) _rows.Add(NewRow());
         float top = Side;
@@ -90,7 +103,7 @@ internal sealed class NoticeListView
             }
             bool achievement = notice.Kind == NoticeKind.Achievement;
             PdaScreen.Set(row.Kind, achievement ? "Achievement" : "Objective done");
-            row.Kind.color = achievement ? Palette.Brass : Palette.Green;
+            row.Kind.color = achievement ? Palette.Accent : Palette.Green;
             PdaScreen.Set(row.Title, notice.Title);
             PdaScreen.Set(row.Text, notice.Text);
             float wide = _width - Left - 8f, text = notice.Text.Length == 0 ? 0f : row.Text.GetPreferredValues(notice.Text, wide, 0f).y;
@@ -107,6 +120,7 @@ internal sealed class NoticeListView
     {
         RectTransform root = PdaScreen.Place(_content, 0f, 0f, _width, 10f);
         Image back = PdaScreen.Box(root, 0f, 0f, _width, 10f, Palette.Raised), picture = PdaScreen.Box(root, 4f, 4f, Face, Face, Palette.Ink);
+        _screen.Skin.Edge(back);
         TextMeshProUGUI title = _screen.Text(root, Left, 20f, _width - Left - 8f, 20f, 15.5f, Palette.Text, TextAlignmentOptions.Left);
         title.overflowMode = TextOverflowModes.Ellipsis;
         TextMeshProUGUI text = _screen.Text(root, Left, 41f, 10f, 10f, 13f, Palette.Soft, TextAlignmentOptions.TopLeft);
@@ -115,7 +129,7 @@ internal sealed class NoticeListView
         {
             Root = root, Back = back, Picture = picture, Title = title, Text = text,
             Initial = _screen.Text(root, 4f, 4f, Face, Face, 16f, Palette.Ash, TextAlignmentOptions.Center),
-            Kind = _screen.Text(root, Left, 4f, 160f, 16f, 12f, Palette.Brass, TextAlignmentOptions.Left),
+            Kind = _screen.Text(root, Left, 4f, 160f, 16f, 12f, Palette.Accent, TextAlignmentOptions.Left),
             Ago = _screen.Text(root, _width - AgoWidth - 8f, 4f, AgoWidth, 16f, 12f, Palette.Ash, TextAlignmentOptions.Right),
         };
     }

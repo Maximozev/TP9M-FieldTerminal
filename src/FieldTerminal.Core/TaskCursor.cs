@@ -42,22 +42,6 @@ public sealed class TaskCursor
         return true;
     }
 
-    /// <summary>Which task lies there, measured from the top of the list. Null: none.</summary>
-    /// <param name="inRow">How far below its top.</param>
-    public int? At(float down, out float inRow)
-    {
-        inRow = 0f;
-        if (down < 0f || _heights.Length != _ids.Count) return null;
-        for (int i = 0; i < _heights.Length; i++)
-        {
-            if (down < _heights[i]) { inRow = down; return i; }
-            down -= _heights[i];
-        }
-        return null;
-    }
-
-    public void Pick(int index) { if (index >= 0 && index < _ids.Count) Index = index; }
-
     /// <summary>Next (1) or previous (-1) task. A long unfolded task is scrolled through first.</summary>
     public bool Move(int direction)
     {
@@ -72,12 +56,23 @@ public sealed class TaskCursor
         return true;
     }
 
+    /// <summary>Picks a task directly, as with the mouse. The list stays where it is.</summary>
+    public bool Pick(int index)
+    {
+        if (index < 0 || index >= _ids.Count) return false;
+        Index = index;
+        return true;
+    }
+
     public bool ScrollBy(float distance)
     {
         float before = Scroll;
         Scroll = Math.Clamp(Scroll + distance, 0f, MostScroll);
         return Math.Abs(before - Scroll) > 0.01f;
     }
+
+    /// <summary>Goes to a place in the list, 0 to 1, as when the scroll bar is pulled.</summary>
+    public bool ScrollTo(float part) => ScrollBy(Math.Clamp(part, 0f, 1f) * MostScroll - Scroll);
 
     /// <summary>Scrolls just far enough to show the picked task, from its top if it is too tall.</summary>
     public void Reveal()

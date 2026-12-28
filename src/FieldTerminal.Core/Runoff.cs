@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>A drop on its way down the case or through the air, in metres from the middle of the device.</summary>
 /// <param name="Tall">Longer than wide: while it runs, while it hangs at the lower rim, and while it falls.</param>
 /// <param name="Turn">A random number from 0 to 1 of its own.</param>

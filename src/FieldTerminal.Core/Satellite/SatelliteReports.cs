@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>What something on the map is. Each has its own switch.</summary>
 public enum SatelliteKind
 {

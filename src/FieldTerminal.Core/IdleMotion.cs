@@ -21,7 +21,7 @@ public enum IdleMoment
 
 /// <summary>
 /// What hands do while their owner reads: every few seconds the PDA sinks or tilts a touch to rest differently, now and
-/// then one hand loosens its fingers and takes hold again, and every quarter of a minute or so there is something larger, see IdleMoment. Small enough to go on reading. By JoelHauser.
+/// then one hand loosens its fingers and takes hold again, and every quarter of a minute or so there is something larger, see IdleMoment. Small enough to go on reading.
 /// </summary>
 public sealed class IdleMotion(int seed = 0)
 {

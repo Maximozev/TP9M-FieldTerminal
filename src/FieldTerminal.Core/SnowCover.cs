@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>A flake that has landed, before it sinks into the snow around it. In metres on the device.</summary>
 public record struct Flake(Vector3 At, Vector3 Normal, int Point, float R, float Turn, float Age, float Lasts)
 {

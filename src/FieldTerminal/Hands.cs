@@ -1,6 +1,8 @@
+using AnimationSystem;
 using EFT;
 using EFT.InventoryLogic;
 using FieldTerminal.Core;
+using UnityEngine;
 
 namespace FieldTerminal;
 
@@ -8,68 +10,89 @@ namespace FieldTerminal;
 internal sealed class Hands(Player player)
 {
     private Item? _stowed;
+    private (Animator Arms, int Layer, int Look, int Frame)? _stopped;
 
     public PlayerContext Read()
     {
         Item? held = Held(), carried = Holstered();
+        CheckStopped();
         bool handgun = IsHandgun(held);
         return new PlayerContext(
             HasHandgun: handgun || IsHandgun(carried),
             HoldingHandgun: handgun,
             HoldingOtherItem: held != null && !handgun,
             ShortAction: NeedsBoth(player.HandsController?.TryCast<Player.FirearmController>()) || (handgun && IsVaulting),
-            LongAction: player.IsInventoryOpened || IsClimbing,
-            Alive: true,
-            Inventory: player.IsInventoryOpened);
+            LongAction: player.IsInventoryOpened || IsClimbing || LoadsMagazine(),
+            Alive: true);
     }
 
-    private string _doing = "";
+    /// <summary>Something is done with the gun that takes the other hand as well: reloading, looking into the magazine or the chamber, taking the round out, clearing a jam, folding the stock, turning it over.</summary>
+    private static bool NeedsBoth(Player.FirearmController? gun)
+    {
+        if (gun == null) return false;
+        if (gun.IsInReloadOperation()) return true;
+        if (gun.CurrentOperation is not { } now) return false;
+        // Taken out with an empty chamber, the game loads it in the same movement.
+        if (now.TryCast<Player.FirearmController.SpawnOperation>() is { } comes) return comes._ammoFromMagToChamber != null;
+        if (now.TryCast<Player.FirearmController.UtilityOperation>() is { } looks) return looks._utilityOperationType != Player.FirearmController.UtilityOperation.EUtilityType.CheckFireMode;
+        return now.TryCast<Player.FirearmController.RepairMalfunction>() != null || now.TryCast<Player.FirearmController.ExamineMalfunctionTypeOperation>() != null
+            || now.TryCast<Player.FirearmController.RollCylinderOperation>() != null
+            // The round out of the chamber, with a magazine in the gun and without, and the stock.
+            || now.TryCast<Player.FirearmController.RechamberOperation>() != null || now.TryCast<Player.FirearmController.DischargeOperation>() != null
+            || now.TryCast<Player.FirearmController.FoldStockOperation>() != null;
+    }
+
+    private float _loadsSince = -1f;
+
+    /// <summary>Before this a loaded magazine has just been put back, and more may follow. Whoever loads it takes the weapon back himself.</summary>
+    public float LoadedAt { get; private set; }
 
     /// <summary>
-    /// Something is done with the gun that takes the other hand as well: reloading, looking into the magazine or the chamber,
-    /// emptying the chamber, clearing a jam, turning the gun over. Which ones was worked out by JoelHauser.
+    /// A magazine is being loaded or unloaded outside the inventory, which only goes on with a mod for it. Anything that comes into the hands would end that.
+    /// The game itself stops it as soon as the inventory is closed.
     /// </summary>
-    private bool NeedsBoth(Player.FirearmController? gun)
+    private bool LoadsMagazine()
     {
-        string doing = gun == null ? "" : gun.IsInReloadOperation() ? "a reload" : gun.CurrentOperation is not { } now ? ""
-            : now.TryCast<Player.FirearmController.UtilityOperation>() is { } looks ? looks._utilityOperationType == Player.FirearmController.UtilityOperation.EUtilityType.CheckFireMode ? "" : "a check"
-            : now.TryCast<Player.FirearmController.RepairMalfunction>() != null ? "clearing a jam"
-            : now.TryCast<Player.FirearmController.ExamineMalfunctionTypeOperation>() != null ? "a look at a jam"
-            : now.TryCast<Player.FirearmController.DischargeOperation>() != null ? "emptying the chamber"
-            : now.TryCast<Player.FirearmController.RollCylinderOperation>() != null ? "the cylinder" : "";
-        if (doing != _doing) Plugin.Logger.LogInfo(doing.Length > 0 ? $"The gun takes both hands: {doing}" : "The gun is done with both hands");
-        _doing = doing;
-        return doing.Length > 0;
+        if (player.IsInventoryOpened || player.InventoryController?.TryCast<Player.PlayerInventoryController>()?._loadProcess == null) { _loadsSince = -1f; return false; }
+        if (_loadsSince < 0f) _loadsSince = Time.time;
+        LoadedAt = Mathf.Max(LoadedAt, Time.time + (Time.time - _loadsSince > 0.4f ? 2f : 0.4f));
+        return true;
+    }
+
+    /// <summary>Of the weapon that was put away for the PDA. Null: none, or one is in the hands.</summary>
+    public string? StowedCaliber()
+    {
+        if (!AreEmpty || (_stowed ?? player.LastEquippedWeaponOrKnifeItem)?.TryCast<Weapon>() is not { } gun) return null;
+        string caliber = gun.AmmoCaliber;
+        return caliber == "9x18PMM" ? "9x18PM" : caliber; // the cartridges of both have the same name
     }
 
     public bool AreEmpty => Held() == null;
 
-    /// <summary>A gun was sent away and nothing else is done with it: the left hand can already leave it.</summary>
-    public bool IsGunLeaving => _stowed != null && Held() is { } held && held.Pointer == _stowed.Pointer
-        && player.HandsController?.TryCast<Player.FirearmController>() is { } gun && !gun.IsInReloadOperation();
+    public bool HaveWeapon => player.HandsController?.TryCast<Player.FirearmController>() != null;
 
     /// <summary>Going over something, with the left hand on it.</summary>
     public bool IsVaulting => player.CurrentStateName == EPlayerState.ClimbOver;
 
     /// <summary>
-    /// Reaching for an item, a door, a container, a body or a switch. The game plays all of them with the same function of
-    /// the hands, also while walking, and its state for it can end before the arm is back. So the arm's animation counts too.
+    /// The game moves the left arm itself: for a door, a key, a container, something on the ground, or a sign with the hand.
+    /// True from the key press until the end of that movement. It does not do so while sprinting.
     /// </summary>
-    public bool IsReaching
-    {
-        get
-        {
-            bool now = player.CurrentStateName is EPlayerState.Pickup or EPlayerState.Loot or EPlayerState.Open or EPlayerState.Close or EPlayerState.Unlock
-                or EPlayerState.DoorInteraction or EPlayerState.Plant || (player.HandsController?.IsInInteraction() ?? false);
-            if (now != _reaching) Plugin.Logger.LogInfo($"Hands {(now ? "start" : "end")} an interaction, state {player.CurrentStateName}");
-            return _reaching = now;
-        }
-    }
+    public bool IsReaching => player.MovementContext?.PlayerAnimator?.AnimatedInteractions?.IsInteractionPlaying ?? false;
 
-    private bool _reaching;
+    /// <summary>How much of that movement the game shows on the left arm, 0 to 1. The rest is the arm at the weapon.</summary>
+    public float LeftArmShown => 1f - player._firstPersonLeftHand;
 
     /// <summary>Pulling oneself up with both hands.</summary>
     public bool IsClimbing => player.CurrentStateName == EPlayerState.ClimbUp;
+
+    /// <summary>The next round has to be loaded by hand when this is taken out.</summary>
+    public static bool NeedsLoading(Item item) => item.TryCast<Weapon>() is { HasChambers: true, ChamberAmmoCount: 0 } gun && gun.GetCurrentMagazineCount() > 0;
+
+    public bool IsHeld(Item item) => Held() is { } held && held.Pointer == item.Pointer;
+
+    /// <summary>It is in the hands and has been made ready.</summary>
+    public bool IsReady(Item gun) => IsHeld(gun) && player.HandsController.TryCast<Player.FirearmController>()?.CurrentOperation is { } now && now.TryCast<Player.FirearmController.SpawnOperation>() == null;
 
     public bool IsHolding(Player.FirearmController gun) => player.HandsController is { } hands && hands.Pointer == gun.Pointer;
 
@@ -79,8 +102,47 @@ internal sealed class Hands(Player player)
         Item? held = Held();
         if (held == null) return;
         _stowed = held;
-        Plugin.Logger.LogInfo("Two hands: putting the weapon away");
+        StopInspecting();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         player.SetEmptyHands(null!);
+        Plugin.Logger.LogInfo($"Two hands: putting the weapon away, the game took {watch.Elapsed.TotalMilliseconds:F1} ms for it");
+    }
+
+    /// <summary>
+    /// Turning the weapon over goes on to its end before the game lets it go down, more than three seconds. So it is broken off first, the way the
+    /// game does it itself when the trigger is pulled, and the arms ease back to the usual hold on their way down.
+    /// </summary>
+    private void StopInspecting()
+    {
+        try
+        {
+            if (player.HandsController?.TryCast<Player.FirearmController>() is not { } gun) return;
+            if (gun.CurrentOperation?.TryCast<Player.FirearmController.UtilityOperation>() is not { } looks) return;
+            if (looks._utilityOperationType != Player.FirearmController.UtilityOperation.EUtilityType.ExamineWeapon) return;
+            looks.OnUtilityOperationStartEvent();
+            looks.OnIdleStartEvent();
+            string rest = gun.FirearmsAnimator.FullIdleStateName;
+            Animator? arms = gun.FirearmsAnimator.Animator?.TryCast<UnityAnimatorWrapper>()?.Animator;
+            // The hands are on the second layer in 4.1 and on the first in 5.0.
+            int layer = arms == null ? -1 : arms.layerCount - 1;
+            while (layer >= 0 && !arms!.HasState(layer, Animator.StringToHash(rest))) layer--;
+            if (layer < 0) { ActionLog.Did($"weapon inspection stopped, but its movement plays on ({(arms == null ? "no animator" : $"no {rest} on {arms.layerCount} layers")})"); return; }
+            _stopped = (arms!, layer, arms!.GetCurrentAnimatorStateInfo(layer).fullPathHash, Time.frameCount + 20);
+            arms.CrossFadeInFixedTime(rest, 0.15f, layer);
+            ActionLog.Did($"weapon inspection stopped, {rest} on layer {layer}");
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The weapon inspection could not be stopped, the PDA comes after it: {e.Message}");
+        }
+    }
+
+    /// <summary>A moment later: for the log, whether the game has not started the movement again.</summary>
+    private void CheckStopped()
+    {
+        if (_stopped is not { } was || Time.frameCount < was.Frame) return;
+        _stopped = null;
+        if (was.Arms != null && !was.Arms.IsInTransition(was.Layer) && was.Arms.GetCurrentAnimatorStateInfo(was.Layer).fullPathHash == was.Look) Plugin.Logger.LogInfo("The weapon inspection went on although it was stopped");
     }
 
     /// <summary>With the handgun out there is nothing to give back later.</summary>
@@ -91,8 +153,10 @@ internal sealed class Hands(Player player)
         Item? handgun = Holstered();
         if (!IsHandgun(handgun)) handgun = IsHandgun(_stowed) ? _stowed : null;
         if (handgun == null) return;
-        Plugin.Logger.LogInfo("One hand: taking the handgun");
+        // The game makes the whole gun ready in this call, and that counts as the PDA's own work in the log.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         player.TryProceed(handgun, null!, true);
+        Plugin.Logger.LogInfo($"One hand: taking the handgun, the game took {watch.Elapsed.TotalMilliseconds:F1} ms for it");
     }
 
     /// <summary>
@@ -106,7 +170,7 @@ internal sealed class Hands(Player player)
         if (held != null && held.Pointer == _stowed.Pointer) return false;
         _stowed = null;
         if (held != null) return true;
-        Plugin.Logger.LogInfo("Taking the weapon back");
+        ActionLog.Did("weapon taken back into the hands");
         player.TrySetLastEquippedWeapon(true);
         return true;
     }

@@ -4,8 +4,6 @@ using System.IO.Compression;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>
 /// A picture as brightness and two kinds of colour, which is how it is stored and also what putting it in a theme's colours needs.
 /// The tiles that come with Satellite are WebP. The ones a player's own scan makes are JPEG (SPT 4.1) or PNG (5.0).

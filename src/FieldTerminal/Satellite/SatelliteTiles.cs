@@ -5,8 +5,6 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>The photographs on the page: which ones are needed for what is seen, and the pictures that show them.</summary>
 internal sealed class SatelliteTiles
 {
@@ -48,7 +46,6 @@ internal sealed class SatelliteTiles
         _inside = _layers[(int)TileKind.Floor] = SatelliteMap.Part("Floor", root);
     }
 
-    public int Count => _tiles.Count;
 
     /// <summary>Hands a finished picture to the graphics card.</summary>
     public void Take(ReadyTile ready, SatelliteMapInfo map)
@@ -58,6 +55,7 @@ internal sealed class SatelliteTiles
         {
             wrapMode = TextureWrapMode.Clamp, filterMode = ready.Levels > 1 ? FilterMode.Trilinear : FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave, name = "PDA map",
         };
+        if (ready.Levels > 1) Compat.FullSize.Keep(texture);
         unsafe { fixed (byte* from = ready.Bytes) texture.LoadRawTextureData((nint)from, ready.Length); }
         texture.Apply(false, true);
         if (_tiles.TryGetValue(ready.Key, out Tile? tile)) { if (tile.Texture != null) UnityEngine.Object.Destroy(tile.Texture); }

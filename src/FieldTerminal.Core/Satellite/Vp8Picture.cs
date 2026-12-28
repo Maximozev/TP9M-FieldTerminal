@@ -1,7 +1,5 @@
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>
 /// Reads the pictures of Satellite's map, which are WebP files. Neither Unity nor the runtimes of the game can do that, and a program from
 /// elsewhere would have to be shipped along. This reads what those files hold: one still picture with losses (VP8, RFC 6386), without

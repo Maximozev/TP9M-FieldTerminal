@@ -52,13 +52,6 @@ Test("a task without objectives counts as unfinished", () =>
 Test("an unknown current map still lists every task", () =>
     Eq("B,A", Names(TaskListBuilder.Build([Task("A", "bigmap", false), Task("B", null, false)], ""))));
 
-Test("progress text for counted objectives", () => Eq("4/7", TaskListBuilder.ProgressText(new("x", 4, 7, false))));
-Test("no progress text for single step objectives", () => Eq("", TaskListBuilder.ProgressText(new("x", 0, 1, false))));
-Test("progress never passes the target", () => Eq("7/7", TaskListBuilder.ProgressText(new("x", 9, 7, true))));
-Test("progress never goes below zero", () => Eq("0/7", TaskListBuilder.ProgressText(new("x", -1, 7, false))));
-Test("a done objective shows full progress", () => Eq("7/7", TaskListBuilder.ProgressText(new("x", 0, 7, true))));
-Test("part progress is rounded down", () => Eq("4/7", TaskListBuilder.ProgressText(new("x", 4.9, 7, false))));
-
 Test("tasks can name their map by the game's internal id", () =>
     Eq("A,B,C", Names(TaskListBuilder.Build(
         [Task("A", "5714dc692459777137212e12", false), Task("B", "any", false), Task("C", "5704e3c2d2720bac5b8b4567", false)], "TarkovStreets"))));
@@ -104,24 +97,71 @@ Test("markup and line breaks in game texts do not reach the page", () =>
 
 // --- Gun and tablet ------------------------------------------------------------------------------
 
-Test("a gun beside the tablet does not move it", () =>
-    Eq(0f, new GunClearance().Shift([(0.2f, -0.18f, 0.34f)], -0.155f, -0.185f, 0.34f, 0.016f)));
+var pdaAt = new System.Numerics.Vector3(-0.087f, -0.125f, 0.328f);
+var pdaSize = new System.Numerics.Vector3(0.235f, 0.146f, 0.022f);
+var level = System.Numerics.Quaternion.Identity;
+GunClearance.Ball[] Gun(float x, float y = -0.13f, float z = 0.33f) => [new(new(x, y, z), 0.03f)];
 
-Test("a gun swinging in front moves the tablet clear of it, and it stays clear between strides", () =>
+Test("a gun with room beside the PDA, far below it or behind the eyes does not move it", () =>
 {
     var c = new GunClearance();
-    float shift = c.Shift([(-0.04f, -0.18f, 0.34f)], -0.155f, -0.185f, 0.34f, 0f);
-    if (-0.155f + shift + GunClearance.HalfWidth > -0.04f - 0.029f) throw new Exception($"still touches: {shift}");
-    Eq(shift, c.Shift([], -0.155f, -0.185f, 0.34f, 0f));
-    if (c.Shift([], -0.155f, -0.185f, 0.34f, 1f) <= shift) throw new Exception("never comes back");
-    c.Reset(); Eq(0f, c.Shift([], -0.155f, -0.185f, 0.34f, 0f));
+    foreach (var gun in new[] { Gun(0.12f), Gun(-0.05f, -0.35f), Gun(-0.05f, -0.13f, -0.3f), Gun(-0.05f, -0.13f, 0.6f) })
+        for (int i = 0; i < 100; i++) Eq(0f, c.Update(gun, 1, pdaAt, level, pdaSize, true, 1f, 0.016f));
 });
 
-Test("a gun out of view, below the tablet or too far across is handled", () =>
+Test("a gun in the way moves the PDA clear of it, never in a jump, and it comes back only when nobody walks", () =>
+{
+    var c = new GunClearance(); float was = 0f, speed = 0f, most = 0f;
+    for (int i = 0; i < 90; i++)
+    {
+        float now = c.Update(Gun(0.03f), 1, pdaAt, level, pdaSize, true, 1f, 1f / 60f), v = (now - was) * 60f;
+        most = Math.Max(most, Math.Abs(v - speed) * 60f); (was, speed) = (now, v);
+    }
+    if (GunClearance.Missing(Gun(0.03f)[0], pdaAt with { X = pdaAt.X + was }, level, pdaSize) > 0.002f) throw new Exception($"still too close: {was}");
+    if (most > 12f) throw new Exception($"jumps, {most} m/s2");
+    for (int i = 0; i < 300; i++) c.Update(Gun(0.2f), 1, pdaAt, level, pdaSize, true, 1f, 1f / 60f);
+    if (Math.Abs(c.Now - was) > 0.003f) throw new Exception($"did not stay: {c.Now}, {was}");
+    for (int i = 0; i < 600; i++) c.Update(Gun(0.2f), 1, pdaAt, level, pdaSize, false, 1f, 1f / 60f);
+    if (c.Now < -0.002f) throw new Exception($"never comes back: {c.Now}");
+});
+
+Test("a gun that swings with every step does not make the PDA swing", () =>
+{
+    var c = new GunClearance(); float least = 9f, most = -9f;
+    for (int i = 0; i < 900; i++)
+    {
+        float now = c.Update(Gun(0.05f + 0.03f * MathF.Sin(i / 60f * 6f)), 1, pdaAt, level, pdaSize, true, 1f, 1f / 60f);
+        if (i > 240) { least = Math.Min(least, now); most = Math.Max(most, now); }
+    }
+    if (most - least > 0.003f || most > -0.02f) throw new Exception($"from {least} to {most}");
+});
+
+Test("a gun far in the way moves the PDA only so far, and one that does not count not at all", () =>
 {
     var c = new GunClearance();
-    Eq(0f, c.Shift([(-0.1f, -0.1f, 0.02f), (-0.1f, -0.1f, -0.3f), (-0.1f, -0.6f, 0.34f)], -0.155f, -0.185f, 0.34f, 0f));
-    Eq(-0.05f, c.Shift([(-0.9f, -0.18f, 0.34f)], -0.155f, -0.185f, 0.34f, 0f));
+    for (int i = 0; i < 300; i++) c.Update(Gun(-0.9f), 1, pdaAt, level, pdaSize, true, 1f, 1f / 60f);
+    if (c.Now < -GunClearance.Most - 0.001f || c.Now > -GunClearance.Most + 0.005f) throw new Exception($"{c.Now}");
+    c.Reset();
+    for (int i = 0; i < 100; i++) Eq(0f, c.Update(Gun(0f), 1, pdaAt, level, pdaSize, true, 0f, 1f / 60f));
+});
+
+Test("a gun comes to rest wherever it is held, and walking with it does not change that", () =>
+{
+    foreach (float x in new[] { 0.045f, 0.111f, 0.148f, 0.202f })
+    {
+        var g = new GunRest();
+        for (int i = 0; i < 24; i++) g.Update(new(x + 0.3f - i * 0.0125f, -0.2f, 0.25f), true, 1f / 60f);
+        Eq(0f, g.Now);
+        for (int i = 0; i < 90; i++) g.Update(new(x, -0.2f, 0.25f), true, 1f / 60f);
+        Eq(1f, g.Now);
+        for (int i = 0; i < 300; i++) g.Update(new(x + 0.06f * MathF.Sin(i / 10f), -0.2f, 0.25f), true, 1f / 60f);
+        Eq(1f, g.Now);
+        for (int i = 0; i < 30; i++) g.Update(new(x, -0.2f, 0.25f), false, 1f / 60f);
+        Eq(0f, g.Now);
+    }
+    var restless = new GunRest();
+    for (int i = 0; i < 180; i++) restless.Update(new(0.1f + 0.15f * MathF.Sin(i / 6f), -0.2f, 0.25f), true, 1f / 60f);
+    Eq(1f, restless.Now);
 });
 
 Test("the running sway is there, never jumps, and stops when standing", () =>
@@ -138,7 +178,7 @@ Test("the running sway is there, never jumps, and stops when standing", () =>
         (x, y) = (s.X, s.Y);
         if (i is > 300 and < 1000) most = Math.Max(most, Math.Abs(x));
     }
-    if (most < 0.003f) throw new Exception($"hardly moves: {most}");
+    if (most < 0.009f) throw new Exception($"hardly moves: {most}");
     if (fastest > 0.30f) throw new Exception($"jumps, at {fastest} m/s");
     if (Math.Abs(x) + Math.Abs(y) > 0.0005f) throw new Exception("still moves while standing");
 });
@@ -202,7 +242,13 @@ PdaStateMachine OneHanded() { var m = TwoHanded(); m.ToggleHands(idle); m.Tick(g
 
 Test("starts hidden", () => { var m = new PdaStateMachine(); Eq(PdaMode.Hidden, m.Mode); Eq(false, m.Visible); });
 Test("draw opens two-handed", () => { var m = TwoHanded(); Eq(PdaMode.TwoHanded, m.Mode); Eq(true, m.Visible); });
-Test("draw with a handgun out is one-handed", () => { var m = new PdaStateMachine(); m.ToggleDraw(gun); Eq(PdaMode.OneHanded, m.Mode); m.Tick(gun, 5f); Eq(PdaMode.OneHanded, m.Mode); });
+Test("draw with a handgun out comes out beside it, and from both hands the player can go back to it", () =>
+{
+    var m = new PdaStateMachine(); m.ToggleDraw(gun); Eq(PdaMode.OneHanded, m.Mode); m.Tick(gun, 5f); Eq(PdaMode.OneHanded, m.Mode); m.ToggleHands(gun); Eq(PdaMode.TwoHanded, m.Mode);
+    for (int i = 0; i < 10; i++) m.Tick(gun, 0.1f); // it is still on its way
+    Eq(PdaMode.TwoHanded, m.Mode); m.Tick(idle, 5f); Eq(PdaMode.TwoHanded, m.Mode);
+    m.ToggleHands(idle); m.Tick(gun, 0.1f); Eq(PdaMode.OneHanded, m.Mode); m.Tick(gun, 5f); Eq(PdaMode.OneHanded, m.Mode);
+});
 Test("draw with a rifle out is two-handed", () => { var m = new PdaStateMachine(); m.ToggleDraw(idle with { HoldingOtherItem = true }); Eq(PdaMode.TwoHanded, m.Mode); });
 Test("draw again puts it away", () => { var m = TwoHanded(); m.ToggleDraw(idle); Eq(PdaMode.Hidden, m.Mode); });
 Test("draw puts it away from one-handed too", () => { var m = OneHanded(); m.ToggleDraw(gun); Eq(PdaMode.Hidden, m.Mode); });
@@ -314,42 +360,23 @@ Test("a handgun drawn by the player from two-handed switches to one-handed", () 
     Eq(PdaMode.OneHanded, m.Mode);
 });
 
-Test("the PDA comes back after the inventory or a container, in the same hands", () =>
-{
-    var open = new[] { (idle, PdaMode.TwoHanded), (gun, PdaMode.OneHanded) };
-    foreach ((PlayerContext hands, PdaMode mode) in open)
-    {
-        var m = mode == PdaMode.TwoHanded ? TwoHanded() : OneHanded();
-        var bag = hands with { LongAction = true, Inventory = true };
-        m.Tick(bag, 0.1f); Eq(PdaMode.Hidden, m.Mode); Eq(true, m.ComesBack);
-        for (int i = 0; i < 100; i++) m.Tick(bag, 0.1f);
-        Eq(PdaMode.Hidden, m.Mode);
-        m.Tick(hands, 0.1f); Eq(mode, m.Mode); Eq(true, m.Visible); Eq(false, m.ComesBack);
-        // The player closed it: it stays away.
-        m.ToggleDraw(hands); m.Tick(bag, 0.1f); m.Tick(hands, 0.1f); Eq(PdaMode.Hidden, m.Mode);
-    }
-});
-
-Test("the PDA stays away when something else is in the hands after the inventory, after climbing and after death", () =>
-{
-    var bag = idle with { LongAction = true, Inventory = true };
-    var m = TwoHanded(); m.Tick(bag, 0.1f); m.Tick(idle with { HoldingOtherItem = true }, 0.1f); Eq(PdaMode.Hidden, m.Mode); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
-    m = TwoHanded(); m.Tick(idle with { LongAction = true }, 0.1f); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
-    m = TwoHanded(); m.Tick(bag, 0.1f); m.Tick(idle with { Alive = false }, 0.1f); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
-    m = TwoHanded(); m.Tick(bag, 0.1f); m.Reset(); m.Tick(idle, 0.1f); Eq(PdaMode.Hidden, m.Mode);
-});
-
 Test("death closes the PDA", () => { var m = OneHanded(); m.Tick(gun with { Alive = false }, 0.1f); Eq(PdaMode.Hidden, m.Mode); });
 Test("reset clears everything", () => { var m = OneHanded(); m.Reset(); Eq(PdaMode.Hidden, m.Mode); Eq("", m.Message); Eq(false, m.Visible); });
 
 PoseTests.Run(Test);
-RaidTests.Run(Test);
-BatteryTests.Run(Test);
-MapTests.Run(Test);
-CameraTests.Run(Test);
-MotionTests.Run(Test);
+PowerTests.Run(Test);
 WeatherTests.Run(Test);
+RaidTests.Run(Test);
+LookTests.Run(Test);
+FinishTests.Run(Test);
+ShadeTests.Run(Test);
+MapChoiceTests.Run(Test);
 SatelliteTests.Run(Test);
+MapTests.Run(Test);
+UnitTests.Run(Test);
+ReachTests.Run(Test);
+CameraTests.Run(Test);
+BatteryTests.Run(Test);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

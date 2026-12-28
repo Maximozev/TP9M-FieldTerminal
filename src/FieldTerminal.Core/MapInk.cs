@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>What a colour stands for on the maps of Dynamic Maps. They are all drawn with the same few.</summary>
 public enum MapPart { Ground, Forest, Water, Rock, Road, Dirt, Rail, Pavement, Building, Floor, Closed, Wall, Fence, Stairs, Danger, Free, Other }
 

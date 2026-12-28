@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-/// <summary>The light on the back of the PDA, like that of a phone. It is an ordinary lamp of the game's world, so walls stop it and it lights whatever stands there. By JoelHauser.</summary>
+/// <summary>The light on the back of the tablets, like that of a phone. It is an ordinary lamp of the game's world, so walls stop it and it lights whatever stands there.</summary>
 internal sealed class BackLight
 {
     private const int Side = 96;

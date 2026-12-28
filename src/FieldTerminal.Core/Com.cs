@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace FieldTerminal.Core;
 
-/// <summary>Calls into Windows' own parts for films and sound. By the place of a function in its table, which works the same in both kinds of the game. By JoelHauser.</summary>
+/// <summary>Calls into Windows' own parts for films and sound. By the place of a function in its table, which works the same in both kinds of the game.</summary>
 internal static unsafe class Com
 {
     [DllImport("ole32")] private static extern int CoInitializeEx(IntPtr reserved, int kind);

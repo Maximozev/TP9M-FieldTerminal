@@ -5,9 +5,9 @@ obj/
 __pycache__/
 *.blend1
 *.user
-# Pictures the tools make again
-/tools/pose_preview/*.png
-/assets/model/build/review*.png
-/assets/model/original/review*.png
 # Release packages
 /dist/
+# Local scratch: previews that use meshes from the game are never committed
+.work/
+# Sounds to choose from: made by tools/sounds/make_candidates.py, or by others
+/assets/sounds/candidates/

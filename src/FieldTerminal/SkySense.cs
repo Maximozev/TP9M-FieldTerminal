@@ -3,8 +3,6 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>
 /// How much of the sky the player stands under, and whether the sun reaches him: looks up in many directions, two in a frame, and to the sun. The same in both versions
 /// of the game, and nothing is read back from the graphics card, which does not tell day from night: with eye adaptation the game's picture is about as dark in both.

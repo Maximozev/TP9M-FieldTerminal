@@ -8,7 +8,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// Makes a photo out of what the lens saw: finds the right exposure for it, brings the bright and the dark parts together the way the
 /// game's own picture does, and packs it as a PNG file. Only sums, so that it can be done beside the game.
-/// By JoelHauser.</summary>
+/// </summary>
 public static class Darkroom
 {
     /// <summary>How bright the middle of a photo becomes, and how far the camera goes for that. A night stays a night.</summary>

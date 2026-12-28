@@ -10,6 +10,7 @@
     <!-- Game folder. Override with: dotnet build -c Release -p:GameDir="E:\SPT" -->
     <GameDir Condition="'$(GameDir)' == ''">D:\Games\SPT</GameDir>
     <Bep>$(GameDir)\BepInEx</Bep>
+    <DefineConstants Condition="'$(AllDevices)' == 'true'">$(DefineConstants);ALL_DEVICES</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\FieldTerminal.Core\FieldTerminal.Core.csproj" />
@@ -25,8 +26,9 @@
            Text="Assembly-CSharp.dll was not found in '$(Bep)\interop'. Set GameDir to your SPT folder and start the game once." />
   </Target>
   <ItemGroup>
-    <EmbeddedResource Include="..\..\assets\screen\*.png" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\assets\sounds\pda_*.wav" LogicalName="%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\assets\model\build\pda_*.mesh;..\..\assets\model\build\T_PDA_DiffuseSpec.png;..\..\assets\model\build\T_PDA_NormalPacked.png;..\..\assets\model\build\T_PDA_Gloss.png;..\..\assets\model\build\T_PDA_Battery_DiffuseSpec.png;..\..\assets\model\build\T_PDA_Battery_NormalPacked.png;..\..\assets\model\build\T_PDA_Battery_Gloss.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\assets\screen\*.png;..\..\assets\model\build\*.mesh;..\..\assets\model\build\*.tex;..\..\assets\model\build\*.mask" LogicalName="%(Filename)%(Extension)" />
+    <!-- The rugged tablet and the handheld console are shelved: -p:AllDevices=true builds them in again, with the setting to choose. -->
+    <EmbeddedResource Condition="'$(AllDevices)' == 'true'" Include="..\..\assets\model\build_*\*.mesh;..\..\assets\model\build_*\*.tex;..\..\assets\model\build_*\*.mask" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

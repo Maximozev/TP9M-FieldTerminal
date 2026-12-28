@@ -20,14 +20,13 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     // Never change these: they are in the profiles of everyone who owns a PDA. The client part knows the first one too.
     private const string Pda = "6b2fa3d45e81c07b92f4d001", Grid = "6b2fa3d45e81c07b92f4d002", PdaOffer = "6b2fa3d45e81c07b92f4d0a1", BatteryOffer = "6b2fa3d45e81c07b92f4d0a3", BatteryInside = "6b2fa3d45e81c07b92f4d0a4";
 
-    private const string SimpleContainer = "5795f317245977243854e041", Wallet = "5783c43d2459774bbe137486", Electronics = "5b47574386f77428ca22b2ef";
+    private const string SimpleContainer = "5795f317245977243854e041", Wallet = "5783c43d2459774bbe137486", SpecialEquipment = "5b47574386f77428ca22b345";
     private const string GridPrototype = "55d329c24bdc2d892f8b4567";
 
     // The three batteries that the client part knows. The filter always lets all of them in, and the player chooses in the
     // game which ones the PDA runs on: that needs no restart of the server.
     private const string Cells = "5672cb124bdc2d1a0f8b4568";
     private static readonly string[] BatteryItems = [Cells, "590a358486f77429692b2790", "5e2aedd986f7746d404f3aa4"];
-    private static readonly string[] PocketsWithSpecialSlots = ["627a4e6b255f7527fb05a0f6", "65e080be269cbd5c5005e529"];
     private const string Model = "assets/content/items/fieldterminal/item_fieldterminal.bundle";
     private const double Price = 100_000, Charge = 100;
     // About what they cost on the flea market. The handbook says 652, and at that price they could be sold on with a large profit.
@@ -40,14 +39,14 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         {
             ItemTplToClone = Wallet, ParentId = SimpleContainer, NewId = Pda, NewItemName = "item_fieldterminal",
             AddToFleaPriceDb = false, // with a flea price the server would also hand it out as loot
-            HandbookPriceRoubles = Price, HandbookParentId = Electronics,
+            HandbookPriceRoubles = Price, HandbookParentId = SpecialEquipment,
             Locales = new Dictionary<string, LocaleDetails>
             {
                 ["en"] = new()
                 {
-                    Name = "TP-9M Field Terminal", ShortName = "PDA",
-                    Description = "A rugged field terminal with a live map, your tasks, notifications and raid statistics. It runs on one battery, which goes inside. "
-                        + "Carry it in a special slot, a pocket or your rig.",
+                    Name = "Field PDA-7M", ShortName = "PDA",
+                    Description = "A worn field PDA with a live map, your tasks, messages and raid statistics. It runs on one battery, which goes inside. "
+                        + "It works from anywhere in your gear.",
                 },
             },
         }, typeof(ItemSetup).Assembly);
@@ -59,8 +58,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 
         // Changed on the finished copy: values left out of the details above would be written as zero.
         look.Width = look.Height = 1;
-        look.Weight = 0.8;
-        look.BackgroundColor = "blue";
+        look.Weight = 0;
+        look.BackgroundColor = "orange"; // as the game's special items
         look.CanSellOnRagfair = false;
         look.ExaminedByDefault = true;
         if (modelled) look.Prefab = new Prefab { Path = Model, Rcid = "" };
@@ -79,12 +78,9 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         ];
 
         int slots = 0;
-        foreach (string pockets in PocketsWithSpecialSlots)
-        {
-            if (!templates.Items.TryGetValue(pockets, out TemplateItem? pocket)) continue;
+        foreach (TemplateItem pocket in templates.Items.Values) // every kind of pockets that has them, also those of other mods
             foreach (Slot slot in pocket.Properties?.Slots ?? [])
                 if (slot.Name?.StartsWith("SpecialSlot") == true && slot.Properties?.Filters?.FirstOrDefault()?.Filter is { } allowed && allowed.Add(Pda)) slots++;
-        }
 
         // The game shows and keeps a charge for everything that has a resource, such as fuel cans.
         int charged = 0;
@@ -107,7 +103,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         MongoId id = offer;
         if (shop.Items.Any(i => i.Id.Equals(id))) return true;
         shop.Items.Add(new Item { Id = id, Template = item, ParentId = "hideout", SlotId = "hideout", Upd = new Upd { UnlimitedCount = true, StackObjectsCount = 999999 } });
-        // No other trader sells batteries, so a new PDA has to come with one.
+        // Nobody else sells these batteries, so a new PDA has to come with one.
         if (inside != null)
             shop.Items.Add(new Item { Id = BatteryInside, Template = inside, ParentId = offer, SlotId = "main", Location = new ItemLocationOrIndex(new ItemLocation { X = 0, Y = 0, R = ItemRotation.Horizontal }) });
         shop.BarterScheme[id] = [[new BarterScheme { Count = price, Template = Money.ROUBLES }]];

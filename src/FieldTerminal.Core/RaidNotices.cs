@@ -18,7 +18,15 @@ public sealed class RaidNotices
     private readonly List<Notice> _all = [];
 
     public IReadOnlyList<Notice> All => _all;
-    public int Unread { get; private set; }
+    private readonly List<NoticeKind> _unread = [];
+
+    /// <summary>How many are new, of the kinds that are shown.</summary>
+    public int Unread(bool objectives = true, bool achievements = true)
+    {
+        int count = 0;
+        foreach (NoticeKind kind in _unread) if (kind == NoticeKind.Achievement ? achievements : objectives) count++;
+        return count;
+    }
 
     /// <summary>Everything has been looked at once, so what appears from now on is new.</summary>
     public bool Started { get; private set; }
@@ -38,10 +46,10 @@ public sealed class RaidNotices
     public void Add(Notice notice)
     {
         _all.Insert(0, notice);
-        Unread++;
+        _unread.Add(notice.Kind);
     }
 
-    public void MarkRead() => Unread = 0;
+    public void MarkRead(bool objectives = true, bool achievements = true) => _unread.RemoveAll(kind => kind == NoticeKind.Achievement ? achievements : objectives);
 
     public static string Ago(float seconds) => seconds < 60f ? "Just now" : $"{(int)(seconds / 60f)} min ago";
 }

@@ -23,7 +23,7 @@ public static class LooseCall
         // Public functions first, then the ones with the fewest parameters we know nothing about.
         if (!Methods.TryGetValue(key, out var methods))
             Methods[key] = methods = Types(key.Item1).SelectMany(t => t.GetMethods(All)).Where(m => m.Name == name && !m.IsGenericMethodDefinition)
-                .Select(m => (Method: m, Parameters: m.GetParameters())).OrderBy(m => m.Method.IsPublic ? 0 : 1).ThenBy(m => m.Parameters.Length).ToArray();
+                .Select(m => (m, m.GetParameters())).OrderBy(m => m.m.IsPublic ? 0 : 1).ThenBy(m => m.Item2.Length).ToArray();
         foreach ((MethodInfo method, ParameterInfo[] parameters) in methods)
             if (Fit(parameters, args) is { } fitted) return method.Invoke(target, fitted);
         throw new MissingMethodException(target.GetType().Name, name);
@@ -32,12 +32,13 @@ public static class LooseCall
     public static bool Has(object target, string method) => Types(target.GetType()).Any(t => t.GetMethods(All).Any(m => m.Name == method));
 
     /// <summary>A field or property, also a private one.</summary>
-    public static object? Get(object target, string name) => Member(target.GetType(), name) switch
+    public static object? Get(object target, string name)
     {
-        FieldInfo field => field.GetValue(target),
-        PropertyInfo property => property.GetValue(target),
-        _ => throw new MissingMemberException(target.GetType().Name, name),
-    };
+        MemberInfo? member = Member(target.GetType(), name);
+        if (member is FieldInfo field) return field.GetValue(target);
+        if (member is PropertyInfo property) return property.GetValue(target);
+        throw new MissingMemberException(target.GetType().Name, name);
+    }
 
     /// <summary>The first of these names there is: another version may call the same part something else.</summary>
     public static object? GetAny(object target, params string[] names) =>
@@ -58,8 +59,8 @@ public static class LooseCall
     /// <summary>Changes a field, also a private one, also of a boxed value.</summary>
     public static void Set(object target, string name, object value)
     {
-        if (Member(target.GetType(), name) is not FieldInfo field) throw new MissingMemberException(target.GetType().Name, name);
-        field.SetValue(target, value);
+        if (Member(target.GetType(), name) is FieldInfo field) { field.SetValue(target, value); return; }
+        throw new MissingMemberException(target.GetType().Name, name);
     }
 
     /// <summary>

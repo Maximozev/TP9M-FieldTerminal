@@ -2,10 +2,8 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
-/// <summary>What to show, in one go.</summary>
-public enum SatellitePreset { Navigation, Loot, Everything }
+/// <summary>What to show, in one go. Own: what the player picked one by one.</summary>
+public enum SatellitePreset { Navigation, Loot, Everything, Own }
 public enum SatelliteTurn { NorthUp, WithPlayer }
 /// <summary>Which floor of a building is looked at.</summary>
 public enum SatelliteFloor { MyFloor, FromAbove, Floor1, Floor2, Floor3, Floor4, Floor5, Floor6, Floor7, Floor8, Floor9, Floor10, Floor11, Floor12 }

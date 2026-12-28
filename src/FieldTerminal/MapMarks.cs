@@ -13,11 +13,10 @@ namespace FieldTerminal;
 /// What the player wants to see of the map of Dynamic Maps on the PDA. The player's own map screen shows the very same markers, so nothing of
 /// theirs is switched off or changed: a hidden one gets a group of our own that makes it see-through, which Dynamic Maps never looks at. All of
 /// it is taken back as soon as the map leaves the PDA. As long as everything is chosen, nothing is touched at all.
-/// By JoelHauser, but for the names that get smaller when the map is zoomed out.
 /// </summary>
 internal sealed class MapMarks
 {
-    private const string Section = "Map of Dynamic Maps";
+    private const string Section = "Map of Dynamic Maps", Names = "Names";
     private const double Budget = 1.0; // ms in a frame
 
     /// <summary>A group that makes a part see-through together with everything on it.</summary>
@@ -77,8 +76,8 @@ internal sealed class MapMarks
     private readonly Stopwatch _watch = new();
     private int _count, _next, _names;
     private float _nextLook;
-    private bool _changed, _plain, _failed;
     private float _small = 1f; // the size of all names at this zoom
+    private bool _changed, _plain, _failed;
 
     /// <summary>Something on the map is hidden or has another size.</summary>
     public bool IsOn { get; private set; }
@@ -86,8 +85,7 @@ internal sealed class MapMarks
     public IReadOnlyList<PdaOption> Options { get; }
 
     /// <param name="mod">Dynamic Maps itself: only what this version has can be chosen.</param>
-    /// <param name="section">Where the PDA's own settings page has the sizes and names. The kinds of markers are many, so only the F12 menu has them.</param>
-    public MapMarks(ConfigFile config, Assembly mod, string section)
+    public MapMarks(ConfigFile config, Assembly mod)
     {
         const BindingFlags any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
         Type[] types = mod.GetTypes();
@@ -100,28 +98,30 @@ internal sealed class MapMarks
             if (kind.Kind == MapKind.Helicopter && theirs?.GetValue(null) == null) continue; // it only makes that one when the mod for it is there
             // Before 1.3.1 the two kinds of loot cannot be told apart.
             if (kind.Kind == MapKind.ContainerLoot && !types.Any(t => t.Name == "ContainerLootMarkerProvider")) continue;
-            ConfigEntry<bool> shows = _shows[(int)kind.Kind] = config.Bind(Section, kind.Name, true, new ConfigDescription($"Shows {kind.Text} on the PDA. Your own map screen and mini map are not affected.{(theirs == null ? "" : " What is switched off in the settings of Dynamic Maps, or needs a better intelligence center there, cannot be shown here.")}"));
+            ConfigEntry<bool> shows = _shows[(int)kind.Kind] = config.Bind(Section, kind.Name, true, Settings.Inside($"Shows {kind.Text} on the PDA. Your own map screen and mini map are not affected.{(theirs == null ? "" : " What is switched off in the settings of Dynamic Maps, or needs a better intelligence center there, cannot be shown here.")}"));
+            options.Add(PdaOption.Switch(kind.Group, kind.Name, () => shows.Value, on => shows.Value = on).Quick(kind.Quick)
+                .Noted(() => theirs?.GetValue(null) is ConfigEntry<bool> { Value: false } ? "off in Dynamic Maps" : ""));
         }
-        ConfigEntry<bool> Switch(string name, string text)
+        ConfigEntry<bool> Switch(string name, string text, bool quick = false)
         {
-            ConfigEntry<bool> e = config.Bind(Section, name, true, new ConfigDescription(text));
-            options.Add(PdaOption.Switch(section, name, () => e.Value, on => e.Value = on));
+            ConfigEntry<bool> e = config.Bind(Section, name, true, Settings.Inside(text));
+            options.Add(PdaOption.Switch(Names, name, () => e.Value, on => e.Value = on).Quick(quick));
             return e;
         }
         ConfigEntry<float> Size(string name, string text)
         {
-            ConfigEntry<float> e = config.Bind(Section, name, 1f, new ConfigDescription(text, new AcceptableValueRange<float>(0.5f, 2f)));
-            options.Add(PdaOption.Number(section, name, 0.5f, 2f, 0.1f, () => e.Value, v => e.Value = v));
+            ConfigEntry<float> e = config.Bind(Section, name, 1f, Settings.Inside(text, new AcceptableValueRange<float>(0.5f, 2f)));
+            options.Add(PdaOption.Number(Names, name, 0.5f, 2f, 0.1f, () => e.Value, v => e.Value = v));
             return e;
         }
-        _placeNames = Switch("Names of places", "Shows the names of buildings and places on the PDA.");
+        _placeNames = Switch("Names of places", "Shows the names of buildings and places on the PDA.", true);
         _markerNames = Switch("Names of markers", "Shows the names under extracts, transits, tasks and the like on the PDA.");
         _iconSize = Size("Marker size", "How large the markers are on the PDA. 1 is normal.");
         _nameSize = Size("Marker name size", "How large the names under the markers are on the PDA. 1 is normal.");
         _placeSize = Size("Place name size", "How large the names of places are on the PDA. 1 is normal.");
-        _shrink = Switch("Smaller names when zoomed out", "The names on the PDA's map get smaller the further it is zoomed out, so that they do not cover each other.");
         _floorMarkers = Switch("Markers on other floors", "Shows markers that are above or below you, which are fainter. You are always shown.");
         _otherFloors = Switch("Other floors", "Shows the floors around and below the one you are on. Off: only your own floor.");
+        _shrink = Switch("Smaller names when zoomed out", "The names on the PDA's map get smaller the further it is zoomed out, so that they do not cover each other.");
         Options = options;
 
         void Changed(object? sender, EventArgs e) => _changed = true;
@@ -199,11 +199,16 @@ internal sealed class MapMarks
         _look.Clear();
         _next = _count = 0;
         _nextLook = 0f;
+        ActionLog.Did("the map of Dynamic Maps shows everything again");
     }
 
     private bool Look(object view)
     {
-        IsOn = true; // first, so that whatever happens is given back
+        if (!IsOn)
+        {
+            IsOn = true; // first, so that whatever happens is given back
+            ActionLog.Did($"the map of Dynamic Maps shows what is chosen for the PDA, hidden: {string.Join(", ", Options.Where(o => o.IsOn() == false).Select(o => o.Name))}");
+        }
         bool changed = false;
         foreach (object? floor in (IEnumerable)LooseCall.Get(view, "_layers")!)
         {

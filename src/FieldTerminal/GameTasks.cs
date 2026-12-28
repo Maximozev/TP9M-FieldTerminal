@@ -23,26 +23,25 @@ internal sealed class GameTasks
     }
 
     /// <summary>
-    /// Reads one task, so that a long list does not cost frames. Returns the whole list for the
-    /// current map when the last one is read, then rests for a while.
+    /// Reads a few tasks, so that a long list does not cost frames. Returns the whole list for the
+    /// current map when the last one is read, then rests for a second.
     /// </summary>
     /// <param name="shown">Their page is open, so they are read again sooner.</param>
-    public IReadOnlyList<PdaTask>? Step(Player player, bool shown)
+    /// <param name="room">Milliseconds: no other one is begun after that.</param>
+    public IReadOnlyList<PdaTask>? Step(Player player, bool shown, double room = 0.4)
     {
         if (UnityEngine.Time.time < _pauseUntil) return null;
         QuestBook? book = player.QuestController?.Quests;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         while (book != null && _next < book.Count)
         {
-            bool read = false;
-            try { read = Read(book[_next++]); }
+            try { Read(book[_next++]); }
             catch (Exception e)
             {
                 if (!_reportedError) Plugin.Logger.LogWarning($"A task could not be read: {e}");
                 _reportedError = true;
             }
-            // Finished and locked tasks cost almost nothing: pass over them until the time for this frame is used.
-            if (!read && watch.Elapsed.TotalMilliseconds < 0.5) continue;
+            if (watch.Elapsed.TotalMilliseconds < room) continue;
             _slowest = Math.Max(_slowest, watch.Elapsed.TotalMilliseconds);
             return null;
         }
@@ -59,13 +58,12 @@ internal sealed class GameTasks
         return here;
     }
 
-    private bool Read(Quest quest)
+    private void Read(Quest quest)
     {
-        if (quest == null || quest.QuestStatus is not (EQuestStatus.Started or EQuestStatus.AvailableForFinish)) return false;
+        if (quest == null || quest.QuestStatus is not (EQuestStatus.Started or EQuestStatus.AvailableForFinish)) return;
         string name = Known(quest.Name, quest.Id);
         _reading.Add(new PdaTask(quest.Id, name, quest.Template?.LocationId, Objectives(quest, name.Length > 0),
             quest.Template?.TraderId, Known(quest.Description, quest.Id), Stages(quest)));
-        return true;
     }
 
     /// <summary>The game gives back the id when a text does not exist.</summary>

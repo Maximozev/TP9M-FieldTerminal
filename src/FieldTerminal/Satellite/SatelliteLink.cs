@@ -4,8 +4,6 @@ using FieldTerminal.Core.Satellite;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>
 /// The line to Satellite on the player's own server. One thread listens to what the raid reports; the game only sends reports while
 /// somebody listens, so this is only open while the map is looked at. Nothing in here touches the game.

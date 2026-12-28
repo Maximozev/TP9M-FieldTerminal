@@ -25,7 +25,7 @@ internal sealed class GameStats(Player player)
     private readonly List<Kill> _kills = [];
     private readonly List<Valued> _valued = [];
     private Il2CppSystem.Collections.Generic.List<Item>? _items;
-    private int _next, _victims, _oldVictims = -1;
+    private int _next, _victims = -1;
     private float _nextCount, _nextItems;
     private bool _reportedError;
     private double? _startValue;
@@ -91,8 +91,8 @@ internal sealed class GameStats(Player player)
         // The list can still hold the last raid at the very start, until the game clears it.
         var victims = stats.Victims;
         int count = victims?.Count ?? 0;
-        if (_oldVictims < 0) _oldVictims = _victims = count;
-        if (count < _victims) { _oldVictims = _victims = 0; _kills.Clear(); }
+        if (_victims < 0) _victims = count;
+        if (count < _victims) { _victims = 0; _kills.Clear(); }
         for (; _victims < count; _victims++) _kills.Add(Read(victims![_victims]));
 
         IHealthController health = player.HealthController;

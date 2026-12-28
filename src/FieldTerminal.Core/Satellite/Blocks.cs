@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>
 /// Packs pixels the way graphics cards read them, four by four: an eighth of the memory and of the time to hand them over (DXT1), or a
 /// quarter with transparency (DXT5). Unity can only do it on the thread the game draws on.

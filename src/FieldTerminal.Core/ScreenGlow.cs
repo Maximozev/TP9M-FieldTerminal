@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>
 /// Automatic brightness: the brighter the place around the player, the brighter the screen, as on a phone. What counts is how bright it looks in the end. When eye
 /// adaptation brightens or darkens the whole view, the screen is turned the other way by as much, or it would glare in every dark room.

@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>
 /// The layer of snow as the player sees it. SnowCover knows how high it lies at every point of the relief; this puts another point between each two, a little higher or
 /// lower than them, so that patches have a frayed edge and not a straight one. It goes through a part of the rows at a time and is only shown when it is complete.

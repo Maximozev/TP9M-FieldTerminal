@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>Something that stays where it is during the raid.</summary>
 public sealed class MapSpot
 {

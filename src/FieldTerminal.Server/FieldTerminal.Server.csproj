@@ -4,15 +4,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>FieldTerminal.Server</AssemblyName>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <!-- Nothing is ever copied into a game folder: the zip of tools/package.py is what gets installed. -->
     <OutputPath>bin\$(Configuration)\TP9M-FieldTerminal\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Game folder. Override with: dotnet build -c Release -p:GameDir="E:\SPT" -->
     <GameDir Condition="'$(GameDir)' == ''">D:\Games\SPT</GameDir>
     <Server>$(GameDir)\SPT_Runtime</Server>
   </PropertyGroup>
   <ItemGroup>
-    <SptAssembly Include="$(Server)\SPTarkov.*.dll" Exclude="$(Server)\SPTarkov.Server.Core.Patched.dll" />
-    <SptAssembly Include="$(Server)\SemanticVersioning.dll" />
-    <Reference Include="@(SptAssembly)" Private="false" />
+    <Reference Include="$(Server)\SPTarkov.Server.Core.dll;$(Server)\SPTarkov.DI.dll;$(Server)\SPTarkov.Common.dll;$(Server)\SemanticVersioning.dll" Private="false" />
     <None Include="bundles.json;bundles\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckGameDir" BeforeTargets="BeforeBuild">

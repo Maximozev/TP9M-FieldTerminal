@@ -6,8 +6,6 @@ using FieldTerminal.Core.Satellite;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>For a floor X is the number of the building, and Y 0 for all of it, roughly, or one more than the number of the tile that lies on it.</summary>
 internal enum TileKind : byte { Whole, Small, Large, Floor }
 

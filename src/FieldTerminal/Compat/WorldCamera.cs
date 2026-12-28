@@ -8,7 +8,7 @@ namespace FieldTerminal.Compat;
 /// The camera behind the lens on the back: a plain one, that belongs to the PDA alone. It is made like the one the game draws scopes with, because that
 /// one has all of the world, but nothing of a scope is left on it: no bent picture, no dark edge, no colour fringes, no crosshair.
 /// The game's own scope camera is only looked at. It stays as it is, and so nothing that looks after scopes can switch this one off.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed class WorldCamera
 {
     // What makes a scope of it, or belongs to the scope that is looked through. The names are the same in both versions of the game.
@@ -83,6 +83,10 @@ internal sealed class WorldCamera
     {
         if (IsGone) return "nothing";
         var parts = _thing!.GetComponents<MonoBehaviour>().Where(p => p != null).Select(p => NameOf(p) + (p.enabled ? "" : " (off)")).ToList();
+#if NETFRAMEWORK
+        foreach (UnityEngine.Rendering.CameraEvent when in Enum.GetValues(typeof(UnityEngine.Rendering.CameraEvent)))
+            foreach (UnityEngine.Rendering.CommandBuffer work in Camera.GetCommandBuffers(when)) parts.Add($"{when}: {work.name}");
+#endif
         return string.Join(", ", parts);
     }
 
@@ -122,5 +126,9 @@ internal sealed class WorldCamera
         UnityEngine.Object.Destroy(Picture);
     }
 
+#if NETFRAMEWORK
+    private static string NameOf(MonoBehaviour part) => part.GetType().Name;
+#else
     private static string NameOf(MonoBehaviour part) => part.GetIl2CppType().Name;
+#endif
 }

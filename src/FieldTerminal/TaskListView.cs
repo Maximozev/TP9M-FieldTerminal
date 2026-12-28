@@ -5,174 +5,136 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-/// <summary>The tasks page: rows with the trader's picture and the name, grouped by map. The picked one can be unfolded. Above them, which ones are shown.</summary>
+/// <summary>The tasks page: rows with the trader's picture and the name, grouped by map. The picked one can be unfolded.</summary>
 internal sealed class TaskListView
 {
-    private const float RowHeight = 34f, Gap = 3f, Header = 22f, Side = 6f, Bar = 25f, ChipWide = 98f, ChipHigh = 17f;
+    private const float Side = 6f;
+    private const int FirstRows = 12, MoreRows = 4; // made in the first frame, and in each one after it
 
     private sealed class Row
     {
         public required RectTransform Root;
-        public required Image Back, Face;
+        public required Image Back, Face, Mark; // Mark: the bar at the right end
         public required TextMeshProUGUI Initial, Title;
+        public TextMeshProUGUI? Trader; // beside or under the name
         public string Id = "";
         public float Lit; // 0 to 1, how much it looks picked
     }
 
     private sealed record Group(RectTransform Root, TextMeshProUGUI Name, Image Line);
 
-    private sealed record Chip(Image Back, Image Edge, Image Mark, TextMeshProUGUI Name);
-
     private readonly PdaScreen _screen;
-    private readonly RectTransform _content, _scrollBar;
+    private readonly RectTransform _content;
     private readonly TextMeshProUGUI _empty, _emptyHint;
     private readonly List<Row> _rows = [];
     private readonly List<Group> _groups = [];
     private readonly TaskCard _card;
     private readonly TaskCursor _cursor = new();
-    private readonly FilterCursor _filter = new();
-    private readonly Chip[] _chips = new Chip[3];
-    private readonly TextMeshProUGUI _how;
+    private readonly Skin _skin;
+    private float RowHeight => _skin.RowHeight;
+    private float Gap => _skin.RowGap;
+    private float Header => _skin.GroupHeight;
+    private bool _returns; // made anew: goes back to where it was at once
     private readonly float _width, _view;
     private IReadOnlyList<PdaTask> _all = [], _tasks = []; // all of them, and those that are shown
-    private ShownTasks _shown = ShownTasks.All;
-    private string _chipsShown = "";
+    private (bool Here, bool Any, bool Other) _filter = (true, true, true);
     private int[] _where = [];
     private string _location = "", _cardTask = "";
     private float _scroll, _open;
-    private bool _stale;
+    private bool _stale, _rests;
+    private (string?, string?, float, int) _last;
+    private float _nextLook;
 
-    /// <summary>How many the list shows, and how many there are.</summary>
-    public int Count => _tasks.Count;
+    /// <summary>All tasks, also those that are not shown.</summary>
     public int Total => _all.Count;
-    public bool IsFiltering => _filter.IsOn;
+    public int Count => _tasks.Count;
     /// <summary>How many tasks have something to do on this map.</summary>
     public int Here { get; private set; }
     public int Index => _cursor.Index;
+    public PdaTask? Selected => Index < _tasks.Count ? _tasks[Index] : null;
+    public float Place => _cursor.MostScroll > 0f ? Mathf.Clamp01(_scroll / _cursor.MostScroll) : 0f;
+    public float Size => _view / (_view + _cursor.MostScroll);
     public bool IsOpen => _cursor.Opened != null && _cursor.Opened == _cursor.Selected;
 
     /// <summary>Something on the page is scrolling, unfolding or changing colour.</summary>
     public bool IsMoving { get; private set; }
 
-    public TaskListView(PdaScreen screen, Transform panel, float width, float height)
+    /// <param name="before">The same page before it was made anew.</param>
+    public TaskListView(PdaScreen screen, Transform panel, float width, float height, TaskListView? before)
     {
-        _screen = screen;
+        (_screen, _skin) = (screen, screen.Skin);
+        if (before != null) (_cursor, _all, _tasks, _where, _filter, _location, Here, _stale, _returns) = (before._cursor, before._all, before._tasks, before._where, before._filter, before._location, before.Here, true, true);
         _width = width - 2f * Side;
-        PdaScreen.Set(screen.Text(panel, Side + 2f, 0f, 40f, Bar, 12f, Palette.Ash, TextAlignmentOptions.Left), "Show");
-        for (int i = 0; i < 3; i++)
-        {
-            Image back = PdaScreen.Box(panel, Side + 38f + i * (ChipWide + 5f), (Bar - ChipHigh) / 2f, ChipWide, ChipHigh, Palette.Raised);
-            _chips[i] = new Chip(back, PdaScreen.Box(back.transform, 5f, 4f, 9f, 9f, Palette.Edge), PdaScreen.Box(back.transform, 6f, 5f, 7f, 7f, Palette.Brass),
-                screen.Text(back.transform, 19f, 0f, ChipWide - 21f, ChipHigh, 12.5f, Palette.Text, TextAlignmentOptions.Left));
-        }
-        _how = screen.Text(panel, width - Side - 82f, 0f, 80f, Bar, 11f, Palette.Ash, TextAlignmentOptions.Right);
-        PdaScreen.Box(panel, 0f, Bar - 0.8f, width, 0.8f, Palette.Line);
-        height -= Bar;
-        panel = PdaScreen.Place(panel, 0f, Bar, width, height);
-        panel.gameObject.AddComponent<RectMask2D>();
         _cursor.View = _view = height;
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _card = new TaskCard(screen, _content, _width);
         _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
         _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
-        _scrollBar = PdaScreen.Box(panel, width - 3.5f, 0f, 2.2f, 10f, Palette.Edge).rectTransform;
-        _scrollBar.gameObject.SetActive(false);
+        if (before != null) Empty();
     }
 
     public void SetTasks(IReadOnlyList<PdaTask> tasks, string location)
     {
+        if (location == _location && TaskListBuilder.Same(_all, tasks)) return;
         _all = tasks;
         _location = location;
         Here = tasks.Count(t => TaskListBuilder.Distance(t, location) == 0);
         Pick();
     }
 
-    /// <summary>Which tasks are shown. The settings can change it too.</summary>
-    public void Filter(ShownTasks shown)
+    /// <summary>Which tasks are shown, by where they are done.</summary>
+    public void Filter(bool here, bool any, bool other)
     {
-        if (shown == _shown) return;
-        _shown = shown;
+        if (_filter == (here, any, other)) return;
+        _filter = (here, any, other);
         Pick();
     }
 
     private void Pick()
     {
-        _tasks = _shown.Of(_all, _location);
+        _tasks = _all.Where(t => TaskListBuilder.Distance(t, _location) switch { 0 => _filter.Here, 1 => _filter.Any, _ => _filter.Other }).ToList();
         _where = _tasks.Select(t => TaskListBuilder.Distance(t, _location)).ToArray();
         _cursor.SetTasks(_tasks.Select(t => t.Id).ToList());
-        bool hidden = _all.Count > 0;
-        PdaScreen.Set(_empty, _tasks.Count > 0 ? "" : hidden ? "No tasks to show" : TaskPage.Empty);
-        PdaScreen.Set(_emptyHint, _tasks.Count > 0 ? "" : hidden ? "The switches above hide them." : TaskPage.EmptyHint);
+        Empty();
         _stale = true;
     }
 
-    public bool Move(int direction)
+    private void Empty()
     {
-        bool was = _filter.IsOn;
-        return _filter.Move(direction, _cursor.Selected == null || _cursor.Index == 0 && _cursor.Scroll < 1f, _tasks.Count) ? was != _filter.IsOn : _cursor.Move(direction);
+        bool hidden = _all.Count > 0;
+        PdaScreen.Set(_empty, _tasks.Count > 0 ? "" : hidden ? "No tasks to show" : TaskPage.Empty);
+        PdaScreen.Set(_emptyHint, _tasks.Count > 0 ? "" : hidden ? "The buttons above hide them." : TaskPage.EmptyHint);
     }
 
-    /// <summary>Another one of the filters. Only while they are picked.</summary>
-    public bool PickFilter(int direction) => _filter.Pick(direction);
+    public void ScrollTo(float part) => _cursor.ScrollTo(part);
 
-    public void Leave() => _filter.Leave();
-
-    /// <summary>The filters: how many each has, which are on, and which one is picked.</summary>
-    private bool FillBar()
+    /// <summary>The task whose row is at this height of the page, or -1.</summary>
+    public int At(float y)
     {
-        string how = _filter.IsOn ? "" : $"{ScreenFoot.Name(Plugin.Settings.Up.Value)} to change";
-        string state = $"{_filter.IsOn}|{_filter.Place}|{_shown}|{how}|{Palette.Bone}|" + string.Join(',', _all.Select(t => TaskListBuilder.Distance(t, _location)));
-        if (state == _chipsShown) return false;
-        _chipsShown = state;
-        PdaScreen.Set(_how, how);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < _tasks.Count && i < _rows.Count; i++)
         {
-            (Image back, Image edge, Image mark, TextMeshProUGUI name) = _chips[i];
-            bool picked = _filter.IsOn && (int)_filter.Place == i, on = _shown[(TaskPlace)i];
-            PdaScreen.Set(name, $"{(i == 0 ? "This map" : i == 1 ? "Any map" : "Other maps")} {_all.Count(t => TaskListBuilder.Distance(t, _location) == i)}");
-            back.color = picked ? Palette.Bone : Palette.Raised;
-            name.color = picked ? Palette.Ink : on ? Palette.Text : Palette.Ash;
-            edge.color = picked ? Palette.Ink : Palette.Edge;
-            mark.color = on ? picked ? Palette.Bone : Palette.Brass : picked ? Palette.Ash : Palette.Panel;
+            float top = -_rows[i].Root.anchoredPosition.y - _scroll;
+            if (y >= top && y < top + RowHeight) return i;
         }
-        return true;
+        return -1;
     }
+
+    /// <summary>The row under the mouse pointer, or -1.</summary>
+    public int Pointed { get; set; } = -1;
+
+    /// <summary>A click on a row picks it and unfolds it, or folds it again.</summary>
+    public bool Click(string id) => _tasks.TakeWhile(t => t.Id != id).Count() is var index && index < _tasks.Count && _cursor.Pick(index) && Toggle();
+
+    public string? IdAt(float y) => At(y) is >= 0 and var index ? _tasks[index].Id : null;
+
+    public bool Move(int direction) => _cursor.Move(direction);
 
     public bool Toggle()
     {
-        if (_filter.IsOn)
-        {
-            Plugin.Settings.Flip(_filter.Place);
-            Filter(Plugin.Settings.ShownTasks);
-            return true;
-        }
         if (!_cursor.Toggle()) return false;
         Fill();
         _cursor.Reveal();
         return true;
-    }
-
-    /// <summary>A click there on the page: a filter goes on or off, a task is picked and unfolded or folded. False: nothing there.</summary>
-    public bool Click(float x, float y)
-    {
-        if (y < Bar)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                float left = Side + 38f + i * (ChipWide + 5f);
-                if (x < left || x > left + ChipWide) continue;
-                Plugin.Settings.Flip((TaskPlace)i);
-                Filter(Plugin.Settings.ShownTasks);
-                return true;
-            }
-            return false;
-        }
-        if (_stale || _cursor.At(y - Bar + _scroll, out float down) is not { } index) return false;
-        down -= StartsGroup(index) ? Header : 0f;
-        if (down is < 0f or > RowHeight) return false; // a heading, or the unfolded text
-        _filter.Leave();
-        _cursor.Pick(index);
-        return Toggle();
     }
 
     public bool Scroll(float notches) => _cursor.ScrollBy(notches * RowHeight);
@@ -182,28 +144,14 @@ internal sealed class TaskListView
     private void Fill()
     {
         _stale = false;
-        while (_rows.Count < _tasks.Count) _rows.Add(NewRow());
-        for (int i = 0; i < _rows.Count; i++)
-        {
-            Row row = _rows[i];
-            row.Root.gameObject.SetActive(i < _tasks.Count);
-            if (i >= _tasks.Count) continue;
-            PdaTask task = _tasks[i];
-            if (row.Id != task.Id)
-            {
-                row.Id = task.Id;
-                row.Lit = task.Id == _cursor.Selected ? 1f : 0f;
-                row.Face.sprite = null;
-                row.Face.color = Palette.Ink;
-                string trader = Traders.Name(task.TraderId);
-                PdaScreen.Set(row.Initial, trader.Length > 0 ? trader[..1] : "?");
-            }
-            PdaScreen.Set(row.Title, TaskPage.Title(task));
-        }
+        // As many as fit on the page. The others follow a few at a time, see Update: all at once was a jerk in the raid.
+        int first = _returns ? _tasks.Count : Math.Min(_tasks.Count, FirstRows);
+        while (_rows.Count < first) _rows.Add(NewRow());
+        for (int i = 0; i < _rows.Count; i++) FillRow(i);
 
         if (_cursor.Opened is { } opened)
         {
-            bool fresh = _cardTask != opened;
+            bool fresh = _cardTask != opened && !_returns;
             if (fresh) _open = 0f;
             _cardTask = opened;
             _card.Show(true);
@@ -216,6 +164,29 @@ internal sealed class TaskListView
         for (int i = 0; i < heights.Length; i++)
             heights[i] = (StartsGroup(i) ? Header : 0f) + RowHeight + Gap + (_tasks[i].Id == _cursor.Opened ? _card.Height : 0f);
         _cursor.SetHeights(heights);
+        if (!_returns) return;
+        _returns = false;
+        _cursor.Reveal();
+        (_scroll, _open) = (_cursor.Scroll, _cursor.Opened != null ? 1f : 0f);
+    }
+
+    private void FillRow(int i)
+    {
+        Row row = _rows[i];
+        row.Root.gameObject.SetActive(i < _tasks.Count);
+        if (i >= _tasks.Count) return;
+        PdaTask task = _tasks[i];
+        if (row.Id != task.Id)
+        {
+            row.Id = task.Id;
+            row.Lit = task.Id == _cursor.Selected ? 1f : 0f;
+            row.Face.sprite = null;
+            row.Face.color = Palette.Ink;
+            string trader = Traders.Name(task.TraderId);
+            PdaScreen.Set(row.Initial, _skin.Face <= 0f ? ">" : trader.Length > 0 ? trader[..1] : "?");
+            if (row.Trader != null) PdaScreen.Set(row.Trader, trader);
+        }
+        PdaScreen.Set(row.Title, TaskPage.Title(task));
     }
 
     private bool StartsGroup(int i) => i == 0 || _where[i] != _where[i - 1];
@@ -223,8 +194,16 @@ internal sealed class TaskListView
     /// <summary>Every frame: unfolding, the picked row, pictures that arrived, and scrolling.</summary>
     public void Update(float deltaTime)
     {
+        // A list at rest stays as it is. Now and then it is gone through all the same, for pictures that have arrived.
+        var state = (_cursor.Selected, _cursor.Opened, _cursor.Scroll, Pointed);
+        if (!_stale && _rests && state == _last && Time.time < _nextLook) { IsMoving = false; return; }
+        (_last, _nextLook) = (state, Time.time + 0.5f);
         if (_stale) Fill();
-        bool filters = FillBar();
+        else for (int more = 0; more < MoreRows && _rows.Count < _tasks.Count; more++)
+        {
+            _rows.Add(NewRow());
+            FillRow(_rows.Count - 1);
+        }
         bool open = _cursor.Opened != null, moving = Mathf.Abs(_scroll - _cursor.Scroll) > 0.15f;
         float openBefore = _open;
         _open = Mathf.MoveTowards(_open, open ? 1f : 0f, deltaTime / 0.22f);
@@ -236,21 +215,32 @@ internal sealed class TaskListView
         for (int i = 0; i < _tasks.Count; i++)
         {
             if (StartsGroup(i)) { PlaceGroup(groups++, i, top); top += Header; }
+            if (i >= _rows.Count) // not made yet
+            {
+                top += RowHeight + Gap + (_tasks[i].Id == _cardTask ? _card.Height * unfolded : 0f);
+                moving = true;
+                continue;
+            }
             Row row = _rows[i];
             row.Root.anchoredPosition = new Vector2(0f, -top);
             top += RowHeight;
 
-            float lit = row.Id == _cursor.Selected && !_filter.IsOn ? 1f : 0f;
+            float lit = row.Id == _cursor.Selected ? 1f : i == Pointed ? 0.3f : 0f;
             moving |= row.Lit != lit;
             row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.09f);
-            row.Back.color = Color.Lerp(Palette.Raised, Palette.Bone, row.Lit);
-            row.Title.color = row.Lit > 0.5f ? Palette.Ink : Palette.Text;
-            if (row.Face.sprite == null && Traders.Picture(_tasks[i].TraderId) is { } picture)
+            bool picked = row.Lit > 0.5f;
+            row.Back.color = Color.Lerp(_skin.Ground, _skin.PickedGround, row.Lit);
+            row.Mark.color = Color.Lerp(Palette.Line, Palette.Accent, row.Lit);
+            row.Title.color = picked ? _skin.PickedText : Palette.Text;
+            if (row.Trader != null) row.Trader.color = !picked ? Palette.Ash : _skin.Inverse ? Palette.Ink : Palette.Soft;
+            if (_skin.Face <= 0f) (row.Initial.enabled, row.Initial.color) = (picked, _skin.PickedText);
+            else if (row.Face.sprite == null && Traders.Picture(_tasks[i].TraderId) is { } picture)
             {
                 row.Face.sprite = picture;
                 row.Face.color = Color.white;
                 row.Face.preserveAspect = true;
                 PdaScreen.Set(row.Initial, "");
+                moving = true;
             }
 
             if (row.Id == _cardTask)
@@ -262,16 +252,12 @@ internal sealed class TaskListView
             top += Gap;
         }
         for (int i = groups; i < _groups.Count; i++) _groups[i].Root.gameObject.SetActive(false);
-        _card.Update(deltaTime);
-        IsMoving = moving || filters || _open != openBefore;
+        moving |= _card.Update(deltaTime) | _open != openBefore;
+        IsMoving = moving;
+        _rests = !moving && Mathf.Abs(_scroll - _cursor.Scroll) < 0.01f;
 
         _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-16f * deltaTime));
         _content.anchoredPosition = new Vector2(Side, _scroll);
-        float most = _cursor.MostScroll, part = _view / (_view + most);
-        _scrollBar.gameObject.SetActive(most > 0f);
-        if (most <= 0f) return;
-        _scrollBar.sizeDelta = new Vector2(2.2f, _view * part);
-        _scrollBar.anchoredPosition = new Vector2(_scrollBar.anchoredPosition.x, -Mathf.Clamp01(_scroll / most) * _view * (1f - part));
     }
 
     private void PlaceGroup(int n, int first, float top)
@@ -289,7 +275,7 @@ internal sealed class TaskListView
         string name = (kind == 0 ? Traders.Place(_location) : kind == 1 ? "Any map" : "Other maps") + $", {_where.Count(w => w == kind)}";
         if (group.Name.text == name) return;
         group.Name.text = name;
-        group.Name.color = kind == 0 ? Palette.Brass : Palette.Ash;
+        group.Name.color = kind == 0 ? Palette.Accent : Palette.Ash;
         float x = 2f + group.Name.GetPreferredValues(name).x + 8f;
         group.Line.rectTransform.anchoredPosition = new Vector2(x, group.Line.rectTransform.anchoredPosition.y);
         group.Line.rectTransform.sizeDelta = new Vector2(_width - x, 0.8f);
@@ -304,13 +290,18 @@ internal sealed class TaskListView
     private Row NewRow()
     {
         RectTransform root = PdaScreen.Place(_content, 0f, 0f, _width, RowHeight);
-        Image back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, Palette.Raised), face = PdaScreen.Box(root, 0f, 0f, RowHeight, RowHeight, Palette.Ink);
-        TextMeshProUGUI title = _screen.Text(root, RowHeight + 10f, 0f, _width - RowHeight - 16f, RowHeight, 15.5f, Palette.Text, TextAlignmentOptions.Left);
+        float size = _skin.Face, inset = (RowHeight - size) / 2f, left = size > 0f ? size + 2f * inset + (_skin.IsHandheld ? 5f : 10f) : 16f, beside = _skin.Bare ? 96f : 0f, name = _width - left - 6f - beside;
+        Image back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, _skin.Ground), face = PdaScreen.Box(root, inset, inset, size, size, Palette.Ink);
+        // With the trader under it on the field interface, and at the end of the line where the list is plain.
+        TextMeshProUGUI title = _screen.Text(root, left, _skin.IsField ? 3f : 0f, name, _skin.IsField ? 21f : RowHeight, _skin.TitleSize, Palette.Text, TextAlignmentOptions.Left);
         title.overflowMode = TextOverflowModes.Ellipsis;
+        Image mark = PdaScreen.Box(root, _skin.IsField ? 0f : _width - 3f, 0f, 3f, RowHeight, Palette.Line);
+        mark.enabled = !_skin.Bare;
         return new Row
         {
-            Root = root, Back = back, Face = face, Title = title,
-            Initial = _screen.Text(root, 0f, 0f, RowHeight, RowHeight, 16f, Palette.Ash, TextAlignmentOptions.Center),
+            Root = root, Back = back, Face = face, Title = title, Mark = mark,
+            Initial = size > 0f ? _screen.Text(root, inset, inset, size, size, 16f * size / 34f, Palette.Ash, TextAlignmentOptions.Center) : _screen.Text(root, 4f, 0f, 12f, RowHeight, _skin.TitleSize, Palette.Ink, TextAlignmentOptions.Left),
+            Trader = _skin.IsField ? _screen.Text(root, left, 21f, name, 15f, 12f, Palette.Ash, TextAlignmentOptions.Left) : _skin.Bare ? _screen.Text(root, _width - beside - 4f, 0f, beside, RowHeight, 12f, Palette.Ash, TextAlignmentOptions.Right) : null,
         };
     }
 }

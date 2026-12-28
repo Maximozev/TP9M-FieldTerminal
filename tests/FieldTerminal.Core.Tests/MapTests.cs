@@ -1,62 +1,63 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using FieldTerminal.Core;
-using FieldTerminal.Core.Satellite;
 
-/// <summary>What is on the map, its floors and the size of its names. The first two are JoelHauser's.</summary>
-static class MapTests
+/// <summary>The map in the colours of a theme.</summary>
+internal static class MapTests
 {
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
-    private static void Eq<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
+    private static void Same<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
+
+    private static IEnumerable<(string Name, PageColours Page)> Pages()
+    {
+        foreach (PdaInterface look in Enum.GetValues<PdaInterface>())
+            foreach (PdaTheme theme in Enum.GetValues<PdaTheme>())
+                foreach (PdaTone tone in Enum.GetValues<PdaTone>())
+                    yield return ($"{look} {theme} {tone}", Themes.Page(look, theme, PdaAccent.Teal, tone));
+    }
+
+    private static int Far(int a, int b) => Math.Abs((a >> 16) - (b >> 16)) + Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.Abs((a & 255) - (b & 255));
 
     public static void Run(Action<string, Action> test)
     {
-        test("a marker is known by its category and picture, and an unknown one is not lost", () =>
+        test("the colours of the maps stand for the right things, also a little off", () =>
         {
-            Eq(MapKind.Pmc, MapKinds.Of("Enemy Player", null));
-            Eq(MapKind.LockedDoor, MapKinds.Of("Locked Door", "Markers/door_with_lock.png"));
-            Eq(MapKind.KeyDoor, MapKinds.Of("LockedDoor", "Markers/door_with_key.png"));
-            Eq(MapKind.Airdrop, MapKinds.Of("Airdrop", "Markers/airdrop.png"));
-            Eq(MapKind.Helicopter, MapKinds.Of("Airdrop", "Markers/helicopter.png"));
-            Eq(MapKind.ContainerLoot, MapKinds.Of("Loot", "Markers/container.png"));
-            Eq(MapKind.Loot, MapKinds.Of("Loot", null));
-            Eq(MapKind.Other, MapKinds.Of("None", null)); Eq(MapKind.Other, MapKinds.Of(null, null)); Eq(MapKind.Other, MapKinds.Of("New thing", "x.png"));
-            // The list of switches is looked up by the number of the kind.
-            Eq(Enum.GetValues<MapKind>().Length, MapKinds.All.Select(k => k.Kind).Distinct().Count());
-            Eq(MapKinds.All.Count, MapKinds.All.Select(k => k.Name).Distinct().Count());
+            Same(MapPart.Ground, MapInk.PartOf(0x1F5054));
+            Same(MapPart.Rock, MapInk.PartOf(0xDDD6B6));
+            Same(MapPart.Water, MapInk.PartOf(0x4B6A97));
+            Same(MapPart.Danger, MapInk.PartOf(0xF30000));
+            Same(MapPart.Wall, MapInk.PartOf(0x050502));
+            Same(MapPart.Water, MapInk.PartOf(0x337BCC));
+            Same(MapPart.Other, MapInk.PartOf(0x8C737C));
         });
-        test("Satellite: the keys go through the floors of a building, above the highest lies the view from above", () =>
+        test("on paper water is bluer than the ground, whatever the accent is", () =>
         {
-            int[] floors = [2, 3, 4];
-            var seen = new List<string>();
-            int now = 2;
-            for (int i = 0; i < 4; i++) { now = FloorSteps.Step(floors, now, 1); seen.Add(FloorSteps.Name(floors, 3, now)); }
-            for (int i = 0; i < 4; i++) { now = FloorSteps.Step(floors, now, -1); seen.Add(FloorSteps.Name(floors, 3, now)); }
-            string all = string.Join(", ", seen);
-            True(all == "Ground floor, Floor 2, From above, From above, Floor 2, Ground floor, Basement, Basement", all);
-            True(FloorSteps.Step([5], 5, 1) == 0, "floor steps"); True(FloorSteps.Step([5], 0, -1) == 5, "floor steps"); True(FloorSteps.Step([5], 99, -1) == 5, "floor steps"); // one it does not know counts as from above
-            True(FloorSteps.Name([1, 2, 3], 3, 1) == "Basement 2", "floor steps"); True(FloorSteps.Name([4, 5], 0, 4) == "Ground floor", "floor steps");
+            int Blue(int rgb) => (rgb & 255) - (rgb >> 16 & 255);
+            foreach (PdaInterface look in Enum.GetValues<PdaInterface>())
+            {
+                PageColours page = Themes.Page(look, PdaTheme.Original, 0, 0); var ink = new MapInk(page);
+                if (page.Light) True(Blue(ink.Land(0x4A6B96)) > Blue(ink.Land(0x1F5054)) + 25, $"{look}: {ink.Land(0x4A6B96):X6} on {ink.Land(0x1F5054):X6}");
+            }
         });
-        test("names get smaller the further the map is zoomed out, in few steps, and never flicker between two of them", () =>
+        test("roads, water, buildings and minefields can be told from the ground with every theme", () =>
         {
-            Eq(1f, NameShrink.Of(1f)); Eq(1f, NameShrink.Of(0.6f, 0.7f)); Eq(0.8f, NameShrink.Of(null, 0.8f)); True(NameShrink.Of(0f) is > 0.5f and < 0.6f, "all the way out");
-            float now = 1f; int changes = 0; for (float zoom = 1f; zoom >= 0f; zoom -= 0.002f) { float next = NameShrink.Of(zoom, now); True(next <= now, "it only gets smaller"); if (next != now) changes++; now = next; }
-            True(changes is > 4 and < 12, $"{changes} changes");
-            for (float zoom = 0f; zoom <= 0.55f; zoom += 0.01f) { float size = NameShrink.Of(zoom), a = NameShrink.Of(zoom + 0.004f, size), b = NameShrink.Of(zoom - 0.004f, a); Eq(a, b); }
+            foreach ((string name, PageColours page) in Pages())
+            {
+                var ink = new MapInk(page);
+                int ground = ink.Land(0x1F5054);
+                foreach ((string what, int rgb, int least) in new[] { ("road", 0x888888, 110), ("water", 0x4A6B96, 24), ("building", 0x1A2632, 60), ("floor", 0x70777F, 60), ("mines", 0xFF0000, 100), ("stairs", 0xFFD700, 100), ("rock", 0xDCD5B6, 40), ("forest", 0x144043, 10) })
+                    True(Far(ground, ink.Land(rgb)) >= least, $"{name}: {what} {ink.Land(rgb):X6} on {ground:X6}, {Far(ground, ink.Land(rgb))}");
+                True(Far(ink.Land(0x70777F), ink.Land(0x000000)) >= 90, $"{name}: walls on a floor");
+            }
         });
-        test("the pointer stays on the screen, tells how far it really went, and crosses the view as fast as the aim", () =>
+        test("markers can be seen on the ground, and open, closed and unknown are not the same", () =>
         {
-            var p = new ScreenPointer(400f, 280f); for (int i = 0; i < 50; i++) p.Move(40f, 0f, 1f / 60f); Eq((397f, 140f, 0f), (p.X, p.Y, p.MovedX)); p.Move(0f, 20f, 1f / 60f); Eq((120f, -20f), (p.Y, p.MovedY));
-            float unit = 0.0004f, far = ScreenPointer.PerAxis(0.4f, 0.25f, unit), near = ScreenPointer.PerAxis(0.4f, 0.125f, unit); True(Math.Abs(near * 2f - far) < 0.001f, "closer is slower"); Eq(0f, ScreenPointer.PerAxis(1f, 1f, 0f));
-        });
-        test("a click finds the task that lies there, and picks a setting or a place on its bar", () =>
-        {
-            var c = new TaskCursor { View = 50f }; Eq(null, c.At(0f, out _)); c.SetTasks(["a", "b", "c"]); c.SetHeights([30f, 100f, 20f]);
-            Eq(0, c.At(0f, out _)); Eq(1, c.At(35f, out float down)); Eq(5f, down); Eq(2, c.At(149f, out _)); Eq(null, c.At(150f, out _)); Eq(null, c.At(-1f, out _)); c.Pick(2); Eq("c", c.Selected); c.Pick(3); Eq("c", c.Selected);
-            float value = 1f; bool on = false; PdaOption number = PdaOption.Number("a", "n", 0.5f, 2f, 0.1f, () => value, v => value = v), flip = PdaOption.Switch("a", "s", () => on, v => on = v);
-            Eq(true, number.To(1f)); Eq(2f, value); Eq(false, number.To(3f)); Eq(true, number.To(0.21f)); Eq(0.8f, value); Eq(false, flip.To(1f));
-            var o = new OptionCursor([number, flip]); o.Press(); Eq(true, o.IsChanging); o.Pick(1); Eq((1, false), (o.Index, o.IsChanging)); o.Pick(9); Eq(1, o.Index);
+            foreach ((string name, PageColours page) in Pages())
+            {
+                var ink = new MapInk(page);
+                int ground = ink.Land(0x1F5054), open = ink.Marker(0x00FF00), closed = ink.Marker(0xFF0000), other = ink.Marker(0xFFEB03);
+                foreach (int marker in new[] { open, closed, other, ink.Marker(0xFFFFFF), ink.Marker(0x1A9999) })
+                    True(Math.Abs(MapInk.Light(marker) - MapInk.Light(ground)) > 0.2f, $"{name}: {marker:X6} on {ground:X6}");
+                True(Far(open, closed) > 60 && Far(closed, other) > 60 && Far(open, other) > 40, $"{name}: {open:X6} {closed:X6} {other:X6}");
+            }
         });
     }
 }

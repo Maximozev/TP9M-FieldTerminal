@@ -8,7 +8,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// A film as an AVI file: JPEG pictures one after the other at a fixed pace, and at the end a list of where each of them is. A picture that is missing
 /// is an empty one in the file, for which players go on showing the one before it. So the film always takes as long as what it shows took.
-/// By JoelHauser.</summary>
+/// </summary>
 public sealed class FilmFile : IDisposable
 {
     /// <summary>Older players cannot read further than two gigabytes.</summary>

@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>What one mesh of the weather is made of, as plain numbers.</summary>
 public abstract class Shapes
 {

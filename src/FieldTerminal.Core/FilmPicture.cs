@@ -5,7 +5,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// Packs one picture of a film as a JPEG, straight from the numbers the graphics card draws with (11, 11 and 10 bits of a small float each).
 /// One for each thread: it keeps its working memory, so that nothing is left over for the game to clean up.
-/// By JoelHauser.</summary>
+/// </summary>
 public sealed unsafe class FilmPicture
 {
     private const int Quality = 88;

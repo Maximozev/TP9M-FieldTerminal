@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>What a sign's colour says. The page decides what it looks like.</summary>
 public enum MarkInk { Shade, Letters, Me, Friend, Enemy, Bot, Boss, Exit, Needs, Shut, Transit, Quest, Loot, Rich, Danger }
 

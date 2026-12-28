@@ -8,7 +8,7 @@ using UnityEngine;
 namespace FieldTerminal;
 
 /// <summary>
-/// Notices what is finished during a raid. It runs from the start of the raid, also while the PDA is on the belt,
+/// Notices what is finished during a raid. It runs from the start of the raid, also while the PDA is put away,
 /// and only for a moment each frame.
 /// </summary>
 internal sealed class RaidWatch(Player player)

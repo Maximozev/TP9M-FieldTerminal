@@ -1,7 +1,5 @@
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>
 /// The fixed numbers of the VP8 format, from its public description, RFC 6386 (sections 11.5, 13.4, 13.5 and 14.1). They are part of the
 /// format and not of anybody's program. One byte each, written as text to keep them short.

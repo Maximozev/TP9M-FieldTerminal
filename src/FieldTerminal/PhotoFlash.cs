@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-/// <summary>The flash beside the lens. It is on only for the few frames in which a photo is drawn, and lights as wide as the lens sees. By JoelHauser.</summary>
+/// <summary>The flash beside the lens. It is on only for the few frames in which a photo is drawn, and lights as wide as the lens sees.</summary>
 internal sealed class PhotoFlash
 {
     private Light? _light;

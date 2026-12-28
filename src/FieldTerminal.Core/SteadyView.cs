@@ -6,7 +6,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// The stabilizer for videos. The camera follows the view like one on a gimbal: what the hands, the breath and the steps do is held back, and a turn is followed the
 /// quicker the farther it has got ahead, so the picture never lags far behind and comes to rest softly.
-/// By JoelHauser.</summary>
+/// </summary>
 public sealed class SteadyView
 {
     // How quickly it follows when it is nearly there, per second, and from which distance on it hurries: degrees and metres.

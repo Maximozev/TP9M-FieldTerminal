@@ -26,7 +26,7 @@ internal sealed class CharacterView
     private RenderTexture? _own;
     private string _worn = "";
     private float _since;
-    private bool _failed, _shown, _reported;
+    private bool _failed, _shown, _reported, _draws;
 
     public CharacterView(PdaScreen screen, Transform panel, float x, float y, float width, float height)
     {
@@ -50,7 +50,6 @@ internal sealed class CharacterView
                 if (_root != null && worn != _worn) Clear(); // dressed differently since the last look
                 _worn = worn;
                 if (_root == null) Build(player);
-                if (_camera != null) _camera.enabled = true;
             }
             return Follow();
         }
@@ -64,12 +63,20 @@ internal sealed class CharacterView
         }
     }
 
+    /// <summary>Every frame. A whole character is a lot to draw, so only when the page is drawn as well.</summary>
+    public void Draw(bool due)
+    {
+        due &= _shown;
+        if (due == _draws || _camera == null) return;
+        _camera.enabled = _draws = due;
+    }
+
     /// <summary>Another page is shown: the character waits, and costs nothing.</summary>
     public void Pause()
     {
         if (!_shown) return;
         _shown = false;
-        if (_camera != null) _camera.enabled = false;
+        Draw(false);
     }
 
     private void Build(Player player)
@@ -92,6 +99,7 @@ internal sealed class CharacterView
         rect.sizeDelta = _size * Sharpness;
         copy.SetActive(true);
 
+        _draws = true; // as it comes from the menu
         _view = copy.GetComponentInChildren<PlayerModelView>(true);
         _camera = copy.GetComponentInChildren<Camera>(true);
         _source = copy.GetComponent<RawImage>();
@@ -147,11 +155,15 @@ internal sealed class CharacterView
 
     private void Clear()
     {
-        _picture.enabled = false;
-        _picture.texture = null;
+        if (_picture != null) // at the end of a raid the game may have removed it already
+        {
+            _picture.enabled = false;
+            _picture.texture = null;
+        }
         try { if (_view != null) _view.Close(); } // gives the loaded clothes and weapons back to the game
         catch (Exception e) { Plugin.Logger.LogWarning($"The character could not be put away cleanly: {e.Message}"); }
         if (_root != null) UnityEngine.Object.Destroy(_root);
+        if (_camera != null) _camera.targetTexture = null; // it is only gone at the end of the frame
         if (_own != null) { _own.Release(); UnityEngine.Object.Destroy(_own); }
         _root = null;
         _view = null;

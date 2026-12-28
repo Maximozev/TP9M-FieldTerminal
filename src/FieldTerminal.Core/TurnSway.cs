@@ -4,7 +4,7 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// The PDA and the arms have weight: when the view turns they stay behind, tilt, and swing a little past the middle
-/// once it stops. Stepping sideways does the same, only less. By JoelHauser.
+/// once it stops. Stepping sideways does the same, only less.
 /// </summary>
 public sealed class TurnSway
 {

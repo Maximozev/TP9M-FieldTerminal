@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>The small pictures that snow and marks are drawn with, made here and not read from a file. Four bytes for each point: red, green, blue, and how much it shines.</summary>
 public static class WeatherPictures
 {

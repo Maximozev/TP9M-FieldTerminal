@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>Everything that is known about the raid at the moment. Reports go in, and the marks glide from one report to the next.</summary>
 public sealed class SatelliteScene
 {

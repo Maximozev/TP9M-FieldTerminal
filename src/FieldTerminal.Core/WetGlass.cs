@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>What falls on the PDA right now, in the PDA's own directions: x to the right, y up, z away from the player who looks at it.</summary>
 /// <param name="Falls">0 nothing, 1 as hard as it gets; up to 2 when the player wants more of it.</param>
 /// <param name="Snow">Flakes instead of drops.</param>

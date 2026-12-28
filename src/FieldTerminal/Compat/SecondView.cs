@@ -1,21 +1,178 @@
 using UnityEngine;
 using Camera = UnityEngine.Camera;
+#if NETFRAMEWORK
+using EFT.CameraControl;
+using GPUInstancer;
+using HarmonyLib;
+using UnityEngine.Rendering;
+#else
 using RenderStackStructure.Core;
 using RenderStackStructure.HiZGpuCullingStructure;
 using RenderStackStructure.SnowStructure;
+#endif
 
 namespace FieldTerminal.Compat;
 
 /// <summary>
 /// The game draws the sky, the light from all sides, grass, bushes and distant shadows for two cameras only: the player's own and that of a scope. While the PDA's camera
 /// is open the PDA is in both hands, so no scope can be looked through, and the PDA's camera takes the scope's place. Closing it puts everything back as it was.
-/// By JoelHauser.</summary>
+/// </summary>
 /// <param name="without">What it does without, a place in Steps.</param>
 internal sealed class SecondView(Camera camera, int without)
 {
     private bool _in;
     private readonly BouncedLight _light = new(camera);
 
+#if NETFRAMEWORK
+    private static readonly AccessTools.FieldRef<DistantShadow, Camera?> ShadowCamera = AccessTools.FieldRefAccess<DistantShadow, Camera?>("_opticCamera");
+    private static readonly AccessTools.FieldRef<DistantShadow, CommandBuffer?> ShadowsOn = AccessTools.FieldRefAccess<DistantShadow, CommandBuffer?>("_enableOpticKeywordsCmdBuf"),
+        ShadowsOff = AccessTools.FieldRefAccess<DistantShadow, CommandBuffer?>("_disableOpticKeywordsCmdBuf"), ShadowMask = AccessTools.FieldRefAccess<DistantShadow, CommandBuffer?>("_computeMaskOpticCmdBuf");
+    private static readonly AccessTools.FieldRef<AmbientLight, Dictionary<Camera, AmbientLight.CamSettings>> LitCameras = AccessTools.FieldRefAccess<AmbientLight, Dictionary<Camera, AmbientLight.CamSettings>>("_cameras");
+
+    private readonly record struct Plants(GPUInstancerManager Manager, Camera Before, GPUInstancerHiZOcclusionGenerator? Hidden, bool Hides);
+    private readonly List<Plants> _plants = [];
+    private DistantShadow[] _shadows = [];
+    private OpticCameraManager? _manager;
+    private Camera? _scope;
+    private bool _lent;
+    private readonly CloudSky _clouds = new(camera);
+
+    /// <summary>When a picture stays empty the camera tries these one after the other, each without what the ones before it did without.</summary>
+    public static readonly string[] Steps = ["", "as new", "without other mods in the game's mist", "without the game's mist and sky", "without sky, plants and distant shadows"];
+    private bool OwnMist => without == 2;
+    private bool NoMist => without == 3;
+    private bool Bare => without >= 4;
+
+    /// <returns>What has been joined, for the log.</returns>
+    public string Enter()
+    {
+        if (_in) return "still there";
+        if (Bare) return "only what every camera sees";
+        CameraManager game = CameraManager.Instance;
+        (_manager, _scope, _in) = (game.OpticCameraManager, game.OpticCameraManager.Camera, true);
+        bool sky = Sky(game.Camera);
+        _light.Enter();
+        string whose = NoMist ? "no" : _clouds.Enter();
+        // Grass, bushes and trees of the scope: nobody else draws them now.
+        foreach (GPUInstancerManager manager in GPUInstancerManager.activeManagerList ?? [])
+        {
+            if (manager == null || !manager.IsOptic || manager.cameraData == null) continue;
+            _plants.Add(new(manager, manager.cameraData.mainCamera, manager.cameraData.hiZOcclusionGenerator, manager.isOcclusionCulling));
+            manager.cameraData.hiZOcclusionGenerator = null;
+            // What is hidden is found out from the picture before, and here the pictures lie too far apart.
+            manager.isOcclusionCulling = false;
+            manager.cameraData.SetCamera(camera);
+        }
+        _shadows = UnityEngine.Object.FindObjectsOfType<DistantShadow>();
+        LensEnd end = camera.GetComponent<LensEnd>() is { } there && there != null ? there : camera.gameObject.AddComponent<LensEnd>();
+        end.Over = Over;
+        foreach (DistantShadow shadow in _shadows) Cast(shadow, camera);
+        Camera.onPostRender += Drawn;
+        return $"sky {whose}, mist {(sky ? "yes" : "no")}, {_plants.Count} kinds of plants, {_shadows.Length} distant shadows";
+    }
+
+    /// <summary>The sky and the mist are painted over the picture at the end. The game has two ways to do it, and the newer one only works for a camera it has made itself.</summary>
+    private bool Sky(Camera eye)
+    {
+        if (camera.GetComponent<TOD_Scattering>() is not { } mist || mist == null) return false;
+        if (camera.GetComponent<MBOIT_Scattering>() is { } other && other != null) other.enabled = false;
+        if (eye.GetComponent<TOD_Scattering>() is { } own && own != null)
+            (mist.DitheringTexture, mist.GlobalDensity, mist.HeightFalloff, mist.SunrizeGlow, mist.ZeroLevel, mist.Lighten) = (own.DitheringTexture, own.GlobalDensity, own.HeightFalloff, own.SunrizeGlow, own.ZeroLevel, own.Lighten);
+        if (!OwnMist) return mist.enabled = !NoMist;
+        mist.enabled = false;
+        mist.Start();
+        if (camera.GetComponent<PlainMist>() is not { } plain || plain == null) plain = camera.gameObject.AddComponent<PlainMist>();
+        plain.Game = mist;
+        return true;
+    }
+
+    private static void Cast(DistantShadow shadow, Camera? on)
+    {
+        (CameraEvent When, CommandBuffer? What)[] work = [(CameraEvent.BeforeGBuffer, ShadowsOn(shadow)), (CameraEvent.AfterEverything, ShadowsOff(shadow)), (CameraEvent.BeforeLighting, ShadowMask(shadow))];
+        Camera? before = ShadowCamera(shadow);
+        foreach ((CameraEvent when, CommandBuffer? what) in work)
+        {
+            if (what == null) continue;
+            if (before != null) before.RemoveCommandBuffer(when, what);
+            if (on != null) on.AddCommandBuffer(when, what);
+        }
+        ShadowCamera(shadow) = on; // null: the game takes its scope camera again by itself
+    }
+
+    /// <summary>Right before it draws, with the camera in its place.</summary>
+    public void Drawing()
+    {
+        if (!_in || _manager == null) return;
+        _light.Drawing();
+        // Many parts of the game ask which camera is the scope's while one draws. Only until it has drawn, so that nobody else finds it there.
+        if (!_lent) (_manager.Camera, _lent) = (camera, true);
+        foreach (Plants plants in _plants)
+        {
+            GPUInstancerManager manager = plants.Manager;
+            if (manager == null || !manager.isActiveAndEnabled || manager.isCulled) continue;
+            manager.cameraData.CalculateHalfAngle();
+            manager.UpdateTreeMPB();
+            manager.UpdateBuffers();
+            GPUInstancerUtility.GPUIDrawMeshInstancedIndirect(manager.runtimeDataList, manager.instancingBounds, manager.cameraData);
+        }
+    }
+
+    private void Drawn(Camera which)
+    {
+        if (which == camera) Return();
+    }
+
+    /// <summary>At the end of a frame. Left switched on it would have its plants drawn a second time in the next one. Not any sooner: the last passes over its picture come after it has drawn.</summary>
+    private void Over()
+    {
+        if (!_in) return;
+        Return();
+        if (camera != null) camera.enabled = false;
+    }
+
+    private void Return()
+    {
+        if (!_lent) return;
+        _lent = false;
+        if (_manager != null && _manager.Camera == camera) _manager.Camera = _scope;
+    }
+
+    /// <summary>At the beginning of a frame, in case it has not drawn at all.</summary>
+    public void Before() => Return();
+
+    public void Leave()
+    {
+        if (!_in) return;
+        _in = false;
+        _light.Leave();
+        Camera.onPostRender -= Drawn;
+        Return();
+        _clouds.Leave();
+        foreach (Plants plants in _plants)
+        {
+            if (plants.Manager == null || plants.Manager.cameraData == null) continue;
+            plants.Manager.cameraData.hiZOcclusionGenerator = plants.Hidden;
+            plants.Manager.isOcclusionCulling = plants.Hides;
+            plants.Manager.cameraData.SetCamera(plants.Before);
+        }
+        _plants.Clear();
+        foreach (DistantShadow shadow in _shadows) if (shadow != null && ShadowCamera(shadow) == camera) Cast(shadow, null);
+        _shadows = [];
+        if (camera != null)
+            foreach (AmbientLight light in UnityEngine.Object.FindObjectsOfType<AmbientLight>())
+            {
+                if (!LitCameras(light).TryGetValue(camera, out AmbientLight.CamSettings lit)) continue;
+                camera.RemoveCommandBuffer(CameraEvent.BeforeLighting, lit.CbStencil);
+                camera.RemoveCommandBuffer(CameraEvent.AfterLighting, lit.CbAmbient);
+                lit.Dispose();
+                LitCameras(light).Remove(camera);
+            }
+        _manager = null;
+        _scope = null;
+    }
+
+    public void Destroy() => Leave();
+#else
     private RenderStack? _stack;
     private CameraRenderer? _own, _scopes;
     // Two parts of the game keep one entry for each kind of camera, and a second of that kind would throw out the first.
@@ -160,5 +317,49 @@ internal sealed class SecondView(Camera camera, int without)
         try { own.Dispose(); }
         finally { Take(kind); Put(kind, snow, hidden); }
     }
+#endif
 }
 
+#if NETFRAMEWORK
+/// <summary>Tells when a frame is over, with everything that is drawn after a camera has seen the world.</summary>
+internal sealed class LensEnd : MonoBehaviour
+{
+    private static readonly WaitForEndOfFrame End = new();
+    public Action? Over;
+
+    private void OnEnable() => StartCoroutine(Wait());
+
+    private System.Collections.IEnumerator Wait()
+    {
+        while (true)
+        {
+            yield return End;
+            Over?.Invoke();
+        }
+    }
+}
+
+/// <summary>The game's own mist and sky, just as the game draws them. Mods that put theirs in its place count on the player's eyes or a scope, and this is neither.</summary>
+internal sealed class PlainMist : MonoBehaviour
+{
+    private static bool _ready;
+    public TOD_Scattering? Game;
+
+    private void Awake()
+    {
+        if (_ready) return;
+        HarmonyLib.Harmony.ReversePatch(AccessTools.Method(typeof(TOD_Scattering), nameof(TOD_Scattering.OnRenderImageNormalMode)), new HarmonyMethod(AccessTools.Method(typeof(PlainMist), nameof(Draw))));
+        _ready = true;
+    }
+
+    [ImageEffectOpaque]
+    private void OnRenderImage(RenderTexture source, RenderTexture destination)
+    {
+        if (_ready && Game != null) Draw(Game, source, destination); else Graphics.Blit(source, destination);
+    }
+
+    /// <summary>Harmony puts a copy of the game's method in here.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void Draw(TOD_Scattering mist, RenderTexture source, RenderTexture destination) => throw new NotSupportedException();
+}
+#endif

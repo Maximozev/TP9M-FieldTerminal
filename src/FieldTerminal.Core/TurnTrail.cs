@@ -4,7 +4,7 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// The hand that holds the PDA beside the gun has weight: a turn takes it along a moment later, and when the turn ends it swings a little further and comes back.
-/// It has a speed of its own that never jumps, however suddenly the view starts or stops. Before, a fast turn pulled the PDA along at the end of a short leash, and it stopped dead with the view. By JoelHauser.
+/// It has a speed of its own that never jumps, however suddenly the view starts or stops. Before, a fast turn pulled the PDA along at the end of a short leash, and it stopped dead with the view.
 /// </summary>
 public sealed class TurnTrail
 {

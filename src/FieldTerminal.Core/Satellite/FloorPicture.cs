@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>One floor of a building, cut out along its walls, in one picture. Where that floor has a hole one looks down to the next one.</summary>
 public sealed class FloorPicture
 {
@@ -61,7 +59,7 @@ public sealed class FloorPicture
             for (int x = Math.Max(0, firstX); x <= lastX; x++)
             {
                 int x0 = Math.Max(0, x * tile - left), x1 = Math.Min(Wide, (x + 1) * tile - left), y0 = Math.Max(0, y * tile - low), y1 = Math.Min(High, (y + 1) * tile - low);
-                foreach (int m in Seen(building, x0, x1, y0, y1))
+                foreach (int m in Seen(x0, x1, y0, y1))
                 {
                     if (stop()) return false;
                     int shown = m == Under ? floor : m;
@@ -81,7 +79,7 @@ public sealed class FloorPicture
 
     private static int Whole(int size) => size + 7 & ~7;
 
-    private IEnumerable<int> Seen(SatelliteBuilding b, int x0, int x1, int y0, int y1)
+    private IEnumerable<int> Seen(int x0, int x1, int y0, int y1)
     {
         var there = new bool[256];
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) there[_seen[y * Wide + x]] = true;

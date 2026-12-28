@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 
 namespace FieldTerminal.Core;
 
-/// <summary>What the player's own colour settings of the game do to a picture. 1: nothing. By JoelHauser.</summary>
+/// <summary>What the player's own colour settings of the game do to a picture. 1: nothing.</summary>
 public sealed record PictureLook(float Brightness, float Saturation)
 {
     public static readonly PictureLook Plain = new(1f, 1f);

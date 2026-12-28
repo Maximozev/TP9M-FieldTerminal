@@ -4,7 +4,7 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// What a press does to the PDA in the hands: it gives way on the side of the button, swings back a little too far, and rests. Each press is a little
-/// different, and quick ones add up without a jerk. By JoelHauser.
+/// different, and quick ones add up without a jerk.
 /// </summary>
 public sealed class PressFeel(int seed = 0)
 {

@@ -5,7 +5,6 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// The sway of something held in both hands while moving: once to each side and a small drop with each step.
 /// It is a smooth curve of its own, so the jerks of the game's arms cannot come through; the arms only set its beat.
-/// How the wrists turn with it, and its size, are JoelHauser's.
 /// </summary>
 public sealed class StrideSway
 {

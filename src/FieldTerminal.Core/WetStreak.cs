@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>
 /// The wet way that one running drop leaves behind: a single band from the drop up to where it is dry again. It is as wide as the drop's foot at first, gets thinner the
 /// older it is, and draws together into a row of small swellings before it is gone.

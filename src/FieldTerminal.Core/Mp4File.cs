@@ -6,7 +6,7 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// An MP4 file: H.264 pictures and AAC sound, packed by Windows' own Media Foundation, on the graphics card where that can do it. To be used by one thread, from
 /// the first call to the last.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed unsafe class Mp4File : IDisposable
 {
     public const int SoundRate = 48000;

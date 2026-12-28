@@ -37,7 +37,7 @@ public enum WipeStyle
 /// The right hand lets go and sinks out of view, turns there, comes up from below with the palm to the glass and wipes it once, from right
 /// to left, like a windscreen wiper. Then it sinks again and takes hold. It is one movement: nothing in it starts, stops or turns with a
 /// jerk. The places are the wrist's, in metres from the PDA's middle as the player sees it, and were fitted on the game's arm rig
-/// by JoelHauser: nothing bends further than a real arm, and neither fingers nor sleeve go through the case or the left hand.
+/// (.work/wipefit.py): nothing bends further than a real arm, and neither fingers nor sleeve go through the case or the left hand.
 /// </summary>
 /// <param name="seed">0: another choice every time.</param>
 public sealed class WipeMotion(int seed = 0)
@@ -114,11 +114,12 @@ public sealed class WipeMotion(int seed = 0)
     private readonly Random _random = seed == 0 ? new() : new(seed);
     private float _time, _whole = 1f, _pace = 1f, _higher; // _whole 1: nothing has interrupted it
     private WipeStyle? _last;
+    private Way[] _ways = Ways;
     private Way _way = Ways[0];
 
     public bool IsOn { get; private set; }
     public WipeStyle Style { get; private set; }
-    /// <summary>X, Y, Z: the wrist. HandAngle: from the hold (0) to flat on the glass (1). Belt: how far the fingers lean to the left of straight up, in degrees. Grip: the fingers.</summary>
+    /// <summary>X, Y, Z: the wrist. HandAngle: from the hold (0) to flat on the glass (1). Away: how far the fingers lean to the left of straight up, in degrees. Grip: the fingers.</summary>
     public Pose Now { get; private set; } = At(Ways[0], 0f, 0f);
     /// <summary>Seconds since it started.</summary>
     public float Seconds => _time / _pace;
@@ -137,12 +138,20 @@ public sealed class WipeMotion(int seed = 0)
         get
         {
             float by = Offered, press = IsOn ? _way.Weight * Ease(_whole) * Ease((_time - _way.Lands + 0.05f) / 0.35f) * (1f - Ease((_time - _way.Lifts + 0.25f) / 0.40f)) : 0f;
-            float lean = Now.Belt * MathF.PI / 180f, palm = Now.X - 0.075f * MathF.Sin(lean);
+            float lean = Now.Away * MathF.PI / 180f, palm = Now.X - 0.075f * MathF.Sin(lean);
             return new(-0.0030f * press, -0.0010f * press, OfferZ * by + 0.0025f * press, OfferPitch * by, OfferYaw * by - 14f * palm * press, OfferRoll * by + 0.5f * press, 0f, 0f, 0f, 0f);
         }
     }
 
-    private Pose Rest => At(Ways[0], 0f, 0f);
+    private Pose Rest => At(_ways[0], 0f, 0f);
+
+    /// <summary>From here on it wipes the screen of this device.</summary>
+    public void Use(PdaUnit unit)
+    {
+        _ways = unit switch { PdaUnit.RuggedTablet => WipeWays.Rugged, PdaUnit.HandheldConsole => WipeWays.Console, _ => Ways };
+        _way = _ways[0];
+        Reset();
+    }
 
     /// <param name="cover">How much is on the glass, 0 to 1. The light way is only for a little, and never the same way comes twice in a row.</param>
     public void Start(float cover = 1f)
@@ -159,7 +168,7 @@ public sealed class WipeMotion(int seed = 0)
     public void Start(WipeStyle style, float pace = 1f, float higher = 0f)
     {
         if (IsOn) return;
-        (IsOn, _time, _whole, _pace, _higher, _way, Style, _last) = (true, 0f, 1f, pace, higher, Ways[(int)style], style, style);
+        (IsOn, _time, _whole, _pace, _higher, _way, Style, _last) = (true, 0f, 1f, pace, higher, _ways[(int)style], style, style);
         Now = At(_way, 0f, 0f);
     }
 
@@ -181,16 +190,17 @@ public sealed class WipeMotion(int seed = 0)
     /// <param name="cover">How much is on the glass, 0 to 1.</param>
     /// <param name="idle">Seconds since the player last did something with the PDA.</param>
     /// <param name="since">Seconds since the last wipe.</param>
-    /// <param name="falls">It rains or snows. Only then it is wiped at all.</param>
-    public static bool IsDue(float cover, float idle, float since, bool falls) => falls && since > Pause
-        && (cover >= Covered && idle > 1.5f || cover > Covered + 0.7f * (1f - Covered) && idle > 0.6f || cover > 0.76f * Covered && idle > 1.5f && since > 4.5f * Pause);
-    private const float Covered = 0.5f, Pause = 20f;
+    /// <param name="at">The player's choice: so much may be on it, 0 to 1.</param>
+    /// <param name="pause">The player's choice: so many seconds lie between two wipes at least.</param>
+    public static bool IsDue(float cover, float idle, float since, float at = UsualAt, float pause = UsualPause) =>
+        since > pause && (cover >= at && idle > 1.5f || cover > at + 0.7f * (1f - at) && idle > 0.6f || cover > 0.76f * at && idle > 1.5f && since > 4.5f * pause);
+    public const float UsualAt = 0.5f, UsualPause = 20f;
 
     private static float Ease(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * t * (10f + t * (-15f + 6f * t)); }
 
     private static Glove Under(Pose hand)
     {
-        float lean = hand.Belt * MathF.PI / 180f, x = -MathF.Sin(lean), y = MathF.Cos(lean);
+        float lean = hand.Away * MathF.PI / 180f, x = -MathF.Sin(lean), y = MathF.Cos(lean);
         return new(hand.X + 0.045f * x, hand.Y + 0.045f * y, hand.X + 0.185f * x, hand.Y + 0.185f * y, 0.036f);
     }
 

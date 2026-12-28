@@ -5,8 +5,6 @@ using System.Text;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>
 /// Reads JSON from front to back, straight from the bytes that came in. Several reports a second arrive in a raid, and this makes nothing
 /// that has to be cleared away but the texts that are new. Whoever reads asks for what it knows and passes over the rest.

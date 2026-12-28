@@ -1,7 +1,7 @@
 namespace FieldTerminal.Core;
 
 // Smooth blending of pose values.
-public readonly record struct Pose(float X, float Y, float Z, float Pitch, float Yaw, float Roll, float HandAngle, float Grip, float Weight, float Belt)
+public readonly record struct Pose(float X, float Y, float Z, float Pitch, float Yaw, float Roll, float HandAngle, float Grip, float Weight, float Away)
 {
     public static Pose Lerp(Pose a, Pose b, float t) => new(
         a.X + (b.X - a.X) * t,
@@ -13,23 +13,24 @@ public readonly record struct Pose(float X, float Y, float Z, float Pitch, float
         a.HandAngle + (b.HandAngle - a.HandAngle) * t,
         a.Grip + (b.Grip - a.Grip) * t,
         a.Weight + (b.Weight - a.Weight) * t,
-        a.Belt + (b.Belt - a.Belt) * t);
+        a.Away + (b.Away - a.Away) * t);
 
-    /// <summary>So much of b on top of a.</summary>
-    public static Pose Add(Pose a, Pose b, float amount) => new(a.X + b.X * amount, a.Y + b.Y * amount, a.Z + b.Z * amount,
-        a.Pitch + b.Pitch * amount, a.Yaw + b.Yaw * amount, a.Roll + b.Roll * amount,
-        a.HandAngle + b.HandAngle * amount, a.Grip + b.Grip * amount, a.Weight + b.Weight * amount, a.Belt + b.Belt * amount);
+    /// <summary>a + b * t, for every value.</summary>
+    public static Pose Add(Pose a, Pose b, float t) => new(a.X + b.X * t, a.Y + b.Y * t, a.Z + b.Z * t, a.Pitch + b.Pitch * t, a.Yaw + b.Yaw * t,
+        a.Roll + b.Roll * t, a.HandAngle + b.HandAngle * t, a.Grip + b.Grip * t, a.Weight + b.Weight * t, a.Away + b.Away * t);
 }
 
 // Easing used between two keys.
 // Flow is a curve through all the keys: it does not stop at each one and never overshoots.
+// Sweep is one whole movement from rest to rest, as a hand makes it: speed rises and falls once, without a jerk anywhere.
 public enum Ease { Linear, In, Out, InOut, Flow, Sweep }
 
 // State of the device animation.
 public enum PosePhase { Hidden, Drawing, Holding, PuttingAway }
 
 // One key of a pose timeline.
-public readonly record struct PoseKey(float Time, Pose Pose, Ease Ease);
+// Via: a sweep bends towards this pose on its way. Early: above 0 it is quick at first and settles for longer.
+public readonly record struct PoseKey(float Time, Pose Pose, Ease Ease, Pose? Via = null, float Early = 0f);
 
 // A timed sequence of poses.
 public sealed class PoseTimeline
@@ -61,12 +62,17 @@ public sealed class PoseTimeline
         PoseKey a = _keys[i];
         PoseKey b = _keys[i + 1];
         float u = (time - a.Time) / (b.Time - a.Time);
+        if (b.Ease == Ease.Sweep)
+        {
+            float v = u + b.Early * u * (1f - u), s = v * v * v * (10f + v * (-15f + 6f * v));
+            return b.Via is { } via ? Pose.Lerp(Pose.Lerp(a.Pose, via, s), Pose.Lerp(via, b.Pose, s), s) : Pose.Lerp(a.Pose, b.Pose, s);
+        }
         if (b.Ease != Ease.Flow) return Pose.Lerp(a.Pose, b.Pose, EaseValue(u, b.Ease));
 
         return new Pose(
             Flow(i, u, p => p.X), Flow(i, u, p => p.Y), Flow(i, u, p => p.Z),
             Flow(i, u, p => p.Pitch), Flow(i, u, p => p.Yaw), Flow(i, u, p => p.Roll),
-            Flow(i, u, p => p.HandAngle), Flow(i, u, p => p.Grip), Flow(i, u, p => p.Weight), Flow(i, u, p => p.Belt));
+            Flow(i, u, p => p.HandAngle), Flow(i, u, p => p.Grip), Flow(i, u, p => p.Weight), Flow(i, u, p => p.Away));
     }
 
     private float Flow(int i, float u, Func<Pose, float> field)
@@ -87,72 +93,62 @@ public sealed class PoseTimeline
     private float Slope(int i, Func<Pose, float> field) =>
         (field(_keys[i + 1].Pose) - field(_keys[i].Pose)) / (_keys[i + 1].Time - _keys[i].Time);
 
-    /// <summary>One whole movement from rest to rest, as a hand makes it: speed rises and falls once, without a jerk. By JoelHauser.</summary>
-    public static float Sweep(float u) => u * u * u * (10f + u * (-15f + 6f * u));
-
     private static float EaseValue(float u, Ease ease) => ease switch
     {
         Ease.In => u * u,
         Ease.Out => 1f - (1f - u) * (1f - u),
         Ease.InOut => u * u * (3f - 2f * u),
-        Ease.Sweep => Sweep(u),
         _ => u
     };
 }
 
-// Drives the draw, hold, aim and put away poses of the device.
+// Drives the draw, hold and put away poses of the device.
 public sealed class PosePlayer
 {
     private readonly PoseTimeline _draw;
     private readonly PoseTimeline _putAway;
     private readonly Pose _hold;
-    private readonly Pose _aim;
     private readonly float _grabTime;
     private readonly float _releaseTime;
-    private readonly float _aimSeconds;
 
     private float _time;
     private float _speed = 1f; // of putting away
-    private float _aimAmount;
-    private Pose _fadeFrom;
-    private float _fadeElapsed;
-    private float _fadeLength;
-    private bool _fading;
+
+    // After a change of plans the device keeps its speed and glides over to the new way: this is how far off that way
+    // it was, and how quickly it was leaving it.
+    private const float Settle = 14f;
+    private Pose _off, _offSpeed, _speedNow;
+    private float _offTime;
+    private bool _gliding;
 
     public PosePhase Phase { get; private set; }
     public Pose Current { get; private set; }
     public bool DeviceVisible { get; private set; }
-    /// <summary>The left hand is at the belt and waits.</summary>
-    public bool Waits { get; private set; }
 
-    private const float GrabMargin = 0.1f;
+    /// <summary>Seconds into taking out or putting away.</summary>
+    public float Seconds => _time;
 
-    public PosePlayer(PoseTimeline draw, PoseTimeline putAway, Pose hold, Pose aim, float grabTime, float releaseTime, float aimSeconds)
+    public PosePlayer(PoseTimeline draw, PoseTimeline putAway, Pose hold, float grabTime, float releaseTime)
     {
         _draw = draw;
         _putAway = putAway;
         _hold = hold;
-        _aim = aim;
         _grabTime = grabTime;
         _releaseTime = releaseTime;
-        _aimSeconds = aimSeconds;
         Phase = PosePhase.Hidden;
         DeviceVisible = false;
         _time = 0f;
-        _aimAmount = 0f;
-        _fading = false;
+        _gliding = false;
         Current = HiddenPose();
     }
 
-    private Pose HiddenPose() => new(_hold.X, _hold.Y, _hold.Z, _hold.Pitch, _hold.Yaw, _hold.Roll, _hold.HandAngle, _hold.Grip, 0f, _hold.Belt);
-
-    private static float Smooth(float s) => s * s * (3f - 2f * s);
+    private Pose HiddenPose() => new(_hold.X, _hold.Y, _hold.Z, _hold.Pitch, _hold.Yaw, _hold.Roll, _hold.HandAngle, _hold.Grip, 0f, _hold.Away);
 
     private Pose BasePose() => Phase switch
     {
         PosePhase.Drawing => _draw.Sample(_time),
         PosePhase.PuttingAway => _putAway.Sample(_time),
-        PosePhase.Holding => Pose.Lerp(_hold, _aim, Smooth(_aimAmount)),
+        PosePhase.Holding => _hold,
         _ => HiddenPose()
     };
 
@@ -166,24 +162,32 @@ public sealed class PosePlayer
             _ => false
         };
 
-        Pose basePose = BasePose();
-        Current = _fading ? Pose.Lerp(_fadeFrom, basePose, Smooth(_fadeElapsed / _fadeLength)) : basePose;
+        Pose way = BasePose();
+        if (_gliding)
+        {
+            float left = MathF.Exp(-Settle * _offTime);
+            way = Pose.Add(Pose.Add(way, _off, (1f + Settle * _offTime) * left), _offSpeed, _offTime * left);
+            way = way with { Grip = Math.Clamp(way.Grip, 0f, 1f), Weight = Math.Clamp(way.Weight, 0f, 1f), Away = Math.Clamp(way.Away, 0f, 1f) };
+        }
+        Current = way;
     }
 
-    private void StartFade(float length)
+    /// <summary>To be called when the phase has just changed: goes on from where the device is, as fast as it was moving.</summary>
+    private void Glide()
     {
-        _fadeFrom = Current;
-        _fadeElapsed = 0f;
-        _fadeLength = length;
-        _fading = true;
+        const float step = 0.01f;
+        Pose way = BasePose();
+        float before = _time;
+        if (Phase is PosePhase.Drawing or PosePhase.PuttingAway) _time += step * (Phase == PosePhase.PuttingAway ? _speed : 1f);
+        Pose waySpeed = Pose.Add(BasePose(), way, -1f);
+        _time = before;
+        _off = Pose.Add(Current, way, -1f);
+        _offSpeed = Pose.Add(_speedNow, waySpeed, -1f / step);
+        _offTime = 0f;
+        _gliding = true;
     }
 
-    private void EndFade()
-    {
-        _fading = false;
-        _fadeElapsed = 0f;
-        _fadeLength = 0f;
-    }
+    private void EndGlide() => _gliding = false;
 
     public void Draw()
     {
@@ -193,71 +197,81 @@ public sealed class PosePlayer
         {
             Phase = PosePhase.Drawing;
             _time = 0f;
-            _aimAmount = 0f;
-            EndFade();
+            EndGlide();
         }
         else if (DeviceVisible)
         {
             Phase = PosePhase.Holding;
-            _aimAmount = 0f;
-            StartFade(0.35f);
+            Glide();
         }
         else
         {
             Phase = PosePhase.Drawing;
             _time = 0f;
-            _aimAmount = 0f;
-            StartFade(0.25f);
+            Glide();
         }
 
         Refresh();
     }
 
     /// <param name="speed">1 is calm. Asking again while it is on its way can only make it faster.</param>
-    public void PutAway(float speed = 1f)
+    /// <param name="after">So many seconds it stays where it is first, at this speed: held close to the eyes it has to go back before it goes down.</param>
+    public void PutAway(float speed = 1f, float after = 0f)
     {
         if (Phase == PosePhase.PuttingAway && speed > _speed) _speed = speed;
         if (Phase == PosePhase.Hidden || Phase == PosePhase.PuttingAway) return;
         _speed = speed;
-        Waits = false;
 
         if (DeviceVisible)
         {
+            // Turning back on the way up goes on from the same height, not from in front of the eyes.
+            _time = Phase == PosePhase.Drawing ? Nearest() : 0f;
+            if (_time < DeviceTimes.Lower) _time -= after;
             Phase = PosePhase.PuttingAway;
-            _time = 0f;
-            StartFade(0.25f);
+            Glide();
         }
         else
         {
             Phase = PosePhase.PuttingAway;
             _time = _releaseTime;
-            StartFade(0.25f);
+            Glide();
         }
 
         Refresh();
     }
 
-    /// <param name="handsFull">The other hand still puts a weapon away: the left one waits at the belt before it takes the device.</param>
-    public void Update(float deltaTime, bool aiming, bool handsFull = false)
+    /// <summary>The time in putting away, before the hand lets go, at which the device is closest to where it is now.</summary>
+    private float Nearest()
     {
-        if (_fading)
+        float best = 0f, least = float.MaxValue;
+        for (float t = 0f; t < _releaseTime; t += 0.02f)
         {
-            _fadeElapsed += deltaTime;
-            if (_fadeElapsed >= _fadeLength) EndFade();
+            Pose p = _putAway.Sample(t);
+            float x = p.X - Current.X, y = p.Y - Current.Y, z = p.Z - Current.Z, turn = (p.Pitch - Current.Pitch) / 200f, over = (p.Yaw - Current.Yaw) / 600f, away = x * x + y * y + z * z + turn * turn + over * over;
+            if (away >= least) continue;
+            least = away;
+            best = t;
+        }
+        return best;
+    }
+
+    public void Update(float deltaTime)
+    {
+        Pose last = Current;
+        if (_gliding)
+        {
+            _offTime += deltaTime;
+            if (_offTime * Settle > 9f) EndGlide();
         }
 
         switch (Phase)
         {
             case PosePhase.Drawing:
-                float before = _time;
                 _time += deltaTime;
-                Waits = handsFull && !DeviceVisible && _time > _grabTime - GrabMargin;
-                if (Waits) _time = Math.Max(before, _grabTime - GrabMargin);
                 if (_time >= _draw.Duration)
                 {
                     Phase = PosePhase.Holding;
                     _time = 0f;
-                    _aimAmount = 0f;
                 }
                 break;
 
@@ -265,25 +279,19 @@ public sealed class PosePlayer
                 _time += deltaTime * _speed;
                 if (_time >= _putAway.Duration) Cancel();
                 break;
-
-            case PosePhase.Holding:
-                float step = _aimSeconds > 0f ? deltaTime / _aimSeconds : 1f;
-                _aimAmount += aiming ? step : -step;
-                if (_aimAmount > 1f) _aimAmount = 1f;
-                if (_aimAmount < 0f) _aimAmount = 0f;
-                break;
         }
 
         Refresh();
+        if (deltaTime > 0.0001f) _speedNow = Pose.Add(default, Pose.Add(Current, last, -1f), 1f / deltaTime);
     }
 
     public void Cancel()
     {
         Phase = PosePhase.Hidden;
-        DeviceVisible = Waits = false;
+        DeviceVisible = false;
         _time = 0f;
-        _aimAmount = 0f;
-        EndFade();
+        EndGlide();
+        _speedNow = default;
         Current = HiddenPose();
     }
 }

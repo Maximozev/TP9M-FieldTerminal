@@ -4,7 +4,7 @@ using System.Linq;
 using System.Numerics;
 using FieldTerminal.Core;
 
-/// <summary>The movements of changing a battery and of looking the PDA over. Those of the change are JoelHauser's, like the movement.</summary>
+/// <summary>The battery: what is left, which one goes in, the screen without power, and the movement of a change.</summary>
 static class BatteryTests
 {
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
@@ -20,6 +20,52 @@ static class BatteryTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("a battery lasts as long as its minutes, and only says 0 when nothing is left", () =>
+        {
+            foreach (BatteryType b in Batteries.All)
+            {
+                float left = 100f;
+                for (int i = 0; i < b.Minutes * 60 / 2; i++) left = PdaItem.Drain(left, 100f, 1f, b.Minutes);
+                Near(50f, left, 0.1f);
+            }
+            Eq(0f, PdaItem.Drain(1f, 100f, 1e6f, 20f)); Eq(30f, PdaItem.Drain(30f, 100f, 0f, 20f)); Eq(30f, PdaItem.Drain(30f, 100f, 1f, 0f));
+            Eq(100, PdaItem.Percent(100f, 100f)); Eq(1, PdaItem.Percent(0.01f, 100f)); Eq(0, PdaItem.Percent(0f, 100f)); Eq(50, PdaItem.Percent(30f, 60f)); Eq(0, PdaItem.Percent(5f, 0f));
+        });
+        test("Flogger's line in the menu of the PDA is short, and keeps what it sells for", () =>
+        {
+            Eq("Quick sell (2 items, ~136,697 ₽)", PdaItem.ShortSell("Quick sell (2 items, ~136,697 ₽, ~89,417 ₽ lost to flea locks)"));
+            Eq("Quick sell (Prapor 47,000 ₽)", PdaItem.ShortSell("Quick sell (Prapor 47,000 ₽, flea locked ~89,417 ₽)"));
+            Eq("Quick sell (can't be sold)", PdaItem.ShortSell("Quick sell (can't be sold, flea locked ~89,417 ₽)"));
+            foreach (string same in new[] { "", "Quick sell", "Quick sell (2 items)", "Quick sell (2 items, ~136,697 ₽)", "Quick sell (flea ~5 ₽)", "lost to flea locks)" }) Eq(same, PdaItem.ShortSell(same));
+        });
+        test("three batteries, each with its own look and a time inside the range of the settings", () =>
+        {
+            Eq(3, Batteries.All.Count); Eq(3, Batteries.All.Select(b => b.Template).Distinct().Count()); Eq(3, Batteries.All.Select(b => b.Shape).Distinct().Count());
+            Eq("20 45 180", string.Join(" ", Batteries.All.Select(b => b.Minutes))); Eq("GreenBat", Batteries.Of("5e2aedd986f7746d404f3aa4")!.Name); Eq(true, Batteries.Of(null) == null);
+            Eq(true, Batteries.All.All(b => b.Minutes >= Batteries.LeastMinutes && b.Minutes <= Batteries.MostMinutes));
+            Eq(true, Batteries.LeastLife is > 0f and < 1f && Batteries.MostLife > 1f);
+        });
+        test("the fullest battery goes in, of equal ones the one that lasts longer, and none that is not better", () =>
+        {
+            BatteryLeft aa = new(1f, 20f), half = new(0.5f, 90f), green = new(1f, 180f), empty = new(0f, 0f);
+            Eq(2, Batteries.Choose(null, [aa, half, green, empty])); Eq(0, Batteries.Choose(new(0.3f, 54f), [aa, half])); Eq(1, Batteries.Choose(aa, [empty, half]));
+            Eq(-1, Batteries.Choose(green, [aa, half, green])); Eq(-1, Batteries.Choose(null, [empty])); Eq(-1, Batteries.Choose(null, []));
+        });
+        test("a low battery warns once at 20 and once at 5, and again with another battery", () =>
+        {
+            var low = new LowBattery();
+            Eq(0, low.Step(50)); Eq(20, low.Step(20)); Eq(0, low.Step(20)); Eq(0, low.Step(6)); Eq(5, low.Step(5)); Eq(0, low.Step(0));
+            Eq(0, low.Step(null)); Eq(20, low.Step(15)); Eq(0, low.Step(90)); Eq(5, low.Step(3));
+        });
+        test("without power the thumb tries once, the screen says why, and starts slowly when there is a charged battery", () =>
+        {
+            var power = new PowerSwitch(); var battery = new BatteryPower(); string? inside = null; bool charged = false; int presses = 0; var news = new List<PowerNews>();
+            void Go(float seconds) { for (int i = 0; i < seconds * 60; i++) { if (power.Update(1f / 60f, battery.Wants(true, charged), true)) presses++; PowerNews n = battery.Step(1f / 60f, power, inside, charged); if (n != PowerNews.Nothing) news.Add(n); } }
+            Go(1f); Eq(1, presses); Eq(false, power.IsLit); Eq(true, battery.SaysWhy); Go(3.5f); Eq(true, battery.SaysWhy); Go(1.5f); Eq(1, presses); Eq(false, battery.SaysWhy);
+            battery.Ask(); Go(3f); Eq(2, presses);
+            (inside, charged) = ("a", true); Go(2f); Eq(3, presses); Eq(true, power.IsLit); Eq(PowerNews.StartsUp, news.Last()); int n0 = news.Count; Go(3f); Eq(n0, news.Count);
+            charged = false; Go(3f); Eq(PowerNews.Dies, news.Last()); Eq(false, power.IsLit); Eq(3, presses);
+        });
         test("a path goes through its keys without a jump in place, speed or acceleration, and rests only where it was asked to", () =>
         {
             var p = new FlowPath().To(0f, 0f).By(0.4f, 1f).By(0.7f, 0.2f).To(1.2f, 2f).Wait(1.5f).By(1.8f, 1f).To(2.4f, 0f);
@@ -166,47 +212,23 @@ static class BatteryTests
             d.End(3f); int rest = 0; while (d.IsOn) { Eq(false, d.Step(1f / 60f)); rest++; }
             Eq(true, rest < 70 && n > 200);
         });
-        test("looking the PDA over shows the back for a moment and comes back by itself, without a jump", () =>
+        test("the battery on the screen changes its colour, and its number can be read in every theme", () =>
         {
-            static float[] Moving(Pose p) => [p.X, p.Y, p.Z, p.Pitch * 0.001f, p.Yaw * 0.001f, p.Roll * 0.001f, p.HandAngle * 0.05f];
-            void Go(LookOver l, ref Pose was, ref int sounds)
+            foreach (PdaInterface ui in Enum.GetValues<PdaInterface>()) foreach (PdaTheme theme in Enum.GetValues<PdaTheme>()) foreach (PdaAccent accent in Enum.GetValues<PdaAccent>())
             {
-                if (l.Step(1f / 120f) != null) sounds++;
-                foreach (var (x, y) in Moving(was).Zip(Moving(l.Now))) if (Math.Abs(x - y) > 0.006f) throw new Exception($"it jumped by {Math.Abs(x - y)}");
-                was = l.Now;
+                PageColours page = Themes.Page(ui, theme, accent, PdaTone.Charcoal);
+                foreach (PdaBatteryColours colours in Enum.GetValues<PdaBatteryColours>()) for (int left = 0; left <= 100; left++)
+                {
+                    (int kept, int used, int number) = BatteryLook.Solid(left, colours, ui == PdaInterface.Handheld ? page with { Accent = page.Ink } : page);
+                    float Away(int ground) => Math.Abs(PageColours.Shine(ground) - PageColours.Shine(number));
+                    True(Away(used) > 0.24f, $"{ui} {theme} {accent} {colours} {left}: number on the grey {Away(used)}");
+                    if (left > 30) True(Away(kept) > 0.20f, $"{ui} {theme} {accent} {colours} {left}: number on the charge {Away(kept)}");
+                    float bar = Math.Abs(PageColours.Shine(BatteryLook.OnTitle(left, colours, page)) - PageColours.Shine(page.Accent));
+                    if (ui == PdaInterface.Handheld) True(bar >= 0.12f, $"{theme} {accent} {colours} {left}: the charge on the title {bar}");
+                }
+                True(BatteryLook.Colour(100, PdaBatteryColours.Theme, page) == page.Accent && BatteryLook.Colour(5, PdaBatteryColours.Theme, page) == page.Rust, "theme");
             }
-            var c = new LookOver(); Pose at = default; int heard = 0, steps = 0; bool freed = false; c.Start(); Eq(false, c.FreesRight);
-            for (int i = 0; i < 660; i++) Go(c, ref at, ref heard);
-            Eq((true, 1f, true), (c.IsOn, c.Now.HandAngle, c.FreesRight));
-            while (c.IsOn && steps++ < 1200) { Go(c, ref at, ref heard); freed = c.FreesRight; }
-            Eq(true, steps is > 240 and < 360); Eq(2, heard); Eq(false, freed); Eq(default, c.Now);
-            for (float end = 0.2f; end < 5.2f; end += 0.35f)
-            {
-                var e = new LookOver(); Pose was = default; e.Start(); for (float t = 0; t < end; t += 1f / 120f) Go(e, ref was, ref heard);
-                e.End(1f); steps = 0; while (e.IsOn && steps++ < 600) Go(e, ref was, ref heard); True(steps < 400, $"{steps} steps");
-            }
-        });
-        test("turning, the PDA stays behind further the faster the turn is, without a hard stop, at any frame rate", () =>
-        {
-            float Behind(float speed, float fps) { float a = 0f; for (int i = 0; i < fps * 2f; i++) a = ViewLag.Step(a + speed / fps, 1f / fps); return a; }
-            float last = 0f; foreach (float speed in new[] { 20f, 50f, 100f, 200f, 400f, 800f, 1600f }) { float a = Behind(speed, 100f); True(a > last * 1.15f && a < 12f, $"{speed}: {a} after {last}"); last = a; }
-            True(Behind(100f, 100f) is > 2f and < 4f, "a usual turn feels as before"); Near(Behind(300f, 60f), Behind(300f, 144f), 1f); Eq(5f, ViewLag.Step(5f, 0f));
-        });
-        test("the thumb switches the PDA off with one quick press, and it starts again next time", () =>
-        {
-            int Go(ScreenPower p, float seconds, bool reach = true, float starts = 2f) { int n = 0; for (int i = 0; i < seconds * 60; i++) if (p.Step(1f / 60f, reach, true, starts)) n++; return n; }
-            var p = new ScreenPower(); Go(p, 4f); Eq(ScreenShows.Page, p.Shows);
-            p.SwitchOff(); Eq(0, Go(p, 0.15f)); Eq(ScreenShows.Page, p.Shows); Eq(1, Go(p, 0.10f)); Eq((ScreenShows.Dark, true), (p.Shows, p.IsSwitchingOff)); Eq(0, Go(p, 1f)); Eq((ScreenShows.Dark, false, 0f), (p.Shows, p.IsSwitchingOff, p.Press));
-            p.Off(); Go(p, 0.5f); Eq(ScreenShows.Page, p.Shows);
-            p.SwitchOff(); Go(p, 0.05f); p.Off(); Eq(false, p.IsSwitchingOff); Go(p, 0.5f); Eq(ScreenShows.Page, p.Shows); // taken out again meanwhile
-        });
-        test("the start-up screen stays as long as chosen", () =>
-        {
-            foreach (float wanted in new[] { 0f, 0.5f, 2.2f, 10f })
-            {
-                var p = new ScreenPower(); int i = 0, starts = 0; while (p.Shows != ScreenShows.Page && i++ < 1200) { p.Step(1f / 60f, true, true, wanted); if (p.Shows == ScreenShows.Starting) starts++; }
-                Near(wanted, starts / 60f, 0.05f);
-            }
+            True(BatteryLook.Filled(0) == 0f && BatteryLook.Filled(1) > 0.05f && BatteryLook.Filled(50) == 0.5f && BatteryLook.Filled(100) == 1f, "filled");
         });
     }
 }

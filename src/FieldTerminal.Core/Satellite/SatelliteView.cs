@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>Which part of the map is on the page: its middle, how large, and how it is turned. Everything glides.</summary>
 public sealed class SatelliteView
 {

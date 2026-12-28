@@ -2,8 +2,6 @@ using System;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 /// <summary>Gives the photographs the colours of a page: dark to light becomes the page's dark to light, with a little left of what they were.</summary>
 public sealed unsafe class PhotoInk
 {

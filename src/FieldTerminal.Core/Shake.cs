@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>
 /// What the water on the PDA feels: its weight, and every jolt of the hands, a step or a sudden turn. Without a jolt it is
 /// a vector of length 1 straight down.

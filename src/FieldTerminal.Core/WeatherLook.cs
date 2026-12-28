@@ -3,8 +3,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>
 /// The shapes that the weather on a device is drawn with. Drops show the page behind them upside down, as a lens does. What makes them stand out is lit by the world and
 /// not by the page: a dark edge under each, and a spot of sky in it.

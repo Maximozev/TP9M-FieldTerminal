@@ -7,12 +7,13 @@ using HarmonyLib;
 namespace FieldTerminal;
 
 /// <summary>
-/// The PDA as a real item, with the battery in it. Only used when that is chosen in the settings and the server part is
-/// installed. Otherwise everyone has a PDA that never runs out.
+/// The PDA as a real item, with the battery in it, as Maximozev made it. Only for the Field PDA, and only when that is chosen in the settings and the
+/// server part is installed. Otherwise everyone has a PDA that never runs out.
 /// </summary>
 internal sealed class CarriedPda(Player player)
 {
-    private static readonly EquipmentSlot[] AtHand = [EquipmentSlot.Pockets, EquipmentSlot.TacticalVest];
+    // Where a battery may come from, in this order. The PDA itself works from anywhere, so also from the secure container.
+    private static readonly EquipmentSlot[] ForBatteries = [EquipmentSlot.Pockets, EquipmentSlot.TacticalVest, EquipmentSlot.Backpack], Anywhere = [.. ForBatteries, EquipmentSlot.SecuredContainer];
 
     private Item? _pda, _battery;
     private ResourceComponent? _charge;
@@ -20,7 +21,7 @@ internal sealed class CarriedPda(Player player)
     private string _reported = "";
 
     /// <summary>Asked for each time, because the setting can change during a raid.</summary>
-    public static bool IsNeeded => Plugin.Settings.IsRealItem && HasServerPart() == true;
+    public static bool IsNeeded => Plugin.Settings.IsRealItem && Plugin.Settings.Device.Value == PdaUnit.FieldPda && HasServerPart() == true;
 
     /// <summary>The PDA only works with a charged battery inside.</summary>
     public static bool NeedsBatteries => Plugin.Settings.NeedsBatteries.Value && IsNeeded;
@@ -49,15 +50,17 @@ internal sealed class CarriedPda(Player player)
     /// <summary>Whole percent of a battery that the PDA accepts, or null.</summary>
     public int? Percent => _charge == null || Source < PowerSource.Empty ? null : PdaItem.Percent(_charge.Value, _charge.MaxResource);
 
-    /// <summary>Looks at the pockets with their special slots, and at the rig.</summary>
+    /// <summary>Looks through everything the player carries, with the bags and cases in it.</summary>
     public void Look(bool now = false)
     {
         if (!now && UnityEngine.Time.time < _nextLook) return;
         _nextLook = UnityEngine.Time.time + 0.5f;
+        // Looking through a full backpack twice a second is not needed while the one in use works and is still there.
+        Item? known = !now && Source == PowerSource.Charged && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;
         _pda = _battery = null;
         _charge = null;
         Source = PowerSource.None;
-        foreach (Item item in ItemsAtHand(player.Equipment))
+        foreach (Item item in known != null ? [known] : ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController))
         {
             if (item.StringTemplateId != PdaItem.Template) continue;
             (Item? battery, ResourceComponent? charge, PowerSource source) = BatteryIn(item);
@@ -74,12 +77,13 @@ internal sealed class CarriedPda(Player player)
     /// <summary>The screen was on for this long.</summary>
     public void Use(float seconds)
     {
-        if (Source != PowerSource.Charged || _charge == null || _battery == null || !Plugin.Settings.Battery.TryGetValue(_battery.StringTemplateId, out var chosen)) return;
+        if (Source != PowerSource.Charged || _charge == null || _battery == null || !Plugin.Settings.Battery.ContainsKey(_battery.StringTemplateId)) return;
         int? before = Percent;
-        _charge.Value = PdaItem.Drain(_charge.Value, _charge.MaxResource, seconds, chosen.Minutes.Value);
+        _charge.Value = PdaItem.Drain(_charge.Value, _charge.MaxResource, seconds, Plugin.Settings.Lasts(_battery.StringTemplateId));
         if (_charge.Value <= 0f) Source = PowerSource.Empty;
         if (Percent == before) return;
-        _battery.RaiseRefreshEvent(false, false); // the number on the battery in the inventory
+        _battery.RaiseRefreshEvent(false, false); // the number on the battery in the inventory, and on the PDA
+        _pda?.RaiseRefreshEvent(false, false);
         if (Percent is 0 or 5 or 20 or 50) Plugin.Logger.LogInfo($"PDA battery: {Percent}%");
     }
 
@@ -91,13 +95,13 @@ internal sealed class CarriedPda(Player player)
     /// <summary>What is inside, for the hands. A battery that is not one of the three cannot be put in.</summary>
     public BatteryShape? ShapeInside => _battery == null ? null : Batteries.Of(_battery.StringTemplateId)?.Shape ?? BatteryShape.Green;
 
-    /// <summary>The battery from the pockets or the rig that should go in now, or null.</summary>
+    /// <summary>The battery from the pockets, the rig or the backpack that should go in now, or null.</summary>
     public (Item Item, BatteryShape Shape)? BestAtHand()
     {
         Look(true);
         var found = new List<(Item Item, BatteryShape Shape)>();
         var left = new List<BatteryLeft>();
-        foreach (Item item in ItemsAtHand(player.Equipment))
+        foreach (Item item in ItemsCarried())
         {
             if (Batteries.Of(item.StringTemplateId) is not { } type || !Plugin.Settings.Battery[type.Template].Accepted.Value) continue;
             if (item.TryCast<BarterItem>()?.ResourceHolderComponent is not { MaxResource: > 0f } charge) continue;
@@ -112,7 +116,7 @@ internal sealed class CarriedPda(Player player)
         static BatteryLeft Left(string template, ResourceComponent charge)
         {
             float part = charge.Value / charge.MaxResource;
-            return new(part, part * Plugin.Settings.Battery[template].Minutes.Value);
+            return new(part, part * Plugin.Settings.Lasts(template));
         }
     }
 
@@ -124,7 +128,7 @@ internal sealed class CarriedPda(Player player)
     public bool PutIn(Item battery, Action failed)
     {
         Look(true);
-        if (_pda == null || !IsAtHand(player.Equipment, battery)) { Plugin.Logger.LogWarning("Battery change: the PDA or the battery is gone"); return false; }
+        if (_pda == null || !ItemsCarried().Any(i => i.Pointer == battery.Pointer)) { Plugin.Logger.LogWarning("Battery change: the PDA or the battery is gone"); return false; }
         ItemController controller = player.InventoryController;
         IOperationResult change;
         if (_battery is { } old)
@@ -145,12 +149,17 @@ internal sealed class CarriedPda(Player player)
         if (!controller.CanExecute(change)) { Plugin.Logger.LogWarning("Battery change: not possible right now"); return false; }
         controller.RunNetworkTransaction(change, (Action<IResult>)(result =>
         {
-            Plugin.Logger.LogInfo($"Battery change: {(result.Succeed ? "done" : $"stopped by the game: {result.Error}")}");
+            // Only now is the new one inside: some moves of the game take a moment.
+            if (result.Succeed) Look(true);
+            Plugin.Logger.LogInfo($"Battery change: {(result.Succeed ? $"done, {Percent}%" : $"stopped by the game: {result.Error}")}");
             if (!result.Succeed) failed();
         }));
         Look(true);
         return true;
     }
+
+    /// <summary>The charge of the battery in a PDA, or null without one.</summary>
+    internal static ResourceComponent? ChargeIn(Item pda) => BatteryIn(pda).Item2;
 
     private static (Item?, ResourceComponent?, PowerSource) BatteryIn(Item pda)
     {
@@ -164,13 +173,42 @@ internal sealed class CarriedPda(Player player)
         return (null, null, PowerSource.None);
     }
 
-    public static bool IsAtHand(InventoryEquipment equipment, Item item) => ItemsAtHand(equipment).Any(i => i.Pointer == item.Pointer);
+    /// <summary>The player carries it, however deep in a bag it is.</summary>
+    public static bool IsOn(InventoryEquipment equipment, Item item)
+    {
+        Item? at = item;
+        for (int i = 0; i < 20 && at != null; i++)
+        {
+            at = at.CurrentAddress?.Container?.ParentItem;
+            if (at != null && at.Pointer == equipment.Pointer) return true;
+        }
+        return false;
+    }
 
-    private static IEnumerable<Item> ItemsAtHand(InventoryEquipment equipment) =>
-        AtHand.Select(s => equipment.GetSlot(s)?.ContainedItem).OfType<Item>().SelectMany(Contents);
+    /// <summary>
+    /// Where a battery may come from: the pockets first, then the rig, then the backpack, with the cases in them. Not what the player has
+    /// not found yet in a rig or backpack of somebody else, and not what is in another PDA.
+    /// </summary>
+    private IEnumerable<Item> ItemsCarried() => ItemsIn(player.Equipment, ForBatteries, player.InventoryController.SearchController);
+
+    private static IEnumerable<Item> ItemsIn(InventoryEquipment equipment, EquipmentSlot[] slots, ISearchController? search)
+    {
+        IEnumerable<Item> Inside(Item bag)
+        {
+            foreach (Item item in Contents(bag))
+            {
+                if (search != null && !search.IsItemKnown(item, null)) continue;
+                yield return item;
+                // Only bags and cases: a weapon has a lot of parts, and none of them holds anything.
+                if (item.StringTemplateId == PdaItem.Template || item.TryCast<CompoundItem>()?.Grids is not { Length: > 0 }) continue;
+                foreach (Item deeper in Inside(item)) yield return deeper;
+            }
+        }
+        return slots.Select(s => equipment.GetSlot(s)?.ContainedItem).OfType<Item>().SelectMany(Inside);
+    }
 
     /// <summary>What lies directly in it, in slots and in grids.</summary>
-    private static IEnumerable<Item> Contents(Item item)
+    internal static IEnumerable<Item> Contents(Item item)
     {
         if (item.TryCast<CompoundItem>() is not { } bag) yield break;
         if (bag.Slots is { } slots)
@@ -185,108 +223,285 @@ internal sealed class CarriedPda(Player player)
     }
 }
 
-/// <summary>The PDA may go on a number key. Runs last, because other mods set the answer for all items.</summary>
-[HarmonyPatch(typeof(InventoryController), nameof(InventoryController.IsAtBindablePlace))]
-internal static class BindRule
+/// <summary>What the game does with the PDA as an item in the inventory. Each part is added by itself, so one that a game update changes takes nothing else along.</summary>
+internal static class PdaInInventory
 {
-    private static bool _failed;
+    private static readonly HashSet<string> Told = [];
 
-    [HarmonyPriority(Priority.Last)]
-    private static void Postfix(InventoryController __instance, Item item, ref bool __result)
+    public static void Patch(Harmony harmony)
+    {
+        // Last, because other mods set the answer for all items.
+        Try(harmony, typeof(InventoryController), nameof(InventoryController.IsAtBindablePlace), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MayBind)) { priority = Priority.Last });
+        Try(harmony, typeof(Player), nameof(Player.SetQuickSlotItem), new HarmonyMethod(typeof(PdaInInventory), nameof(NumberKey)), null);
+        Try(harmony, typeof(EFT.UI.DragAndDrop.SearchableItemView), nameof(EFT.UI.DragAndDrop.SearchableItemView.Show), new HarmonyMethod(typeof(PdaInInventory), nameof(KeepInside)), null);
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(HideCharge)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(ShowCharge)));
+        Try(harmony, typeof(EFT.Trading.Assortment), nameof(EFT.Trading.Assortment.GetSchemeForItem), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepPrice)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.TradingItemView), nameof(EFT.UI.DragAndDrop.TradingItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepLit)));
+        Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkSpecial)));
+        Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
+    }
+
+    private static void Try(Harmony harmony, Type type, string method, HarmonyMethod? before, HarmonyMethod? after)
+    {
+        try { harmony.Patch(AccessTools.DeclaredMethod(type, method) ?? throw new MissingMethodException(type.Name, method), before, after); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The PDA as an item works without {type.Name}.{method}: {e.Message}"); }
+    }
+
+    private static void Tell(string what, Exception e)
+    {
+        if (Told.Add(what)) Plugin.Logger.LogWarning($"{what}: {e}");
+    }
+
+    /// <summary>The PDA may go on a number key.</summary>
+    private static void MayBind(InventoryController __instance, Item item, ref bool __result)
     {
         try
         {
             if (item == null || item.StringTemplateId != PdaItem.Template) return;
-            __result = CarriedPda.IsNeeded && CarriedPda.IsAtHand(__instance.Inventory.Equipment, item);
+            __result = CarriedPda.IsNeeded && CarriedPda.IsOn(__instance.Inventory.Equipment, item);
         }
-        catch (Exception e)
-        {
-            if (!_failed) Plugin.Logger.LogWarning($"The PDA cannot go on a number key: {e}");
-            _failed = true;
-        }
+        catch (Exception e) { Tell("The PDA cannot go on a number key", e); }
     }
-}
 
-/// <summary>A number key with the PDA on it takes it out or puts it away. The game itself could not hold it.</summary>
-[HarmonyPatch(typeof(Player), nameof(Player.SetQuickSlotItem))]
-internal static class NumberKey
-{
-    private static bool _failed;
-
-    private static bool Prefix(Player __instance, EBoundItem quickSlot)
+    /// <summary>A number key with the PDA on it takes it out or puts it away. The game itself could not hold it.</summary>
+    private static bool NumberKey(Player __instance, EBoundItem quickSlot)
     {
         try
         {
             Item? item = __instance.InventoryController?.FastAccess?.GetBoundItem(quickSlot);
             if (item == null || item.StringTemplateId != PdaItem.Template) return true;
-            Plugin.Logger.LogInfo($"Number key for the PDA: {quickSlot}");
             PdaController.Instance?.AskByNumberKey(__instance);
             return false;
         }
         catch (Exception e)
         {
-            if (!_failed) Plugin.Logger.LogWarning($"Reading a number key failed: {e}");
-            _failed = true;
+            Tell("Reading a number key failed", e);
             return true;
         }
     }
-}
 
-/// <summary>
-/// The game draws what is in a container beside its slot, as it does for a rig. A special slot is its own holder for that, so
-/// the battery covered the next slot. Only the grid is left empty and switched off here. The holder is the slot itself and has
-/// to stay on. The game asks whether the grid was filled before it uses it, also when the PDA is taken out again.
-/// </summary>
-[HarmonyPatch(typeof(EFT.UI.DragAndDrop.SearchableItemView), nameof(EFT.UI.DragAndDrop.SearchableItemView.ShowContents))]
-internal static class NoBatteryBesideSlot
-{
-    private static bool _said, _failed;
+    private const string UnloadText = "Unload battery";
 
-    private static bool Prefix(EFT.UI.DragAndDrop.SearchableItemView __instance)
+    /// <summary>The menu of the right mouse button has a line to take the battery out, for a PDA of the player's own with one inside.</summary>
+    private static void OfferUnload(ItemContext itemContext, EFT.UI.ContextInteractions<EItemInfoButton> __result)
     {
         try
         {
-            if (__instance._item is not { } item || item.StringTemplateId != PdaItem.Template) return true;
-            // Without a slot it is a window or a panel, and there the battery has to be seen.
-            var slot = __instance.GetComponent<EFT.UI.DragAndDrop.SearchableSlotView>();
-            if (slot == null) return true;
-            var grid = __instance._containedGridsView;
-            if (grid == null || grid.gameObject.Pointer == __instance.gameObject.Pointer) return true;
-            grid.gameObject.SetActive(false);
-            if (!_said) Plugin.Logger.LogInfo($"PDA in slot {slot.Slot?.ID}: grid {grid.gameObject.name} off, slot shown {slot.gameObject.activeSelf}");
-            _said = true;
+            if (__result == null || itemContext?.Item is not { } pda || pda.StringTemplateId != PdaItem.Template) return;
+            ShortenSell(__result);
+            if (itemContext.ViewType is not (EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching)) return;
+            if (OwnerOf(pda) == null || !CarriedPda.Contents(pda).Any() || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
+            UnityEngine.Sprite? sign = null;
+            try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Unload"); }
+            catch (Exception e) { Tell("The menu's line for the battery has no picture", e); }
+            lines.Add(UnloadText, new EFT.UI.DynamicContextInteraction(UnloadText, UnloadText, (Action)(() => Unload(pda)), sign, null, null));
+        }
+        catch (Exception e) { Tell("The PDA's menu has no line for the battery", e); }
+    }
+
+    private static void ShortenSell(EFT.UI.ContextInteractions<EItemInfoButton> menu)
+    {
+        try
+        {
+            if (menu._dynamicInteractions is not { } lines) return;
+            EFT.UI.DynamicContextInteraction? sell = null;
+            foreach (var line in lines) if (line.Value?.Id == PdaItem.QuickSell) sell = line.Value;
+            if (sell == null) return;
+            string text = PdaItem.ShortSell(sell.Key);
+            if (text == sell.Key || lines.ContainsKey(text)) return;
+            var instead = new EFT.UI.DynamicContextInteraction(sell.Id, text, sell._callback, sell.Icon, null, null);
+            lines.Remove(sell.Key);
+            lines.Add(text, instead);
+        }
+        catch (Exception e) { Tell("Flogger's line in the PDA's menu stays long", e); }
+    }
+
+    // Icons of the PDA in the inventory whose tag was looked at just now, and until which frame to watch them.
+    private static readonly List<(EFT.UI.DragAndDrop.GridItemView View, int Until)> Named = [];
+
+    /// <summary>
+    /// UI Fixes makes room for a tag on small containers and hides their name for that, two frames after this, and also when there is no tag.
+    /// So the PDA lost its name whenever a battery went in or out. With a real tag it does as the player has chosen there.
+    /// </summary>
+    private static void NameStays(EFT.UI.DragAndDrop.GridItemView __instance)
+    {
+        try
+        {
+            if (__instance.Item is { } item && item.StringTemplateId == PdaItem.Template) Named.Add((__instance, UnityEngine.Time.frameCount + 5));
+        }
+        catch (Exception e) { Tell("The PDA's name may be missing on its icon", e); }
+    }
+
+    /// <summary>Every frame, after everything that waits for the next frame and before it is drawn.</summary>
+    internal static void KeepNames()
+    {
+        if (Named.Count == 0) return;
+        try
+        {
+            for (int i = Named.Count - 1; i >= 0; i--)
+            {
+                (EFT.UI.DragAndDrop.GridItemView view, int until) = Named[i];
+                // The game uses these again for other items.
+                if (view == null || UnityEngine.Time.frameCount > until || view.Item is not { } item || item.StringTemplateId != PdaItem.Template) { Named.RemoveAt(i); continue; }
+                if (view._tagColor is { } tag && tag != null && tag.gameObject.activeSelf || view.IsBeingExamined.Value) continue;
+                if (view.Caption is not { } name || name == null || name.gameObject.activeSelf) continue;
+                name.gameObject.SetActive(true);
+                if (Told.Add("name")) Plugin.Logger.LogInfo("The PDA keeps its name on its icon");
+            }
+        }
+        catch (Exception e)
+        {
+            Named.Clear();
+            Tell("The PDA's name may be missing on its icon", e);
+        }
+    }
+
+    /// <summary>The player's own things only: not those in a body, at a trader or on the flea market.</summary>
+    private static InventoryController? OwnerOf(Item item)
+    {
+        if (item.Owner?.TryCast<InventoryController>() is not { } owner) return null;
+        Player? player = Singleton<GameWorld>.Instance?.MainPlayer;
+        return player == null || player.InventoryController is { } own && own.ID == owner.ID ? owner : null;
+    }
+
+    /// <summary>Beside the PDA if that lies in a grid, or else in the backpack, the rig, the pockets or the stash.</summary>
+    private static void Unload(Item pda)
+    {
+        try
+        {
+            if (OwnerOf(pda) is not { } owner || CarriedPda.Contents(pda).FirstOrDefault() is not { } battery) return;
+            foreach (EFT.InventoryLogic.Grid grid in Places(pda, owner))
+            {
+                if (grid.FindLocationForItem(battery) is not { } place) continue;
+                var move = ItemManipulator.Move(battery, place, owner, true);
+                if (move.Failed) continue;
+                IOperationResult change = move.Value.Cast<IOperationResult>();
+                if (!owner.CanExecute(change)) continue;
+                string sound = battery.ItemSound;
+                owner.RunNetworkTransaction(change, (Action<IResult>)(result =>
+                {
+                    ActionLog.Did($"battery taken out in the inventory, {(result.Succeed ? "done" : $"stopped by the game: {result.Error}")}");
+                    if (result.Succeed) Singleton<EFT.UI.GUISounds>.Instance?.PlayItemSound(sound, EFT.UI.EInventorySoundType.drop, false);
+                }));
+                return;
+            }
+            ActionLog.Did("battery not taken out, there is no room for it");
+            EFT.Communications.NotificationManager.DisplayWarningNotification("No room for the battery");
+        }
+        catch (Exception e) { Tell("The battery could not be taken out", e); }
+    }
+
+    private static IEnumerable<EFT.InventoryLogic.Grid> Places(Item pda, InventoryController owner)
+    {
+        if (pda.CurrentAddress?.TryCast<GridItemAddress>()?.Grid is { } beside) yield return beside;
+        foreach (EquipmentSlot slot in new[] { EquipmentSlot.Backpack, EquipmentSlot.TacticalVest, EquipmentSlot.Pockets })
+            if (owner.Inventory.Equipment.GetSlot(slot)?.ContainedItem?.TryCast<CompoundItem>()?.Grids is { } grids)
+                foreach (EFT.InventoryLogic.Grid grid in grids) yield return grid;
+        if (owner.Inventory.Stash?.Grids is { } stash)
+            foreach (EFT.InventoryLogic.Grid grid in stash) yield return grid;
+    }
+
+    /// <summary>
+    /// On the trader screen the game gives no price to a container with something in it, and then it cannot be bought. The PDA is sold with its battery inside.
+    /// </summary>
+    private static void KeepPrice(EFT.Trading.Assortment __instance, Item item, ref EFT.BarterScheme? __result)
+    {
+        try
+        {
+            if (__result != null || item == null || item.StringTemplateId != PdaItem.Template) return;
+            if (__instance._schemes is not { } prices || !prices.TryGetValue(item.Id, out EFT.BarterScheme price)) return;
+            __result = price;
+            if (Told.Add("price")) Plugin.Logger.LogInfo("The PDA has its price on the trader screen");
+        }
+        catch (Exception e) { Tell("The PDA has no price on the trader screen", e); }
+    }
+
+    /// <summary>The trader screen also greys out every container with something in it, whatever its price is. Not the player's own ones: those really cannot be sold like that.</summary>
+    private static void KeepLit(EFT.UI.DragAndDrop.TradingItemView __instance)
+    {
+        try
+        {
+            if (__instance.Item is not { } item || item.StringTemplateId != PdaItem.Template || item.Owner?.OwnerType != EOwnerType.Trader || __instance.IsTransparent) return;
+            if (__instance.CanvasGroup is not { } look || look == null) return;
+            look.alpha = 1f;
+            look.interactable = true;
+        }
+        catch (Exception e) { Tell("The PDA stays grey on the trader screen", e); }
+    }
+
+    /// <summary>The sign SPEC on the item. The game goes by the kind of item, and to it the PDA is a container.</summary>
+    private static void MarkSpecial(ItemViewStats __instance, Item item, bool examined, bool __runOriginal)
+    {
+        try
+        {
+            // UI Fixes leaves all signs out on some flea market offers, and skips the game's own work for that.
+            if (!__runOriginal || !examined || item == null || item.StringTemplateId != PdaItem.Template) return;
+            if (__instance._specialIcon is not { } sign || sign == null) return;
+            UnityEngine.Sprite picture = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Special Icons/icon_special_item");
+            if (picture == null) return;
+            sign.sprite = picture;
+            // As the game does it for its own special items.
+            var room = sign.GetComponent<UnityEngine.UI.LayoutElement>();
+            if (room == null) room = sign.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+            UnityEngine.Vector2 size = picture.textureRect.size;
+            (room.minWidth, room.preferredWidth, room.minHeight, room.preferredHeight) = (size.x, size.x, size.y, size.y);
+            sign.SetNativeSize();
+            sign.gameObject.SetActive(true);
+        }
+        catch (Exception e) { Tell("The PDA is not marked as special", e); }
+    }
+
+    /// <summary>
+    /// Beside a slot the game draws what is in the container that lies in it, as for a rig. The PDA takes up one cell, so its battery lay half over it and over
+    /// the next slot. In a slot nothing of its inside is made at all, so nothing can show it again after the PDA was dragged. In a window of
+    /// its own the battery is there as ever.
+    /// </summary>
+    private static bool KeepInside(EFT.UI.DragAndDrop.SearchableItemView __instance, CompoundItem compoundItem)
+    {
+        try
+        {
+            if (compoundItem == null || compoundItem.StringTemplateId != PdaItem.Template) return true;
+            if (__instance.GetComponentInParent<EFT.UI.DragAndDrop.SearchableSlotView>(true) == null) return true;
+            // This object is often the slot itself, so it has to be on, as after the game's own work.
+            __instance.gameObject.SetActive(true);
+            if (Told.Add("inside")) Plugin.Logger.LogInfo("The PDA is in a slot, its battery stays inside");
             return false;
         }
         catch (Exception e)
         {
-            if (!_failed) Plugin.Logger.LogWarning($"The PDA's battery could not be hidden beside its slot: {e}");
-            _failed = true;
+            Tell("The PDA's battery could not be hidden beside its slot", e);
             return true;
         }
     }
-}
 
-/// <summary>
-/// The server part gives the three batteries a charge for everyone, and the game writes it on them. Without batteries in
-/// use it means nothing, so it is left out and the items look as they always did.
-/// </summary>
-[HarmonyPatch(typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo))]
-internal static class NoChargeWithoutUse
-{
-    private static bool _failed;
-
-    private static void Postfix(EFT.UI.DragAndDrop.GridItemView __instance)
+    /// <summary>The PDA's own icon shows the charge of the battery inside, as the game writes it on the battery itself. The game does this again whenever a battery goes in or out.</summary>
+    private static void ShowCharge(EFT.UI.DragAndDrop.GridItemView __instance)
     {
         try
         {
-            if (_failed || CarriedPda.HasServerPart() != true || CarriedPda.NeedsBatteries) return;
+            if (__instance.Item is not { } item || item.StringTemplateId != PdaItem.Template || !CarriedPda.NeedsBatteries) return;
+            if (!__instance.IsSearched || !__instance.Examined || CarriedPda.ChargeIn(item) is not { MaxResource: > 0f } charge) return;
+            __instance.UpdateItemValue($"<color=#dadabc>{(int)charge.Value}/{charge.MaxResource:F0}</color>");
+            __instance.SetValueVisibility(true);
+            if (Told.Add("charge")) Plugin.Logger.LogInfo($"The PDA's icon shows its battery: {(int)charge.Value}/{charge.MaxResource:F0}");
+        }
+        catch (Exception e) { Tell("The PDA's icon does not show its battery", e); }
+    }
+
+    /// <summary>
+    /// The server part gives the three batteries a charge for everyone, and the game writes it on them. Without batteries in
+    /// use it means nothing, so it is left out and the items look as they always did.
+    /// </summary>
+    private static void HideCharge(EFT.UI.DragAndDrop.GridItemView __instance)
+    {
+        try
+        {
+            if (CarriedPda.HasServerPart() != true || CarriedPda.NeedsBatteries) return;
             if (__instance.Item?.TryCast<BarterItem>() is not { ResourceHolderComponent: not null } item || Batteries.Of(item.StringTemplateId) == null) return;
             if (__instance.ItemValue is { } label && label != null) label.text = "";
         }
-        catch (Exception e)
-        {
-            Plugin.Logger.LogWarning($"The charge on batteries stays visible: {e}");
-            _failed = true;
-        }
+        catch (Exception e) { Tell("The charge on batteries stays visible", e); }
     }
 }

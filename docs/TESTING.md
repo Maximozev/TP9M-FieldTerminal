@@ -1,0 +1,48 @@
+# Tests
+
+The rules that need no game are tested automatically (285 tests, all pass for 1.1.0 on SPT 5.0). This still has to be seen in a raid:
+
+- [ ] The PDA in the backpack, in the secure container and in a case: it comes out, and the battery change works
+- [ ] The charge on the PDA's icon in the inventory: as the battery drains, after a change, and without a battery
+- [ ] Taking out and putting away, with both hands and with a handgun: calm and without the hands going through the case, and the thumb is on the button when the screen changes
+- [ ] The thumbs on the right button for tabs, back, layers, the camera, clicks and arrows, and nothing jumping between them, while changing pages, picking and opening tasks, scrolling and zooming
+- [ ] The mouse: as fast as the game's own sensitivity, there as soon as the screen is on, clicks, dragging the map, walking while pointing, looking around with the right button, no shots or turning while pointing
+- [ ] The wheel: closer and further, remembered the next time, and with `Alt` on every page
+- [ ] Lowering the PDA with the wheel, looking around and walking with it lowered, and raising it again with the wheel or a page key
+- [ ] `L`: looking it over, stopping halfway, reloading or putting it away meanwhile, and `L` examines the weapon again when the PDA is away
+- [ ] The height it is held at, and the motion when walking, sprinting, stopping, turning, jumping and crouching
+- [ ] The inventory key puts the PDA away, or does nothing when that is switched off, and opens the inventory again when it is away
+- [ ] Free look with the PDA out
+- [ ] Rain and snow on the glass and the case, outside and under a roof, and wiping it off, by itself and with a key
+- [ ] The Satellite map: connecting, floors, changing maps during a raid, and a map it has no picture of
+- [ ] The layers list and what each choice shows and hides, with both map mods
+- [ ] The sun in the glass is gone behind your head
+- [ ] The metal cases: how they shine in the sun, inside and at night, and changing them
+- [ ] The page stays bright with TraceSix
+- [ ] The three themes: the restart, the page and line it comes back to, the map after it, their colours, and the paints of the case
+- [ ] The map in the colours of each theme: names easy to read, changing floors, the switch for it, and your own map screen and mini map looking as they always did
+- [ ] Frame rate with the PDA away, out, and on the map and stats pages; no stutter when it is taken out
+- [ ] Reflections: sun behind you, lamps, torch, indoors, night
+- [ ] Winter: no snow on the PDA when looking down
+- [ ] Shooting and aiming with a handgun while holding the PDA
+- [ ] Running, in both modes
+- [ ] Healing, grenades, climbing, looting, reloading and changing weapons while it is out or on its way
+- [ ] The five pages, with and without Dynamic Maps
+- [ ] The settings: each one works at once, and is still there after restarting the game
+- [ ] The buttons and the zoom bar on the map, the filters above the tasks and the diary
+- [ ] Opening doors and picking things up with the PDA out: the hand is seen, and the PDA comes back
+- [ ] The camera: never black, also with mods that change the light, the fog or reflections (the log says what it had to do without), sky, grass, bushes and shadows in the picture, shade that is not black and snow that is white with TraceSix, the flash, its brightness by day and night, zoom, photos in all sizes, and scopes looking right afterwards
+- [ ] The video stabilizer while walking, running and turning, and switched on and off in the middle of a video. The light in video mode: on with the flash, off when that is switched off, with photos and when the camera closes
+- [ ] Videos: smooth in all three rates, right colours, the sound of the game in time with the picture and nothing of other programs, ending after five minutes, snow and grass still there afterwards, playing in your usual player, and the file is there when the camera or the game is closed meanwhile
+- [ ] Taking it out while looking down: it comes up from below the view
+- [ ] Standing still for some minutes: the hands move now and then
+- [ ] Smoking with the PDA out: a drag, a look with `Alt` + `L`, throwing it away, and a door, the pistol or putting the PDA away in the middle of it
+- [ ] Walking sideways with the pistol out: the PDA stays calm and clear of the gun
+- [ ] With the pistol out: turning quickly, putting the PDA away without touching the gun, also with a stance mod, a reload, a quick reload, looking into the magazine and clearing a jam
+- [ ] Heavy rain: drops run over the lower edge and drip off, and a wipe leaves only a faint film for a moment
+- [ ] Held close and put away: it goes back first, then down, and comes out as close as it was
+- [ ] Taking it out while examining the weapon: the examining stops and the weapon goes down at once
+- [ ] The light: by night and in dark rooms, every setting, a reload, putting it away
+- [ ] Brightness keys, night vision
+- [ ] With Continuous Load Ammo: its key with the PDA in both hands and beside the pistol, picking the ammo with the wheel, and the weapon back afterwards
+- [ ] Dying and extracting with the PDA out, then a second raid

@@ -15,11 +15,13 @@ internal sealed class NightFocus
     private NewBlur? _new;
     private OldBlur? _old;
     private bool _taken, _failed, _reported;
+    private float _nextLook;
 
     /// <summary>Every frame.</summary>
     public void Update(bool pdaOut)
     {
-        if (_failed || !pdaOut && !_taken) return;
+        if (_failed) return;
+        if (!pdaOut && !_taken) { (_new, _old, _nextLook) = (null, null, 0f); return; } // the next time it may be another camera
         try
         {
             IEffectsController? effects = CameraManager.Exist ? CameraManager.Instance?.EffectsController : null;
@@ -36,8 +38,9 @@ internal sealed class NightFocus
 
     private void Take(IEffectsController effects)
     {
-        if (!_taken)
+        if (!_taken && Time.unscaledTime >= _nextLook)
         {
+            _nextLook = Time.unscaledTime + 0.5f; // where there is no blur to switch off, this would go on in every frame
             // The game has two camera systems, and the effect is another one in each.
             _new = (effects as Il2CppObjectBase)?.TryCast<EmptyEffectController>()?._depthOfFieldController?._effect;
             Camera? camera = CameraManager.Instance.Camera;

@@ -31,9 +31,8 @@ public readonly record struct FreeArm(float X, float Y, float Z, float Turn, flo
 /// <param name="Cover">0: closed. 1: slid open.</param>
 /// <param name="Push">How far the PDA gives way under a push. Below 0 it swings back.</param>
 /// <param name="Down">1: both hands have it out of view, where it is turned over.</param>
-/// <param name="Open">How far it has gone from our hold to the one this movement was made for, 0 to 1.</param>
 public readonly record struct ChangeState(Pose Look, float Work, float Free, FreeArm Arm, float X, float Y, float Z, float Pitch, float Yaw, float Roll,
-    float Loose, float Gap, float Flat, float Cover, float Push, BatteryPart Old1, BatteryPart Old2, BatteryPart New1, BatteryPart New2, float Down = 0f, float Open = 0f)
+    float Loose, float Gap, float Flat, float Cover, float Push, BatteryPart Old1, BatteryPart Old2, BatteryPart New1, BatteryPart New2, float Down = 0f)
 {
     /// <summary>0: the screen faces the player. 1: the back does.</summary>
     public float Turn => Look.HandAngle;
@@ -45,7 +44,7 @@ public readonly record struct ChangeState(Pose Look, float Work, float Free, Fre
 /// from its grip to its grip: a swipe over the cover runs on into the reach for the battery, that comes out one end first, and
 /// so on. It rests only where it holds something still. The PDA answers all the time: it comes towards the hand, gives way under it, and
 /// sinks a little while it is gone. When something interrupts it before the new battery is in, the same way is gone back,
-/// quickly, so the old battery ends up inside again. By JoelHauser.
+/// quickly, so the old battery ends up inside again.
 /// </summary>
 public sealed class BatteryChange
 {
@@ -76,7 +75,7 @@ public sealed class BatteryChange
     private float _time, _end, _grab, _nextOut, _gone, _arrives, _firstIn, _swapAt, _speed, _rate, _opens, _opened, _closes, _closed;
     private bool _back;
 
-    // A little further away and turned to the right hand. Found by JoelHauser: here, and with the hand as in ArmPoser.AtWork,
+    // A little further away and turned to the right hand. Found by .work/bat2/pose3.py: here, and with the hand as in ArmPoser.AtWork,
     // both wrists are straight and both forearms in the middle of what they can turn.
     private static readonly Pose Open = At(0.030f, 0f, 0.068f, 9.3f, -21.8f, 12.4f);
 
@@ -386,7 +385,7 @@ public sealed class BatteryChange
         };
         // The cover is where the fingertips are, for as long as they lie on it.
         float cover = time < _opens || time > _closed ? 0f : time > _opened && time < _closes ? 1f : Math.Clamp(-y / CoverSlide, 0f, 1f);
-        return new(look, _work.At(time), _free.At(time), new(_armX.At(time), _armY.At(time), _armZ.At(time), _armTurn.At(time), _armBend.At(time), 0f), x, y, z, pitch, yaw, roll, _loose.At(time), _gap.At(time), _flat.At(time), cover, Push(time), old1, old2, new1, new2, down, turn_);
+        return new(look, _work.At(time), _free.At(time), new(_armX.At(time), _armY.At(time), _armZ.At(time), _armTurn.At(time), _armBend.At(time), 0f), x, y, z, pitch, yaw, roll, _loose.At(time), _gap.At(time), _flat.At(time), cover, Push(time), old1, old2, new1, new2, down);
     }
 
     /// <summary>

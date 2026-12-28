@@ -3,6 +3,7 @@ using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
 using FieldTerminal.Core;
+using TMPro;
 using UnityEngine;
 
 namespace FieldTerminal;
@@ -10,20 +11,21 @@ namespace FieldTerminal;
 /// <summary>
 /// The only class that uses Dynamic Maps. It does so by name and is not built against any version of it. The map
 /// itself comes from its public functions for other mods. When an update takes something away, only that part of the
-/// PDA stops, and the log says which. Moving the map, its floors, and keeping it open while the PDA is away are by JoelHauser.
+/// PDA stops, and the log says which.
 /// </summary>
-internal sealed class DynamicMapsBridge
+internal sealed class DynamicMapsBridge : IMapSource
 {
     private readonly MapMarks? _marks; // what the player wants to see of it
 
-    public DynamicMapsBridge(ConfigFile config, string section)
+    public DynamicMapsBridge(ConfigFile config)
     {
         IsInstalled = IL2CPPChainloader.Instance.Plugins.ContainsKey(Plugin.DynamicMapsId);
         if (!IsInstalled) return; // no choices for something that is not there
-        try { _marks = new MapMarks(config, Mod, section); }
+        try { _marks = new MapMarks(config, Mod); }
         catch (Exception e) { Report("choosing what the map shows", e); }
     }
 
+    public string Name => "Dynamic Maps";
     public bool IsInstalled { get; }
     public string Why => "This Dynamic Maps version has no map for the PDA";
     public IReadOnlyList<PdaOption> Options => _marks?.Options ?? [];
@@ -118,10 +120,7 @@ internal sealed class DynamicMapsBridge
     }
 
     /// <summary>The map screen itself.</summary>
-    private Behaviour Whole => (Behaviour)_screen!;
-
-    /// <summary>The player presses this one of its keys just now.</summary>
-    private static bool IsPressed(object? shortcut) => shortcut is BepInEx.Unity.IL2CPP.Configuration.KeyboardShortcut key && key.MainKey != KeyCode.None && Input.GetKeyDown(key.MainKey) && key.Modifiers.All(m => Input.GetKey(m));
+    private Behaviour Whole => Compat.LentMap.Whole(_screen!);
 
     /// <summary>Their small map is shown all the time.</summary>
     private bool HasOwnSmallMap
@@ -136,7 +135,7 @@ internal sealed class DynamicMapsBridge
     private void Still(bool still)
     {
         if (Whole is { } whole && whole != null && whole.enabled == still) whole.enabled = !still;
-        if (_keys != null && _keys.enabled == still) _keys.enabled = !still;
+        if (!Compat.LentMap.StopsKeys(_screen!) && _keys != null && _keys.enabled == still) _keys.enabled = !still;
     }
 
     private void Wake()
@@ -161,11 +160,12 @@ internal sealed class DynamicMapsBridge
                 if (!whole.enabled) whole.enabled = true;
                 _marks?.Update(_screen!, false, null);
                 Ink(null);
+                GiveEdgesBack();
                 return;
             }
             Still(true);
             if (HasOwnSmallMap) { Hide(); return; }
-            if (!IsPressed(LooseCall.Get(_keys, "PeekShortcut"))) return;
+            if (!Compat.LentMap.IsPressed(LooseCall.Get(_keys, "PeekShortcut"))) return;
             Behaviour keys = _keys;
             Hide();
             // One press opens it and the next one closes it: this one was not seen by Dynamic Maps. While it is held, it sees it in the next frame.
@@ -190,16 +190,81 @@ internal sealed class DynamicMapsBridge
         GiveBack(); // at once: the mini map shows the same one
     }
 
+    /// <summary>The map belongs to the player's own map screen again, in its own colours, at once and not a little in every frame.</summary>
+    public void Release()
+    {
+        Hide();
+        for (int i = 0; i < 1000 && _paint.IsOn; i++) Paint(null);
+    }
+
     /// <summary>The map is about to be shown somewhere else: everything on it looks and shows as Dynamic Maps wants it.</summary>
     private void GiveBack()
     {
         Ink(null);
+        GiveEdgesBack();
         try { _marks?.GiveBack(); }
         catch (Exception e) { Report("giving back what was hidden", e); }
     }
 
+    /// <summary>The place for the map has another size now. Dynamic Maps only looks at that when a map is new to it, and keeps zoom and place meanwhile.</summary>
+    public bool Refit()
+    {
+        if (_screen == null || _host == null) return false;
+        try
+        {
+            LooseCall.Invoke(_screen, "UnregisterExternalMap", Plugin.Id);
+            bool fits = Register(_center == null ? "Mini" : "Main");
+            if (fits) KeepLevel();
+            return fits;
+        }
+        catch (Exception e)
+        {
+            Report("fitting the map to another page", e);
+            return false;
+        }
+    }
+
     private readonly MapPaint _paint = new();
     private bool _paintFailed;
+
+    /// <summary>The map has the colours of the page, or gets them in a moment. MapPaint also gives the names their edges then.</summary>
+    private bool IsPainted => _paint.IsOn || !_paintFailed && Plugin.Settings.MapColours.Value;
+
+    // The names with our edge, and the one they had. The player's own map shows the same ones.
+    private readonly Dictionary<IntPtr, (TMP_Text Text, (Color32 Color, float Width, float Grow) Own)> _edged = [];
+    private bool _edgeReported;
+
+    /// <summary>Most labels are white on a nearly white map: a thin dark edge keeps them readable at arm's length.</summary>
+    public void Dress(RectTransform host)
+    {
+        if (IsPainted) return; // then the names get the edge of the theme, see MapPaint
+        foreach (TMP_Text text in host.GetComponentsInChildren<TMP_Text>(false)) Edge(text);
+    }
+
+    private void Edge(TMP_Text text)
+    {
+        // Labels that are not active yet have no material and would throw, so they wait for a later pass.
+        if (_edged.ContainsKey(text.Pointer) || text.fontSharedMaterial == null) return;
+        try
+        {
+            _edged[text.Pointer] = (text, MapPaint.EdgeOf(text));
+            MapPaint.Outline(text, new Color32(0, 0, 0, 255), Palette.NameEdge, Palette.NameGrow);
+        }
+        catch (Exception e)
+        {
+            if (_edgeReported) return;
+            _edgeReported = true;
+            Plugin.Logger.LogWarning($"A map label kept its own edge: {e.Message}");
+        }
+    }
+
+    private void GiveEdgesBack()
+    {
+        foreach ((TMP_Text text, (Color32 color, float width, float grow)) in _edged.Values)
+            try { if (text != null && text.fontSharedMaterial != null) MapPaint.Outline(text, color, width, grow); }
+            catch (Exception) { /* That one keeps ours. */ }
+        _edged.Clear();
+    }
 
     /// <summary>Every frame, also while the PDA is away: draws the map in the colours of the page, and in its own again when it is shown elsewhere. Returns true when it looks different now.</summary>
     /// <param name="page">Null: its own colours.</param>
@@ -213,6 +278,7 @@ internal sealed class DynamicMapsBridge
     private bool Ink(PageColours? page)
     {
         if (_screen == null || _paintFailed || page == null && !_paint.IsOn) return false;
+        if (page != null && _edged.Count > 0) GiveEdgesBack(); // before it looks what their own edges are
         try { return _paint.Update(_screen, page != null && IsVisible ? page : null); }
         catch (Exception e)
         {

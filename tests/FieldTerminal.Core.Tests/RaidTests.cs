@@ -10,6 +10,8 @@ internal static class RaidTests
     private static Kill K(KillKind kind) => new(kind, "", "", 0f, false);
 
     private class Old { public string Show(string a, int b) => a + b; }
+    private struct Inner { internal float Zoom; internal int Level; }
+    private sealed class Holder { internal Inner State; }
     private enum Kinds { Main, Mini }
     private class Base { private readonly int _hidden = 7; public int Seen => _hidden; }
     private sealed class Newer : Base
@@ -28,14 +30,14 @@ internal static class RaidTests
         {
             Func<PdaPage, bool> all = _ => true;
             Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Map, 1, all)); Eq(PdaPage.Notices, PdaPages.Beside(PdaPage.Tasks, 1, all));
-            Eq(PdaPage.Settings, PdaPages.Beside(PdaPage.Stats, 1, all)); Eq(PdaPage.Settings, PdaPages.Beside(PdaPage.Settings, 1, all)); Eq(PdaPage.Map, PdaPages.Beside(PdaPage.Map, -1, all));
+            Eq(PdaPage.Settings, PdaPages.Beside(PdaPage.Settings, 1, all)); Eq(PdaPage.Map, PdaPages.Beside(PdaPage.Map, -1, all));
             Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Tasks, 0, all)); Eq(PdaPage.Map, PdaPages.After(PdaPage.Settings, all));
         });
         test("pages that are switched off are skipped", () =>
         {
-            Func<PdaPage, bool> noNotices = p => p != PdaPage.Notices, two = p => p is PdaPage.Map or PdaPage.Tasks;
-            Eq(PdaPage.Stats, PdaPages.Beside(PdaPage.Tasks, 1, noNotices)); Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Stats, -1, noNotices));
-            Eq(PdaPage.Stats, PdaPages.After(PdaPage.Tasks, noNotices));
+            Func<PdaPage, bool> noDiary = p => p != PdaPage.Notices, two = p => p is PdaPage.Map or PdaPage.Tasks;
+            Eq(PdaPage.Stats, PdaPages.Beside(PdaPage.Tasks, 1, noDiary)); Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Stats, -1, noDiary));
+            Eq(PdaPage.Stats, PdaPages.After(PdaPage.Tasks, noDiary));
             Eq(PdaPage.Tasks, PdaPages.Beside(PdaPage.Tasks, 1, two)); Eq(PdaPage.Map, PdaPages.After(PdaPage.Tasks, two));
         });
         test("what was done before the raid is no news", () =>
@@ -58,7 +60,13 @@ internal static class RaidTests
         {
             var n = new RaidNotices();
             n.Add(new Notice(NoticeKind.Subtask, "1", "", "", "", 1f)); n.Add(new Notice(NoticeKind.Achievement, "2", "", "", "", 2f));
-            Eq("2", n.All[0].Id); Eq(2, n.Unread); n.MarkRead(); Eq(0, n.Unread); Eq(2, n.All.Count);
+            Eq("2", n.All[0].Id); Eq(2, n.Unread()); n.MarkRead(); Eq(0, n.Unread()); Eq(2, n.All.Count);
+        });
+        test("news of a hidden kind stays new until that kind is shown", () =>
+        {
+            var n = new RaidNotices();
+            n.Add(new Notice(NoticeKind.Subtask, "1", "", "", "", 1f)); n.Add(new Notice(NoticeKind.Achievement, "2", "", "", "", 2f));
+            Eq(1, n.Unread(achievements: false)); n.MarkRead(achievements: false); Eq(0, n.Unread(achievements: false)); Eq(1, n.Unread());
         });
         test("time of a notice", () => { Eq("Just now", RaidNotices.Ago(59f)); Eq("1 min ago", RaidNotices.Ago(60f)); Eq("12 min ago", RaidNotices.Ago(779f)); });
         test("kinds of enemies", () =>
@@ -122,6 +130,43 @@ internal static class RaidTests
             try { LooseCall.Invoke(new Old(), "Gone"); } catch (MissingMethodException) { return; }
             throw new Exception("a missing function has to be an error");
         });
+        test("settings of the version before are carried over under their new names, once, and only what was changed", () =>
+        {
+            const string old = "## Made by BepInEx\n\n[Keys]\n\n# Default value: L\nLook the PDA over = K\nMap floor up = PageUp\nPDA key = J\n\n[Handling]\n\nSway = 2\nHolding distance = 0.85\n\n[Look]\n\nTheme = Standard\nCase paint = White\n\n[Mouse pointer]\n\nLook around = Mouse2\n\n[Mouse]\n\nLook around = Mouse1\n";
+            string now = OldSettings.Carry(old, out IReadOnlyList<string> told) ?? throw new Exception("nothing was carried over");
+            foreach (string part in new[] { "[Keys]\n\nInspect = K\n", "[Screen]\n\nMotion = 1.4\n", "[Screen]\n\nCloseness = 0.39\n", "Theme = Original\n", "Case paint = White\n", "Look the PDA over = K\n", "# Default value: L\n" })
+                if (!now.Contains(part)) throw new Exception($"{part} is not in {now}");
+            Eq(false, now.Contains("Map level up")); // never changed
+            Eq(1, now.Split("Look around = Mouse1").Length - 1); Eq(1, now.Split("Look around").Length - 2); // the new name was there already
+            Eq(4, told.Count); Eq(null, OldSettings.Carry(now, out _));
+            string maps = OldSettings.Carry("[Satellite map]\nShow = Loot\nLeast value of loot = From100k\nBrightness of the photographs = 1.4\nMovement = Normal\n", out told) ?? "";
+            Eq(3, told.Count); Eq(true, maps.Contains("[Satellite view]\n\nShow = Loot\n") && maps.Contains("[Satellite loot]\n\nLeast value = From100k\n") && maps.Contains("[Satellite view]\n\nBrightness = 1.4\n")); Eq(null, OldSettings.Carry("", out _)); Eq(null, OldSettings.Carry("[Look]\nTheme = Neon\nCase paint = Gold", out _));
+        });
+        test("the page to open on", () => { Eq(PdaPage.Stats, PdaPages.First(PdaStart.LastPage, PdaPage.Stats)); Eq(PdaPage.Notices, PdaPages.First(PdaStart.Diary, PdaPage.Map)); });
+        test("a number setting goes in whole steps and stops at its ends", () =>
+        {
+            float v = 1.23f; var o = PdaOption.Number("S", "N", 0.5f, 2f, 0.1f, () => v, x => v = x);
+            o.Step(1); Eq(1.3f, v); o.Step(-1); Eq(1.2f, v); Eq("120%", o.Value()); v = 2f; Eq(false, o.Step(1)); Eq(2f, v); Eq(true, o.Step(1, true)); Eq(0.5f, v); Eq(false, o.Step(-1));
+            o.To(1f); Eq(2f, v); o.To(0.5f); Eq(true, Math.Abs(v - 1.25f) < 0.06f); Eq(0f, (v = 0.5f) - 0.5f + o.Part()!.Value);
+        });
+        test("choices go around, switches turn over", () =>
+        {
+            var a = PdaAccent.Teal; var c = PdaOption.Choice("S", "A", () => a, x => a = x); c.Step(-1); Eq(PdaAccent.Lime, a); c.Step(1); Eq(PdaAccent.Teal, a); Eq("Teal", c.Value());
+            bool on = false; var s = PdaOption.Switch("S", "B", () => on, x => on = x); s.Step(-1); Eq(true, on); Eq((bool?)true, s.IsOn()); Eq(false, s.To(1f));
+        });
+        test("the keys go through every section of the settings", () =>
+        {
+            bool x = false; PdaOption Line(string s) => PdaOption.Switch(s, "n", () => x, v => x = v);
+            var c = new OptionCursor([Line("A"), Line("A"), Line("B")]);
+            Eq("0 1", string.Join(" ", c.Shown)); c.Move(1); c.Move(1); Eq("B", c.Section); Eq("2", string.Join(" ", c.Shown)); Eq(false, c.Move(1)); Eq(true, c.Open("A")); Eq(0, c.Index); Eq(false, c.Open("A")); Eq(false, c.Open("Z")); Eq(false, c.Pick(9));
+        });
+        test("a value inside a value of another mod can be changed", () =>
+        {
+            var holder = new Holder();
+            object state = LooseCall.Get(holder, "State")!;
+            LooseCall.Set(state, "Zoom", 2.5f); LooseCall.Set(state, "Level", 3); LooseCall.Set(holder, "State", state);
+            Eq((2.5f, 3), (holder.State.Zoom, holder.State.Level));
+        });
         test("a part with another name in another version is found, and one with none of the names is an error", () =>
         {
             Eq(7, LooseCall.GetAny(new Newer(), "_gone", "_hidden")); Eq(7, LooseCall.GetAny(new Newer(), "_hidden", "_gone"));
@@ -132,128 +177,6 @@ internal static class RaidTests
         {
             object? part = LooseCall.FindPart(new Outer(), p => LooseCall.Has(p, "Turn"), t => t.IsNested);
             Eq(typeof(Wheel), part?.GetType()); Eq(null, LooseCall.FindPart(new Outer(), p => LooseCall.Has(p, "Fly"), t => t.IsNested));
-        });
-        test("a battery runs down only while the screen is on, and never below zero", () =>
-        {
-            Eq(80f, PdaItem.Drain(100f, 100f, 60f, 5f)); Eq(100f, PdaItem.Drain(100f, 100f, 0f, 5f)); Eq(0f, PdaItem.Drain(1f, 100f, 60f, 5f)); Eq(50f, PdaItem.Drain(50f, 100f, 60f, 0f));
-            float left = 100f; for (int i = 0; i < 60 * 150; i++) left = PdaItem.Drain(left, 100f, 1f / 60f, 5f); // two and a half minutes, frame by frame
-            if (Math.Abs(left - 50f) > 0.2f) throw new Exception($"half of it should be left, not {left}");
-        });
-        test("the percent only says 0 when nothing is left", () =>
-        {
-            Eq(100, PdaItem.Percent(100f, 100f)); Eq(1, PdaItem.Percent(0.01f, 100f)); Eq(0, PdaItem.Percent(0f, 100f)); Eq(50, PdaItem.Percent(30f, 60f)); Eq(0, PdaItem.Percent(5f, 0f));
-        });
-        test("three batteries, each with its own time inside the range of the settings", () =>
-        {
-            Eq(3, Batteries.All.Count); Eq(3, Batteries.All.Select(b => b.Template).Distinct().Count());
-            Eq("20 45 180", string.Join(" ", Batteries.All.Select(b => b.Minutes)));
-            Eq("GreenBat", Batteries.Of("5e2aedd986f7746d404f3aa4")!.Name); Eq(true, Batteries.Of("5672cb304bdc2dc2088b456a") == null); Eq(true, Batteries.Of("5af0561e86f7745f5f3ad6ac") == null); Eq(true, Batteries.Of(null) == null);
-            Eq(true, Batteries.All.All(b => (float)b.Minutes is >= Batteries.LeastMinutes and <= Batteries.MostMinutes));
-        });
-        test("a low battery warns once at 20 and once at 5, and again with another battery", () =>
-        {
-            var low = new LowBattery();
-            Eq(0, low.Step(50)); Eq(0, low.Step(21)); Eq(20, low.Step(20)); Eq(0, low.Step(20)); Eq(0, low.Step(6)); Eq(5, low.Step(5)); Eq(0, low.Step(4)); Eq(0, low.Step(0));
-            Eq(0, low.Step(null)); Eq(20, low.Step(15)); Eq(0, low.Step(90)); Eq(5, low.Step(3)); // straight past 20: only the more urgent one
-            Eq(0, new LowBattery().Step(0));
-        });
-        int Presses(ScreenPower p, float seconds, bool reach = true, bool power = true, float slow = 2.2f)
-        {
-            int downs = 0;
-            for (int i = 0; i < (int)Math.Round(seconds * 60f); i++) if (p.Step(1f / 60f, reach, power, slow)) downs++;
-            return downs;
-        }
-        test("the thumb turns the PDA on: slowly the first time, at once later", () =>
-        {
-            var p = new ScreenPower();
-            Eq(0, Presses(p, 1f, reach: false)); Eq(ScreenShows.Dark, p.Shows); Eq(false, p.Uses);
-            Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Starting, p.Shows); Eq(true, p.Uses);
-            Eq(0, Presses(p, 3f)); Eq(ScreenShows.Page, p.Shows); Eq(0f, p.Press);
-            p.Off(); Eq(ScreenShows.Dark, p.Shows); Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Page, p.Shows);
-            p.Reset(); Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Starting, p.Shows);
-            var q = new ScreenPower(); Presses(q, 0.5f, slow: 0f); Eq(ScreenShows.Page, q.Shows);
-        });
-        test("without power the button only shows why, and a key shows it again", () =>
-        {
-            var p = new ScreenPower();
-            Eq(1, Presses(p, 0.5f, power: false)); Eq(ScreenShows.WhyDark, p.Shows); Eq(false, p.Uses);
-            Eq(0, Presses(p, 3f, power: false)); Eq(ScreenShows.Dark, p.Shows);
-            p.Ask(); Eq(1, Presses(p, 0.5f, power: false)); Eq(ScreenShows.WhyDark, p.Shows);
-        });
-        test("an empty battery turns the page off, and a new one starts it again", () =>
-        {
-            var p = new ScreenPower(); Presses(p, 4f); Eq(ScreenShows.Page, p.Shows);
-            Eq(0, Presses(p, 0.1f, power: false)); Eq(ScreenShows.WhyDark, p.Shows); Presses(p, 3f, power: false); Eq(ScreenShows.Dark, p.Shows);
-            Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Starting, p.Shows);
-        });
-        test("another battery starts the PDA again, also when it was put away meanwhile", () =>
-        {
-            var p = new ScreenPower(); Presses(p, 4f); p.Restart(); Eq(ScreenShows.Dark, p.Shows); Eq(1, Presses(p, 0.5f)); Eq(ScreenShows.Starting, p.Shows);
-            Presses(p, 3f); p.Off(); p.Restart(); Presses(p, 0.5f); Eq(ScreenShows.Starting, p.Shows);
-        });
-        test("a press that was broken off starts again", () =>
-        {
-            var p = new ScreenPower(); Eq(0, Presses(p, 0.2f)); Eq(true, p.Press > 0f);
-            Presses(p, 0.1f, reach: false); Eq(0f, p.Press); Eq(1, Presses(p, 0.5f));
-        });
-        test("a reaching hand goes there, takes hold and comes back in one slow movement without a jump", () =>
-        {
-            var hand = new ReachingHand(); Eq(true, hand.Start(Reaching.Right)); float last = 0f, seconds = 0f, most = 0f; bool held = false;
-            while (hand.IsOn && seconds < 5f)
-            {
-                hand.Step(1f / 60f); seconds += 1f / 60f;
-                if (Math.Abs(hand.Free - last) > 0.07f) throw new Exception("it jumped");
-                last = hand.Free; most = Math.Max(most, last); held |= hand.Grasp >= 1f && last >= 1f;
-            }
-            Eq((true, 1f, 0f, 0f), (held, most, hand.Free, hand.Grasp)); Eq(true, seconds is > 1.4f and < 1.7f); Eq(Reaching.Right, hand.Hand);
-        });
-        test("every theme can be read, and its colors can be told apart", () =>
-        {
-            double Light(int rgb) { double L(int shift) { double c = (rgb >> shift & 255) / 255.0; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); } return 0.2126 * L(16) + 0.7152 * L(8) + 0.0722 * L(0); }
-            double Contrast(int a, int b) { double x = Light(a), y = Light(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
-            foreach (PdaTheme theme in Enum.GetValues<PdaTheme>()) foreach (PdaAccent accent in Enum.GetValues<PdaAccent>()) foreach (PdaTone tone in Enum.GetValues<PdaTone>())
-            {
-                PageColours c = Themes.Page(theme, accent, tone);
-                Eq((theme, 12), (theme, c.All.Distinct().Count()));
-                Eq((theme, accent, tone, true), (theme, accent, tone, Contrast(c.Text, c.Raised) >= 5 && Contrast(c.Soft, c.Raised) >= 3.5 && Contrast(c.Ink, c.Bone) >= 4.5));
-            }
-            Eq(0x0F1110, Themes.Page(PdaTheme.Standard, PdaAccent.Red, PdaTone.Navy).Ink); Eq((1f, 1f, 1f), Themes.Paint(PdaCase.Standard));
-        });
-        test("the settings page changes only the line that was opened", () =>
-        {
-            bool on = false; float size = 1.23f; var theme = PdaTheme.Standard;
-            var c = new OptionCursor([PdaOption.Choice("a", "t", () => theme, v => theme = v), PdaOption.Switch("a", "s", () => on, v => on = v), PdaOption.Number("b", "n", 0.7f, 2f, 0.1f, () => size, v => size = v)]);
-            Eq(false, c.Move(-1)); Eq(false, c.Change(1)); Eq(PdaTheme.Standard, theme);
-            c.Press(); Eq(true, c.IsChanging); Eq(true, c.Change(-1)); Eq(PdaTheme.Own, theme); c.Change(1); Eq(PdaTheme.Standard, theme);
-            Eq(true, c.Move(1)); Eq(false, c.IsChanging); c.Press(); Eq(true, on); Eq(false, c.IsChanging);
-            c.Move(1); Eq(false, c.Move(1)); c.Press(); c.Change(1); Eq(1.3f, size); c.Change(-1); Eq(1.2f, size); Eq("120%", c.Picked.Value());
-            for (int i = 0; i < 20; i++) c.Change(1); Eq(2f, size); Eq(false, c.Change(1)); c.Press(); Eq(false, c.IsChanging);
-        });
-        test("the thumb presses a key once, stays over the keys for another press, and goes back to its rest", () =>
-        {
-            var thumb = new PadThumb(); int Presses(float seconds, bool keep = false) { int n = 0; for (int i = 0; i < (int)(seconds * 60f); i++) if (thumb.Update(1f / 60f, keep && thumb.IsDown)) n++; return n; }
-            Eq(true, thumb.IsIdle); thumb.Start(PadKey.Down); float took = 0f; while (!thumb.Update(1f / 60f) && took < 2f) took += 1f / 60f;
-            Eq(true, took is > 0.15f and < 0.6f); Eq(PadKey.Down, thumb.Under); Eq(true, thumb.Depth > 0.5f);
-            Eq(0, Presses(0.4f)); Eq(true, thumb.Lift > 0.9f && thumb.Push < 0.05f);
-            thumb.Start(PadKey.Up); Eq(PadKey.Down, thumb.Under); Eq(1, Presses(0.4f)); Eq(PadKey.Up, thumb.Under);
-            Eq(0, Presses(3f)); Eq(true, thumb.IsIdle);
-            thumb.Start(PadKey.Ok); Eq(1, Presses(1f, true)); Eq(true, thumb.IsDown); Presses(0.1f); Eq(false, thumb.IsDown);
-            thumb.Start(PadKey.Left); thumb.Update(0.03f); thumb.Cancel(); Eq(0, Presses(2f)); Eq(true, thumb.IsIdle);
-        });
-        test("a second thing on the way back is reached for with the same hand, from where it is", () =>
-        {
-            var hand = new ReachingHand(); hand.Start(Reaching.Right); for (int i = 0; i < 20; i++) hand.Step(1f / 60f);
-            Eq(false, hand.Start(Reaching.Left)); for (int i = 0; i < 48; i++) hand.Step(1f / 60f);
-            float before = hand.Free; Eq(true, before is > 0f and < 1f); Eq(true, hand.Start(Reaching.Left)); hand.Step(1f / 60f);
-            Eq(Reaching.Right, hand.Hand); Eq(true, hand.Free > before && hand.Free < before + 0.07f);
-        });
-        test("the fullest battery goes in, of equal ones the one that lasts longer, and none that is not better", () =>
-        {
-            BatteryLeft aa = new(1f, 20f), half = new(0.5f, 90f), green = new(1f, 180f), empty = new(0f, 0f);
-            Eq(2, Batteries.Choose(null, [aa, half, green, empty])); Eq(0, Batteries.Choose(new(0.3f, 54f), [aa, half]));
-            Eq(1, Batteries.Choose(aa, [empty, half])); // less full, but it lasts longer
-            Eq(-1, Batteries.Choose(green, [aa, half, green])); Eq(-1, Batteries.Choose(null, [empty])); Eq(-1, Batteries.Choose(null, []));
-            Eq(3, Enum.GetValues<BatteryShape>().Count(s => Batteries.All.Any(b => b.Shape == s)));
         });
         test("counters start at the raid, also when the game clears them later", () =>
         {

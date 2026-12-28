@@ -3,8 +3,6 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core.Satellite;
 
-// By JoelHauser.
-
 public enum ZoneKind { Mine, Claymore, Sniper }
 
 /// <summary>A field one should stay out of.</summary>

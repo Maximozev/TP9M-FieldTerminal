@@ -1,3 +1,4 @@
+#if !NETFRAMEWORK
 using System.Runtime.InteropServices;
 
 namespace FieldTerminal.Compat;
@@ -6,7 +7,7 @@ namespace FieldTerminal.Compat;
 /// 5.0: one picture on its way from the graphics card. Unity's own way for this is not in the game any more, and the one that is left makes the game wait
 /// for everything the card still has to do. So the card is asked directly (Direct3D 11): it copies the picture into memory that can be read, and a few frames
 /// later it is fetched, once the card is done. All of that has to happen on the thread that talks to the card, so Unity calls <see cref="Event"/> there.
-/// By JoelHauser.</summary>
+/// </summary>
 internal static unsafe class CardCopy
 {
     public const int Free = 0, Asked = 1, Coming = 2, Here = 3, Failed = 4;
@@ -94,3 +95,4 @@ internal static unsafe class CardCopy
         }
     }
 }
+#endif

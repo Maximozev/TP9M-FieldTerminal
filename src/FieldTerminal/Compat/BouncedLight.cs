@@ -6,7 +6,7 @@ namespace FieldTerminal.Compat;
 /// <summary>
 /// TraceSix puts its own light in the place of what the game lets come from the sky, for the player's eye and for scopes. For any other camera the shade stays black,
 /// and snow looks like sand. It lets other mods ask for that light, and this does, for as long as the PDA's camera is open.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed class BouncedLight(Camera camera)
 {
     // TraceSix gets to know a camera when that draws. Hung on it any sooner its work would end up in a place where it does not look for it afterwards.

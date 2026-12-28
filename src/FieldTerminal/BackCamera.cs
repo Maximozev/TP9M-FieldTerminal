@@ -7,7 +7,7 @@ namespace FieldTerminal;
 /// The camera on the back of the tablets. While it is open it draws the world a set number of times a second into the viewfinder, and a photo is
 /// drawn larger for a few frames, read from the graphics card and saved beside the game. A video is what the viewfinder shows, only larger. All of them are drawn larger still
 /// and then made smaller, which smooths the edges: what the game does that with for the player's own eyes belongs to those alone. Closed, it costs nothing: its camera is switched off then, and the next opening only wakes it.
-/// By JoelHauser.</summary>
+/// </summary>
 internal sealed class BackCamera
 {
     public const float MostZoom = 6f;
@@ -195,14 +195,14 @@ internal sealed class BackCamera
             return FilmMaker.Make(kind => Path.ChangeExtension(path, kind), wide, high, rate, what => Plugin.Logger.LogWarning(what), look);
         });
         (_pace, _ends, _began, _firstSeen, _noteUntil) = (new FilmPace(rate), false, Time.unscaledTime, 0, 0f);
-        Plugin.Logger.LogInfo($"video started, {wide} x {high}, {rate} frames per second, brightness {look.Brightness:F2}, saturation {look.Saturation:F2}, stabilizer {Plugin.Settings.Steady.Value}, light {(Shines ? "on" : "off")}");
+        ActionLog.Did($"video started, {wide} x {high}, {rate} frames per second, brightness {look.Brightness:F2}, saturation {look.Saturation:F2}, stabilizer {Plugin.Settings.Steady.Value}, light {(Shines ? "on" : "off")}");
         return true;
     }
 
     public void EndFilm(string why)
     {
         if (!IsFilming) return;
-        Plugin.Logger.LogInfo($"video ended after {Filmed:F1} s, {why}");
+        ActionLog.Did($"video ended after {Filmed:F1} s, {why}");
         (_ends, _endsBy) = (true, Time.unscaledTime + 1f);
         if (_scope is { IsGone: false } scope)
         {
@@ -239,7 +239,7 @@ internal sealed class BackCamera
         if (!film.IsOver) return false;
         (_film, _pace) = (null, null);
         if (film.Error != null) { LoseFilm(film.Error); return true; }
-        Plugin.Logger.LogInfo($"video saved, {film.Pictures} pictures{(film.Silent == null ? " with sound" : "")}, {film.Path}");
+        ActionLog.Did($"video saved, {film.Pictures} pictures{(film.Silent == null ? " with sound" : "")}, {film.Path}");
         Tell($"Saved: {Path.GetFileName(film.Path)}");
         return true;
     }
@@ -268,7 +268,11 @@ internal sealed class BackCamera
         {
             GradingPostFX? own = EFT.CameraControl.CameraManager.Instance.Camera.GetComponent<GradingPostFX>();
             if (own == null || !own.enabled) return PictureLook.Plain;
+#if NETFRAMEWORK
+            var with = LooseCall.Get(own, "_material") as Material;
+#else
             Material? with = own._material;
+#endif
             if (with != null)
                 return PictureLook.Of(with.GetFloat("_Brightness"), with.GetFloat("_Saturation"), with.GetFloat("_Colourfulness"));
         }
@@ -433,7 +437,7 @@ internal sealed class BackCamera
             catch (Exception e) { Plugin.Logger.LogWarning($"The photo could not be read: {e}"); }
             (int wide, int high, string folder, string place) = (_photo!.width, _photo.height, Folder, _place);
             _reads = null;
-            if (read == null) { DropPhoto(); Plugin.Logger.LogInfo("photo could not be read"); Tell("The photo did not work out"); return true; }
+            if (read == null) { DropPhoto(); ActionLog.Did("photo could not be read"); Tell("The photo did not work out"); return true; }
             DateTime when = DateTime.Now;
             PictureLook look = Look();
             _saves = Task.Run(() =>
@@ -460,10 +464,10 @@ internal sealed class BackCamera
         }
         else if (done.Result.Path is { } path)
         {
-            Plugin.Logger.LogInfo($"photo saved, {path}");
+            ActionLog.Did($"photo saved, {path}");
             Tell($"Saved: {Path.GetFileName(path)}");
         }
-        else { Plugin.Logger.LogInfo("photo not saved, there was nothing in it"); Tell("Too dark, nothing to see"); }
+        else { ActionLog.Did("photo not saved, there was nothing in it"); Tell("Too dark, nothing to see"); }
         return true;
     }
 

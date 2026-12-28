@@ -1,163 +1,220 @@
-# TP-9M Field Terminal (PDA)
+![Field Terminal: a PDA that switches on in your hands](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/hero.webp)
 
-A PDA you take out during a raid. It shows the live map, your tasks, notifications and raid statistics while you keep moving.
+# TP-9M Field Terminal
 
-![Statistics page, drawn with example numbers](docs/images/stats-tab-mockup.png)
+A worn, metal-cased PDA for your raids in SPT. Press `J` and your character takes it out, switches it on with a thumb and holds it up: **map, tasks, diary, stats and a camera**, while you keep walking. It is a real item that runs on batteries.
 
-- **Map:** the live map of [Dynamic Maps](https://github.com/acidphantasm/SPT-DynamicMaps), centered on you, with zoom, all floors, and a choice of what is on it and how large.
-- **Tasks:** all active tasks, those for the current map first, with trader, description and progress.
-- **Notifications:** finished objectives, finished tasks and achievements of this raid.
-- **Stats:** your character with the gear you wear, carried value, the most valuable thing you found in this raid, kills, combat, health, looting and more.
-- **A real item with batteries:** you buy the PDA from Prapor, carry it in a special slot, a pocket or the rig, and change its battery with an animation. One setting turns this off.
-- **Two hands or one:** normally held with both hands. With a handgun you can hold it in one hand and still shoot and aim.
-- **Camera:** take photos and videos with the lens on the back. They are saved beside the game, in `PDA Photos` and `PDA Videos`.
-- **Light:** a lamp on the back lights the way while you hold a handgun.
-- **Mouse pointer, if you want it:** click tabs, tasks and settings and drag the map. It is off until you switch it on.
-- **Adjustable screen:** make it brighter or darker with two keys while it is out.
-- **Night vision:** the screen stays sharp with goggles on. The game's blur of close things is off while the device is out.
+**Download:** [for SPT 5.0](https://github.com/Maximozev/TP9M-FieldTerminal/releases/latest) (this version, 1.1.0) · [for SPT 4.1](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/latest) (JoelHauser's)
 
-## Requirements
+*Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser).*
 
-- SPT 5.0 (client 1.3.5.1.48982)
-- [Dynamic Maps](https://github.com/acidphantasm/SPT-DynamicMaps) 1.4.0 or newer for the map page (played with 1.4.0; the parts this mod uses are the same in 1.4.1). Without it, the other pages still work. [Satellite](https://github.com/mrfums/satellite) can be used instead: pick it under **Map from** in the settings. Map scans by Fums (Satellite), CC BY-NC 4.0.
+**On this page:** [New in 1.1.0](#new-in-110) · [Install](#install) · [Keys](#keys) · [The PDA and its battery](#the-pda-and-its-battery) · [What it does](#what-it-does) · [Settings](#settings) · [Works with](#works-with) · [Problems](#if-something-does-not-work)
 
-The mod has a part for the game and a part for the server. The server part adds the PDA as an item, Prapor's offers, and a charge for three batteries of the game.
+## New in 1.1.0
+
+This version is built on JoelHauser's version of the mod, with the features of Maximozev's version for SPT 5.0 added to it.
+
+- **New look:** JoelHauser's screen in three themes, more colours, and metal cases beside the paints
+- **New:** a camera for photos and videos, a light on the back, map levels, a list of map layers, and the mouse on the PDA's screen as an option
+- **New:** closer or further with `Alt` and the mouse wheel, a battery percentage, reflections on the glass
+- **Better:** changing the battery, looking the PDA over with `L`, and how it moves when you turn
+- **Works with** UI Fixes and Flogger
+- **Diary** takes the place of the Notifications tab
+- **Kept:** your PDA, its battery, Prapor's offers and your settings
+
+**Did you download 1.1.0 before it was replaced on 28 December 2026?** Download it again, this one is different.
+
+The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.0) has the full list.
 
 ## Install
 
-1. Close the game and the server.
-2. Unpack the zip into your SPT folder, the one with the `BepInEx` folder in it. You should then have `BepInEx/plugins/TP9M-FieldTerminal/FieldTerminal.dll` and `SPT_Runtime/user/mods/TP9M-FieldTerminal/FieldTerminal.Server.dll`.
-3. Start the server and the game. Press **Clean Temp Files** in the launcher once.
-4. Buy the PDA from Prapor (loyalty level 1, 100,000 roubles, AA batteries inside) and put it in a special slot, a pocket or the rig.
-5. Go into a raid and press `J`.
+**You need:**
 
-**Update:** unpack the new zip over the old files. Coming from 0.9.6 or older, the PDA is now an item: buy one, or choose Original as described below.
+| | |
+|---|---|
+| SPT | 5.0 (client 1.3.5.1.48982) |
+| [Dynamic Maps](https://github.com/acidphantasm/SPT-DynamicMaps/releases), for the map | 1.4.0 or 1.4.1 |
 
-**Remove:** first sell or discard every PDA, in all your profiles, because the game does not know the item without this mod. Then delete `BepInEx/plugins/TP9M-FieldTerminal` and `SPT_Runtime/user/mods/TP9M-FieldTerminal`, and `BepInEx/config/com.maximozev.fieldterminal.cfg` if you also want the settings gone.
+1. Take the zip that ends in `SPT5.0` from the [releases](https://github.com/Maximozev/TP9M-FieldTerminal/releases). It does not work on SPT 4.1.
+2. Close the game and the server.
+3. Unpack the zip into your SPT folder, the one with the `BepInEx` folder in it. You should then have `BepInEx/plugins/TP9M-FieldTerminal` and `SPT_Runtime/user/mods/TP9M-FieldTerminal`.
+4. Install Dynamic Maps for your SPT.
+5. Buy the PDA from Prapor, put it anywhere in your gear, go into a raid and press `J`.
 
-## Controls
+**Updating:** close the game and the server, and unpack the zip over the old files. Press **Clean Temp Files** in the launcher once. Your settings stay. Coming from 0.9.6 or older, the PDA is an item now: buy one, or [switch that off](#no-item-no-batteries).
+
+**Removing it:** do this first, while the mod is still installed: take the battery out of every PDA you have, then sell or discard them. Then close the game and the server and delete `BepInEx/plugins/TP9M-FieldTerminal` and `SPT_Runtime/user/mods/TP9M-FieldTerminal`. Delete `BepInEx/config/com.maximozev.fieldterminal.cfg` too if you want the settings gone.
+
+## Keys
 
 | Key | What it does |
 |---|---|
-| `J` | Take out or put away. With a handgun in hand it opens in one hand, otherwise in two. |
-| `Ctrl` + `J` | Switch between one and two hands |
-| `Alt` + `J` | Next page |
-| `Left` / `Right` | Previous / next page |
-| `Up` / `Down` | Pick a task, or scroll |
-| `Enter` | Show or hide a task's details, or change the picked setting |
+| `J` | Take it out, or put it away. With a pistol in your hand it opens in one hand, otherwise in two. Your weapon comes back afterwards. |
+| `Ctrl` + `J` | Take your pistol out beside the PDA, or put it away again |
+| `R` | Change the battery |
+| `PgUp` / `PgDn` | Map one level up or down. `Enter` goes back to your own. |
+| `Left` / `Right` | Previous or next page. `Alt` + `J` is the next page too. |
+| `Up` / `Down` | Pick a task or a setting, or scroll. On the map: open the list of layers. You can switch that off. |
+| `Enter` | Open a task, change the picked setting, or center the map on you |
 | Mouse wheel | Zoom the map, or scroll |
-| `R` | Change the battery, only if you play with the real item and batteries. With a handgun and one hand it still reloads. |
-| `L` | Look at the back of the device for a moment |
-| `[` | Light on or off. Needs the PDA in one hand, with the handgun out. |
-| `]` | Open or close the camera. Needs both hands. |
-| `Page Up` / `Page Down` | Map: next floor up or down. `Enter` goes back to yours. |
-| `-` / `=` (`+`) | Screen darker / brighter, with one or two hands. Your choice is saved. |
+| `Alt` + mouse wheel | Bring the PDA closer or further away. One step past the furthest lowers it. |
+| Mouse | Turns your view as usual. With **Use the mouse on the PDA** on: point and click on the screen, drag the map and the sliders. |
+| `Alt` + `Up` / `Down` | On the settings page: next or previous group |
+| Hold right mouse button | Turn your view while the mouse is on the PDA |
+| Free look key | Look around while the PDA stays where it is |
+| `L` | Look the PDA over from all sides |
+| `]` | Camera. Left click or `Enter`: photo, or start and stop a video. Wheel: zoom. Hold the right mouse button for the pointer. |
+| `[` | Light on the back, with the pistol out |
+| `-` / `=` | Screen darker or brighter |
+| `Tab` | Put it away. You can switch this off. |
 
-With the camera open: left mouse button or `Enter` takes the photo, or starts and ends the video. The wheel or `Up` / `Down` zoom, `Left` changes the flash, `Right` changes between photo and video.
+- Most of these need both hands on the PDA. With the pistol out, `R` reloads it as usual.
+- The inventory stays closed until the PDA is away. `Tab` stands for the key you use for the inventory.
+- You can change the keys in the F12 menu, and set one there for wiping the screen yourself.
 
-Changing pages, scrolling, zooming, `R` and `L` need both hands on the device. All keys and the volume can be changed in the F12 menu or in `BepInEx/config/com.maximozev.fieldterminal.cfg`. More settings there:
+## The PDA and its battery
 
-- **Sprint with the PDA out** (on): off means you cannot sprint until it is away again.
-- **Lower the PDA while sprinting** (on): off keeps it up where you can read it.
-- **Show Tasks tab**, **Show Notifications tab** and **Show Stats tab** (on): off leaves the tab out.
-- **Settings tab:** the last tab on the PDA, with 12 color themes or your own accent and background, case paint, screen lines, and the most used settings. `Up` and `Down` pick a line, `Enter` begins to change it, `Left` and `Right` change it, `Enter` ends.
-- **Use the mouse on the PDA** (off): with both hands on the PDA, the mouse moves a pointer on its screen, and you do not turn. Hold the right mouse button to look around. Left off, the mouse does what it always did.
-- **Light on the back** and **Camera on the back** (on): off means their keys do nothing. The light's strength, range, width, edge, color and shadows can be set, and for the camera the size of photos and videos, frames per second (60), flash (off) and video stabilizer (off).
-- **Map of Dynamic Maps:** marker size, size of marker names and place names, smaller names when zoomed out (on), and a switch for each kind of marker.
-- **Button clicks** (on): a quiet click when a thumb presses a button.
-- **Take out and put away speed**, **Sway** and **Holding distance** (1 is normal).
+![Changing the battery, and the PDA starting up again](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/battery.webp)
 
-## Item and batteries
+**The PDA**
 
-The PDA runs on one battery, which lies inside it. The battery is used up only while the screen is on. `R` puts the fullest one from your pockets or rig into it.
+- Prapor sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
+- It takes up one cell, weighs nothing and fits the special slots
+- It works from anywhere in your gear, even your backpack or secure container
+- You can put it on a number key
+- It cannot be sold on the flea market
 
-| Battery | Screen time of a full one | Where from |
-|---|---|---|
-| AA | 20 minutes | Prapor, 13,000 roubles, or found in raids |
-| Rechargeable | 45 minutes | Found in raids |
-| GreenBat | 180 minutes | Found in raids |
+![AA batteries last 20 minutes, a rechargeable battery 45 minutes, a GreenBat 3 hours](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/batteries.jpg)
 
-In the F12 menu under **Realism**:
+**The batteries**
 
-- **PDA type** (Real item): **Original** gives you the PDA without the item and without batteries, as in 0.9.6 and before.
-- **Needs batteries** (on): off keeps the item, but it never runs out.
-- **Start-up time** (2.2 seconds): how long the start-up screen stays, from 0 to 10.
-- For each battery, whether the PDA accepts it, and its minutes.
+- **When they drain:** only while the PDA is in front of you with its screen on. Put away, lowered or in the hideout, they don't.
+- **Changing:** press `R` with both hands on the PDA. Your character turns it over, opens the cover, takes the old battery out and puts in the fullest one from your pockets, rig or backpack. The old one goes where the new one was. A hard hit breaks it off.
+- **Taking one out:** right-click the PDA in your inventory and pick **Unload battery**.
+- **How much is left:** the sign at the top of the screen changes colour as it drains, with a percentage if you like. The PDA's icon in your inventory shows the charge too.
+- **Warnings:** at 20% and at 5%. When the battery is empty or missing, a red battery blinks on the dark screen with "Insert batteries".
+- **Starting up:** the PDA shows its start-up screen the first time you use it in a raid and after every battery change.
 
-Item ID: `6b2fa3d45e81c07b92f4d001`
+### No item, no batteries?
+
+Press `F12` and open **Realism**:
+
+- **Without both:** set **PDA type** to **Original**. You always have the PDA, as in 1.0.0.
+- **The item without batteries:** switch **Needs batteries** off.
+
+## What it does
+
+### In your hands
+
+![The front of the PDA: status light, power button, raid clock, layers, pad and keys](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/device-front.jpg)
+
+- **Ready at once:** one press and the page you left is there.
+- **Real buttons:** your thumbs press the button that is for what you do, and the screen reacts when it is down.
+- **Mouse, if you want it:** switch on **Use the mouse on the PDA**, and it works right on the PDA's screen while you keep walking. It is off until you do.
+- **Weight:** the PDA moves with your steps, trails when you turn and dips when you land. Standing still, the hands tap, shift their grip or rest.
+- **As close as you like:** `Alt` and the wheel bring it nearer, further away or out of the way, and it stays like that.
+- **Night vision:** the screen stays sharp with goggles on.
+
+### Map
+
+![The map in the three themes: Zone, Handheld and Field](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/map.jpg)
+
+- **It follows you** as you move. Zoom with the wheel. With the mouse on the PDA you can drag it.
+- **Levels:** `PgUp` and `PgDn`.
+- **Layers:** switch teammates, enemies, extracts, tasks, loot and more on and off.
+- **Colours:** the map takes those of your theme. You can switch that off.
+- **Two kinds of maps:** the drawn ones of Dynamic Maps, or photographs from above with [Satellite](https://github.com/mrfums/satellite).
+
+### Tasks, diary and stats
+
+![The tasks page and the diary](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/pages.jpg)
+
+- **Tasks:** all active ones, those for the current map first, with trader, description and progress. Buttons above the list show or hide tasks by map.
+- **Diary:** finished objectives, finished tasks and achievements of this raid.
+- **Stats:** your character with the gear you wear, its value, your most valuable find, kills, health, looting and more.
+
+### Beside your pistol
+
+![The light on the back of the PDA in the dark, and the PDA beside a pistol](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/pistol.jpg)
+
+- **One hand for each:** hold the PDA beside your pistol, and still shoot and aim.
+- **Makes way:** when you reload, empty the chamber, take the magazine out or fold the stock, the PDA goes down first and comes back afterwards. On a quick reload it only drops out of the way, still switched on.
+- **Light:** the one on the back shines where your hand points it. This is still experimental.
+
+### Camera
+
+![Filming a walk down a corridor with the PDA](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/video.webp)
+
+- **Photos:** aim with the mouse and zoom with the wheel. The flash is off, on or automatic. Saved in `PDA Photos` in your SPT folder.
+- **Videos:** MP4 with the sound of the game, up to five minutes each, with a stabilizer. Saved in `PDA Videos`. With the flash on, the light stays on while you film.
+
+### Rain, snow and light
+
+![Your PMC automatically wipes the screen](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/rain.webp)
+
+- **Rain** beads up, runs down in streaks and drips off the edge.
+- **Snow** piles up, slides off when shaken and melts under a roof.
+- **Hard to read?** Your character wipes the glass clean.
+- **Real glass:** the sun, lamps, torches and muzzle flashes shine on the screen.
+
+### Make it yours
+
+![The case as issued, and in olive, tan, black, gunmetal, pine and navy](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/finishes.jpg)
+
+- **Three themes:** a worn Zone PDA, an old handheld computer and a modern field display. Each has its own layout, colours and way to start.
+- **Case:** ten paints, and ten brushed metals that mirror what is around you.
+- **Colours:** ready-made ones for every theme, or your own.
+
+## Settings
+
+Almost everything is on the PDA's own **Settings** page. It works at once and is saved in `BepInEx/config/com.maximozev.fieldterminal.cfg`. The last page puts everything back except the keys.
+
+| On the PDA | What you can set |
+|---|---|
+| **Look** | Theme, colours, case |
+| **Screen** | Brightness, **Automatic brightness**, which tabs are shown, **Battery percentage**, **Battery colours**: those of your theme, green to red, or plain. The page it opens on, a 24 hour clock, key hints. |
+| **Map** | Which map mod (Dynamic Maps to begin with; Automatic takes Satellite when you have it), what is shown, **Layers list**, **Map in theme colours**. Your own map screen stays as it is. |
+| **Hold** | How high and how close you hold it, how much it moves, how fast it is taken out, and sprinting: whether you can, and whether the PDA goes down |
+| **Sound** | Volume, key sounds, the sound for a new diary entry |
+| **Weather** | Rain and snow on or off, how quickly they gather, and when your character wipes the screen |
+| **Mouse** | **Mouse on the PDA**, six pointers with size and colour, scroll direction, the `Tab` switch |
+| **Camera** | On or off, flash, stabilizer, size of photos (up to 2048 x 1536) and videos (up to 1920 x 1440), 60, 90 or 120 frames per second. A video cannot have more than your game shows. |
+| **Light** | On or off, strength, range, width, edge, colour, shadows, and whether it comes on by itself with the pistol |
+
+**In the F12 menu:** the keys, and everything about the item and its batteries under **Realism**:
+
+| Setting | What it does |
+|---|---|
+| **PDA type** | **Real item**: you buy the PDA and carry it. **Original**: no item and no batteries. |
+| **Needs batteries** | Off: the item works without a battery |
+| **Battery life** | Makes all batteries last from a quarter to ten times as long |
+| **AA**, **Rechargeable**, **GreenBat** | For each one: whether the PDA runs on it, and for how many minutes |
+| **Start-up screen** | Off: the PDA is on at once |
+| **Start-up time** | 2 seconds is normal, 0 is at once, 10 is the most |
+
+## Works with
+
+You need none of these.
+
+| Mod | What for |
+|---|---|
+| [Satellite](https://github.com/mrfums/satellite/releases) 2.0.1 | Photographs from above, with the floors inside buildings. For SPT 5.0 take the zip with `spt5` in its name. The first time, take the full zip: `NoMaps` has no pictures in it. With Satellite alone the map page works too. |
+| [UI Fixes](https://github.com/tyfon7/UIFixes) | The PDA keeps its name on its icon. A tag you give it is shown as you set it there. |
+| [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too, and is kept short so that the menu stays narrow |
 
 ## If something does not work
 
-Look in `BepInEx/LogOutput.log` for lines with `Maximozev-FieldTerminal`. If an update of Dynamic Maps changes something this mod needs, only that part stops, and one of these lines says which.
+- **`J` says you have no Field PDA:** buy one from Prapor and put it in your gear, or set **PDA type** to **Original**.
+- **The map page is empty:** install Dynamic Maps or Satellite for your SPT.
+- **`R` does nothing for the battery:** you need both hands on the PDA and a fuller battery in your pockets, rig or backpack.
+- **Anything else:** look in `BepInEx/LogOutput.log` for lines with `Maximozev-FieldTerminal`. Send that file along and say what you were doing.
 
 ## Build it yourself
 
-You need the .NET 10 SDK and an SPT folder where the game was started once with BepInEx.
-
-```
-dotnet run --project tests/FieldTerminal.Core.Tests
-dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="C:\SPT"
-python tools/package.py
-```
-
-The build is in `src/FieldTerminal/bin/Release/TP9M-FieldTerminal`, the zip in `dist`.
-
-The sources of the model, sounds and hand poses are here too:
-
-- `assets/model/build_pda.py` makes the model and its textures in Blender 5.1. It is JoelHauser's PDA with a battery compartment, paint and markings of our own. The results are in `assets/model/build` (`.blend`, `.fbx`, `.png`). The model of the first versions is kept in `assets/model/original`, whose `build_tablet.py` also makes the batteries.
-- `tools/sounds/make_sounds.py` makes the device's own sounds.
-- The movements are calculated in code: `src/FieldTerminal/PdaPoses.cs`, `src/FieldTerminal/ArmPoser.cs` and `src/FieldTerminal.Core`. `tools/pose_preview` shows the poses in Blender without the game.
-
-## Tests
-
-The rules that need no game are tested automatically (195 tests, all pass for 1.1.0). The rest has to be seen in a raid:
-
-- [x] Taking out and putting away, with both hands and with a handgun
-- [x] Shooting and aiming with a handgun while holding the device
-- [x] Running, in both modes
-- [x] Healing, grenades, climbing, inventory, reloading and changing weapons while it is out
-- [x] Map page with Dynamic Maps 1.4.0
-- [x] Tasks page
-- [x] Stats page with the character, changing while you play
-- [x] Map zoom
-- [x] Most valuable find: ignores what you brought and secure containers
-- [x] Taking it out does not make the game stutter, the first time and later (0.9.5)
-- [x] Looking straight down, the device comes from behind the hip and goes back there (0.9.5)
-- [x] A second raid without restarting the game: map, tasks and stats belong to the new raid (0.9.5)
-- [x] Sprinting: the device goes down to the chest and comes back up, with one and two hands (0.9.6)
-- [x] "Sprint with the PDA out" off: no sprinting while it is out, normal sprinting afterwards (0.9.6)
-- [x] Tabs switched off in the settings are gone, also when changed during a raid (0.9.6)
-- [x] Taking it out with a rifle in hand: the left hand already reaches for the belt while the rifle goes away (0.9.6)
-- [x] Changing between one and two hands looks smooth (0.9.6)
-- [x] Speed, sway and holding distance at their lowest and highest, with one and two hands (0.9.6)
-- [x] Map text stays light after taking the device out many times (0.9.6)
-- [ ] Notifications: a finished objective, task or achievement appears
-- [ ] Brightness keys: with one and two hands, and the choice is still there after a restart
-- [x] Night vision: the screen is sharp, in both modes
-- [ ] Night vision: the blur is back once the device is away
-- [ ] Dying and extracting with the device out, then a second raid
-- [ ] Map page and zoom with Dynamic Maps 1.4.1
-- [ ] Without Dynamic Maps: the map page says what is missing, the other pages work
-- [x] The item in a special slot, pocket and rig, its battery running down, and changing each battery (1.0.0)
-- [x] Task filters, movements, making way for reloads and gun checks, automatic brightness, map in theme colors, Satellite (1.0.0)
-- [ ] Buying the PDA from Prapor with the battery inside (1.0.0, tested on the server, not yet in the game)
-- [ ] Making way for a gun jam (1.0.0)
-- [ ] Rain and snow, and wiping the screen (1.0.0)
-- [ ] CloudSix and TraceSix (1.0.0)
-- [x] New battery change (1.1.0)
-- [x] Light with a handgun; photos and videos; weapon scopes after the camera was used (1.1.0)
-- [ ] Snow on the ground after the camera was used (1.1.0)
-- [ ] Map in theme colors with Dynamic Maps 1.4.0 (1.1.0)
-- [x] Mouse pointer on, and nothing changed with it off (1.1.0)
-- [x] Map floors, sizes of names and markers, smaller names when zoomed out (1.1.0)
-- [x] Turning quickly, taking the PDA out without a stutter, switching it off (1.1.0)
-- [x] Start-up time slider (1.1.0)
-- [ ] Fresh install from the zip
+See [docs/BUILDING.md](docs/BUILDING.md) for the build and the sources of the model, sounds and movements, and [docs/TESTING.md](docs/TESTING.md) for the tests. SPT 5.0 is on the branch [`main`](https://github.com/Maximozev/TP9M-FieldTerminal/tree/main), SPT 4.1 on JoelHauser's [`spt-4.1`](https://github.com/JoelHauser/TP9M-FieldTerminal/tree/spt-4.1).
 
 ## Credits and license
 
-The 3D model of the device is by JoelHauser (see below), with a battery compartment, color and markings of our own. Its electronic sounds are original. The handling sounds are played from your own game installation and are not included. The map comes from Dynamic Maps by mpstark, CJ, acidphantasm and contributors, which is a separate mod.
-
-Some code comes from the community version by [JoelHauser](https://github.com/JoelHauser/TP9M-FieldTerminal), who offered it for free use: the 3D model of the PDA, the animation of changing the battery and of turning the PDA over, the light and the photo and video camera on the back, the mouse pointer, the map floors, the choice and size of what is on the map, keeping the map ready while the PDA is away, the press that switches it off, the thumb on the buttons, the way the PDA and the hands move with turning, jumping, pressing and standing still, the idea of the task filters, rain and snow on the PDA and wiping them off, the map in theme colors, automatic brightness, the Satellite map on the PDA, making way for checks and jams of the handgun, keeping the screen bright with lighting mods, the color themes and case paints, the start-up screen, faster reading of tasks and achievements, and quick reloads.
+Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser). The devices, their textures and the electronic sounds are original. Its look is a nod to the S.T.A.L.K.E.R. games; nothing from them is included, and this mod has no connection to them. The handling sounds are played from your own game installation and are not included. The maps come from separate mods, which are not included: Dynamic Maps by mpstark, CJ, acidphantasm and contributors, and Satellite by Fums, whose map scans are under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 MIT license, see [LICENSE](LICENSE).

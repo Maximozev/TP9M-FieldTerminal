@@ -4,8 +4,6 @@ using System.Numerics;
 
 namespace FieldTerminal.Core;
 
-// By JoelHauser.
-
 /// <summary>A place on the front of the case where a drop can lie.</summary>
 public readonly record struct CaseSpot(Vector3 At, Vector3 Normal, Vector2 Place);
 

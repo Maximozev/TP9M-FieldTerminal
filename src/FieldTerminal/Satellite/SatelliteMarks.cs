@@ -6,8 +6,6 @@ using UnityEngine;
 
 namespace FieldTerminal;
 
-// By JoelHauser.
-
 /// <summary>Draws the signs, lines and names over the photographs. All signs are one mesh, so there is one picture to draw whatever is on the map.</summary>
 internal sealed class SatelliteMarks
 {
@@ -43,6 +41,7 @@ internal sealed class SatelliteMarks
         _renderer = marks.gameObject.AddComponent<CanvasRenderer>();
         _names = SatelliteMap.Part("Names", root);
         _signs = new Texture2D(MarkShapes.Size, MarkShapes.Size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.HideAndDontSave, name = "PDA map signs" };
+        Compat.FullSize.Keep(_signs);
         unsafe { fixed (byte* from = signs) _signs.LoadRawTextureData((nint)from, signs.Length); }
         _signs.Apply(false, true);
         _mesh = new Mesh { hideFlags = HideFlags.HideAndDontSave, name = "PDA map signs" };
@@ -93,9 +92,9 @@ internal sealed class SatelliteMarks
         // What was more last time has no size now.
         for (int v = sketch.Count * 4; v < _last * 4; v++) _corners[v] = default;
         _last = sketch.Count;
-        Bulk.Copy(_corners, _sentCorners);
-        Bulk.Copy(_uvs, _sentUvs);
-        Bulk.Copy(_colours, _sentColours);
+        Compat.Bulk.Copy(_corners, _sentCorners);
+        Compat.Bulk.Copy(_uvs, _sentUvs);
+        Compat.Bulk.Copy(_colours, _sentColours);
         _mesh.vertices = _sentCorners;
         _mesh.uv = _sentUvs;
         _mesh.colors32 = _sentColours;

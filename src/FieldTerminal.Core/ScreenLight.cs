@@ -11,7 +11,7 @@ public static class ScreenLight
 
     /// <summary>
     /// How strongly the game's picture effects brighten the view right now, or null when nobody can tell. Mods with their own eye adaptation set
-    /// both limits to the same value, and that is then the exposure. By JoelHauser.
+    /// both limits to the same value, and that is then the exposure.
     /// </summary>
     public static float? Exposure(float lower, float upper) => lower > 0.01f && MathF.Abs(upper - lower) < 0.0005f ? lower : null;
 

@@ -4,7 +4,7 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// Everything the player's body does to a PDA held in front of it: steps, starting and stopping, stepping aside, turning,
-/// jumping, landing, crouching, running and breathing. One small pose, to be added to the way it is held. By JoelHauser.
+/// jumping, landing, crouching, running and breathing. One small pose, to be added to the way it is held.
 /// </summary>
 public sealed class CarryMotion
 {
@@ -45,7 +45,7 @@ public sealed class CarryMotion
             Pitch: _steps.Pitch + _heft.Pitch - 5f * _ahead.At + 7f * _rise.At + 0.35f * MathF.Sin(1.7f * _time - 0.7f) + 9f * run,
             Yaw: _steps.Yaw + _heft.Yaw + 0.30f * drift,
             Roll: _steps.Roll + _heft.Roll + 0.35f * MathF.Sin(0.71f * _time) - 4f * run,
-            HandAngle: 0f, Grip: 0f, Weight: 0f, Belt: 0f);
+            HandAngle: 0f, Grip: 0f, Weight: 0f, Away: 0f);
     }
 
     public void Reset()
