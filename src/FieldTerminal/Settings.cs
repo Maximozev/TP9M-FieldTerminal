@@ -99,6 +99,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaPointerColour> PointerColour = c.Bind("Mouse", "Cursor colour", PdaPointerColour.Light, Inside("Theme: the accent colour of the screen."));
     /// <summary>The pointer as it is chosen.</summary>
     public PagePointer Pointer => new(PointerShape.Value, PointerSize.Value, PointerColour.Value);
+    public readonly ConfigEntry<bool> LayersList = c.Bind("Map", "Layers list", true, "On: the keys up and down open a list on the map, to choose what is shown on it. Off: they do nothing there, and the same choices are on the PDA's settings page.");
     public readonly ConfigEntry<bool> MapButtons = c.Bind("Mouse", "Map buttons", true, Inside("Buttons on the map to move and zoom it with the mouse."));
     public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Needs both hands on the PDA."));
     public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Needs both hands on the PDA."));
@@ -229,7 +230,7 @@ internal sealed class Settings(ConfigFile c)
             Switch(mouse, "Mouse on the PDA", UsesPointer), Choice(mouse, "Cursor", PointerShape), Number(mouse, "Cursor size", PointerSize, 0.6f, 2f, 0.1f), Choice(mouse, "Cursor colour", PointerColour, p => p == PdaPointerColour.Theme ? "As the theme" : p.ToString()),
             Switch(mouse, "Invert scroll", InvertScroll), Switch(mouse, "Invert closeness", InvertDistance), Switch(mouse, "Tab closes the PDA", TabCloses),
             // Its first group is about any map, the others come from the mod that makes the map.
-            Choice("General", "Map from", MapFrom, m => m == PdaMapFrom.DynamicMaps ? "Dynamic Maps" : m.ToString()).Noted(() => PdaMap.Note).In(Map), Switch("General", "Map in theme colours", MapColours).In(Map), Switch("General", "Map buttons", MapButtons).In(Map),
+            Choice("General", "Map from", MapFrom, m => m == PdaMapFrom.DynamicMaps ? "Dynamic Maps" : m.ToString()).Noted(() => PdaMap.Note).In(Map), Switch("General", "Map in theme colours", MapColours).In(Map), Switch("General", "Map buttons", MapButtons).In(Map), Switch("General", "Layers list", LayersList).In(Map),
             .. PdaMap.Options.Select(o => o.In(Map)),
             PdaOption.Button("Reset", "All settings on these pages", reset, press),
         ];
@@ -243,7 +244,7 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Device,
 #endif
-            Accent, Tone, Interface, ZoneColours, HandheldColours, FieldColours, MapColours, Case, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, UsesPointer, PointerShape, PointerSize, PointerColour,
+            Accent, Tone, Interface, ZoneColours, HandheldColours, FieldColours, MapColours, Case, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
             HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady,
             TasksHere, TasksAny, TasksOther, DiaryObjectives, DiaryAchievements,
         }) e.BoxedValue = e.DefaultValue;

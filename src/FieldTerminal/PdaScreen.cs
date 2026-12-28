@@ -738,6 +738,7 @@ internal sealed class PdaScreen
         _sign?.Show(now.Battery, now.Blinks);
         _foot.Show(this, now);
         if (!now.TwoHands || PdaMap.Now == null) Layers.Close(now.TwoHands ? "no map" : "not in both hands");
+        else if (!Plugin.Settings.LayersList.Value) Layers.Close("the list is switched off");
         Layers.Fill();
         _pad.Show(_page == PdaPage.Map && !Layers.IsOpen && now.Zoom != null && Plugin.Settings.MapButtons.Value && Plugin.Settings.UsesPointer.Value, now.Moved);
         switch (_page)

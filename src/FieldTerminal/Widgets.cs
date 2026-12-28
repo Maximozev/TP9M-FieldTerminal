@@ -188,6 +188,7 @@ internal sealed class MapPad
 
     private readonly RectTransform _root;
     private readonly RawImage? _me;
+    private readonly GameObject _layers;
     private bool _shown = true;
 
     /// <param name="layers">What the wide button above them does.</param>
@@ -204,9 +205,10 @@ internal sealed class MapPad
             return sign;
         }
         Image wide = PdaScreen.Box(_root, 0f, -Cell - Gap, Size, Cell, Faint(Palette.Case));
+        _layers = wide.gameObject;
         screen.Skin.Edge(wide);
         screen.Fit(screen.Text(wide.transform, 0f, 0f, Size, Cell, 11f, Palette.Text, TextAlignmentOptions.Center), "Layers", 11f, Size - 5f, false);
-        screen.Buttons.Add(new ScreenButton(() => "map button Layers", x, y - Cell - Gap, Size, Cell + Gap, () => _shown, layers) { Does = Deed.Layers, Hover = over => wide.color = over ? Palette.Raised : Faint(Palette.Case) });
+        screen.Buttons.Add(new ScreenButton(() => "map button Layers", x, y - Cell - Gap, Size, Cell + Gap, () => _shown && Plugin.Settings.LayersList.Value, layers) { Does = Deed.Layers, Hover = over => wide.color = over ? Palette.Raised : Faint(Palette.Case) });
         void Way(int column, int row, Icon icon, float right, float up) => Key(column, row, icon, up > 0f ? Deed.Up : up < 0f ? Deed.Down : right > 0f ? Deed.Right : Deed.Left, () => actions.Pan(right * Step, up * Step), (_, _, dt) => actions.Pan(right * Speed * dt, up * Speed * dt));
         Key(0, 0, Icon.Whole, Deed.ZoomOut, () => actions.ZoomTo(0f));
         Way(1, 0, Icon.Up, 0f, 1f);
@@ -224,6 +226,7 @@ internal sealed class MapPad
     public void Show(bool shown, bool moved)
     {
         if (_shown != shown) { _root.gameObject.SetActive(_shown = shown); PdaScreen.Touched = true; }
+        if (_layers.activeSelf != Plugin.Settings.LayersList.Value) { _layers.SetActive(!_layers.activeSelf); PdaScreen.Touched = true; }
         if (_me != null) _me.color = moved ? Palette.Text : Palette.Accent; // lit while the map follows the player
     }
 }

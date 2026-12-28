@@ -768,7 +768,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             bool down = Input.GetKeyDown(keys.Down.Value);
             if (select && PdaMap.IsMoved) Press(Deed.Ok, "OK key", FollowPlayer);
-            else if (PdaMap.Now != null && (down || Input.GetKeyDown(keys.Up.Value))) Press(down ? Deed.Down : Deed.Up, down ? "down key" : "up key", () => { _nextStep = Time.time + 0.32f; if (_page == PdaPage.Map) _screen?.Layers.Open("key"); });
+            else if (PdaMap.Now != null && Plugin.Settings.LayersList.Value && (down || Input.GetKeyDown(keys.Up.Value))) Press(down ? Deed.Down : Deed.Up, down ? "down key" : "up key", () => { _nextStep = Time.time + 0.32f; if (_page == PdaPage.Map) _screen?.Layers.Open("key"); });
             else if (Pressed(keys) is { } idle and not ("left" or "right" or "map level up" or "map level down")) ActionLog.Did($"{idle} key, nothing to do on the map");
             return;
         }
