@@ -729,7 +729,7 @@ internal sealed class PdaScreen
         _foot.Show(this, now);
         if (!now.TwoHands || PdaMap.Now == null) Layers.Close(now.TwoHands ? "no map" : "not in both hands");
         Layers.Fill();
-        _pad.Show(_page == PdaPage.Map && !Layers.IsOpen && now.Zoom != null && Plugin.Settings.MapButtons.Value, now.Moved);
+        _pad.Show(_page == PdaPage.Map && !Layers.IsOpen && now.Zoom != null && Plugin.Settings.MapButtons.Value && Plugin.Settings.UsesPointer.Value, now.Moved);
         switch (_page)
         {
             case PdaPage.Map when now.Zoom is { } zoom: _bar.Show(1f - zoom, 0.12f); break;

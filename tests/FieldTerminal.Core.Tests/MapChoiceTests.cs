@@ -31,6 +31,17 @@ internal static class MapChoiceTests
             Same(PdaMapFrom.DynamicMaps, Of(PdaMapFrom.DynamicMaps, "yes", "yes"));
             Same(PdaMapFrom.DynamicMaps, Of(PdaMapFrom.DynamicMaps, "fails", "fails")); // so that the page says why of the chosen one
         });
+        test("names on the map get smaller zoomed out, in steps, and do not flicker between two", () =>
+        {
+            void Near(float a, float b) => True(Math.Abs(a - b) < 0.001f, $"{a} is {b}");
+            Near(NameShrink.Of(1f), 1f); Near(NameShrink.Of(0.55f, 0.6f), 1f); Near(NameShrink.Of(0f), 0.55f); Near(NameShrink.Of(null, 0.7f), 0.7f);
+            float size = 1f;
+            var seen = new HashSet<float>();
+            for (float zoom = 1f; zoom >= 0f; zoom -= 0.001f) seen.Add(size = NameShrink.Of(zoom, size));
+            True(seen.Count <= 10, $"{seen.Count} sizes");
+            float there = NameShrink.Of(0.3f, 1f);
+            Near(NameShrink.Of(0.31f, there), there); Near(NameShrink.Of(0.29f, there), there);
+        });
         test("a marker is known by its category and picture, and an unknown one is not lost", () =>
         {
             Same(MapKind.Pmc, MapKinds.Of("Enemy Player", null));

@@ -90,6 +90,26 @@ public static class MapKinds
     public static bool CanChange(MapKind kind) => kind is MapKind.LockedDoor or MapKind.KeyDoor;
 }
 
+/// <summary>
+/// The names on the map keep their size on the screen, so zoomed out they lie over each other. This makes them smaller there, in steps,
+/// because each size means writing all of them again.
+/// </summary>
+public static class NameShrink
+{
+    private const float Full = 0.55f, Least = 0.55f, Step = 0.05f;
+
+    /// <param name="zoom">0 is all the way out, 1 all the way in. Null: not known.</param>
+    /// <param name="before">The size they have now: it only changes once the zoom is clearly past the next step.</param>
+    public static float Of(float? zoom, float before = 1f)
+    {
+        if (zoom is not { } level) return before;
+        float exact = Least + (1f - Least) * Math.Clamp(level / Full, 0f, 1f);
+        if (exact >= 1f) return 1f;
+        if (Math.Abs(exact - before) < Step * 0.75f) return before;
+        return MathF.Round(exact / Step) * Step;
+    }
+}
+
 /// <summary>Which of the two map mods the PDA uses.</summary>
 public static class MapChoice
 {

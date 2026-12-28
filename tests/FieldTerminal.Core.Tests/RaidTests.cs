@@ -147,6 +147,12 @@ internal static class RaidTests
             LooseCall.Set(state, "Zoom", 2.5f); LooseCall.Set(state, "Level", 3); LooseCall.Set(holder, "State", state);
             Eq((2.5f, 3), (holder.State.Zoom, holder.State.Level));
         });
+        test("a part with another name in another version is found, and one with none of the names is an error", () =>
+        {
+            Eq(7, LooseCall.GetAny(new Newer(), "_gone", "_hidden")); Eq(7, LooseCall.GetAny(new Newer(), "_hidden", "_gone"));
+            try { LooseCall.GetAny(new Newer(), "_gone", "_lost"); } catch (MissingMemberException) { return; }
+            throw new Exception("a missing part has to be an error");
+        });
         test("a part of another mod is found by what it can do", () =>
         {
             object? part = LooseCall.FindPart(new Outer(), p => LooseCall.Has(p, "Turn"), t => t.IsNested);

@@ -158,7 +158,7 @@ internal sealed class DynamicMapsBridge : IMapSource
             if (LooseCall.Get(whole, "IsShowingMapScreen") is true)
             {
                 if (!whole.enabled) whole.enabled = true;
-                _marks?.Update(_screen!, false);
+                _marks?.Update(_screen!, false, null);
                 Ink(null);
                 GiveEdgesBack();
                 return;
@@ -271,7 +271,7 @@ internal sealed class DynamicMapsBridge : IMapSource
     public bool Paint(PageColours? page)
     {
         if (_rests) { Watch(); if (_rests) return false; } // nobody sees it, and it stays as it is for the next time
-        bool chosen = _screen != null && !Failed && (_marks?.Update(_screen, IsVisible) ?? false);
+        bool chosen = _screen != null && !Failed && (_marks?.Update(_screen, IsVisible, ZoomLevel) ?? false);
         return Ink(page) || chosen;
     }
 

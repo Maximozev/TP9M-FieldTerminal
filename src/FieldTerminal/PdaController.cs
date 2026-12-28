@@ -228,7 +228,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             case SwapStep.Change: ChangeUnit(); break;
             case SwapStep.TakeOut:
                 _comesBack = true;
-                _rules.ToggleDraw(now, keepHandgun: true);
+                _rules.ToggleDraw(now);
                 ActionLog.Did($"taking out the {_model.Unit.Name}, {_rules.Mode}");
                 break;
             case SwapStep.GiveUp: GiveBack("the hands are busy"); break;
@@ -844,14 +844,14 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         : _page != PdaPage.Map ? null : Input.GetKeyDown(keys.LevelUp.Value) ? "map level up" : Input.GetKeyDown(keys.LevelDown.Value) ? "map level down" : null;
 
     /// <summary>
-    /// The mouse belongs to the PDA from the moment its screen is on until it is put away. Not while the game shows its
+    /// With the setting for it the mouse belongs to the PDA from the moment its screen is on until it is put away. Not while the game shows its
     /// own mouse for a menu, and not while the PDA is out of view because the hands do something else.
     /// </summary>
     /// <remarks>Not while it is lowered either: then the player wants to see where they are going.</remarks>
     internal bool HasMouse => !_low && !_change.IsOn && HasButtons;
 
     /// <summary>The mouse buttons do nothing in the game, also while the PDA is lowered.</summary>
-    internal bool HasButtons => _screen != null && _rules.Mode == PdaMode.TwoHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding
+    internal bool HasButtons => (Plugin.Settings.UsesPointer.Value || _lens.IsOpen) && _screen != null && _rules.Mode == PdaMode.TwoHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding
         && _poses.DeviceVisible && _lowered < OutOfView && _power.State == ScreenState.On && !Cursor.visible && !GamePlayerOwner.IgnoreInput;
 
     /// <summary>Its movement too: it moves the pointer, and the player does not turn, unless the look key is held.</summary>
@@ -1091,7 +1091,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void ReadTorch()
     {
         Settings keys = Plugin.Settings;
-        if (_screen == null || !IsOut || keys.Torch.Value == KeyCode.None || !Input.GetKeyDown(keys.Torch.Value)) return;
+        if (_screen == null || !IsOut || !keys.HasTorch.Value || keys.Torch.Value == KeyCode.None || !Input.GetKeyDown(keys.Torch.Value)) return;
         if (_model.Unit.Lamp == null) return; // the console has none
         if (_rules.Mode != PdaMode.OneHanded) Refuse("The light needs the pistol out");
         else
@@ -1105,7 +1105,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// <summary>After the PDA has been placed: where the lamp is now, and where it shines. With both hands it is the light for videos, and shines where the lens looks.</summary>
     private void UpdateTorch(Transform eye, float dt)
     {
-        bool on = _torch && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && _poses.DeviceVisible && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && (!CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged);
+        bool on = _torch && Plugin.Settings.HasTorch.Value && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && _poses.DeviceVisible && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && (!CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged);
         bool films = _lens.Shines && _poses.DeviceVisible;
         if (films != _filmLight) ActionLog.Did($"light for videos {((_filmLight = films) ? "on" : "off")}");
         if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? Forward(eye) : Beam(), dt);
@@ -1133,7 +1133,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool ReadCamera(PlayerContext now, float wheel)
     {
         Settings keys = Plugin.Settings;
-        bool key = keys.CameraKey.Value != KeyCode.None && Input.GetKeyDown(keys.CameraKey.Value);
+        bool key = (keys.HasCamera.Value || _lens.IsOpen) && keys.CameraKey.Value != KeyCode.None && Input.GetKeyDown(keys.CameraKey.Value);
         if (!_lens.IsOpen)
         {
             if (key && !now.LongAction) AskCamera("camera key");
@@ -1157,7 +1157,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (_screen == null || !IsOut) return;
         if (_model.Unit.Lens == null) return; // the console has none
-        if (_rules.Mode != PdaMode.TwoHanded) Refuse("The camera needs both hands");
+        if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is switched off");
+        else if (_rules.Mode != PdaMode.TwoHanded) Refuse("The camera needs both hands");
         else if (CanUse && _poses.Phase == PosePhase.Holding) Press(Deed.Camera, why, OpenCamera);
         else ActionLog.Did($"{why}, not possible now ({_rules.Mode}, {_poses.Phase})");
     }
@@ -1244,7 +1245,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             if (_lens.IsOpen)
             {
-                string? why = _lens.IsTaken ? "its camera is gone" : _rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA is put away or changes hands"
+                string? why = !Plugin.Settings.HasCamera.Value ? "it was switched off in the settings" : _lens.IsTaken ? "its camera is gone" : _rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA is put away or changes hands"
                     : _power.State != ScreenState.On || _screen!.IsBooting ? "the screen is off" : _lowered >= OutOfView ? "the PDA is down" : null;
                 if (why != null) CloseCamera(why);
             }
@@ -1634,7 +1635,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (CarriedPda.NeedsBatteries)
         {
             // Whoever presses something on the dark PDA wants it on.
-            if (!runs && _rules.Mode != PdaMode.Hidden && !_change.IsOn && !Cursor.visible && !GamePlayerOwner.IgnoreInput && (Pressed(Plugin.Settings) != null || _rules.Mode == PdaMode.TwoHanded && Input.GetMouseButtonDown(0))) _battery.Ask();
+            if (!runs && _rules.Mode != PdaMode.Hidden && !_change.IsOn && !Cursor.visible && !GamePlayerOwner.IgnoreInput && (Pressed(Plugin.Settings) != null || Plugin.Settings.UsesPointer.Value && _rules.Mode == PdaMode.TwoHanded && Input.GetMouseButtonDown(0))) _battery.Ask();
             wanted = _battery.Wants(wanted, runs);
         }
         // On the way up the thumb waits until the PDA can be seen. Going away it does not matter how high it is.
@@ -2298,8 +2299,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                     _warm = 400;
                     break;
                 case 460: _warm = _firstRuns.IsAwake ? 461 : 460; break;
-                case 461: did = _lens.Warm(false); break;
-                case 462: did = _lens.Warm(true); break;
+                case 461: did = Plugin.Settings.HasCamera.Value ? _lens.Warm(false) : null; break;
+                case 462: did = Plugin.Settings.HasCamera.Value ? _lens.Warm(true) : null; break;
                 case < 460:
                     // One in a frame: the page would ask for all of them at once when it is first opened.
                     if (_faces.TryDequeue(out string? face)) Traders.Picture(face);

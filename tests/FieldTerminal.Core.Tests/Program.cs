@@ -242,14 +242,13 @@ PdaStateMachine OneHanded() { var m = TwoHanded(); m.ToggleHands(idle); m.Tick(g
 
 Test("starts hidden", () => { var m = new PdaStateMachine(); Eq(PdaMode.Hidden, m.Mode); Eq(false, m.Visible); });
 Test("draw opens two-handed", () => { var m = TwoHanded(); Eq(PdaMode.TwoHanded, m.Mode); Eq(true, m.Visible); });
-Test("draw with a handgun out puts it away, until the player asks for both", () =>
+Test("draw with a handgun out comes out beside it, and from both hands the player can go back to it", () =>
 {
-    var m = new PdaStateMachine(); m.ToggleDraw(gun); Eq(PdaMode.TwoHanded, m.Mode);
+    var m = new PdaStateMachine(); m.ToggleDraw(gun); Eq(PdaMode.OneHanded, m.Mode); m.Tick(gun, 5f); Eq(PdaMode.OneHanded, m.Mode); m.ToggleHands(gun); Eq(PdaMode.TwoHanded, m.Mode);
     for (int i = 0; i < 10; i++) m.Tick(gun, 0.1f); // it is still on its way
     Eq(PdaMode.TwoHanded, m.Mode); m.Tick(idle, 5f); Eq(PdaMode.TwoHanded, m.Mode);
     m.ToggleHands(idle); m.Tick(gun, 0.1f); Eq(PdaMode.OneHanded, m.Mode); m.Tick(gun, 5f); Eq(PdaMode.OneHanded, m.Mode);
 });
-Test("another device comes out beside the handgun again", () => { var m = new PdaStateMachine(); m.ToggleDraw(gun, keepHandgun: true); Eq(PdaMode.OneHanded, m.Mode); m = new PdaStateMachine(); m.ToggleDraw(idle, keepHandgun: true); Eq(PdaMode.TwoHanded, m.Mode); });
 Test("draw with a rifle out is two-handed", () => { var m = new PdaStateMachine(); m.ToggleDraw(idle with { HoldingOtherItem = true }); Eq(PdaMode.TwoHanded, m.Mode); });
 Test("draw again puts it away", () => { var m = TwoHanded(); m.ToggleDraw(idle); Eq(PdaMode.Hidden, m.Mode); });
 Test("draw puts it away from one-handed too", () => { var m = OneHanded(); m.ToggleDraw(gun); Eq(PdaMode.Hidden, m.Mode); });

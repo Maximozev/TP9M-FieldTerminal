@@ -53,7 +53,7 @@ internal static class LookTests
         {
             var boot = new Reboot();
             float Takes() { float t = 0f; while (boot.IsOn) { boot.Update(1f / 120f); t += 1f / 120f; } return t; }
-            foreach ((float wanted, float takes) in new[] { (2f, 2f), (1f, 1f), (0.3f, 0.3f), (0.1f, 0.1f), (500f, 2f) })
+            foreach ((float wanted, float takes) in new[] { (2f, 2f), (1f, 1f), (0.3f, 0.3f), (0.1f, 0.1f), (6f, 6f), (500f, 10f) })
             {
                 boot.StartUp(wanted); Same(BootStage.Loading, boot.Stage); float took = Takes(); True(Math.Abs(took - takes) < 0.05f, $"{wanted}: {took} s");
             }

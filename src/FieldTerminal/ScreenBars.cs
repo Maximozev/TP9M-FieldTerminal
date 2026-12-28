@@ -223,7 +223,7 @@ internal sealed class FootBar
         else if (!now.TwoHands)
         {
             hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
-            if (screen.Unit.Lamp != null && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
+            if (screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
         }
         else if (layers)
         {
@@ -242,7 +242,7 @@ internal sealed class FootBar
             if (hints.Count < 3 && map) hints.Add((Name(keys.Down.Value), "Layers"));
             if (hints.Count < 3 && grouped && keys.TabModifier.Value != KeyCode.None) hints.Add(($"{Name(keys.TabModifier.Value)} + {Name(keys.Down.Value)}", "Group"));
             // Three at most, or they reach the raid time.
-            if (hints.Count < 3 && keys.Look.Value != KeyCode.None) hints.Add((Name(keys.Look.Value), "Look"));
+            if (hints.Count < 3 && keys.UsesPointer.Value && keys.Look.Value != KeyCode.None) hints.Add((Name(keys.Look.Value), "Look"));
         }
 
         while (_hints.Count < hints.Count) _hints.Add(New());

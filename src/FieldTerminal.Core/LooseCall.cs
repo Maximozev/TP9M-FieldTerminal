@@ -40,6 +40,10 @@ public static class LooseCall
         throw new MissingMemberException(target.GetType().Name, name);
     }
 
+    /// <summary>The first of these names there is: another version may call the same part something else.</summary>
+    public static object? GetAny(object target, params string[] names) =>
+        Get(target, names.FirstOrDefault(n => Member(target.GetType(), n) != null) ?? names[0]);
+
     private static MemberInfo? Member(Type from, string name)
     {
         if (Members.TryGetValue((from, name), out MemberInfo? known)) return known;

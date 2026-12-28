@@ -170,7 +170,7 @@ internal sealed class MapPaint
             foreach (object batch in (IEnumerable)LooseCall.Get(drawing, "_batches")!)
             {
                 if (!_sheets.TryGetValue(batch, out Sheet? sheet))
-                    _sheets[batch] = sheet = new Sheet { Mesh = (Mesh)LooseCall.Get(batch, "Mesh")!, Graphic = (Graphic)LooseCall.Get(batch, "Graphic")! };
+                    _sheets[batch] = sheet = new Sheet { Mesh = (Mesh)LooseCall.Get(batch, "Mesh")!, Graphic = (Graphic)LooseCall.GetAny(batch, "Graphic", "Image")! };
                 sheet.Seen = _looks;
             }
         }

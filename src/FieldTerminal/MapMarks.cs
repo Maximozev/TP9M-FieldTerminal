@@ -69,13 +69,14 @@ internal sealed class MapMarks
     }
 
     private readonly ConfigEntry<bool>?[] _shows = new ConfigEntry<bool>?[MapKinds.All.Count]; // by kind. Null: this version has none of it
-    private readonly ConfigEntry<bool> _markerNames, _placeNames, _otherFloors, _floorMarkers;
+    private readonly ConfigEntry<bool> _markerNames, _placeNames, _otherFloors, _floorMarkers, _shrink;
     private readonly ConfigEntry<float> _iconSize, _nameSize, _placeSize;
     private readonly Dictionary<IntPtr, Mark> _marks = [], _floors = [];
     private readonly List<object?> _look = [];
     private readonly Stopwatch _watch = new();
     private int _count, _next, _names;
     private float _nextLook;
+    private float _small = 1f; // the size of all names at this zoom
     private bool _changed, _plain, _failed;
 
     /// <summary>Something on the map is hidden or has another size.</summary>
@@ -120,25 +121,29 @@ internal sealed class MapMarks
         _placeSize = Size("Place name size", "How large the names of places are on the PDA. 1 is normal.");
         _floorMarkers = Switch("Markers on other floors", "Shows markers that are above or below you, which are fainter. You are always shown.");
         _otherFloors = Switch("Other floors", "Shows the floors around and below the one you are on. Off: only your own floor.");
+        _shrink = Switch("Smaller names when zoomed out", "The names on the PDA's map get smaller the further it is zoomed out, so that they do not cover each other.");
         Options = options;
 
         void Changed(object? sender, EventArgs e) => _changed = true;
-        foreach (ConfigEntry<bool>? e in _shows.Append(_placeNames).Append(_markerNames).Append(_floorMarkers).Append(_otherFloors)) if (e != null) e.SettingChanged += Changed;
+        foreach (ConfigEntry<bool>? e in _shows.Append(_placeNames).Append(_markerNames).Append(_floorMarkers).Append(_otherFloors).Append(_shrink)) if (e != null) e.SettingChanged += Changed;
         foreach (ConfigEntry<float> e in new[] { _iconSize, _nameSize, _placeSize }) e.SettingChanged += Changed;
         _changed = true;
     }
 
     /// <summary>Every frame. Returns true when something on the map looks different now.</summary>
     /// <param name="onPda">The map is on the PDA now, and nowhere else.</param>
-    public bool Update(object screen, bool onPda)
+    /// <param name="zoom">See DynamicMapsBridge.ZoomLevel.</param>
+    public bool Update(object screen, bool onPda, float? zoom)
     {
         if (_failed || !onPda && !IsOn) return false;
         try
         {
             if (!onPda) { GiveBack(); return true; }
+            float small = _shrink.Value ? NameShrink.Of(zoom, _small) : 1f;
+            if (small != _small) (_small, _changed) = (small, true);
             if (_changed)
             {
-                _plain = _shows.All(e => e is not { Value: false }) && _placeNames.Value && _markerNames.Value && _floorMarkers.Value && _otherFloors.Value && _iconSize.Value == 1f && _nameSize.Value == 1f && _placeSize.Value == 1f;
+                _plain = _shows.All(e => e is not { Value: false }) && _placeNames.Value && _markerNames.Value && _floorMarkers.Value && _otherFloors.Value && _iconSize.Value == 1f && _nameSize.Value == 1f && _placeSize.Value == 1f && _small == 1f;
                 (_changed, _nextLook) = (false, 0f);
                 _look.Clear(); // begun with the choices from before
                 _next = 0;
@@ -250,10 +255,10 @@ internal sealed class MapMarks
         bool elsewhere = mark.Kind != MapKind.You && mark.Image is { } image && image != null && image.color.a < 0.99f;
         bool changed = mark.All.Set(mark.There.gameObject, _shows[(int)mark.Kind] is { Value: false } || elsewhere && !_floorMarkers.Value);
         if (mark.Label != null) changed |= mark.Name.Set(mark.Label.gameObject, !_markerNames.Value);
-        return Size(mark, _iconSize.Value, _nameSize.Value) || changed;
+        return Size(mark, _iconSize.Value, _nameSize.Value * _small) || changed;
     }
 
-    private bool ShowPlace(Mark mark) => mark.All.Set(mark.There.gameObject, !_placeNames.Value) | Size(mark, 1f, _placeSize.Value);
+    private bool ShowPlace(Mark mark) => mark.All.Set(mark.There.gameObject, !_placeNames.Value) | Size(mark, 1f, _placeSize.Value * _small);
 
     /// <summary>Only parts of a marker that Dynamic Maps itself never scales: it writes the size of the marker as a whole with every zoom.</summary>
     private static bool Size(Mark mark, float icon, float name)
