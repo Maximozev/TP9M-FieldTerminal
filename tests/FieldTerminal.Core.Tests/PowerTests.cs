@@ -304,11 +304,11 @@ internal static class PowerTests
                 True(taken < 0.72f, $"took {taken}");
             }
         });
-        foreach (InspectWay way in new[] { InspectWay.Look, InspectWay.Snap, InspectWay.Edges }) test($"looking the PDA over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
+        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda, DeviceUnit.Rugged }) foreach (InspectWay way in new[] { InspectWay.Look, InspectWay.Snap, InspectWay.Edges }) test($"looking the {unit.Name} over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
         {
             for (int seed = 0; seed < 40; seed++)
             {
-                var m = new InspectMotion(seed) { Varied = true }; m.Start(way); Pose last = default, speed = default; bool freed = false; float still = 0f, longest = 0f, low = 0f, over = 0f, lowBefore = 0f, end = m.Length;
+                var m = new InspectMotion(seed); m.Use(unit); m.Start(way); Pose last = default, speed = default; bool freed = false; float still = 0f, longest = 0f, low = 0f, over = 0f, lowBefore = 0f, end = m.Length;
                 for (float t = 0f; m.IsOn; t += 0.004f)
                 {
                     m.Update(0.004f); Pose v = Pose.Add(default, Pose.Add(m.Now, last, -1f), 250f); freed |= m.FreesRight; low = MathF.Max(low, m.Low); over = MathF.Max(over, m.Now.HandAngle);
@@ -332,7 +332,9 @@ internal static class PowerTests
             Same(60, turns.Count); Same(4, Enum.GetValues<InspectWay>().Length);
             for (int a = 1; a < 4; a++) { Same(0, after[a, 0]); for (int b = 1; b < 4; b++) True(after[a, b] is > all / 9 - 150 and < all / 9 + 150, $"{(InspectWay)b} after {(InspectWay)a}: {after[a, b]} of {all}"); }
             var other = new InspectMotion(5); for (int i = 0; i < 5; i++) { other.Start(); Same(InspectWay.Plain, other.Way); other.Reset(); }
-            True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip == null && DeviceUnit.Console.LowGrip == null, "only the field PDA has a lower grip");
+            True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip != null && DeviceUnit.Console.LowGrip == null, "both PDAs have a lower grip");
+            other.Use(DeviceUnit.Rugged); var seen = new HashSet<InspectWay>(); for (int i = 0; i < 60; i++) { other.Start(); seen.Add(other.Way); other.Reset(); }
+            Same(3, seen.Count); True(!seen.Contains(InspectWay.Plain), "the v2 has the same three ways");
         });
         test("idle hands move a little, smoothly, and rest while the player works", () =>
         {

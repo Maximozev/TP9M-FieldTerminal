@@ -99,6 +99,10 @@ public sealed partial record DeviceUnit
     /// <summary>The left hand while it holds the device alone to look it over: lower on the back, so the lens and the letters stay free. Null: it stays as it is.</summary>
     public Grip? LowGrip { get; init; }
     public ThumbAt LowThumb { get; init; }
+    /// <summary>Which way the left elbow points while the back is turned to the eyes with that grip.</summary>
+    public (float X, float Y, float Z) LookElbow { get; init; } = (-1.05f, -0.75f, 0.3f);
+    /// <summary>And while it holds the device over for a battery change.</summary>
+    public (float X, float Y, float Z) ChangeElbow { get; init; } = (-0.7f, -1f, 0.3f);
 
     public static DeviceUnit Of(PdaUnit kind) => kind switch { PdaUnit.RuggedTablet => Rugged, PdaUnit.HandheldConsole => Console, _ => Pda };
 
@@ -137,7 +141,11 @@ public sealed partial record DeviceUnit
         Width = 0.246f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0225f, 0f, 0.1575f, 0.1038750f), Front = 0.0130f,
         Lens = new(-0.0075f, 0.0565f, 0.0124f), Lamp = new(0.0087f, 0.0565f, 0.0131f),
         Busy = [new(0.101f, -0.012f, 0.036f, 0.036f), new(-0.1158f, -0.004f, 0.014f, 0.020f), new(-0.1158f, 0.0358f, 0.012f, 0.016f)],
-        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, Aside = 0.018f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
+        // From tools/hand_preview/fit_low.py.
+        LowGrip = new(-0.1943f, -0.0936f, 0.0469f, new(0.1789f, -0.7727f, -0.5982f, 0.1146f),
+            [[11.0f, 22.4f, 0.7f], [9.8f, 30.5f, 3.9f], [20.6f, 18.0f, 6.7f], [30.4f, 15.6f, 12.9f]], -26.5f),
+        LowThumb = new(new(0.6835f, 0.4749f, -0.1895f, 0.5209f), 21.5f, 52.8f),
+        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, Aside = 0.018f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), LookElbow = (-1.15f, -0.3f, 0.9f), ChangeElbow = (-0.6f, -1.2f, 0.2f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
     };
 
     public static readonly DeviceUnit Console = new()

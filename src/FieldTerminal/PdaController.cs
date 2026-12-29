@@ -175,7 +175,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _leftThumb.Use(model.Unit.Keys.Count, -1);
         _presses = _thumb;
         _wipe.Use(model.Unit.Kind);
-        (_inspect.Room, _inspect.Varied) = (model.Unit.Room, model.Unit.LowGrip != null);
+        _inspect.Use(model.Unit);
     }
 
     /// <summary>Reads the chosen device a little in every frame, in the menu too. The one before stays until nobody can see it change.</summary>
@@ -2119,7 +2119,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         Vector3 elbow = Vector3.Lerp(PdaPoses.LeftElbow, new Vector3(-0.6f, -1f, 0.1f), aim), rightElbow = PdaPoses.Way(ArmPoser.Unit.RightElbow);
         elbow = Vector3.Lerp(elbow, PdaPoses.Way(ArmPoser.Unit.LowElbow), pose.Away);
-        elbow = Vector3.Lerp(elbow, change != null ? PdaPoses.ChangeElbow : _inspect.Way == InspectWay.Plain ? PdaPoses.BackElbow : PdaPoses.LowElbow, seen.HandAngle);
+        elbow = Vector3.Lerp(elbow, change != null ? PdaPoses.Way(ArmPoser.Unit.ChangeElbow) : _inspect.Way == InspectWay.Plain ? PdaPoses.BackElbow : PdaPoses.Way(ArmPoser.Unit.LookElbow), seen.HandAngle);
         // With a hand on the PDA, walking and running must not swing its elbow, also not with the gun in the other one.
         _effort = Mathf.MoveTowards(_effort, _poses.Phase == PosePhase.Holding ? Mathf.Clamp01(steps * 2.5f) : 0f, dt / 0.25f);
         float rate = Mathf.Lerp(14f, 1.2f, _effort);
