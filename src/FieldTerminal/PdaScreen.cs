@@ -543,7 +543,7 @@ internal sealed class PdaScreen
     /// <param name="changed">Something on it moves.</param>
     public void Draw(bool changed, Vector3 right, float dt)
     {
-        bool live = Viewfinder.IsOpen || _page == PdaPage.Map && !_notice.enabled || _page == PdaPage.Stats, due = _refresh.Step(changed, live, dt);
+        bool live = Viewfinder.IsOpen || _page == PdaPage.Map && !_notice.enabled || _page == PdaPage.Stats, due = _refresh.Step(changed, live, dt) | _boot.IsOn; // the start-up in every frame, or its bar would move unevenly
         if (_camera.enabled != due) _camera.enabled = due;
         Stats.Draw(due);
         PlaceGlass(right);

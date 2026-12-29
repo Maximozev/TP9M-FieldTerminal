@@ -61,6 +61,23 @@ internal static class LookTests
             boot.StartUp(0.3f); Takes();
             boot.Start(); float again = Takes(); True(Math.Abs(again - Reboot.Closing - Reboot.Dark - Reboot.Loading - Reboot.Opening) < 0.05f, $"restart: {again} s");
         });
+        test("the bar of the start-up screen fills smoothly: no stop, no jump, also when a frame takes long", () =>
+        {
+            Same(0f, Reboot.Bar(0f)); Same(1f, Reboot.Bar(1f)); Same(1f, Reboot.Bar(0.93f));
+            foreach (float seconds in new[] { 2f, 1f, 0.5f })
+                foreach (float rate in new[] { 30f, 60f, 144f })
+                {
+                    var boot = new Reboot(); boot.StartUp(seconds); float before = 0f, step = 1f / rate, even = step / (seconds * 0.86f - 0.3f * 0.86f);
+                    for (int i = 0; boot.Stage == BootStage.Loading; i++)
+                    {
+                        boot.Update(i == 10 ? 0.4f : step); if (boot.Stage != BootStage.Loading) break;
+                        float now = Reboot.Bar(boot.Part), moved = now - before; before = now;
+                        True(moved >= 0f && moved <= (i == 10 ? 0.05f / step : 1f) * even * 1.5f, $"{seconds} s at {rate}: jumps by {moved}");
+                        if (boot.Part > 0.1f && boot.Part < 0.9f) True(moved > even * 0.3f, $"{seconds} s at {rate}: stops at {now}");
+                    }
+                    True(before > 0.95f, "full before the page opens");
+                }
+        });
         test("eye adaptation of a mod is evened out, with and without automatic brightness, and nothing changes without one", () =>
         {
             float Seen(bool on, float? exposure) { var glow = new ScreenGlow(); glow.Update(on, -3f, exposure, 0.5f, 1.8f, false, 1f); return glow.Now * (exposure ?? ScreenLight.Usual); }

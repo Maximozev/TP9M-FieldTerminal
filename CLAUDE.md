@@ -77,6 +77,8 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **1.1.1, dev build 6** (2026-12-29, not released, 4.1 and 5.0 alike): the start-up screen. 294 tests, 280 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - The bar of every interface follows `Reboot.Bar`: no steps, no stops. Zone skipped on purpose before, and Joel did not like it. The screen is drawn in every frame while it starts, and a long frame holds the bar up instead of moving it ahead.
 - **1.1.1, dev build 5** (2026-12-28, not released, 4.1 and 5.0 alike): looking the field PDA over. 293 tests, 280 runs in each simulation and all checks pass. A first version of it was played on 4.1: no stutter at the first pull-out, `Snap` and `Edges` seen and good. **`Look` has not been seen in a raid yet.**
   - Only the field PDA: `DeviceUnit.LowGrip` is null for the other two, which keep `InspectWay.Plain` as it was (their hands leave the lens free). `Look` (turns it over, tilts it slowly, turns back), `Snap` (a flick of the wrist and back) and `Edges` (both hands stay on it) are equally likely every time, so the same one can come twice in a row: Joel's choice.
   - Joel wants these to feel like the game's own: simple, calm, polished. Tried and turned down, do not bring back: a close look at the lens, throwing it up, clapping on it, other tricks in the hands. It never spins in the air or between the fingers.

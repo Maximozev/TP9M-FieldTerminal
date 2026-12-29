@@ -7,6 +7,7 @@
 - ✅ **Taking the PDA out for the first time (SPT 4.1):** the PDA gets itself ready while the raid loads, to avoid a stutter at that moment
 - ✅ **Raid loading:** the PDA does less work while it waits for the map
 - ✅ **Automatic brightness:** the screen gets brighter and dimmer smoothly instead of in steps, with less work for the game
+- ⬜ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
 
 ### Fixed
 

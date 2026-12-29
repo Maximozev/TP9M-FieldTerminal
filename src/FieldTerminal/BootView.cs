@@ -98,15 +98,12 @@ internal sealed class BootView
         {
             name.alpha = Between(part, 0f, 0.16f);
             what.alpha = Between(part, 0.08f, 0.24f);
-            float done = Between(part, 0.15f, 0.9f);
-            // It loads in jerks, as such things do.
-            done = Mathf.Lerp(done, Mathf.Floor(done * 6f) / 6f, 0.6f);
-            fill.rectTransform.sizeDelta = new Vector2(wide * done, 2.4f);
+            fill.rectTransform.sizeDelta = new Vector2(wide * Reboot.Bar(part), 2.4f);
             PdaScreen.Set(step, part < 0.12f ? "" : steps[Math.Min(steps.Length - 1, (int)(Between(part, 0.12f, 0.95f) * steps.Length))]);
         };
     }
 
-    /// <summary>A grey box with blocks that run through it.</summary>
+    /// <summary>A grey box with a row of blocks that fills from one block into the next.</summary>
     private Action<float> Handheld(PdaScreen screen)
     {
         const float wide = 232f, high = 122f, blocks = 14f;
@@ -129,9 +126,8 @@ internal sealed class BootView
         string[] steps = ["Loading the map", "Loading your tasks", "Loading your settings"];
         return part =>
         {
-            float done = Between(part, 0.06f, 0.92f);
-            int count = (int)(done * blocks + 0.01f);
-            for (int i = 0; i < full.Length; i++) full[i].enabled = i < count;
+            float done = Reboot.Bar(part);
+            for (int i = 0; i < full.Length; i++) full[i].rectTransform.sizeDelta = new Vector2((each - 1.8f) * Mathf.Clamp01(done * blocks - i), 12f);
             PdaScreen.Set(step, steps[Math.Min(steps.Length - 1, (int)(done * steps.Length))]);
         };
     }
@@ -172,7 +168,7 @@ internal sealed class BootView
                 rows[i].Name.enabled = at > 0f;
                 PdaScreen.Set(rows[i].Is, at >= 1f ? "Ready" : at > 0f ? "..." : "");
             }
-            line.rectTransform.sizeDelta = new Vector2(W * Between(part, 0.05f, 0.92f), 5f);
+            line.rectTransform.sizeDelta = new Vector2(W * Reboot.Bar(part), 5f);
         };
     }
 }
