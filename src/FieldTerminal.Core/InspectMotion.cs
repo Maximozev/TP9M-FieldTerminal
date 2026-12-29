@@ -3,13 +3,12 @@ using System;
 namespace FieldTerminal.Core;
 
 /// <summary>How the PDA is looked over. Plain is the one way for a device whose hands leave its back free anyway.</summary>
-public enum InspectWay { Plain, Sides, Edges, Toss, Smack, Snap }
+public enum InspectWay { Plain, Look, Snap, Edges }
 
 /// <summary>
-/// Looking the PDA over. Sides: a little to one side, a little to the other, then the right hand lets go and the left forearm
-/// turns over, as when looking at a watch, so its back can be seen. Edges: both hands stay on it
-/// and tip its upper edge and its sides towards the eyes. Toss: both hands feel its weight, then throw it up a little and catch it. Smack: the right hand
-/// claps on its side, as on old hardware. Snap: a flick of the wrist to its back, and one home. It never spins in the air or between the fingers. The poses were fitted on the game's arm rig: no
+/// Looking the PDA over. Look: the right hand lets go and the left forearm turns over, as when looking at a watch, so its back can be
+/// seen, tilts it a little while they read, and turns back. Snap: a flick of the wrist to its back, and one home. Edges: both hands stay
+/// on it and tip its upper edge and its sides towards the eyes. It never spins in the air or between the fingers. The poses were fitted on the game's arm rig: no
 /// elbow, forearm or wrist goes further than a real one. Everything is added to the way it is held, so it can start and end at any moment.
 /// </summary>
 public sealed class InspectMotion(int? seed = null)
@@ -19,8 +18,8 @@ public sealed class InspectMotion(int? seed = null)
     // Metres from the hold, and a turn: around which way, and how many degrees. So every way between two is the straight one.
     private static readonly Pose Left = At(0.030f, -0.032f, -0.003f, -11f, 19f, 6f), Right = At(-0.020f, -0.020f, -0.002f, -7f, -19f, -3f),
         Back = At(0.008f, 0.005f, 0.036f, -100f, -82f, -11f, 1f),
-        // With the hand on its lower grip: the back square to the eyes, tipped so that the upper edge comes closer.
-        Square = At(0.016f, 0.012f, 0.006f, -148f, -80f, -6f, 1f), Tipped = At(0.026f, -0.030f, 0.024f, -105f, -100f, 4f, 1f),
+        // With the hand on its lower grip: the back square to the eyes, and turned slowly from there.
+        Square = At(0.016f, 0.012f, 0.006f, -148f, -80f, -6f, 1f), Glance = At(0.020f, 0.006f, 0.004f, -141f, -86f, -3f, 1f),
         // Both hands on it.
         Upper = At(0.010f, -0.030f, -0.028f, -29f, 3f, 1f), LeftSide = At(0.022f, 0.005f, -0.014f, -10f, -15f, -7f), RightSide = At(-0.022f, -0.026f, -0.010f, -12f, 20f, 13f),
         // Before a flick the hands go the other way for a moment, and after it a little too far.
@@ -47,25 +46,12 @@ public sealed class InspectMotion(int? seed = null)
     private static readonly Plan[] Plans =
     [
         new(Plain.Duration, 1.75f, 6.20f, 2.95f, 5.40f, null, []),
-        new(8.02f, 1.60f, 7.45f, 2.95f, 6.45f, (2.05f, 2.90f, 6.55f, 7.55f), [new(0f, 1.25f, Left), new(1.05f, 1.60f, Right), new(2.40f, 2.05f, Square), new(4.70f, 1.65f, Tipped), new(6.15f, 1.75f, default)]),
-        new(5.82f, float.MaxValue, float.MaxValue, 0f, 0f, null, [new(0f, 1.30f, Upper), new(1.40f, 1.45f, LeftSide), new(2.75f, 1.70f, RightSide), new(4.35f, 1.35f, default)]),
-        new(5.22f, float.MaxValue, float.MaxValue, 0f, 0f, null, [new(0f, 0.95f, Pose.Lerp(default, RightSide, 0.55f)), new(0.75f, 0.70f, Pose.Lerp(default, Upper, 0.35f)), new(3.05f, 1.05f, Pose.Lerp(default, LeftSide, 0.8f)), new(4.00f, 1.10f, default)]),
-        new(5.52f, float.MaxValue, float.MaxValue, 0f, 0f, null, [new(0f, 1.05f, Pose.Lerp(default, LeftSide, 0.7f)), new(0.95f, 0.75f, Pose.Lerp(default, Upper, 0.25f)), new(2.05f, 0.90f, Pose.Lerp(default, RightSide, 0.7f)), new(3.35f, 0.90f, Pose.Lerp(default, Upper, 0.6f)), new(4.30f, 1.10f, default)]),
+        new(5.30f, 0.10f, 4.70f, 0.55f, 3.55f, (0.35f, 1.15f, 3.75f, 4.70f), [new(0f, 1.75f, Square), new(1.55f, 1.85f, Glance), new(3.20f, 1.80f, default)]),
         new(4.62f, 0.05f, 4.05f, 0.45f, 3.10f, (0.22f, 0.85f, 3.35f, 4.10f), [new(0f, 0.55f, WindUp), new(0.40f, 0.95f, Past), new(1.15f, 0.60f, Square), new(1.75f, 0.50f, Waggle), new(2.10f, 0.60f, Square), new(2.95f, 1.45f, default)]),
+        new(5.82f, float.MaxValue, float.MaxValue, 0f, 0f, null, [new(0f, 1.30f, Upper), new(1.40f, 1.45f, LeftSide), new(2.75f, 1.70f, RightSide), new(4.35f, 1.35f, default)]),
     ];
     // The arm goes first and the wrist follows so much later, in seconds.
     private const float Trails = 0.10f;
-
-    /// <summary>The height of the PDA while it is thrown, at some moments: seconds, metres, and how fast and with what pull. From Up to Down nobody holds it: then it falls as things do.</summary>
-    private static readonly (float At, float High, float Speed, float Pull)[] Throw =
-    [
-        (0f, 0f, 0f, 0f), (0.34f, -0.026f, 0f, 6f), (0.51f, 0.016f, Up1, -G), (0.51f + 2f * Up1 / G, 0.016f, -Up1, -G),
-        (0.93f, -0.052f, 0f, 9f), (1.12f, 0.020f, Up2, -G), (1.12f + 2f * Up2 / G, 0.020f, -Up2, -G), (1.62f, -0.044f, 0f, 9f), (2.02f, 0.003f, 0f, 0f), (2.30f, 0f, 0f, 0f),
-    ];
-    private const float G = 9.81f, Up1 = 0.83f, Up2 = 1.34f, Throws = 1.10f;
-    /// <summary>When the right hand hits, how long it draws out before, and how far, in seconds and metres.</summary>
-    private static readonly (float At, float Draws, float Far)[] Hits = [(1.55f, 0.42f, 0.055f), (1.93f, 0.26f, 0.045f), (3.22f, 0.55f, 0.080f)];
-    private const float Strikes = 0.11f;
 
     private readonly Random _random = seed is { } from ? new(from) : new();
     private Plan _plan = Plans[0];
@@ -87,7 +73,7 @@ public sealed class InspectMotion(int? seed = null)
     public bool FreesRight => IsRunning && _time >= LetsGo && _time < TakesHold;
     /// <summary>So much further from the eyes while the forearm turns over, in metres. A wide device needs it, or the elbow would fold too far.</summary>
     public float Room { get; set; }
-    /// <summary>The device has a lower grip, and is looked over in another way each time. Else it is always the plain one.</summary>
+    /// <summary>The device has a lower grip, and is looked over in one of several ways. Else it is always the plain one.</summary>
     public bool Varied { get; set; }
     /// <summary>
     /// What to add to the hold. Pitch, Yaw and Roll are one turn: the axis, as long as the degrees around it.
@@ -99,21 +85,14 @@ public sealed class InspectMotion(int? seed = null)
     /// <summary>0 to 1: how far the left hand is on its lower grip, see DeviceUnit.LowGrip.</summary>
     public float Low { get; private set; }
 
-    /// <summary>How far the PDA is above both hands while it is in the air, in metres.</summary>
-    public float Air { get; private set; }
-    /// <summary>How far the right hand is beside its place on the case, to clap on it, in metres.</summary>
-    public float Beside { get; private set; }
     /// <summary>1 is the usual speed. The times of a way are for that.</summary>
     public float Tempo => _tempo;
-    /// <summary>When it leaves the hands and lands in them again, and when the right hand hits it, in seconds.</summary>
-    public static IEnumerable<(float Up, float Down)> Flights => [(Throws + Throw[2].At, Throws + Throw[3].At), (Throws + Throw[5].At, Throws + Throw[6].At)];
-    public static IEnumerable<float> Claps => Hits.Select(h => h.At);
 
-    /// <summary>In another way than the last time.</summary>
+    /// <summary>Every way is as likely as the others, each time.</summary>
     public void Start()
     {
         if (IsOn) return;
-        Start(!Varied ? InspectWay.Plain : Way == InspectWay.Plain ? (InspectWay)_random.Next(1, Plans.Length) : (InspectWay)(1 + ((int)Way - 1 + _random.Next(1, Plans.Length - 1)) % (Plans.Length - 1)));
+        Start(Varied ? (InspectWay)_random.Next(1, Plans.Length) : InspectWay.Plain);
     }
 
     public void Start(InspectWay way)
@@ -129,7 +108,7 @@ public sealed class InspectMotion(int? seed = null)
     /// <summary>Back to the hold from wherever it is, without a jerk.</summary>
     public void End() => _stopping |= IsOn;
 
-    public void Reset() => (IsOn, _stopping, _time, _amount, Now, Amount, Low, Air, Beside) = (false, false, 0f, 0f, default, 0f, 0f, 0f, 0f);
+    public void Reset() => (IsOn, _stopping, _time, _amount, Now, Amount, Low) = (false, false, 0f, 0f, default, 0f, 0f);
 
     public void Update(float seconds)
     {
@@ -144,9 +123,6 @@ public sealed class InspectMotion(int? seed = null)
         edge = Math.Clamp(edge, 0f, 1f);
         Amount = edge * edge * (3f - 2f * edge) * s;
         Now = Way == InspectWay.Plain ? now : Pose.Add(now, Drift(), Amount);
-        Air = Beside = 0f;
-        if (Way == InspectWay.Toss) { (float high, float air) = Thrown(_time - Throws); (Now, Air) = (Now with { Y = Now.Y + high * s, Pitch = Now.Pitch - 40f * air * s }, air * s); }
-        else if (Way == InspectWay.Smack) { (Pose jolt, float beside) = Clapped(_time); (Now, Beside) = (Pose.Add(Now, jolt, s), beside * s); }
         Low = _plan.Lower is { } low ? Sweep((_time - low.From) / (low.There - low.From)) * (1f - Sweep((_time - low.Leaves) / (low.Back - low.Leaves))) * s : 0f;
     }
 
@@ -165,36 +141,6 @@ public sealed class InspectMotion(int? seed = null)
             from = to;
         }
         return turn with { X = place.X, Y = place.Y, Z = place.Z };
-    }
-
-    /// <summary>How high it is, and how far of that is above the hands. They follow a little way, sink, and are there again when it lands.</summary>
-    private static (float High, float Air) Thrown(float t)
-    {
-        if (t <= 0f || t >= Throw[^1].At) return (0f, 0f);
-        int i = 0;
-        while (Throw[i + 1].At <= t) i++;
-        var (a, b) = (Throw[i], Throw[i + 1]);
-        float all = b.At - a.At, u = t - a.At;
-        if (i is 2 or 5) { float w = u / all, up = a.Speed * u - G / 2f * u * u, most = a.Speed * a.Speed / (2f * G); return (a.High + up, 16f * w * w * (1f - w) * (1f - w) * (most * 0.75f)); }
-        // One curve from rest to throw, or from the catch to rest: place, speed and pull fit at both ends, so nothing jerks.
-        float d = b.High - a.High - a.Speed * all - a.Pull * all * all / 2f, v = (b.Speed - a.Speed - a.Pull * all) * all, p = (b.Pull - a.Pull) * all * all;
-        float x = u / all;
-        return (a.High + a.Speed * u + a.Pull * u * u / 2f + x * x * x * (10f * d - 4f * v + p / 2f + x * (-15f * d + 7f * v - p + x * (6f * d - 3f * v + p / 2f))), 0f);
-    }
-
-    /// <summary>What the hits do to the PDA, and where the right hand is. It draws out, strikes, and stays on it.</summary>
-    private static (Pose Jolt, float Beside) Clapped(float t)
-    {
-        Pose jolt = default;
-        float beside = 0f;
-        foreach ((float at, float draws, float far) in Hits)
-        {
-            float since = t - at;
-            if (since >= 0f) jolt = Pose.Add(jolt, At(-0.011f, -0.002f, 0f, 0f, 4.5f, 4f), far / 0.06f * MathF.Exp(-9f * since) * MathF.Sin(23f * since) * 1.5f);
-            else if (since > -Strikes) { float u = 1f + since / Strikes; beside = far * (1f - u * u); }
-            else if (since > -Strikes - draws) beside = far * Sweep(1f + (since + Strikes) / draws);
-        }
-        return (jolt, beside);
     }
 
     /// <summary>Hands that hold something up are never quite still.</summary>

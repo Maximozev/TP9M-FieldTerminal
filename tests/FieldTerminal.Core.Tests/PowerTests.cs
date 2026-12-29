@@ -304,7 +304,7 @@ internal static class PowerTests
                 True(taken < 0.72f, $"took {taken}");
             }
         });
-        foreach (InspectWay way in new[] { InspectWay.Sides, InspectWay.Edges, InspectWay.Snap }) test($"looking the PDA over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
+        foreach (InspectWay way in new[] { InspectWay.Look, InspectWay.Snap, InspectWay.Edges }) test($"looking the PDA over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
         {
             for (int seed = 0; seed < 40; seed++)
             {
@@ -320,44 +320,17 @@ internal static class PowerTests
                 True(way == InspectWay.Edges ? !freed && low == 0f && over == 0f : freed && low > 0.99f && over > 0.99f, $"{freed} {low} {over}");
             }
         });
-        test("throwing the PDA up: it falls as things do, turns little, and the hands are there when it lands", () =>
+        test("looking the PDA over: every way is as likely, whatever came before, and never twice the same", () =>
         {
-            for (int seed = 0; seed < 40; seed++)
+            const int all = 9000; var m = new InspectMotion(5) { Varied = true }; var turns = new HashSet<float>(); var after = new int[4, 4]; int before = 0;
+            for (int i = 0; i < all; i++)
             {
-                const float step = 0.002f; var m = new InspectMotion(seed); m.Start(InspectWay.Toss); float y = 0f, speed = 0f, air = 0f, hands = 0f, handSpeed = 0f, most = 0f, t = 0f; int landings = 0; bool rightOff = false;
-                while (m.IsOn)
-                {
-                    m.Update(step); t += step * m.Tempo; float v = (m.Now.Y - y) / step, h = (m.Now.Y - m.Air - hands) / step; rightOff |= m.FreesRight; most = MathF.Max(most, m.Air);
-                    True(MathF.Abs(v - speed) < 0.08f && MathF.Abs(h - handSpeed) < 0.16f, $"{seed} at {t}: jerks, {speed} to {v}, hands {handSpeed} to {h}"); True(MathF.Abs(m.Now.Pitch) + MathF.Abs(m.Now.Yaw) + MathF.Abs(m.Now.Roll) < 45f, "it spins");
-                    if (m.Air > 0.001f && air > 0.001f) True((v - speed) / step / (m.Tempo * m.Tempo) is > -11.5f and < -8f, $"{seed} at {t}: falls with {(v - speed) / step}");
-                    if (m.Air <= 0f && air > 0f) landings++; True(m.Air >= 0f, "the hands are above it"); (y, speed, air, hands, handSpeed) = (m.Now.Y, v, m.Air, m.Now.Y - m.Air, h);
-                }
-                True(landings == 2 && most is > 0.04f and < 0.10f && !rightOff && m.Now == default, $"{landings} {most}");
+                m.Start(); after[before, (int)m.Way]++; before = (int)m.Way;
+                if (i < 60) { for (int k = 0; k < 200; k++) m.Update(0.01f); turns.Add(m.Now.Yaw); }
+                m.Reset();
             }
-            foreach ((float up, float down) in InspectMotion.Flights) { var m = new InspectMotion(1); m.Start(InspectWay.Toss); m.Update((up + down) / 2f / m.Tempo); True(m.Air > 0.01f, "sounds and flight do not fit"); }
-        });
-        test("clapping on the PDA: the hand draws out, hits when it sounds, and the PDA jolts and settles", () =>
-        {
-            for (int seed = 0; seed < 40; seed++)
-            {
-                var m = new InspectMotion(seed); m.Start(InspectWay.Smack); float t = 0f, beside = 0f, x = 0f; var hits = new List<float>();
-                while (m.IsOn)
-                {
-                    m.Update(0.002f); t += 0.002f * m.Tempo; if (m.Beside <= 0f && beside > 0f) hits.Add(t);
-                    True(m.Beside is >= 0f and < 0.09f && MathF.Abs(m.Beside - beside) < 0.0036f, $"{seed} at {t}: the hand jumps from {beside} to {m.Beside}"); True(MathF.Abs(m.Now.X - x) < 0.0014f, $"{seed} at {t}: the PDA jumps"); (beside, x) = (m.Beside, m.Now.X);
-                }
-                float[] claps = [.. InspectMotion.Claps]; Same(claps.Length, hits.Count); for (int i = 0; i < claps.Length; i++) True(MathF.Abs(claps[i] - hits[i]) < 0.01f, $"{claps[i]} {hits[i]}"); True(m.Now == default && m.Beside == 0f, "ends at the hold");
-            }
-        });
-        test("looking the PDA over: another way each time, all of them come, and never twice the same", () =>
-        {
-            var m = new InspectMotion(5) { Varied = true }; var seen = new HashSet<InspectWay>(); InspectWay before = InspectWay.Plain; var turns = new HashSet<float>();
-            for (int i = 0; i < 60; i++)
-            {
-                m.Start(); True(m.Way != before && m.Way != InspectWay.Plain, $"{m.Way} after {before}"); seen.Add(before = m.Way);
-                for (int k = 0; k < 200; k++) m.Update(0.01f); turns.Add(m.Now.Yaw); m.Reset();
-            }
-            Same(5, seen.Count); Same(60, turns.Count);
+            Same(60, turns.Count); Same(4, Enum.GetValues<InspectWay>().Length);
+            for (int a = 1; a < 4; a++) { Same(0, after[a, 0]); for (int b = 1; b < 4; b++) True(after[a, b] is > all / 9 - 150 and < all / 9 + 150, $"{(InspectWay)b} after {(InspectWay)a}: {after[a, b]} of {all}"); }
             var other = new InspectMotion(5); for (int i = 0; i < 5; i++) { other.Start(); Same(InspectWay.Plain, other.Way); other.Reset(); }
             True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip == null && DeviceUnit.Console.LowGrip == null, "only the field PDA has a lower grip");
         });

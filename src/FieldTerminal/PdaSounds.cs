@@ -59,20 +59,6 @@ internal sealed partial class PdaSounds
                 Add(1.80f, Cloth, EInventorySoundType.drop, 0.40f);
                 Add(3.20f, Cloth, EInventorySoundType.pickup, 0.40f);
                 break;
-            case InspectWay.Toss:
-                foreach ((float up, float down) in InspectMotion.Flights)
-                {
-                    Add(up - 0.08f, Cloth, EInventorySoundType.pickup, 0.45f);
-                    Add(down, Plastic, EInventorySoundType.drop, down - up > 0.2f ? 0.75f : 0.5f);
-                }
-                break;
-            case InspectWay.Smack:
-                foreach (float at in InspectMotion.Claps)
-                {
-                    Add(at - 0.30f, Cloth, EInventorySoundType.pickup, 0.30f);
-                    Add(at, Plastic, EInventorySoundType.drop, 0.90f);
-                }
-                break;
             default:
                 Add(Math.Max(0.15f, way.LetsGo - 0.15f), Plastic, EInventorySoundType.pickup, 0.30f);
                 Add(way.TurnsOver, Cloth, EInventorySoundType.drop, 0.55f);
