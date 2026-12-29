@@ -26,7 +26,8 @@ internal sealed class CharacterView
     private RenderTexture? _own;
     private string _worn = "";
     private float _since;
-    private bool _failed, _shown, _reported, _draws;
+    private bool _failed, _shown, _reported, _draws, _still;
+    private readonly List<Behaviour> _stopped = [];
 
     public CharacterView(PdaScreen screen, Transform panel, float x, float y, float width, float height)
     {
@@ -51,6 +52,7 @@ internal sealed class CharacterView
                 _worn = worn;
                 if (_root == null) Build(player);
             }
+            Stand(false);
             return Follow();
         }
         catch (Exception e)
@@ -77,6 +79,29 @@ internal sealed class CharacterView
         if (!_shown) return;
         _shown = false;
         Draw(false);
+        Stand(true);
+    }
+
+    /// <summary>The copy moves and sets its arms in every frame, seen or not. It stands still while nobody looks. Not while it still loads: then it goes on until the next time.</summary>
+    private void Stand(bool still)
+    {
+        if (still == _still || still && (_root == null || _view == null || !_view.LoadingComplete)) return;
+        _still = still;
+        if (still)
+        {
+            foreach (Animator mover in _root!.GetComponentsInChildren<Animator>(true)) Stop(mover);
+            if (_view!.ModelPlayerPoser is { } poser) Stop(poser);
+            return;
+        }
+        foreach (Behaviour part in _stopped) if (part != null) part.enabled = true;
+        _stopped.Clear();
+
+        void Stop(Behaviour part)
+        {
+            if (part == null || !part.enabled) return;
+            part.enabled = false;
+            _stopped.Add(part);
+        }
     }
 
     private void Build(Player player)
@@ -160,7 +185,7 @@ internal sealed class CharacterView
             _picture.enabled = false;
             _picture.texture = null;
         }
-        try { if (_view != null) _view.Close(); } // gives the loaded clothes and weapons back to the game
+        try { Stand(false); if (_view != null) _view.Close(); } // gives the loaded clothes and weapons back to the game
         catch (Exception e) { Plugin.Logger.LogWarning($"The character could not be put away cleanly: {e.Message}"); }
         if (_root != null) UnityEngine.Object.Destroy(_root);
         if (_camera != null) _camera.targetTexture = null; // it is only gone at the end of the frame

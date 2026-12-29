@@ -66,11 +66,9 @@ public sealed partial record DeviceUnit
     public required IReadOnlyList<Area> Busy { get; init; }
 
     /// <summary>The camera on the back, and the lamp beside it: the middle of the glass and of the lamp's window, in metres from the middle of the case
-    /// (x right, y up, z away from the player). Both look straight out of the back, along <see cref="Behind"/>. Null: it has none.</summary>
+    /// (x right, y up, z away from the player). Both look straight out of the back, along z. Null: it has none.</summary>
     public Vector3? Lens { get; init; }
     public Vector3? Lamp { get; init; }
-    /// <summary>Which way the lens and the lamp look, in the case's own space.</summary>
-    public static readonly Vector3 Behind = Vector3.UnitZ;
 
     public PadKind Pad { get; init; }
     /// <summary>How far the buttons go in, in metres, and how far the pad tilts, in degrees. The thumbs are fitted to these.</summary>

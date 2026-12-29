@@ -60,6 +60,13 @@ static class UpdateTests
             f = Until(Loads(), UpdateStage.Restarts); f.Unplugged(); f.LostPower(); True(f.Stage == UpdateStage.Stopped, "the stick is out");
             f = Until(Loads(), UpdateStage.Restarts); while (!f.Step(0.02f, true)) { } f.LostPower(); f.Step(0.02f, true); True(f.Stage == UpdateStage.Done, "installed is installed");
         });
+        test("without the drive nothing is installed, but what is there stays", () =>
+        {
+            UpdateFlow f = Asked(); f.Lost(); True(f.Stage == UpdateStage.None, "asked only");
+            f = Loads(); f.Step(5f, true); True(f.NeedsDrive, "needs it"); f.Lost(); True(f.Stage == UpdateStage.Stopped && !f.NeedsDrive, "stopped");
+            f = Until(Loads(), UpdateStage.Restarts); True(f.NeedsDrive, "still needs it"); f.Lost(); True(f.Stage == UpdateStage.Stopped, "stopped in the countdown");
+            f = Until(Loads(), UpdateStage.Restarts); while (!f.Step(0.02f, true)) { } True(!f.NeedsDrive, "used up"); f.Lost(); f.Step(0.02f, true); True(f.Stage == UpdateStage.Done, "installed is installed");
+        });
         test("Later leaves the PDA as it is, and one that is there is not installed twice", () =>
         {
             UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");

@@ -2,7 +2,19 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev21
+### To test in dev22
+
+**New in dev22 (SPT 4.1 and 5.0)**
+
+- ⬜ **Heal right after you press the PDA key:** the med comes out and the PDA stays away. Before, it came up over your hands. The same goes for picking another weapon.
+- ⬜ **Put the PDA away and press its key again while your weapon comes back:** the weapon comes up first, then the PDA comes out and stays. Press the key twice and it stays away.
+- ⬜ **Drop the PDA with the USB drive in it:** you can plug the drive into another PDA. Before, no drive would go in for the rest of the raid.
+- ⬜ **Drop the USB drive during the download:** the PDA stops and nothing is installed.
+- ⬜ **USB drives in the hideout:** the PDA says that they only work in a raid. What you installed there was lost.
+- ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
+- ⬜ **Long raids:** the PDA does less work while it is away. Tell us if anything on it is slow to update when you take it out: the stats, the quests or your character.
+
+PDAs no longer turn up at Fence, in the scav case or as rewards, where they came without a battery. The SPT 5.0 build now also runs on a 5.0.0 server.
 
 **New in dev21 (SPT 4.1 and 5.0)**
 

@@ -84,7 +84,6 @@ public sealed class SatelliteMapInfo
 
     public float East => West + Columns * Tile;
     public float North => South + Rows * Tile;
-    public float Density => Pixels / Tile;
 
     /// <param name="floor">0: from above.</param>
     public string Path(int x, int y, int floor, bool small) => $"map/{Uri.EscapeDataString(Loc)}/{Version}/{x}_{y}{(floor > 0 ? "_f" + floor : "")}{(small ? "_s" : "")}.jpg";

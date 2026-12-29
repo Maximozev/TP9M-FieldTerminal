@@ -177,6 +177,7 @@ internal sealed class Hands(Player player)
     /// </summary>
     public bool Restore()
     {
+        Returns = false;
         if (_stowed == null) return true;
         Item? held = Held();
         if (held != null && held.Pointer == _stowed.Pointer) return false;
@@ -184,8 +185,11 @@ internal sealed class Hands(Player player)
         if (held != null) return true;
         ActionLog.Did("weapon taken back into the hands");
         player.TrySetLastEquippedWeapon(true);
-        return true;
+        return Returns = true;
     }
+
+    /// <summary>The last Restore has asked the game for a weapon, so one is on its way into the hands.</summary>
+    public bool Returns { get; private set; }
 
     private Item? Held()
     {

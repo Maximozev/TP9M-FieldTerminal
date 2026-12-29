@@ -92,7 +92,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 18 | 4.1, 5.0 | the USB stick's first movement | never pushed or posted | the right hand went across the screen, see 19 |
 | 19 | 4.1, 5.0 | the USB movement made anew, two flash drives; second version: Mechanic sells them, with updates | only the first version was pushed by itself (`a580648`, 4.1 `778e8ca`), the second came with build 20; its post is gone since build 20 is up | on 5.0: installing an update is good, the rest of the USB drives is not ticked; the hands began too late, see 20 |
 | 20 | 4.1, 5.0 | the hands answer a key sooner, apps react only under the pointer, normal menu for the USB drives; second version: smoother USB movement with the PDA tilted to the player, "Install update" in that menu | pushed (`bca4d5a`, 4.1 `7274807`); its post is gone since build 21 is up | on 4.1: all good but the left hand while plugging in, see 21 |
-| 21 | 4.1, 5.0 | the v2 is the Field PDA-7M v2, Russian lettering and stickers on it; left hand's hold for the USB drive; download goes on while lowered; weapon back with the inventory open; arrows on the icon; 2K pictures | **posted**, `v1.1.1-dev21`, the only dev post; pushed | no |
+| 21 | 4.1, 5.0 | the v2 is the Field PDA-7M v2, Russian lettering and stickers on it; left hand's hold for the USB drive; download goes on while lowered; weapon back with the inventory open; arrows on the icon; 2K pictures | pushed (`bcd2fb2`, 4.1 `e4a456e`); its post is gone since build 22 is up | no |
+| 22 | 4.1, 5.0 | review: five bugs around the USB drive, the PDA key and meds; server part for every 5.0; less work while the PDA is away; clean-up | **posted**, `v1.1.1-dev22`, the only dev post; pushed | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -105,10 +106,10 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev21" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev22" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
    - **USB ports** on the top edge of both (`assets/model/usb.py`, "usb" in layout.json), and updates on flash drives, see build 19 under "State". What the updates do is for Joel to decide.
-   - Next: a raid with dev build 21 on each version.
+   - Next: a raid with dev build 22 on each version.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
@@ -125,7 +126,14 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, dev build 21** (2026-12-29, 4.1 and 5.0 alike; zips `-dev21-` in `dist`; pushed, posted as `v1.1.1-dev21`, the only dev post; not run in a raid): all of build 20, and what Joel found in it. 353 tests, 370 runs in each simulation and all checks pass.
+- **1.1.1, dev build 22** (2026-12-29, 4.1 and 5.0 alike; zips `-dev22-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev22`, the only dev post; not run in a raid): build 21 after a review of both versions for bugs, speed and code nobody uses. 354 tests, 397 runs in each simulation (`Main42.cs` has the new ones; build 21 fails 14 of them) and all checks pass. Both servers were started with it.
+  - **The drive belongs to one PDA** (`_stickPda`, `StickIsHere`), not to a kind of PDA. When that PDA is gone it is free again (`ForgetLostStick`). Dropped during the download, the update stops (`UpdateFlow.Lost`; `NeedsDrive` is false once it is installed, because the drive is used up then). Not in the hideout: the shooting range works with copies of all items, with other IDs.
+  - **A med or weapon asked for just after the PDA key wins** (`MayTake` while the PDA is not out yet).
+  - **The PDA key while the weapon comes back waits for it** (`WeaponComes`, `_keyWaits`), or the game brings the weapon up over the PDA.
+  - **Server:** 5.0 is built against the packages of 5.0.0 like 4.1 against 4.1.0, and `tools/package.py` refuses anything else: made against 5.0.1, a 5.0.0 server would not have loaded it. PDAs are on the lists of what is never a reward or loot. An error while the items are made does not stop the server any more.
+  - **Less work while it is away:** the copy of the player on the character page stands still (`CharacterView.Stand`), the stats count every 10 s after the first minute and at once when they are shown. The report line in the log comes every 30 s.
+  - No time was measured in the game for any of this.
+- **1.1.1, dev build 21** (2026-12-29, 4.1 and 5.0 alike; zips `-dev21-` in `dist`; pushed, its post is gone since build 22 is up; not run in a raid): all of build 20, and what Joel found in it. 353 tests, 370 runs in each simulation and all checks pass.
   - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПДА-7М v2" with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
   - **The left hand's hold while a drive goes in** (`Cradle*` in `Units.cs`, `Tilted`, `InTheAir`): the v2's numbers were made from the first PDA's grip, so the fingers went 13 mm through the front. The wrist now bends 32 degrees at most (it was 53). `StickTests` keeps fingertips behind the case and the thumb on its front. The tools in `.work/stick` read the mod's own numbers now, not a copy.
   - **Lowered, the download goes on** (`UpdateFlow.Step` with `runs`); the restart waits until it is seen. Put away it waits, as Joel ticked.

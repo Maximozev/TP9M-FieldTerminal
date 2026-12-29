@@ -69,13 +69,24 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             charged++;
         }
         Trader? mechanic = traders.GetTrader(Traders.MECHANIC);
-        // One that fails takes nothing away from the other.
-        string[] ready = [.. Pdas.Select(pda => Make(pda, mechanic))];
-        string[] drives = [.. Drives.Select(drive => Make(drive, mechanic))];
-        bool sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice);
+        // One that fails takes nothing away from the other, and never the whole server: an error that gets out of here stops it.
+        string[] ready = [.. Pdas.Select(pda => Safe(pda.Name, () => Make(pda, mechanic)))];
+        string[] drives = [.. Drives.Select(drive => Safe(drive.Name, () => Make(drive, mechanic)))];
+        bool sold = false;
+        Safe("battery offer", () => (sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice)).ToString());
         string told = $"[FieldTerminal] {string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
+    }
+
+    private string Safe(string name, Func<string> make)
+    {
+        try { return make(); }
+        catch (Exception e)
+        {
+            logger.Error($"[FieldTerminal] The {name} could not be made: {e}");
+            return $"{name} missing";
+        }
     }
 
     private string Make(Device device, Trader? mechanic)
@@ -122,6 +133,10 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         foreach (TemplateItem pocket in templates.Items.Values) // every kind of pockets that has them, also those of other mods
             foreach (Slot slot in pocket.Properties?.Slots ?? [])
                 if (slot.Name?.StartsWith("SpecialSlot") == true && slot.Properties?.Filters?.FirstOrDefault()?.Filter is { } allowed && allowed.Add(device.Id)) slots++;
+
+        // Else Fence, the scav case and some quests hand it out, without a battery inside.
+        loot.RewardItemBlacklist.Add(device.Id);
+        loot.LootableItemBlacklist.Add(device.Id);
 
         bool sold = mechanic != null && Sell(mechanic, device.Offer, device.Id, device.Price, device.Inside);
         return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Mechanic {sold}, ready";

@@ -1,4 +1,3 @@
-using FieldTerminal.Core;
 using UnityEngine;
 
 namespace FieldTerminal;

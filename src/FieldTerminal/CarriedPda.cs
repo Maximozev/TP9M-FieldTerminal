@@ -101,7 +101,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         if (best >= 0)
         {
             (_pda, _battery, _charge, Source) = found[best];
-            if (inHands != null && carried[best].Id != before[^1]) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
+            if (inHands != null && carried[best].Id != before[^1] && player.TryCast<HideoutPlayer>() == null) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
         }
         PdaId = _pda?.Id;
         if (known == null) Spare = best < 0 ? null : carried.Where(one => one.Unit != carried[best].Unit).Select(one => (PdaUnit?)one.Unit).FirstOrDefault();
@@ -166,6 +166,9 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         int best = DriveUpdates.Choose(carried, installed);
         return best < 0 ? null : carried[best];
     }
+
+    /// <summary>This one PDA is still somewhere in the gear.</summary>
+    public bool Holds(string pda) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.Id == pda);
 
     public bool Carries(DriveUpdate update) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.StringTemplateId == update.Template);
 
@@ -589,7 +592,9 @@ internal static class PdaInInventory
     {
         try
         {
-            int id = __instance.GetInstanceID(), count = item != null && examined ? UpdatesIn(item) : 0;
+            int count = item != null && examined ? UpdatesIn(item) : 0;
+            if (count == 0 && Signs.Count == 0) return;
+            int id = __instance.GetInstanceID();
             bool had = Signs.TryGetValue(id, out UnityEngine.UI.Image? sign) && sign != null;
             if (count == 0) { if (had) sign!.gameObject.SetActive(false); return; }
             if (!had)
@@ -629,12 +634,14 @@ internal static class PdaInInventory
         if (Arrows[count - 1] is { } known && known != null) return known;
         const int fine = 4, size = ArrowSize * fine;
         var picture = new UnityEngine.Texture2D(size, size, UnityEngine.TextureFormat.RGBA32, false) { hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset, wrapMode = UnityEngine.TextureWrapMode.Clamp };
+        var points = new UnityEngine.Color32[size * size];
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 float far = UpdateSign.Distance((x + 0.5f) / fine, (y + 0.5f) / fine, ArrowSize, count), inside = Math.Clamp(0.5f - far * fine, 0f, 1f), edge = Math.Clamp(0.5f - (far - 1f) * fine, 0f, 1f);
-                picture.SetPixel(x, y, new UnityEngine.Color(0.05f + 0.42f * inside, 0.07f + 0.80f * inside, 0.05f + 0.30f * inside, edge));
+                points[y * size + x] = new UnityEngine.Color(0.05f + 0.42f * inside, 0.07f + 0.80f * inside, 0.05f + 0.30f * inside, edge);
             }
+        picture.SetPixels32(points);
         picture.Apply();
         var made = UnityEngine.Sprite.Create(picture, new UnityEngine.Rect(0f, 0f, size, size), new UnityEngine.Vector2(0.5f, 0.5f), 100f);
         made.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;

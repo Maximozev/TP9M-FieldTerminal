@@ -38,7 +38,6 @@ internal sealed class Skin
     public bool IsField => Kind == PdaStyle.Field;
     public bool IsCommand => Kind == PdaStyle.Command;
     public bool IsSlate => Kind == PdaStyle.Slate;
-    public bool IsConsole => Kind == PdaStyle.Console;
     /// <summary>A task has its trader under its name.</summary>
     public bool TwoLines;
     /// <summary>The pages, the clock and the time that is left are beside the window, not above it.</summary>

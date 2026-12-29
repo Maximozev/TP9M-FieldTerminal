@@ -1,5 +1,4 @@
 using FieldTerminal.Core.Satellite;
-using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UI;
 

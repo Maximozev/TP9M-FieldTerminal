@@ -169,10 +169,21 @@ public sealed class UpdateFlow
         else if (Stage is UpdateStage.Ask or UpdateStage.Known) Enter(UpdateStage.None);
     }
 
+    /// <summary>It is being installed. Not any more once that is done and the PDA restarts: the drive is used up then.</summary>
+    public bool NeedsDrive => Stage is UpdateStage.Loads or UpdateStage.Restarts && !_restarted;
+
+    /// <summary>The drive is not carried any more. Until the PDA restarts nothing is installed.</summary>
+    public void Lost()
+    {
+        _in = false;
+        if (NeedsDrive) Enter(UpdateStage.Stopped);
+        else if (Stage is UpdateStage.Ask or UpdateStage.Known) Enter(UpdateStage.None);
+    }
+
     /// <summary>The PDA has no power any more: what was not installed by then begins anew.</summary>
     public void LostPower()
     {
-        if (Stage is UpdateStage.Loads or UpdateStage.Restarts && !_restarted) Enter(_in ? UpdateStage.Ask : UpdateStage.Stopped);
+        if (NeedsDrive) Enter(_in ? UpdateStage.Ask : UpdateStage.Stopped);
     }
 
     /// <summary>The player has pressed the button that is picked, or the only one there is. Returns true when that did something.</summary>

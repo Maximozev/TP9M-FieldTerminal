@@ -56,7 +56,6 @@ public sealed class PadThumb
         Reset();
     }
 
-    public ThumbSpot Spot { get; private set; } = ThumbSpot.Ok;
     /// <summary>The pad is down and is kept down.</summary>
     public bool IsDown => _down;
     /// <summary>A press was asked for and has not arrived yet.</summary>
@@ -69,7 +68,6 @@ public sealed class PadThumb
     public void Start(ThumbSpot spot, int key = -1)
     {
         GoTo(key);
-        Spot = spot;
         (_toX, _toY) = spot switch
         {
             ThumbSpot.Up => (0f, 1f), ThumbSpot.Down => (0f, -1f), ThumbSpot.Left => (-1f, 0f), ThumbSpot.Right => (1f, 0f), _ => (0f, 0f),

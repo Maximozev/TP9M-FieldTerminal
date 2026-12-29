@@ -69,7 +69,6 @@ S["on"] = save("pda_on", place(1.25, (0, 1.0 * clunk()), (.07, .13 * fade(hum(.9
 S["off"] = save("pda_off", place(.62, (0, speaker(place(.45, (0, .38 * tone(311, .12, decay=3)), (.13, .22 * fade(static(.14), .004, .10))))),
     (.30, .9 * clunk(1.1, bright=.8)), (.02, .10 * fade(hum(.34), .02, .28))), -8)
 # keys: mechanical only, no beeps
-S["tab"] = save("pda_tab", place(.17, (0, .9 * clunk(.7)), (.085, .3 * clunk(.4, .07))), -11)
 for i, b in enumerate((.9, 1.0, .8), 1):
     S[f"scroll{i}"] = save(f"pda_scroll{i}", clunk(.35, .035, b), -19)
 # objective update: radio keys up, the same flat tone twice, radio drops
@@ -87,5 +86,5 @@ for i, (low, tick) in enumerate(((150, 1.0), (138, .85), (162, .92)), 1):
 S["shutter"] = save("pda_shutter", place(.16, (0, .8 * clunk(.35, .03)), (.028, .22 * fade(static(.05), .004, .03)), (.078, .6 * clunk(.3, .035, .8))), -13)
 
 gap = silence(.7)
-order = ["on", "tab", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "off"]
+order = ["on", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "off"]
 save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

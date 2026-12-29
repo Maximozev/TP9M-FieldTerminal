@@ -8,15 +8,12 @@
     <!-- Nothing is ever copied into a game folder: the zip of tools/package.py is what gets installed. -->
     <OutputPath>bin\$(Configuration)\TP9M-FieldTerminal\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <!-- Game folder. Override with: dotnet build -c Release -p:GameDir="E:\SPT" -->
-    <GameDir Condition="'$(GameDir)' == ''">D:\Games\SPT</GameDir>
-    <Server>$(GameDir)\SPT_Runtime</Server>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="$(Server)\SPTarkov.Server.Core.dll;$(Server)\SPTarkov.DI.dll;$(Server)\SPTarkov.Common.dll;$(Server)\SemanticVersioning.dll" Private="false" />
+    <!-- Built against the OLDEST 5.0, never an install: a server only loads a mod that was made for its own version or an older one. -->
+    <PackageReference Include="SPTushonka.Server.Core" Version="[5.0.0]" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.DI" Version="[5.0.0]" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.Common" Version="[5.0.0]" ExcludeAssets="runtime" PrivateAssets="all" />
     <None Include="bundles.json;bundles\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="CheckGameDir" BeforeTargets="BeforeBuild">
-    <Error Condition="!Exists('$(Server)\SPTarkov.Server.Core.dll')" Text="The SPT server was not found in '$(Server)'. Set GameDir to your SPT folder." />
-  </Target>
 </Project>

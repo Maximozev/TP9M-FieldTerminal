@@ -113,7 +113,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<KeyCode> HandsModifier = c.Bind("Keys", "Hands modifier", KeyCode.LeftControl,
         "Hold this and press the PDA key to switch between two hands and one hand with a handgun.");
     public readonly ConfigEntry<KeyCode> TabModifier = c.Bind("Keys", "Tab modifier", KeyCode.LeftAlt,
-        Tuning("Hold this and press the PDA key to switch between the map and the tasks. Needs both hands on the PDA."));
+        Tuning("Hold this and press the PDA key for the next page. In the settings, with the keys for up and down: the next group or the one before. Needs both hands on the PDA."));
     public readonly ConfigEntry<bool> InvertScroll = c.Bind("Keys", "Invert scroll", false,
         Inside("Turns the direction around in which the mouse wheel zooms the map and scrolls the lists."));
     public readonly ConfigEntry<PdaWheel> Wheel = c.Bind("Mouse", "Wheel", PdaWheel.Page,
@@ -133,10 +133,10 @@ internal sealed class Settings(ConfigFile c)
     public PagePointer Pointer => new(PointerShape.Value, PointerSize.Value, PointerColour.Value);
     public readonly ConfigEntry<bool> LayersList = c.Bind("Map", "Layers list", true, "On: the keys up and down open a list on the map, to choose what is shown on it. Off: they do nothing there, and the same choices are on the PDA's settings page.");
     public readonly ConfigEntry<bool> MapButtons = c.Bind("Mouse", "Map buttons", true, Inside("Buttons on the map to move and zoom it with the mouse."));
-    public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Left = c.Bind("Keys", "Show map", KeyCode.LeftArrow, Tuning("Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Right = c.Bind("Keys", "Show tasks", KeyCode.RightArrow, Tuning("Needs both hands on the PDA."));
+    public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Goes up in lists. On the map: opens the list of layers. In the camera: zooms in. Needs both hands on the PDA."));
+    public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Goes down in lists. On the map: opens the list of layers. In the camera: zooms out. Needs both hands on the PDA."));
+    public readonly ConfigEntry<KeyCode> Left = c.Bind("Keys", "Show map", KeyCode.LeftArrow, Tuning("The page before. Needs both hands on the PDA."));
+    public readonly ConfigEntry<KeyCode> Right = c.Bind("Keys", "Show tasks", KeyCode.RightArrow, Tuning("The next page. Needs both hands on the PDA."));
     public readonly ConfigEntry<KeyCode> LevelUp = c.Bind("Keys", "Map level up", KeyCode.PageUp, "Shows the next higher floor on the map. The key that picks things, Enter, goes back to the one you are on. Needs both hands on the PDA.");
     public readonly ConfigEntry<KeyCode> LevelDown = c.Bind("Keys", "Map level down", KeyCode.PageDown, "Shows the next lower floor on the map. Needs both hands on the PDA.");
     public readonly ConfigEntry<KeyCode> Select = c.Bind("Keys", "Unfold task", KeyCode.Return, Tuning("Shows or hides the description and progress of the picked task. On the map: back to where you are, after it has been moved."));
