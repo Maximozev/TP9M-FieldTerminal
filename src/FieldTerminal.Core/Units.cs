@@ -96,6 +96,9 @@ public sealed partial record DeviceUnit
     /// <summary>Null: as the PDA is held, see ArmPoser.</summary>
     public Grip? Grip { get; init; }
     public required Thumbs Thumbs { get; init; }
+    /// <summary>The left hand while it holds the device alone to look it over: lower on the back, so the lens and the letters stay free. Null: it stays as it is.</summary>
+    public Grip? LowGrip { get; init; }
+    public ThumbAt LowThumb { get; init; }
 
     public static DeviceUnit Of(PdaUnit kind) => kind switch { PdaUnit.RuggedTablet => Rugged, PdaUnit.HandheldConsole => Console, _ => Pda };
 
@@ -105,6 +108,10 @@ public sealed partial record DeviceUnit
         Width = 0.235f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0045f, 0.0012f, 0.168f, 0.1108f),
         Lens = new(-0.007f, 0.0619f, 0.0122880f), Lamp = new(0.0079f, 0.0619f, 0.0129320f),
         Busy = [new(0.141f, 0.01f, 0.118f, 0.064f), new(-0.104f, 0.008f, 0.018f, 0.024f)],
+        // From tools/hand_preview/fit_low.py.
+        LowGrip = new(-0.1761f, -0.1018f, 0.0467f, new(0.1338f, -0.6997f, -0.6832f, 0.1602f),
+            [[8.3f, 0.4f, 7.3f], [13.4f, 2.0f, 8.1f], [14.2f, 4.0f, 7.4f], [14.2f, 11.0f, 4.0f]], 0f),
+        LowThumb = new(new(-0.8797f, -0.3670f, 0.2827f, 0.1070f), 5.3f, 59.9f),
         Thumbs = new(
             LeftRest: new(new(0.934f, 0.3456f, -0.089f, 0.0185f), 8.6f, 41.1f),
             LeftHover: new(new(0.7495f, 0.407f, 0.1036f, 0.5118f), 18.3f, 40.8f),

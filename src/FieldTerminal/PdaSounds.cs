@@ -49,12 +49,20 @@ internal sealed class PdaSounds
     }));
 
     /// <summary>Looking it over: the case creaks when it is tilted, and the glove moves when it is turned around.</summary>
-    public void Inspect() => Start(true,
-        (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)),
-        (1.60f, () => Item(Plastic, EInventorySoundType.pickup, 0.30f)),
-        (2.95f, () => Item(Cloth, EInventorySoundType.drop, 0.55f)),
-        (5.40f, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
-        (InspectMotion.TakesHold + 0.50f, () => Item(Plastic, EInventorySoundType.pickup, 0.45f)));
+    public void Inspect(InspectMotion way)
+    {
+        if (way.Way == InspectWay.Edges)
+        {
+            Start(true, (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)), (1.80f, () => Item(Cloth, EInventorySoundType.drop, 0.40f)), (3.20f, () => Item(Cloth, EInventorySoundType.pickup, 0.40f)));
+            return;
+        }
+        Start(true,
+            (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)),
+            (Math.Max(0.15f, way.LetsGo - 0.15f), () => Item(Plastic, EInventorySoundType.pickup, 0.30f)),
+            (way.TurnsOver, () => Item(Cloth, EInventorySoundType.drop, 0.55f)),
+            (way.TurnsBack, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
+            (way.TakesHold + 0.50f, () => Item(Plastic, EInventorySoundType.pickup, 0.45f)));
+    }
 
     /// <summary>The glove goes over the glass.</summary>
     public void Wipe(WipeMotion wipe) => Start(true,

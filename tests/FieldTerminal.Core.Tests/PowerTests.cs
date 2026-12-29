@@ -21,6 +21,10 @@ internal static class PowerTests
         return presses;
     }
 
+    private static float Turn(Pose p) => MathF.Sqrt(p.Pitch * p.Pitch + p.Yaw * p.Yaw + p.Roll * p.Roll);
+    private static float Place(Pose p) => MathF.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+    private static float LengthOf(InspectWay way) { var m = new InspectMotion(3); m.Start(way); return m.Length * 0.92f; }
+
     public static void Run(Action<string, Action> test)
     {
         test("turning, the PDA stays behind further the faster the turn is, without a hard stop, at any frame rate", () =>
@@ -283,7 +287,7 @@ internal static class PowerTests
         });
         foreach (PdaUnit unit in Enum.GetValues<PdaUnit>()) test($"looking the {DeviceUnit.Of(unit).Name} over starts and ends at the hold, and moves smoothly", () =>
         {
-            var m = new InspectMotion { Room = DeviceUnit.Of(unit).Room }; m.Start(); Pose last = default, speed = default; bool freed = false; float most = 0f;
+            var m = new InspectMotion { Room = DeviceUnit.Of(unit).Room }; m.Start(InspectWay.Plain); Pose last = default, speed = default; bool freed = false; float most = 0f;
             for (int i = 0; m.IsOn; i++)
             {
                 m.Update(0.004f); Pose v = Pose.Add(default, Pose.Add(m.Now, last, -1f), 250f); freed |= m.FreesRight; most = MathF.Max(most, MathF.Abs(m.Now.Yaw));
@@ -293,12 +297,40 @@ internal static class PowerTests
         });
         test("looking it over can be broken off anywhere without a jump", () =>
         {
-            for (float at = 0.1f; at < InspectMotion.Length; at += 0.25f)
+            foreach (InspectWay way in Enum.GetValues<InspectWay>()) for (float at = 0.1f, all = LengthOf(way); at < all; at += 0.25f)
             {
-                var m = new InspectMotion(); m.Start(); for (float t = 0f; t < at; t += 0.004f) m.Update(0.004f); float yaw = m.Now.Yaw, taken = 0f; m.End(); True(!m.FreesRight && !m.IsRunning, "over");
+                var m = new InspectMotion(3); m.Start(way); for (float t = 0f; t < at; t += 0.004f) m.Update(0.004f); float yaw = m.Now.Yaw, taken = 0f; m.End(); True(!m.FreesRight && !m.IsRunning, "over");
                 while (m.IsOn) { m.Update(0.004f); True(MathF.Abs(m.Now.Yaw - yaw) < 4f, $"jumps from {yaw} to {m.Now.Yaw}"); yaw = m.Now.Yaw; taken += 0.004f; }
                 True(taken < 0.72f, $"took {taken}");
             }
+        });
+        foreach (InspectWay way in new[] { InspectWay.Sides, InspectWay.Lens, InspectWay.Edges }) test($"looking the PDA over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var m = new InspectMotion(seed) { Varied = true }; m.Start(way); Pose last = default, speed = default; bool freed = false; float still = 0f, longest = 0f, low = 0f, over = 0f, lowBefore = 0f, end = m.Length;
+                for (float t = 0f; m.IsOn; t += 0.004f)
+                {
+                    m.Update(0.004f); Pose v = Pose.Add(default, Pose.Add(m.Now, last, -1f), 250f); freed |= m.FreesRight; low = MathF.Max(low, m.Low); over = MathF.Max(over, m.Now.HandAngle);
+                    True(Turn(v) < 260f && Turn(Pose.Add(v, speed, -1f)) < 3f && Place(v) < 0.35f && Place(Pose.Add(v, speed, -1f)) < 0.01f, $"{seed} at {t}: {v} after {speed}");
+                    True(MathF.Abs(m.Low - lowBefore) < 0.02f, "the hand jumps along the case"); True(m.Low <= 0f || !m.IsOn || m.FreesRight || m.Low < 0.02f, $"{seed} at {t}: the left hand is low with the right one there ({m.Low})");
+                    bool rests = Turn(v) < 0.4f && t > 0.3f && t < end * 0.88f; still = rests ? still + 0.004f : 0f; longest = MathF.Max(longest, still); (last, speed, lowBefore) = (m.Now, v, m.Low);
+                }
+                True(longest < 0.25f, $"{seed}: stands still for {longest}"); True(m.Now == default && m.Low == 0f && m.Amount == 0f, "ends at the hold");
+                True(way == InspectWay.Edges ? !freed && low == 0f && over == 0f : freed && low > 0.99f && over > 0.99f, $"{freed} {low} {over}");
+            }
+        });
+        test("looking the PDA over: another way each time, all of them come, and never twice the same", () =>
+        {
+            var m = new InspectMotion(5) { Varied = true }; var seen = new HashSet<InspectWay>(); InspectWay before = InspectWay.Plain; var turns = new HashSet<float>();
+            for (int i = 0; i < 60; i++)
+            {
+                m.Start(); True(m.Way != before && m.Way != InspectWay.Plain, $"{m.Way} after {before}"); seen.Add(before = m.Way);
+                for (int k = 0; k < 200; k++) m.Update(0.01f); turns.Add(m.Now.Yaw); m.Reset();
+            }
+            Same(3, seen.Count); Same(60, turns.Count);
+            var other = new InspectMotion(5); for (int i = 0; i < 5; i++) { other.Start(); Same(InspectWay.Plain, other.Way); other.Reset(); }
+            True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip == null && DeviceUnit.Console.LowGrip == null, "only the field PDA has a lower grip");
         });
         test("idle hands move a little, smoothly, and rest while the player works", () =>
         {

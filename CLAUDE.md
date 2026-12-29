@@ -52,7 +52,7 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 - The version number stays the same until the release. Only the build number in the zip's name goes up: `1.1.1-dev1`, `1.1.1-dev2`.
 - Every dev build is made for both SPT versions.
 - Every dev build that is made is posted, so no number is skipped, when a person says so. It is a pre-release on this repo with both zips, never "Latest". Its title is only the build, such as `1.1.1-dev4`, its tag `v1.1.1-dev4`, and the warning that it is a test build stays at the top of its text.
-- Every line in the notes has a checkbox, empty at first (`- [ ]`). Tick it (`- [x]`) only when a person reports that it worked in a raid, never because the tests pass. It has to work on both SPT versions; until then the box stays empty and the line ends with what is done, such as "(works in 4.1)". A line for one SPT version only needs that one.
+- Every line in the notes has a checkbox, empty at first (`- [ ]`). Tick it (`- [x]`) only when a person reports that it worked in a raid, never because the tests pass. The sentence above the list says on which SPT versions the ticked lines were tried. A line for one SPT version is only ticked after a raid on that one. For a release every line has to be tried on both.
 - If it failed, or was changed again after its tick, the box is empty again. After every report, update the notes file and the text of the newest dev build's post together. Ticks carry over to the next dev build.
 - Only the newest dev build is listed. Once the new one is up and its downloads work, delete the post and the tag of the dev build before it, never those of a real release. Keep its zips on your own computer.
 - `docs/notes-<version>.md` on `dev` holds the patch notes for both versions. Whoever changes something that players notice adds it there in the same go. Compare with the last release, not with the last dev build, and say so when it is for one SPT version only.
@@ -77,7 +77,11 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
-- **1.1.1, dev build 4** (2026-12-28, not released, 4.1 and 5.0 alike): the camera in the middle of the back, contacts of the rechargeable pack. **Not run in a raid yet.**
+- **1.1.1, dev build 5** (2026-12-28, not released, 4.1 and 5.0 alike): looking the field PDA over. 293 tests, 280 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - Only the field PDA: `DeviceUnit.LowGrip` is null for the other two, which keep `InspectWay.Plain` as it was (their hands leave the lens free). `Sides`, `Lens` (the camera close to the eyes) and `Edges` (both hands stay on it) come in a random order, never the same twice in a row.
+  - `LowGrip`: the left hand 25 mm up the back instead of 70, found by `tools/hand_preview/fit_low.py`. It goes there while the right hand is off, one finger after the other (`ArmPoser.HoldLow`), and is back before the right one returns.
+  - So that it does not look mechanical: movements overlap (`Move`), the turn trails the arm by 0.1 s, the hands never stand still (`Drift`), and speed and angles vary each time. The tests check that nothing jumps and nothing stops.
+- **1.1.1, dev build 4** (2026-12-28, not released, 4.1 and 5.0 alike): the camera in the middle of the back, contacts of the rechargeable pack. Played on 5.0 and good; not yet on 4.1.
   - The camera and its lamp sit in the middle, at the top edge (`LENS`, `TORCH`, `LENS_SIZE` in `build_pda.py`, `Lens`/`Lamp` in `Units.cs`). Lower is not free: the middle fingers of both hands meet at x 0, y 0.047, and the battery cover slides up to y 0.028. Between the forefingers there are 37 mm at that height. The module is 8% smaller to fit under the rubber.
   - The pack had contacts beside its label, so with the label up they looked out of the PDA ("installed the wrong way", a player). They are only at its ends now, where the compartment has its own; the label side shows + and -. Shape and size are the same, so the hands are too.
   - After a change to the case: `build_pda.py` three times (nothing, `finish`, `metal`; the output folder has to be a full path), then `split_keys.py`, `pack_textures.py`, `pack_mask.py`, `pack_metal.py`, and `make_item_bundle.py` for each version of the game.

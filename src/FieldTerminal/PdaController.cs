@@ -170,7 +170,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _leftThumb.Use(model.Unit.Keys.Count, -1);
         _presses = _thumb;
         _wipe.Use(model.Unit.Kind);
-        _inspect.Room = model.Unit.Room;
+        (_inspect.Room, _inspect.Varied) = (model.Unit.Room, model.Unit.LowGrip != null);
     }
 
     /// <summary>Reads the chosen device a little in every frame, in the menu too. The one before stays until nobody can see it change.</summary>
@@ -849,8 +849,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             {
                 RunPressed();
                 _inspect.Start();
-                _sounds.Inspect();
-                ActionLog.Did("inspect key, looking it over");
+                _sounds.Inspect(_inspect);
+                ActionLog.Did($"inspect key, looking it over: {_inspect.Way}");
             }
             else ActionLog.Did($"inspect key, not possible now ({_rules.Mode}, {_poses.Phase})");
         }
@@ -2100,7 +2100,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         Vector3 elbow = Vector3.Lerp(PdaPoses.LeftElbow, new Vector3(-0.6f, -1f, 0.1f), aim), rightElbow = PdaPoses.Way(ArmPoser.Unit.RightElbow);
         elbow = Vector3.Lerp(elbow, PdaPoses.Way(ArmPoser.Unit.LowElbow), pose.Away);
-        elbow = Vector3.Lerp(elbow, change == null ? PdaPoses.BackElbow : PdaPoses.ChangeElbow, seen.HandAngle);
+        elbow = Vector3.Lerp(elbow, change != null ? PdaPoses.ChangeElbow : _inspect.Way == InspectWay.Plain ? PdaPoses.BackElbow : PdaPoses.LowElbow, seen.HandAngle);
         // With a hand on the PDA, walking and running must not swing its elbow, also not with the gun in the other one.
         _effort = Mathf.MoveTowards(_effort, _poses.Phase == PosePhase.Holding ? Mathf.Clamp01(steps * 2.5f) : 0f, dt / 0.25f);
         float rate = Mathf.Lerp(14f, 1.2f, _effort);
@@ -2117,14 +2117,20 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         }
         else
         {
-            if (_changed)
+            float lower = _inRightHand ? 0f : _inspect.Low;
+            if (_changed && lower <= 0f)
             {
                 (_inRightHand ? _right : _left).PutInHand(_device!.transform);
                 _body?.Bay?.Close();
                 _changed = false;
             }
-            _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
-            if (slide != _slid) _left.Slid(_device!.transform, _slid = slide);
+            if (lower > 0f)
+            {
+                _left.HoldLow(_device!.transform, lower, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
+                (_changed, _slid) = (true, 0f);
+            }
+            else _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
+            if (lower <= 0f && slide != _slid) _left.Slid(_device!.transform, _slid = slide);
         }
         _smoker.Pose(_left, eyes + facing * new Vector3(-LowWrist.x, LowWrist.y, LowWrist.z) * scale, facing * LowLeftHand, Mathf.SmoothStep(0f, 1f, _smokeArm), facing * PdaPoses.HangingElbow);
         if (_lowered <= 0f && _vault <= 0f) _pulled = Mathf.Max(_pulled, _left.Pulled);
