@@ -550,7 +550,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (Time.time >= _nextReport)
         {
             _nextReport = Time.time + 10f;
-            Plugin.Logger.LogInfo($"{mode}, {_poses.Phase}, map of {PdaMap.Name} visible {_mapShown && PdaMap.IsVisible}, frame {Time.smoothDeltaTime * 1000f:F1} ms, longest {_work.LongestFrame:F1} ms, the PDA's own work up to {_work.Most:F2} ms{_work.Where}, " +
+            Plugin.Logger.LogInfo($"{mode}, {_poses.Phase}, map of {PdaMap.Name} visible {_mapShown && PdaMap.IsVisible}, frame {Time.smoothDeltaTime * 1000f:F1} ms, longest {_work.LongestFrame:F1} ms, the PDA's own work usually {_work.Usual:F2} and up to {_work.Most:F2} ms{_work.Where}, " +
                 $"placed after the {(_cameraLast ? "camera" : "player")}, camera moved {_eyeMoved * 100f:F2} cm later, " +
                 $"PDA {-_clearance.Now * 100f:F1} cm aside for the gun, which still lacked up to {_closest * 100f:F1} cm, " +
                 $"arm pulled by up to {_pulled * 100f:F2} cm, sway up to {_swayMost * 100f:F2} cm, shoulders calmed by up to {_swung * 100f:F2} cm");
