@@ -138,9 +138,9 @@ internal static class PdaPoses
         draw: new PoseTimeline(
         [
             new(0.00f, Away with { Weight = 0f, Grip = 0f }, Ease.Linear),
-            new(0.24f, Away with { Grip = 0f }, Ease.Sweep),     // left hand down for it
-            new(0.36f, Away, Ease.Sweep),                        // closes around the edge
-            new(1.24f, Raised, Ease.Sweep, Up, 0.15f),           // up in an arc, levelling out in the hand
+            new(0.16f, Away with { Grip = 0f }, Ease.Sweep),     // left hand down for it
+            new(0.24f, Away, Ease.Sweep),                        // closes around the edge
+            new(1.02f, Raised, Ease.Sweep, Up, 0.15f),           // up in an arc, levelling out in the hand
             new(DeviceTimes.Drawn, Hold, Ease.Sweep),            // and settles in both
         ]),
         putAway: new PoseTimeline(

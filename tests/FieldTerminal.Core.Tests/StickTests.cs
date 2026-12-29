@@ -43,7 +43,7 @@ static class StickTests
                 var m = Begun(goesIn);
                 (int done, float seconds, List<StickCue> cues) = Go(m);
                 True(done == 1, $"done {done} times"); True(Math.Abs(seconds - m.Seconds) < 0.2f && seconds is > 2f and < 5f, $"{seconds} s");
-                True(cues.SequenceEqual(goesIn ? [StickCue.Leave, StickCue.Take, StickCue.In, StickCue.Hold] : [StickCue.Leave, StickCue.Grab, StickCue.Out, StickCue.Stow, StickCue.Hold]), string.Join(" ", cues));
+                True(cues.SequenceEqual(goesIn ? [StickCue.Turn, StickCue.Leave, StickCue.Take, StickCue.In, StickCue.Hold] : [StickCue.Turn, StickCue.Leave, StickCue.Grab, StickCue.Out, StickCue.Stow, StickCue.Hold]), string.Join(" ", cues));
             }
         });
         test("the USB stick begins and ends with both hands on the case", () =>

@@ -36,6 +36,7 @@ internal sealed class AppsView
         public int Index;
         public Look? Drawn; // null: everything has to be drawn
         public float Glow; // of the ring
+        public Vector2 NameSize; // as wide and high as its letters are
         public Color RingColour;
     }
 
@@ -78,6 +79,8 @@ internal sealed class AppsView
     // generation) took it for something that flies from one to the other, and for a moment the two apps ran into each other.
     private const float RingFades = 0.1f;
     private float _step;
+    private float _keysX = float.NaN, _keysY; // where the pointer was then
+    private bool _byKeys; // the last one was picked with the keys, so it has the ring without the pointer
     private bool _fromHome; // the section was opened by an app of its own
     private string _state = "";
 
@@ -133,10 +136,11 @@ internal sealed class AppsView
         Cell cell = null!;
         var button = new ScreenButton(() => $"app {(cell.Index < _apps.Count ? _apps[cell.Index].Name : "")}", 0f, 0f, 10f, 10f, () => shown() && Place == AppPlace.Home && root.gameObject.activeSelf, () => { })
         {
+            Shape = (x, y) => IsOn(cell, x, y),
             Does = Deed.Click, Carry = (x, y, seconds) => Hold(cell.Index, x - _skin.Left, y - _skin.Top, seconds), Release = LetGo,
             // The ring goes with the pointer. While they are arranged it stays on the one that was picked.
             // While the page glides it goes to the one that comes to lie under the pointer.
-            Hover = over => { cell.Over = over; if (over && _seen != _first && !IsArranging && !_drags) _app = cell.Index; Fill(); },
+            Hover = over => { cell.Over = over; _byKeys = false; if (over && _seen != _first && !IsArranging && !_drags) _app = cell.Index; Fill(); },
             Points = () => { if (!IsArranging && !_drags && _app != cell.Index) { _app = cell.Index; Fill(); } },
         };
         cell = new Cell
@@ -149,6 +153,19 @@ internal sealed class AppsView
         _screen.Buttons.Add(button);
         return cell;
     }
+
+    /// <summary>The pointer is on the round sign or on the name below it. An app has more room than that, and it was picked from far away.</summary>
+    private bool IsOn(Cell cell, float x, float y)
+    {
+        if (IsArranging) return true; // the cross reaches out of the sign
+        // Only the part of a cell that is seen is its button.
+        y += Math.Max(0f, _seen * _skin.High / Grid.Rows - cell.Index / Grid.Columns * _skin.High / Grid.Rows);
+        float d = Disc, dx = x - (_skin.Wide - 2f * Side) / Grid.Columns / 2f, dy = y - TopOf - d / 2f, ring = d * 0.59f + 1f;
+        return dx * dx + dy * dy <= ring * ring || dy > 0f && Math.Abs(dx) <= cell.NameSize.x / 2f + 2f && y <= -cell.Name.rectTransform.anchoredPosition.y + cell.NameSize.y + 1f;
+    }
+
+    /// <summary>The picked app has its ring. With the pointer only the one that it is on, or the page would look as if that one was meant.</summary>
+    private bool RingShows => !Plugin.Settings.UsesPointer.Value || _byKeys || IsArranging || _drags;
 
     private Entry NewEntry(int n, float x, float y, float wide, float high, Func<bool> shown)
     {
@@ -249,8 +266,22 @@ internal sealed class AppsView
     /// <summary>Whether a step to that side stays on this page. Else it goes to the page beside it.</summary>
     public bool Takes(int side) => Place != AppPlace.Home || IsArranging || side > 0 && _app + 1 < _apps.Count || side < 0 && _app % Grid.Columns > 0;
 
+    /// <summary>The keys led here, so the picked app has its ring at once.</summary>
+    public void ByKeys() => (_byKeys, _keysX) = (true, float.NaN);
+
+    /// <summary>The pointer went from one place to another. Once it is used again, the ring that the keys have shown goes.</summary>
+    public void PointerWent(float fromX, float fromY, float x, float y)
+    {
+        if (!_byKeys || Place != AppPlace.Home) return;
+        if (float.IsNaN(_keysX)) (_keysX, _keysY) = (fromX, fromY);
+        if (Math.Abs(x - _keysX) + Math.Abs(y - _keysY) < Slack) return;
+        _byKeys = false;
+        Fill();
+    }
+
     public bool Turn(int side)
     {
+        ByKeys();
         if (Place == AppPlace.Home) return Step(side, 0);
         // The mouse is as wide as the whole list.
         if (Place == AppPlace.Section || side < 0 && (_entry == 0 || _entry % 2 == 1)) { if (side < 0) Back(); return side < 0; }
@@ -278,6 +309,7 @@ internal sealed class AppsView
 
     private bool Step(int right, int down, bool line = false)
     {
+        ByKeys();
         int next = line ? Math.Clamp(_app + right, 0, Math.Max(0, _apps.Count - 1)) : AppGrid.Step(_app, _apps.Count, Grid.Columns, right, down) ?? _app;
         return next != _app && To(next);
     }
@@ -320,6 +352,8 @@ internal sealed class AppsView
             return;
         }
         if (IsArranging) { Arrange(false); return; }
+        // First it has to be seen which one is meant.
+        if (!RingShows && !_cells.Any(c => c.Over)) { ByKeys(); Fill(); return; }
         if (Picked is not { } app) return;
         ActionLog.Did($"app {app.Name}");
         if (app.Section != null) Open(app.Section, true);
@@ -338,6 +372,7 @@ internal sealed class AppsView
     {
         if (Place == AppPlace.Home)
         {
+            ByKeys();
             if (!IsArranging) Arrange(true);
             else Remove(_app);
             return;
@@ -522,7 +557,7 @@ internal sealed class AppsView
                 _seen = _drawn.Count == 0 ? _first : Math.Clamp(_seen, 0f, Math.Max(0, AllRows - Grid.Rows));
             }
         }
-        string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{set.ColourChoice}{Palette.Accent}{Size}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
+        string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{RingShows}{set.ColourChoice}{Palette.Accent}{Size}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
             + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
         if (state == _state && !((_slides || _fades || _seen != _first) && _step > 0f)) return false;
         if (_state.Length == 0) foreach (Cell cell in _cells) cell.Drawn = null;
@@ -559,7 +594,7 @@ internal sealed class AppsView
             cell.Index = n;
             App app = _apps[n];
             float x = Side + n % columns * a, y = n / columns * b;
-            bool lifted = _drags && n == _app, picked = n == _app, lit = picked || cell.Over;
+            bool lifted = _drags && n == _app, picked = n == _app, lit = picked && RingShows || cell.Over;
             Vector2 place = lifted ? new Vector2(_liftX - _grabX, -(_liftY - _grabY) - up) : new Vector2(x, -y);
             if (!lifted && eases && _drawn.TryGetValue(app.Id, out Vector2 before))
             {
@@ -609,6 +644,8 @@ internal sealed class AppsView
         if (number) { _screen.Fit(cell.Value, look.Value, d * 0.31f, d - 10f, false); cell.Value.color = sign; }
         cell.Name.color = look.Picked ? Palette.Text : Palette.Soft;
         _screen.Fit(cell.Name, TwoLines(cell.Name, look.App.Name, size, a - 6f), size, a - 4f, false);
+        Vector2 letters = cell.Name.GetPreferredValues(cell.Name.text);
+        cell.NameSize = new Vector2(Math.Min(letters.x, a), letters.y);
         Vector2 badge = BadgeAt;
         if (cell.Badge != null) { cell.Badge.enabled = look.Goes; Lay(cell.Badge, badge.x - BadgeSize / 2f, badge.y - BadgeSize / 2f, BadgeSize, BadgeSize); cell.Badge.color = Palette.Text; }
         if (cell.Cross != null) { cell.Cross.enabled = look.Goes; Lay(cell.Cross, badge.x - BadgeSize / 2f + 3f, badge.y - BadgeSize / 2f + 3f, BadgeSize - 6f, BadgeSize - 6f); cell.Cross.color = Palette.Ink; }

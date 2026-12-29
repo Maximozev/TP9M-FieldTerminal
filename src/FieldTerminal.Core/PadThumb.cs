@@ -26,7 +26,7 @@ public sealed class PadThumb
     private float[] _at = [], _atSpeed = [];
     private int _key = -1, _steers = -1, _glass = -1;
     private (float X, float Y)? _swipe;
-    private bool _drags;
+    private bool _drags, _hurries;
 
     /// <summary>Where it is on the pad: 0, 0 is OK, 1 the right or upper arrow.</summary>
     public float X => _x;
@@ -62,6 +62,8 @@ public sealed class PadThumb
     /// <summary>A press was asked for and has not arrived yet.</summary>
     public bool IsOnItsWay => _pressing && !_down;
     public bool IsIdle => !_pressing && _lift < 0.01f && _push < 0.01f;
+    /// <summary>On its last bit of the way home: whatever the hand begins gently can begin.</summary>
+    public bool IsNearlyHome => !_pressing && _lift < 0.35f && _push < 0.05f;
 
     /// <param name="key">A key beside the pad, and the spot is on that one. -1: on the pad.</param>
     public void Start(ThumbSpot spot, int key = -1)
@@ -76,7 +78,7 @@ public sealed class PadThumb
         _swipe = _key >= 0 && _key == _glass && spot != ThumbSpot.Ok ? (_toX, _toY) : null;
         if (_swipe != null) (_toX, _toY) = (-SwipeFrom * _toX, -SwipeFrom * _toY);
         _pressing = true;
-        _down = _drags = false;
+        _down = _drags = _hurries = false;
         _idle = 0f;
     }
 
@@ -109,8 +111,10 @@ public sealed class PadThumb
     public void Stroll((float X, float Y)? to) => _strolls = to;
 
     /// <summary>Back to its rest. A press that has not arrived is not made.</summary>
-    public void Cancel()
+    /// <param name="quick">The hand is asked for something else: as quickly as it goes to the pad.</param>
+    public void Cancel(bool quick = false)
     {
+        _hurries = quick;
         _pressing = _down = _drags = false;
         _swipe = null;
         _idle = Linger;
@@ -153,7 +157,7 @@ public sealed class PadThumb
         if (!over) (toX, toY) = _strolls ?? (0f, 0f);
         if (strolls && _key != _glass) GoTo(_glass);
         for (int i = 0; i < _at.Length; i++) Follow(ref _at[i], ref _atSpeed[i], i == _key ? 1f : 0f, KeyRate, dt);
-        Follow(ref _lift, ref _ls, over || strolls ? 1f : 0f, over ? LiftRate : SettleRate, dt);
+        Follow(ref _lift, ref _ls, over || strolls ? 1f : 0f, over || _hurries && !strolls ? LiftRate : SettleRate, dt);
         Follow(ref _x, ref _xs, toX, strolls ? StrollRate : MoveRate, dt);
         Follow(ref _y, ref _ys, toY, strolls ? StrollRate : MoveRate, dt);
 

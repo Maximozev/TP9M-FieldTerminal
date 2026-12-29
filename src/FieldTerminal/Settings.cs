@@ -202,7 +202,7 @@ internal sealed class Settings(ConfigFile c)
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
     public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Puts the fullest battery from your pockets, rig or backpack into the PDA. The old one goes where the new one was. Needs both hands on the PDA.");
-    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB stick (test)", KeyCode.None, "Only to look at the movement: plugs a USB stick into the tablet, and pulls it out again when pressed once more. It does nothing else yet. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, "Plugs in a USB drive with an update, which you buy from Mechanic and carry in your gear, and pulls it out again when pressed once more. Needs both hands on the PDA.");
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));
     public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));
@@ -221,6 +221,8 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<float> StartSeconds = c.Bind(Realism, "Start-up time", Reboot.UsualStart, new ConfigDescription("How many seconds the start-up screen takes. Lower is quicker, 0 is at once. Only with the start-up screen on.", new AcceptableValueRange<float>(Reboot.LeastStart, Reboot.MostStart), At(49)));
     /// <summary>The PDA used last, its template and its own ID: that one comes out again when several are carried.</summary>
     public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
+    /// <summary>Which PDA has which updates, see the class of the same name.</summary>
+    public readonly ConfigEntry<string> Updates = c.Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
     public bool IsRealItem => PdaType.Value == RealItem;
     public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
     private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null) => new() { Order = order, ReadOnly = readOnly, DispName = name };

@@ -2,34 +2,48 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev19
+### To test in dev20
 
-**USB stick, only the movement so far (SPT 4.1 and 5.0)**
+**New in dev20 (SPT 4.1 and 5.0)**
 
-- ⬜ **Plug it in:** in the F12 menu, set a key for "USB stick (test)", take a tablet out with both hands and press it. You hand the tablet to your left hand, which holds it by its lower edge, and your right hand plugs the stick in from the side. It should never cross the screen.
-- ⬜ **Both sticks:** there are two, the Secure Flash drive and the Sliderkey. Each time you plug one in, it is the other one. Look at them close up.
-- ⬜ **Both tablets:** your left thumb should lie firmly on the front of each.
-- ⬜ **Leave it in:** use the tablet, look it over and put it away. The stick should stay in.
-- ⬜ **Pull it out:** press the key again.
-- ⬜ **Get interrupted:** open a door or put the tablet away in the middle of it. The stick should end up either in the port or back in the pocket.
+- ⬜ **USB drive, quicker:** move the mouse on the PDA and press F3 right after. Your hands should start almost at once. Before, they waited until the mouse was still.
+- ⬜ **Take the PDA out with a rifle in your hands:** it comes up sooner. It should not go through the rifle while that is going down. If it does, tell us which weapon.
+- ⬜ **Switch to your other PDA:** it should come out without a wait.
+- ⬜ **Apps page:** an app is only picked when the pointer is on its icon or its name, and the ring goes away when you move off it.
+- ⬜ **Right-click a USB drive in your inventory with Flogger's Quick Sell:** the menu should not be wider than usual.
 
-### To test in dev17
+**Updates from USB drives (SPT 4.1 and 5.0)**
 
-**TP-9M v2 (SPT 4.1 and 5.0)**
+What the updates add to the PDA is not decided yet. For now the start-up screen says "System 1.1" once one is installed, and "System 1.2" with both.
 
-- ⬜ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the v2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
-- ⬜ **Its own colours:** under Look you can now also pick Colours, Accent and Background for the v2. Ember, Cobalt, Rosewood, Graphite, Brass and Ultraviolet are only on the v2. Each of its themes keeps the colours you picked for it.
+- ⬜ **Buy one:** Mechanic sells two USB drives with updates, for 50,000 roubles each, at loyalty level 1. Take one with you, in a pocket, the rig, the backpack or the secure container.
+- ⬜ **Plug it in:** hold the PDA in both hands and press F3 ("USB drive" in the F12 menu). You hand the PDA to your left hand and plug the drive in with the right one. It should never cross the screen.
+- ⬜ **Leave it in:** use the PDA, look it over and put it away. The drive should stay in.
+- ⬜ **Take it out:** press F3 again. The drive is used up and gone from your gear.
+- ⬜ **Later, or out too early:** nothing is installed, and you keep the drive.
+- ⬜ **Put the PDA away during the download:** it waits, and goes on when you take the PDA out again.
+- ⬜ **The next raid:** this PDA still has the update. Another PDA needs a drive of its own.
+- ⬜ **Get interrupted:** open a door while you plug it in. The drive should end up either in the port or back in your gear.
+- ⬜ **Both PDAs, both drives:** your left thumb should lie firmly on the front of each PDA. The two drives look like the game's Secure Flash drive and Sliderkey.
 
-**Both PDAs (SPT 4.1 and 5.0)**
+### FIKA (SPT 4.1 and 5.0)
 
-- ⬜ **A case for each PDA:** pick a metal on one of them. The other one should keep its own. The v2 starts with the grey case, so pick yours again there.
-- ⬜ **Switch between the two PDAs:** each should keep its own theme, colours and case.
+- ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
+- ⬜ **Not in yet:** a friend who has the PDA beside their pistol is still seen with only the pistol, and their PDA light cannot be seen.
+
+### Tested in dev19 on SPT 5.0
+
+- ✅ **Install it:** the PDA asks "Install" or "Later", with the mouse, or with the arrow keys and OK. Then it downloads, reboots and says that the update is installed.
+- ✅ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the v2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
+- ✅ **Its own colours:** under Look you can now also pick Colours, Accent and Background for the v2. Ember, Cobalt, Rosewood, Graphite, Brass and Ultraviolet are only on the v2. Each of its themes keeps the colours you picked for it.
+- ✅ **A case for each PDA:** pick a metal on one of them. The other one should keep its own. The v2 starts with the grey case, so pick yours again there.
+- ✅ **Switch between the two PDAs:** each should keep its own theme, colours and case.
 
 ### Tested in dev16 on SPT 5.0
 
 - ✅ **Battery with both PDAs on you:** take out the one without a battery and load one. The other PDA should stay away.
 - ✅ **Your mini map (Dynamic Maps):** turn it off and switch between the PDAs. It should not show up for a moment any more. Also hide and show it with its key while a PDA is out.
-- ✅ **USB port:** both have one on the top edge. It does nothing yet.
+- ✅ **USB port:** both have one on the top edge.
 - ✅ **Zoom out in Dynamic Maps and in Satellite:** icons and names should both get smaller, the further out the smaller. The switch is "Smaller when zoomed out" in the map settings.
 
 ### Tested in dev15
@@ -48,11 +62,6 @@
 **Map (SPT 4.1 and 5.0, ticked on 4.1)**
 
 - ✅ **Smaller names while zoomed out:** switch it on in the map settings and zoom out. The names should start to shrink soon, and get smaller than before.
-
-**FIKA (SPT 4.1 and 5.0)**
-
-- ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
-- ⬜ **Not in yet:** a friend who has the PDA beside their pistol is still seen with only the pistol, and their PDA light cannot be seen.
 
 ### Still to test on SPT 4.1
 

@@ -74,6 +74,7 @@ internal sealed class PdaScreen
     private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
+    public UpdateView Update { get; private set; } = null!;
 
     private IReadOnlyList<PdaOption> Lines => _options.Where(o => !o.IsApart).ToList();
 
@@ -220,6 +221,15 @@ internal sealed class PdaScreen
         _bootView.Show(_boot, this);
     }
 
+    /// <summary>It restarts by itself, with an update.</summary>
+    public void RestartNow()
+    {
+        _boot.Start();
+        _bootView.Show(_boot, this);
+    }
+
+    public string Version => _actions.Version();
+
     /// <summary>The power is gone in the middle of it.</summary>
     public void EndBoot()
     {
@@ -297,6 +307,7 @@ internal sealed class PdaScreen
         _foot = new FootBar(this, _over, Skin.Foot);
         // Over all of it.
         Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, Viewfinder);
+        Update = new UpdateView(this, _over, _actions.AnswerUpdate, _actions.PickUpdate);
         Show(_page);
 
         stats?.Destroy();
@@ -664,6 +675,7 @@ internal sealed class PdaScreen
                 (_pickedX, _pickedY) = (x, y);
                 under?.Points?.Invoke();
             }
+            if (_page == PdaPage.Settings && !float.IsNaN(_pointedX)) Apps.PointerWent(_pointedX, _pointedY, x, y);
             (_pointedX, _pointedY) = (x, y);
         }
         Tasks.Pointed = visible && under == null && _page == PdaPage.Tasks && InWindow(x, y) ? Tasks.At(WindowY(y)) : -1;
@@ -681,12 +693,13 @@ internal sealed class PdaScreen
     public ScreenButton? ButtonAt(float x, float y)
     {
         if (Viewfinder.IsOpen) return Viewfinder.ButtonAt(x, y);
+        if (Update.IsOpen) return Update.ButtonAt(x, y);
         for (int i = Buttons.Count - 1; i >= 0; i--)
             if (Buttons[i].Contains(x, y) && Buttons[i].Shown) return Buttons[i];
         return null;
     }
 
-    public bool InWindow(float x, float y) => x > Skin.Left && x < Skin.Right && y > Skin.Top && y < Skin.Bottom;
+    public bool InWindow(float x, float y) => !Update.IsOpen && x > Skin.Left && x < Skin.Right && y > Skin.Top && y < Skin.Bottom;
 
     /// <summary>The place on the page's own window: from its top left corner.</summary>
     public float WindowY(float y) => y - Skin.Top;

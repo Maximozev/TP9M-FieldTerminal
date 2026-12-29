@@ -44,11 +44,17 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
 
     public bool IsCarried => _pda != null;
 
+    /// <summary>The item's own ID, which it keeps from raid to raid. Null when none is carried.</summary>
+    public string? PdaId { get; private set; }
+
     /// <summary>Which device it is, or null when none is carried.</summary>
     public PdaUnit? Unit => _pda == null ? null : PdaItem.UnitOf(_pda.StringTemplateId);
 
     /// <summary>The device that should come out next, or stay out.</summary>
     public PdaUnit? Wanted => _asked?.Unit ?? Unit;
+
+    /// <summary>The other kind, when one of each is carried. Null: not, or it was not seen yet.</summary>
+    public PdaUnit? Spare { get; private set; }
 
     /// <summary>The device that the player used last, also before the game was started.</summary>
     public static PdaUnit? LastUnit => Plugin.Settings.IsRealItem ? PdaItem.UnitOf(Plugin.Settings.LastPda.Value.Split(' ')[0]) : null;
@@ -97,6 +103,8 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             (_pda, _battery, _charge, Source) = found[best];
             if (inHands != null && carried[best].Id != before[^1]) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
         }
+        PdaId = _pda?.Id;
+        if (known == null) Spare = best < 0 ? null : carried.Where(one => one.Unit != carried[best].Unit).Select(one => (PdaUnit?)one.Unit).FirstOrDefault();
         // Done once it is out, and forgotten when it is not carried any more.
         if (_asked is { } asked && (inHands == asked.Unit || carried.All(one => one.Id != asked.Id))) _asked = null;
         string state = _pda == null ? "not carried" : $"{(Unit == PdaUnit.RuggedTablet ? "v2 " : "")}carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
@@ -149,6 +157,28 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             float part = charge.Value / charge.MaxResource;
             return new(part, part * Lasts(template));
         }
+    }
+
+    /// <summary>The USB drive that should go in now, from anywhere in the gear, or null. It stays there until its update is installed.</summary>
+    public DriveUpdate? DriveAtHand(Func<DriveUpdate, bool> installed)
+    {
+        List<DriveUpdate> carried = [.. ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Select(i => DriveUpdates.Of(i.StringTemplateId)).OfType<DriveUpdate>()];
+        int best = DriveUpdates.Choose(carried, installed);
+        return best < 0 ? null : carried[best];
+    }
+
+    /// <summary>Its update is installed: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
+    public bool UseUp(DriveUpdate update)
+    {
+        ItemController controller = player.InventoryController;
+        if (ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
+        // Only tried here: the transaction does it.
+        var remove = ItemManipulator.Remove(drive, controller, true);
+        if (remove.Failed) { Plugin.Logger.LogWarning($"USB drive: the game does not remove it: {remove.Error}"); return false; }
+        IOperationResult change = remove.Value.Cast<IOperationResult>();
+        if (!controller.CanExecute(change)) { Plugin.Logger.LogWarning("USB drive: cannot be removed right now"); return false; }
+        controller.RunNetworkTransaction(change, (Action<IResult>)(result => Plugin.Logger.LogInfo($"USB drive: {(result.Succeed ? "used up" : $"stopped by the game: {result.Error}")}")));
+        return true;
     }
 
     /// <summary>
@@ -337,8 +367,11 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__result == null || itemContext?.Item is not { } pda || !PdaItem.Is(pda.StringTemplateId)) return;
+            if (__result == null || itemContext?.Item is not { } pda) return;
+            bool drive = DriveUpdates.Of(pda.StringTemplateId) != null;
+            if (!drive && !PdaItem.Is(pda.StringTemplateId)) return;
             ShortenSell(__result);
+            if (drive) return;
             if (!MayUnload(itemContext) || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
             UnityEngine.Sprite? sign = null;
             try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Unload"); }
