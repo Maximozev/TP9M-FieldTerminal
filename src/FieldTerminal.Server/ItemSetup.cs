@@ -11,7 +11,7 @@ using SPTarkov.Server.Core.Services.Modding.Custom;
 namespace FieldTerminal.Server;
 
 /// <summary>
-/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Mechanic. The batteries are at Prapor.
+/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Mechanic, with batteries.
 /// Runs at Preload, because the server refuses new items once the profiles are loaded.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Preload + 1)]
@@ -53,11 +53,11 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             about.Resource = Charge;
             charged++;
         }
-        Trader? mechanic = traders.GetTrader(Traders.MECHANIC), prapor = traders.GetTrader(Traders.PRAPOR);
+        Trader? mechanic = traders.GetTrader(Traders.MECHANIC);
         // One that fails takes nothing away from the other.
         string[] ready = [.. Pdas.Select(pda => Make(pda, mechanic))];
-        bool sold = prapor != null && Sell(prapor, BatteryOffer, Cells, CellsPrice);
-        string told = $"[FieldTerminal] {string.Join("; ", ready)}; {charged} batteries with a charge, sold by Prapor {sold}";
+        bool sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice);
+        string told = $"[FieldTerminal] {string.Join("; ", ready)}; {charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
     }
