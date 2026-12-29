@@ -38,19 +38,20 @@ internal sealed class ArmPoser
             OnOk = Of(t.OnOk), OnUp = Of(t.OnUp), OnDown = Of(t.OnDown), OnLeft = Of(t.OnLeft), OnRight = Of(t.OnRight);
         /// <summary>Over and on every key beside the pad.</summary>
         public readonly ThumbPose[][] OverKeys = keys.Select(k => k.Over.Select(Of).ToArray()).ToArray(), OnKeys = keys.Select(k => k.On.Select(Of).ToArray()).ToArray();
-        private static ThumbPose Of(ThumbAt at) => new(new Quaternion(at.Root.X, at.Root.Y, at.Root.Z, at.Root.W).normalized, at.Curl1, at.Curl2);
+        public static ThumbPose Of(ThumbAt at) => new(new Quaternion(at.Root.X, at.Root.Y, at.Root.Z, at.Root.W).normalized, at.Curl1, at.Curl2);
     }
 
     private static ThumbSet _thumbs = new(DeviceUnit.Pda.Thumbs, DeviceUnit.Pda.Keys);
     private static DeviceUnit _unit = DeviceUnit.Pda;
     private static float[,] _closed = Closed;
+    private static Shape? _low;
     private static float[] _closedAll = [.. Closed.Cast<float>()];
 
     /// <summary>From here on both hands are made for this device.</summary>
     public static void Use(DeviceUnit unit)
     {
         if (_unit == unit) return;
-        (_unit, _thumbs, _closed) = (unit, new ThumbSet(unit.Thumbs, unit.Keys), Closed);
+        (_unit, _thumbs, _closed, _low) = (unit, new ThumbSet(unit.Thumbs, unit.Keys), Closed, null);
         _closedAll = [.. Closed.Cast<float>()];
         if (unit.Grip is not { } grip) return;
         _closed = new float[4, 3];
@@ -196,6 +197,25 @@ internal sealed class ArmPoser
         // it, so the way from the PDA to the wrist does too. One average size for it left the right hand 12 mm inside the case.
         Vector3 toWrist = body.TransformVector(Quaternion.Inverse(body.rotation) * (rotation * (WristFromDevice() + new Vector3(0f, slide, 0f))));
         Move(device + toWrist, rotation * HandInDevice(), grip, weight, frame, elbowHint, pose);
+    }
+
+    /// <summary>The left hand has the PDA alone and is on its way to its lower grip, see DeviceUnit.LowGrip. The PDA stays where Hold would have it.</summary>
+    /// <param name="low">1: all the way there.</param>
+    public void HoldLow(Transform device, float low, Vector3 at, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose pose)
+    {
+        if (_unit.LowGrip is not { Hand: var h } to) return;
+        _low ??= new(new(to.X, to.Y, to.Z), new Quaternion(h.X, h.Y, h.Z, h.W).normalized, [.. to.Closed.SelectMany(f => f)], ThumbSet.Of(_unit.LowThumb));
+        Shape shape = Shape.Blend(new(WristFromDevice(), HandInDevice(), _closedAll, pose), _low.Value, low);
+        // The fingers come off the case a little and land again one after the other, the index finger first.
+        for (int f = 0; low < 1f && f < 4; f++)
+        {
+            float own = Mathf.Clamp01(low * 1.36f - 0.12f * f), lift = 4f * own * (1f - own);
+            for (int j = 0; j < 3; j++) shape.Fingers[f * 3 + j] = Mathf.Lerp(_closedAll[f * 3 + j], _low.Value.Fingers[f * 3 + j], own) - lift * (j == 0 ? 5f : 2f);
+        }
+        Move(at + Sized(rotation * shape.Wrist), rotation * shape.Hand, grip, weight, frame, elbowHint, shape.Thumb, shape.Fingers);
+        Quaternion toHand = Quaternion.Inverse(shape.Hand);
+        device.localPosition = toHand * -shape.Wrist;
+        device.localRotation = toHand;
     }
 
     /// <summary>

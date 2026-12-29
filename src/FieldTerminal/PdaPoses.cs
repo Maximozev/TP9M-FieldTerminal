@@ -101,7 +101,7 @@ internal static class PdaPoses
 
     // Which way the elbows point, written for the left arm, as the player sees it.
     public static readonly Vector3 LeftElbow = new(-0.7f, -1f, 0.3f),
-        HangingElbow = new(-0.1476f, -0.9841f, 0.0984f), BackElbow = new(-1.05f, -0.8f, 0.1f), WipeElbow = new(-2.09f, -2.08f, 1.38f), SunkElbow = new(-0.9f, -0.5f, -0.8f),
+        HangingElbow = new(-0.1476f, -0.9841f, 0.0984f), BackElbow = new(-1.05f, -0.8f, 0.1f), LowElbow = new(-1.05f, -0.75f, 0.3f), WipeElbow = new(-2.09f, -2.08f, 1.38f), SunkElbow = new(-0.9f, -0.5f, -0.8f),
         // During a battery change: the left one, the right one at the battery, and that one while the arm is down at the pocket.
         ChangeElbow = LeftElbow, WorkElbow = new(-0.475f, -0.287f, -0.324f), PocketElbow = new(-0.9f, -0.75f, -0.45f);
 
