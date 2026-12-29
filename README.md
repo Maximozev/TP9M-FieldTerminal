@@ -20,7 +20,7 @@ This version is built on JoelHauser's version of the mod, with the features of M
 - **Better:** changing the battery, looking the PDA over with `L`, and how it moves when you turn
 - **Works with** UI Fixes and Flogger
 - **Diary** takes the place of the Notifications tab
-- **Kept:** your PDA, its battery, Prapor's offers and your settings
+- **Kept:** your PDA, its battery and your settings
 
 **Did you download 1.1.0 before it was replaced on 28 December 2026?** Download it again, this one is different.
 
@@ -39,7 +39,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 2. Close the game and the server.
 3. Unpack the zip into your SPT folder, the one with the `BepInEx` folder in it. You should then have `BepInEx/plugins/TP9M-FieldTerminal` and `SPT_Runtime/user/mods/TP9M-FieldTerminal`.
 4. Install Dynamic Maps for your SPT.
-5. Buy the PDA from Prapor, put it anywhere in your gear, go into a raid and press `J`.
+5. Buy the PDA from Mechanic, put it anywhere in your gear, go into a raid and press `J`.
 
 **Updating:** close the game and the server, and unpack the zip over the old files. Press **Clean Temp Files** in the launcher once. Your settings stay. Coming from 0.9.6 or older, the PDA is an item now: buy one, or [switch that off](#no-item-no-batteries).
 
@@ -79,7 +79,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 **The PDA**
 
-- Prapor sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
+- Mechanic sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
 - It takes up one cell, weighs nothing and fits the special slots
 - It works from anywhere in your gear, even your backpack or secure container
 - You can put it on a number key
@@ -205,7 +205,7 @@ You need none of these.
 
 ## If something does not work
 
-- **`J` says you have no Field PDA:** buy one from Prapor and put it in your gear, or set **PDA type** to **Original**.
+- **`J` says you have no Field PDA:** buy one from Mechanic and put it in your gear, or set **PDA type** to **Original**.
 - **The map page is empty:** install Dynamic Maps or Satellite for your SPT.
 - **`R` does nothing for the battery:** you need both hands on the PDA and a fuller battery in your pockets, rig or backpack.
 - **Anything else:** look in `BepInEx/LogOutput.log` for lines with `Maximozev-FieldTerminal`. Send that file along and say what you were doing.
