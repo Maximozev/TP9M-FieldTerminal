@@ -264,8 +264,8 @@ internal sealed class AppsView
         _ => _screen.Options.Cursor.Move(direction),
     };
 
-    /// <summary>The wheel: one after the other. With the pointer the page itself goes up and down, as pages do.</summary>
-    public bool Roll(int direction) => Place switch { AppPlace.Home => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), _ => _screen.Options.Cursor.Move(direction) };
+    /// <summary>The wheel: one after the other. With the pointer the page itself goes up and down, as pages do, and what it points at is picked.</summary>
+    public bool Roll(int direction) => Place switch { AppPlace.Home => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => !Plugin.Settings.UsesPointer.Value && Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), _ => _screen.Options.Roll(direction) };
 
     private bool Enter(int entry)
     {
