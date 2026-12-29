@@ -4,12 +4,12 @@
 
 ### To test in dev7
 
-1. **Walk and run** with the PDA up. It should move gently with your steps, without bouncing or gliding.
-2. **Open and close the camera** a few times. There should be no freeze, and the cursor should start in the middle of the picture.
-3. **Drag an app** to another place without pressing Edit, then hold one still to take apps away. The white ring should follow your cursor.
-4. **Turn on Compact settings** in the Settings app, under Screen. More lines should fit on the page, and all of them should still be easy to read.
-5. **Look through the settings.** "Camera on the back", "Photo or video", "Mouse on the PDA" and the Mouse button in the corner should be gone. The Camera app and the mouse switch at the top of the Settings app should still work.
-6. **Open the camera in rain or snow.** Your character should wipe the screen in photo mode, but not while a video is being filmed.
+- ⬜ **Walk and run** with the PDA up. It should move gently with your steps, without bouncing or gliding.
+- ⬜ **Open and close the camera** a few times. There should be no freeze, and the cursor should start in the middle of the picture.
+- ⬜ **Drag an app** to another place without pressing Edit, then hold one still to take apps away. The white ring should follow your cursor.
+- ⬜ **Turn on Compact settings** in the Settings app, under Screen. More lines should fit on the page, and all of them should still be easy to read.
+- ⬜ **Look through the settings.** "Camera on the back", "Photo or video", "Mouse on the PDA" and the Mouse button in the corner should be gone. The Camera app and the mouse switch at the top of the Settings app should still work.
+- ⬜ **Open the camera in rain or snow.** Your character should wipe the screen in photo mode, but not while a video is being filmed.
 
 ### 29 December 2026
 
