@@ -475,13 +475,14 @@ internal sealed class PdaScreen
     }
 
     private readonly Image _shade;
-    private float _light = -1f;
+    private float _light = -1f, _picked = 1f;
 
     /// <summary>1 is normal. Returns true when it changed.</summary>
     public bool SetLight(float light)
     {
-        // In steps, because the page is drawn again for each.
-        light *= Mathf.Round(RoomLight.Now * 20f) / 20f;
+        _picked = light;
+        // The plain glass has no light of its own to change, so there the page itself follows, in steps: it is drawn again for each.
+        if (_surface[0] is { Glows: false }) light *= ScreenGlow.Stepped(RoomLight.Now);
         if (Mathf.Approximately(light, _light)) return false;
         _light = light;
         _shade.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(Palette.Light * light));
@@ -508,7 +509,7 @@ internal sealed class PdaScreen
     /// <param name="body">The way the player's body faces, upright.</param>
     public void UpdateGlass(Camera camera, Quaternion body, float dt)
     {
-        _room.Update(camera, dt);
+        _room.Update(camera, _picked, dt);
         float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, dt) : 0f;
         foreach (Glass surface in _surface) surface.Update(camera, hidden, dt);
     }

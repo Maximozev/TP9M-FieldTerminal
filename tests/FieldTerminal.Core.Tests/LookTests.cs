@@ -63,7 +63,7 @@ internal static class LookTests
         });
         test("eye adaptation of a mod is evened out, with and without automatic brightness, and nothing changes without one", () =>
         {
-            float Seen(bool on, float? exposure) { var glow = new ScreenGlow(); glow.Update(on, -3f, exposure, 0.5f, 1.8f, 1f); return glow.Now * (exposure ?? ScreenLight.Usual); }
+            float Seen(bool on, float? exposure) { var glow = new ScreenGlow(); glow.Update(on, -3f, exposure, 0.5f, 1.8f, false, 1f); return glow.Now * (exposure ?? ScreenLight.Usual); }
             True(Math.Abs(Seen(false, null) - ScreenLight.Usual) < 0.01f, "nothing changes");
             foreach (bool on in new[] { false, true }) foreach (float exposure in new[] { 0.5f, 0.7f, 1.4f }) True(Math.Abs(Seen(on, exposure) / Seen(on, null) - 1f) < 0.02f, $"{on}, {exposure}: {Seen(on, exposure)}");
         });
@@ -71,6 +71,38 @@ internal static class LookTests
         {
             float sun = Surroundings.Stops(0.7f, 0f, 1f, true, false), night = Surroundings.Stops(-0.5f, 0f, 1f, false, false), room = Surroundings.Stops(0.7f, 0f, 0f, false, true);
             True(ScreenGlow.Part(sun) > 0.98f && ScreenGlow.Part(night) < 0.02f && ScreenGlow.Part(room) is > 0.1f and < 0.4f, $"{ScreenGlow.Part(sun)} {ScreenGlow.Part(night)} {ScreenGlow.Part(room)}");
+        });
+        test("a roof that is no building is shade by day and dark at night", () =>
+        {
+            float Screen(float sun, float clouds, float open, bool sunlit) => ScreenGlow.Level(ScreenGlow.Part(Surroundings.Stops(sun, clouds, open, sunlit, false)), 0.5f, 1.8f);
+            float roof = Screen(0.7f, 0f, 0f, false), field = Screen(0.7f, 0f, 1f, true), night = Screen(-0.5f, 0f, 0f, false);
+            True(roof is > 0.65f and < 0.9f && roof < field * 0.6f && Math.Abs(night - 0.5f) < 0.01f, $"{roof} {field} {night}");
+            for (float open = 0f, before = 0f; open <= 1f; open += 0.03125f) { float now = Screen(0.7f, 0f, open, false); True(now >= before && (before == 0f || now < before * 1.15f), $"{open}: {before} to {now}"); before = now; }
+        });
+        test("night vision dims the screen, quickly but not at once, and only with automatic brightness", () =>
+        {
+            float After(bool on, bool night, float seconds) { var glow = new ScreenGlow(); glow.Update(on, -7f, null, 0.5f, 1.8f, false, 0.01f); for (float t = 0f; t < seconds; t += 0.01f) glow.Update(on, -7f, null, 0.5f, 1.8f, night, 0.01f); return glow.Now; }
+            True(Math.Abs(After(true, false, 2f) - 0.5f) < 0.01f && Math.Abs(After(true, true, 2f) - 0.25f) < 0.01f && After(true, true, 0.1f) is > 0.3f and < 0.48f && After(false, true, 2f) == 1f, $"{After(true, true, 2f)} {After(true, true, 0.1f)}");
+            var worn = new ScreenGlow(); worn.Update(true, -7f, null, 0.5f, 1.8f, true, 0.01f); True(Math.Abs(worn.Now - 0.25f) < 0.01f, "taken out with goggles on: right at once");
+        });
+        test("with every picked brightness a brighter place is a brighter screen, and never more than the most", () =>
+        {
+            for (float picked = ScreenLight.Least; picked <= ScreenLight.Most + 0.01f; picked += 0.1f)
+                for (float light = 0.25f, before = 0f; light <= 1.81f; light += 0.05f) { float now = ScreenGlow.Fit(light, picked, 3.2f) * picked; True(now > before && now < 3.2f, $"{picked}, {light}: {before} to {now}"); before = now; }
+            foreach (float light in new[] { 0.5f, 1f, 1.8f }) Same(light, ScreenGlow.Fit(light, 1f, 3.2f));
+            True(ScreenGlow.Fit(1.8f, 3f, 3.2f) > ScreenGlow.Fit(1.25f, 3f, 3.2f) * 1.05f, "sun and a grey day are the same");
+        });
+        test("steps of the page look equally large, and there are not more of them than before", () =>
+        {
+            int steps = 0, old = 0; float last = 0f, lastOld = 0f;
+            for (float light = 0.5f; light <= 1.8f; light += 0.001f)
+            {
+                float now = ScreenGlow.Stepped(light), was = MathF.Round(light * 20f) / 20f;
+                True(Math.Abs(now / light - 1f) < 0.031f, $"{light}: {now}");
+                if (now != last) { True(last == 0f || now / last < 1.061f, $"{last} to {now}"); (last, steps) = (now, steps + 1); }
+                if (was != lastOld) (lastOld, old) = (was, old + 1);
+            }
+            True(steps <= old, $"{steps}, before {old}");
         });
         test("starting a restart again does nothing while it runs, and it can be ended", () =>
         {

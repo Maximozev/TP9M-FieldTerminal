@@ -28,7 +28,8 @@ internal sealed class RoomLight
     /// <summary>What the light of the page is multiplied with.</summary>
     public static float Now { get; private set; } = 1f;
 
-    public void Update(Camera camera, float dt)
+    /// <param name="picked">The brightness the player has picked.</param>
+    public void Update(Camera camera, float picked, float dt)
     {
         if (Time.time >= _nextLook) { _nextLook = Time.time + 0.3f; Look(); }
         _above.Update(camera.transform.position, _sun);
@@ -36,12 +37,12 @@ internal sealed class RoomLight
         Settings set = Plugin.Settings;
         bool on = set.AutoBrightness.Value;
         float? exposure = EyeLight.Exposure(camera);
-        _glow.Update(on, Stops, exposure, Dark, Sun, dt);
-        float light = on || exposure != null ? Mathf.Min(_glow.Now, Mathf.Max(Most / set.Brightness.Value, Dark)) : 1f;
+        _glow.Update(on, Stops, exposure, Dark, Sun, NightFocus.Night, dt);
+        float light = on ? ScreenGlow.Fit(_glow.Now, picked, Most) : exposure != null ? Mathf.Min(_glow.Now, Mathf.Max(Most / picked, Dark)) : 1f;
         if (Mathf.Abs(light - Now) > 0.004f * Now) Now = light;
         if (!on && exposure == null || Time.time < _nextTold) return;
         _nextTold = Time.time + 30f;
-        ActionLog.Did($"light around the player {Stops:F1} stops, exposure {exposure?.ToString("F2") ?? "unknown"}, screen {Now:P0}");
+        ActionLog.Did($"light around the player {Stops:F1} stops, sky {_above.Open:P0}{(_above.Sunlit ? " with sun" : "")}, {(_inside ? "inside" : "outside")}{(NightFocus.Night ? ", night vision" : "")}, exposure {exposure?.ToString("F2") ?? "unknown"}, screen {Now:P0}");
     }
 
     /// <summary>The sun, the clouds and whether the game takes this for a building.</summary>
