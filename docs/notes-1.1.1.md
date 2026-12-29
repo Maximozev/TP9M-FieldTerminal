@@ -2,25 +2,26 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev16
+### To test in dev17
 
 **TP-9M v2 (SPT 4.1 and 5.0)**
 
 - ⬜ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the v2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
-- ⬜ **Switch between the two PDAs:** each should keep its own theme.
+- ⬜ **Its own colours:** under Look you can now also pick Colours, Accent and Background for the v2. Ember, Cobalt, Rosewood, Graphite, Brass and Ultraviolet are only on the v2. Each of its themes keeps the colours you picked for it.
 
 **Both PDAs (SPT 4.1 and 5.0)**
 
-- ⬜ **Battery with both PDAs on you:** take out the one without a battery and load one. The other PDA should stay away.
-- ⬜ **Your mini map (Dynamic Maps):** turn it off and switch between the PDAs. It should not show up for a moment any more. Also hide and show it with its key while a PDA is out.
-- ⬜ **USB port:** both have one on the top edge. It does nothing yet.
+- ⬜ **A case for each PDA:** pick a metal on one of them. The other one should keep its own. The v2 starts with the grey case, so pick yours again there.
+- ⬜ **Switch between the two PDAs:** each should keep its own theme, colours and case.
 
-**Map (SPT 4.1 and 5.0)**
+### Tested in dev16 on SPT 5.0
 
-- ⬜ **Zoom out in Dynamic Maps and in Satellite:** icons and names should both get smaller, the further out the smaller. The switch is "Smaller when zoomed out" in the map settings.
+- ✅ **Battery with both PDAs on you:** take out the one without a battery and load one. The other PDA should stay away.
+- ✅ **Your mini map (Dynamic Maps):** turn it off and switch between the PDAs. It should not show up for a moment any more. Also hide and show it with its key while a PDA is out.
+- ✅ **USB port:** both have one on the top edge. It does nothing yet.
+- ✅ **Zoom out in Dynamic Maps and in Satellite:** icons and names should both get smaller, the further out the smaller. The switch is "Smaller when zoomed out" in the map settings.
 
 ### Tested in dev15
-
 
 **TP-9M v2 (SPT 4.1 and 5.0, ticked on 4.1)**
 

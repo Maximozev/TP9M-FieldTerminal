@@ -24,7 +24,7 @@ internal sealed class AppsView
     private readonly record struct App(string Id, string Name, AppSign Sign, PdaOption? Line, string? Section);
 
     /// <summary>All that decides how an app looks, apart from where it is. Only what is different is drawn again: texts take the longest.</summary>
-    private sealed record Look(App App, string Value, bool Off, bool Picked, bool Lifted, bool Goes, int Shade, PdaAppSize Size, PdaTheme Theme, Color Accent);
+    private sealed record Look(App App, string Value, bool Off, bool Picked, bool Lifted, bool Goes, int Shade, PdaAppSize Size, int Colours, Color Accent);
 
     private sealed class Cell
     {
@@ -522,7 +522,7 @@ internal sealed class AppsView
                 _seen = _drawn.Count == 0 ? _first : Math.Clamp(_seen, 0f, Math.Max(0, AllRows - Grid.Rows));
             }
         }
-        string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{set.Theme.Value}{Palette.Accent}{Size}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
+        string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{set.ColourChoice}{Palette.Accent}{Size}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
             + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
         if (state == _state && !((_slides || _fades || _seen != _first) && _step > 0f)) return false;
         if (_state.Length == 0) foreach (Cell cell in _cells) cell.Drawn = null;
@@ -579,7 +579,7 @@ internal sealed class AppsView
             if (lit) cell.RingColour = (IsArranging || _drags) && picked ? Palette.Accent : picked ? Palette.Text : Palette.Ash;
             if (cell.Ring != null) { cell.Ring.enabled = cell.Glow > 0f; cell.Ring.color = new Color(cell.RingColour.r, cell.RingColour.g, cell.RingColour.b, cell.Glow); }
 
-            var look = new Look(app, app.Line?.Part() != null ? app.Line.Value() : "", app.Line?.IsOn() == false, lit, lifted, IsArranging && app.Id != AppNames.Settings, (n % columns + n / columns) % 4, Size, Plugin.Settings.Theme.Value, Palette.Accent);
+            var look = new Look(app, app.Line?.Part() != null ? app.Line.Value() : "", app.Line?.IsOn() == false, lit, lifted, IsArranging && app.Id != AppNames.Settings, (n % columns + n / columns) % 4, Size, Plugin.Settings.ColourChoice, Palette.Accent);
             if (look != cell.Drawn) Dress(cell, look, a);
         }
         bool room = _apps.Count <= columns && !IsArranging;
