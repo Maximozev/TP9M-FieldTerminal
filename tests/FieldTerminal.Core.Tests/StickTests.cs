@@ -116,6 +116,23 @@ static class StickTests
                 True(alone, "never in the left hand alone");
             }
         });
+        test("the USB stick's port is tilted towards the eyes while it goes in or out, and the tablet never stands quite still", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+                foreach (float vary in new[] { 0f, 1.3f, 3f, 5.1f })
+                {
+                    var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key, vary);
+                    True(m.At(m.Done).Look.Pitch < -30f, $"{m.At(m.Done).Look.Pitch} at the port"); float still = 0f;
+                    for (float t = 0.2f; t <= m.Seconds - 0.3f; t += 0.01f)
+                    {
+                        Pose a = m.At(t).Look, b = m.At(t + 0.01f).Look;
+                        float turns = (Math.Abs(b.Pitch - a.Pitch) + Math.Abs(b.Roll - a.Roll)) / 0.01f;
+                        still = turns < 0.35f ? still + 0.01f : 0f;
+                        True(still < 0.12f, $"still at {t:F2}");
+                    }
+                    True(m.At(0f).Look == default && Math.Abs(m.At(m.Seconds).Look.Roll) < 0.01f, "sways at the ends");
+                }
+        });
         test("the USB stick that goes in is the one that comes out", () =>
         {
             foreach (UsbDrive drive in new[] { UsbDrive.Key, UsbDrive.Slider })

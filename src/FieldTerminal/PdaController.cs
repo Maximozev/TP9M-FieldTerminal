@@ -152,6 +152,9 @@ public sealed partial class PdaController : MonoBehaviour
     private string _lowText = "";
     private readonly StickMotion _stick = new();
     private PdaUnit? _stickIn; // the device with the USB stick in its port
+    private DriveUpdate? _installs, _stickPick; // chosen in the inventory: the PDA comes out for it, and then this drive goes in and no other
+    private float _installUntil;
+    private bool _installDraws;
     private bool _stickWaits; // asked for, and neither begun nor given up yet
     private float _stickAsked = -100f, _stickSince;
     private readonly UpdateFlow _update = new(); // what is on the stick
@@ -315,6 +318,7 @@ public sealed partial class PdaController : MonoBehaviour
             _watch = new RaidWatch(player);
             _stats = new GameStats(player);
             _item = new CarriedPda(player, () => InHands);
+            (_installs, _stickPick, _installCloses) = (null, null, false);
             if (CarriedPda.IsNeeded) _item.Look(); // so the right one of two is made ready
             _tasks = new GameTasks();
             _known = 0;
@@ -432,7 +436,7 @@ public sealed partial class PdaController : MonoBehaviour
     }
 
     /// <summary>The PDA is away and nobody asks for it, so there is nothing to find out about the player's hands.</summary>
-    private bool IsIdle => _device == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey
+    private bool IsIdle => _device == null && _installs == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey
         && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Wanted && !Input.GetKeyDown(Plugin.Settings.Key.Value);
 
     private void UpdateMode()
@@ -454,8 +458,9 @@ public sealed partial class PdaController : MonoBehaviour
                 _rules.Reset();
             }
         }
+        UpdateInstall(now);
         ReadKeys(now);
-        _numberKey = false;
+        _numberKey = _installDraws = false;
         UpdateSwap(now);
         UpdateReach();
         _work.Note("keys");
@@ -509,11 +514,12 @@ public sealed partial class PdaController : MonoBehaviour
             TakeOut();
             _work.Note("taking it out");
         }
-        if (mode == PdaMode.Hidden && _restoreWeapon && _poses.Phase == PosePhase.Hidden && !now.LongAction
+        if (mode == PdaMode.Hidden && _restoreWeapon && _installs == null && _poses.Phase == PosePhase.Hidden && !now.LongAction
             && _waiting == null && Time.time >= _noRestoreBefore && Time.time >= _hands.LoadedAt && !_hands.IsVaulting)
         {
             // Give up after a while: then the weapon never left the hands.
             _restoreWeapon = !_hands.Restore() && Time.time < _restoreUntil;
+            if (!_restoreWeapon) _restoredAt = Time.time;
         }
         if (_device == null) return;
 
@@ -684,7 +690,7 @@ public sealed partial class PdaController : MonoBehaviour
             _gunAgain = false;
             if (_rules.Mode == PdaMode.TwoHanded) _rules.ToggleHands(now);
         }
-        bool inventory = _inventoryKey, number = _numberKey, pressed = Input.GetKeyDown(keys.Key.Value) || number;
+        bool inventory = _inventoryKey, number = _numberKey, pressed = Input.GetKeyDown(keys.Key.Value) || number || _installDraws;
         _inventoryKey = false;
         if (_afterLips > 0f && _rules.Mode == PdaMode.Hidden)
         {
@@ -714,21 +720,21 @@ public sealed partial class PdaController : MonoBehaviour
         else if (pressed && _rules.Mode == PdaMode.Hidden && now.HoldingOtherItem && !_hands!.HaveWeapon && PutsInLips()) { }
         else if ((pressed || inventory) && !now.LongAction)
         {
-            string key = number ? "number key" : pressed ? "PDA key" : "inventory key";
+            string key = _installDraws ? "update from the inventory" : number ? "number key" : pressed ? "PDA key" : "inventory key";
             if (!pressed && _rules.Mode == PdaMode.Hidden) { }
-            else if (pressed && !number && Input.GetKey(keys.HandsModifier.Value) && _rules.Mode == PdaMode.TwoHanded && now.HoldingHandgun)
+            else if (pressed && !number && !_installDraws && Input.GetKey(keys.HandsModifier.Value) && _rules.Mode == PdaMode.TwoHanded && now.HoldingHandgun)
             {
                 _gunAgain = !_gunAgain;
                 ActionLog.Did($"key for changing hands, the handgun is still on its way out and {(_gunAgain ? "comes back after that" : "stays away")}");
             }
-            else if (pressed && !number && Input.GetKey(keys.HandsModifier.Value))
+            else if (pressed && !number && !_installDraws && Input.GetKey(keys.HandsModifier.Value))
             {
                 PdaMode before = _rules.Mode;
                 _rules.ToggleHands(now);
                 ActionLog.Did($"key for changing hands, {before} to {_rules.Mode}{(_rules.Message.Length > 0 ? $", refused: {_rules.Message}" : "")}");
                 if (_rules.Message.Length > 0) { _sounds.Refused(); _nextStatus = 0f; }
             }
-            else if (pressed && !number && Input.GetKey(keys.TabModifier.Value))
+            else if (pressed && !number && !_installDraws && Input.GetKey(keys.TabModifier.Value))
             {
                 if (CanPress) Press(DeviceUnit.For(PdaPages.After(_page, Plugin.Settings.Shows)), "key for the next page", () => Open(PdaPages.After(_page, Plugin.Settings.Shows)));
                 else
@@ -1704,6 +1710,7 @@ public sealed partial class PdaController : MonoBehaviour
                 return;
             }
             ActionLog.Did("USB stick key");
+            (_installs, _stickPick) = (null, null);
             RunPressed();
             CloseCamera("the USB stick");
             _stickAsked = _lastUse = Time.time;
@@ -1725,16 +1732,71 @@ public sealed partial class PdaController : MonoBehaviour
         if (_poses.Phase == PosePhase.Drawing || _wipe.IsOn || _screen!.IsBooting) _stickAsked = Time.time; // these end by themselves
         if (!HandsCanBegin(now)) return;
         bool goesIn = _stickIn != _model.Unit.Kind;
-        UsbDrive? drive = goesIn ? DriveAtHand()?.Drive : _stick.Drive;
+        UsbDrive? drive = !goesIn ? _stick.Drive : _stickPick is { } picked && _item?.Carries(picked) == true ? picked.Drive : DriveAtHand()?.Drive;
+        _stickPick = null;
         _stickAsked = -100f;
         _stickWaits = false;
         if (drive == null) return; // dropped in the meantime
         (_held, _dragging, _early) = (null, false, false);
         _health = Health();
         _stickSince = Time.time;
-        _stick.Start(goesIn, drive.Value);
+        _stick.Start(goesIn, drive.Value, Time.time % 6.28f);
         ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Seconds:F1} s");
     }
+
+    /// <summary>"Install update" in the menu of a USB drive in the inventory.</summary>
+    internal void AskToInstall(DriveUpdate update)
+    {
+        string? not = _player == null || _item == null ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? "Take the USB drive with you first" : _stickIn != null ? "Take the USB drive out of your PDA first" : null;
+        if (not == null)
+        {
+            _item!.Look(true);
+            if (!_item.IsCarried) not = "You have no Field PDA with you";
+        }
+        ActionLog.Did($"update chosen in the inventory, {update.Name}{(not == null ? "" : $", not possible: {not}")}");
+        if (not != null) { _sounds.Refused(); Warn(not); return; }
+        // Of two PDAs it is meant for the one that does not have it yet.
+        if (_item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
+        (_installs, _installUntil) = (update, Time.time + 8f);
+    }
+
+    /// <summary>Until the PDA is out in both hands: closes the inventory, takes it out, and leaves a handgun out of it. Then the drive goes in as with its key.</summary>
+    private void UpdateInstall(PlayerContext now)
+    {
+        if (_installs is not { } update) return;
+        if (Time.time > _installUntil) { GiveUp("the hands were not free in time"); return; }
+        if (_player!.IsInventoryOpened)
+        {
+            if (!_installCloses) _hands!.CloseInventory();
+            _installCloses = true;
+            return;
+        }
+        _installCloses = false;
+        if (now.LongAction || _swap.IsOn) return;
+        if (_rules.Mode == PdaMode.Hidden)
+        {
+            // Right after the PDA was put away: the weapon stays where it is, or if it is on its way already, that ends first.
+            if (_poses.Phase != PosePhase.Hidden || _waiting != null || _hands!.AreEmpty && Time.time < _restoredAt + 2f) return;
+            _installDraws = true;
+            _busyUntil = 0f;
+            return;
+        }
+        if (_rules.Mode == PdaMode.OneHanded) { _rules.ToggleHands(now); return; }
+        if (_device == null || _poses.Phase is not (PosePhase.Drawing or PosePhase.Holding)) return;
+        (_installs, _stickPick, _stickAsked, _stickWaits, _lastUse) = (null, update, Time.time, true, Time.time);
+        Lower(false, "update from the inventory");
+
+        void GiveUp(string why)
+        {
+            ActionLog.Did($"update from the inventory given up: {why}");
+            (_installs, _installCloses) = (null, false);
+            _sounds.Refused();
+            Warn("Your hands are busy");
+        }
+    }
+
+    private bool _installCloses;
+    private float _restoredAt = -100f;
 
     /// <summary>Goes on with the USB stick, or ends that when the hands are needed or the player is hit.</summary>
     private void UpdateStick(PlayerContext now, PdaMode mode, float dt)
