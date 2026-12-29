@@ -2,9 +2,9 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev14
+### To test in dev15
 
-**TP-9M v2 (SPT 5.0 only so far)**
+**TP-9M v2 (SPT 4.1 and 5.0)**
 
 - ⬜ **Buy it from Mechanic** for 200,000 roubles and look at it in your inventory. Its name should be on the case.
 - ⬜ **Take it out in a raid without the first PDA on you**, go through the pages and open the camera. It does all that the first one does, and the same battery lasts 50% longer.

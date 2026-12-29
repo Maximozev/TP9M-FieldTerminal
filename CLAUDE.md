@@ -82,14 +82,15 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 | Dev build | For | What is new in it | Where it is | Tried |
 |---|---|---|---|---|
-| 11 | 4.1, 5.0 | wheel in the settings, unload key of UI Fixes, no chime without a PDA | **posted**, `v1.1.1-dev11`, the only dev post; pushed | all good on 5.0, not on 4.1 |
+| 11 | 4.1, 5.0 | wheel in the settings, unload key of UI Fixes, no chime without a PDA | pushed; its post is gone since build 14 is up | all good on 5.0, not on 4.1 |
 | 12 | 5.0 | the TP-9M v2 | pushed, not posted | taken out and looked over; its hold was wrong, see 13 |
 | 13 | 5.0 | new hold, larger screen, arrows and touch pad of the v2, names on the map | pushed (`027ebeb`), not posted | no |
-| 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | **in Joel's three installs**; pushed, not posted | no |
+| 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | pushed (`4a7ccd0`, 4.1 `ce3d1eb`); its post is gone since build 15 is up | no |
+| 15 | 4.1, 5.0 | the TP-9M v2 on 4.1 too, so both versions hold the same; 5.0 is as in 14 | **posted**, `v1.1.1-dev15`, the only dev post; pushed; in Joel's three installs | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
-**Before the next post:** `dev-4.1` needs the v2, because every dev build is for both versions, and Joel's word.
+**Same content, same number:** Joel wants both versions level (2026-12-29).
 
 **The diary chime on 5.0:** done. On 2026-12-29 (dev build 12, Ground Zero) Joel heard only the game's own sound without a PDA on him, and the chime with it when he had one. Near the truck of Big Customer on Customs (build 11) nothing was logged; why is not known.
 
@@ -98,8 +99,8 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), for 5.0 only, and in dev builds 12 to 14. The first entry under "State" has the details, and "To test in dev14" in `docs/notes-1.1.1.md` what to try.
-   - Next: a raid with dev build 14 on 5.0, and then the same for `dev-4.1`.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev15" in `docs/notes-1.1.1.md` what to try.
+   - Next: a raid with dev build 15 on each version.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
@@ -118,7 +119,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - The arms are set after the game's: on 5.0 after `Player.ExecuteLocalSceneIkBatch` and `EndLocalSceneIkLateUpdate`, on 4.1 after `LateUpdate` of FIKA's own `ObservedPlayer`, found by name. After the camera once more, but only when the game has moved them since. `ArmPoser` takes the device as a third argument for hands that are not the player's own.
   - The hold is measured with `tools/hand_preview`: 30 cm in front of the shoulders, 12 cm below, tilted 30 degrees.
   - Only patched with FIKA installed, never on a headless host. FIKA's licence (CC BY-NC-SA) does not go with ours: its source was read, nothing is copied.
-- **TP-9M v2** (2026-12-29, merged into `dev` after build 11, 5.0 only, in dev build 12 and 13): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
+- **TP-9M v2** (2026-12-29, merged into `dev` after build 11, on 4.1 since build 15): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
   - Name in the game and on the case: "TP-9M v2" (Joel; it was "PDA-7M v2" before), never the Russian label. Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
   - The item that is carried decides which device comes out (`PdaItem.Choose`): the one used last, or the only one with a usable battery, else the one found first. The hidden setting "Last used" remembers it. With the PDA type "Original" it is always the first. The console stays out of the DLL.
   - Hands: `DeviceUnit.Rugged` has its own `LowGrip`, `LookElbow` and `ChangeElbow`, and `InspectMotion.Shape.Rugged` its own `Look`, `Snap` and `Edges`. The poses of the first PDA twist the forearm too far on this one. `Shape.Pda` holds the first one's numbers: they are approved, leave them.
@@ -126,6 +127,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - The touch pad is `Touch` in `units.json`, `DeviceUnit.Swipes` and `Steers`. `PadThumb` swipes, taps and drags on it; the arrows and OK are keys (`DeviceUnit.Button`), and a key leans by `KeyTilt`. It has no part of its own in the mesh.
   - The compartment has the size and place of the first one's (`SLOT`), so the change of the battery and the batteries fit both.
   - Making the model: `tools/model/make_v2.py` does it all (three bakes, pictures, bundle, check) and goes on where it was stopped. It refuses to run beside the game. No `split_keys.py`: its keys are parts already. The 4K pictures and the bundle here are from a run at 4096 on 2026-12-29, with the battery compartment and the new name. After a change to `build_rugged.py` give it a new `--work` folder, or it keeps the old bakes.
+  - The 4.1 bundle is made from the 4.1 game: `make_item_bundle.py --game <a 4.1 install> --device rugged` in the `dev-4.1` tree. A bundle of the other version does not load. A 4.1 server with only this mod sells both PDAs (2026-12-29).
   - `kit.py`: `under()` cuts out what lies under something else, `pack()` puts all that nobody sees into one small tile, and above 2048 `fine_bake` works in quarters, because a picture of 8192 takes about 15 GB.
 - **1.1.1, dev build 11** (2026-12-29, not released, 4.1 and 5.0 alike): the wheel in the settings, the unload key of UI Fixes, no chime without a PDA. 312 tests, 292 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - The wheel moves the page of the settings and of the map's layers, not the picked line (`SettingsView.Roll`, `LayersView.Roll`, `OptionCursor.Scroll`). Before, the wheel moved the line and the pointer took it back at once, so it jumped. While the page glides the pointer picks again what is under it (`PdaScreen.PointAgain`); the trembling of the hands does not count as moving the mouse (`Trembles`).
