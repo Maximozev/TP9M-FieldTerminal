@@ -1,6 +1,6 @@
-"""Makes the bundle with the PDA's inventory model, without the Unity editor.
+"""Makes the bundle with the inventory model of a PDA, without the Unity editor.
 
-    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>]
+    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged]
 
 A bundle has to be written the way the game's own version of Unity reads it. So a small item of the installed game is opened for
 its layout, everything in it is replaced by our model, pictures and names, and nothing of its content is kept.
@@ -9,8 +9,9 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
+arguments.add_argument("--device", choices=("pda", "rugged"), default="pda", help="the first PDA, or the v2")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
-arguments.add_argument("--model", help="folder with pda.mesh and the packed pictures")
+arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")
 options = arguments.parse_args()
 if options.unitypy: sys.path.insert(0, options.unitypy)
@@ -19,10 +20,11 @@ import UnityPy
 from UnityPy.enums import ArchiveFlags
 
 root = pathlib.Path(__file__).resolve().parents[2]
-model = pathlib.Path(options.model) if options.model else root / "assets/model/build"
-KEY = "assets/content/items/fieldterminal/item_fieldterminal.bundle"
+model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(pda="build", rugged="build_rugged")[options.device]
+MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"))[options.device]
+KEY = f"assets/content/items/fieldterminal/{NAME}.bundle"
 out = pathlib.Path(options.out) if options.out else root / "src/FieldTerminal.Server/bundles" / KEY
-NAME, ASSET = "item_fieldterminal", "Assets/FieldTerminal/item_fieldterminal.prefab"
+ASSET = f"Assets/FieldTerminal/{NAME}.prefab"
 SHADER = "p0/Reflective/Bumped Specular SMap"
 windows = pathlib.Path(options.game) / "EscapeFromTarkov_Data/StreamingAssets/Windows"
 LAYOUT = windows / "assets/content/items/barter/item_barter_electr_lcd/item_barter_electr_lcd_clean.bundle"
@@ -90,6 +92,7 @@ def dark_glass(p, corners):
     glass = within & (abs(c[:, :, 2] - plane) < 5e-5).all(1)
     if not .9 < area[glass].sum() / (screen["w"] * screen["h"]) < 1.1: sys.exit(f"The display was not found: {area[glass].sum() * 1e4:.1f} square cm")
     # The tile of 8 by 8 points nearest to the speck's middle that no other face's picture touches.
+    # Counted in points of a picture with 2048. In a larger one the tile has as many times more of them.
     width = 2048; middle = p[t[glass]][:, :, 6:].reshape(-1, 2); middle = (middle.min(0) + middle.max(0)) / 2 * width; others = p[t[~glass]][:, :, 6:] * width
     base = np.round(middle / 8 - .5).astype(int); tiles = sorted(((x, y) for x in range(-2, 3) for y in range(-2, 3)), key=lambda e: np.abs((base + e) * 8 + 4 - middle).max())
     free = next((base + e for e in tiles if np.abs((base + e) * 8 + 4 - middle).max() < 8 and not touches(others, (base + e) * 8 - .5, (base + e) * 8 + 8.5)), None)
@@ -101,7 +104,7 @@ def dark_glass(p, corners):
 
 
 def fill(pixels, width, kind, spot, colour, alpha=255):
-    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024."""
+    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024, 16 by 16 of one with 4096."""
     step = 16 if kind == 12 else 8; blocks = max(1, width // 1024); r, g, b = colour
     block = struct.pack("<HHI", *[(r * 31 // 255 << 11) | (g * 63 // 255 << 5) | b * 31 // 255] * 2, 0)
     if kind == 12: block = bytes([alpha, alpha]) + bytes(6) + block
@@ -118,7 +121,7 @@ def around(x, y):
     return dict(x=math.sin(x) * math.cos(y), y=math.cos(x) * math.sin(y), z=math.sin(x) * math.sin(y), w=math.cos(x) * math.cos(y))
 
 
-names, p, corners = read_model(model / "pda.mesh")
+names, p, corners = read_model(model / MESH)
 p, corners, spot = dark_glass(p, corners)
 if len(p) > 65535: sys.exit("Too many points for one part")
 low, high = p[:, :3].min(0).astype(float), p[:, :3].max(0).astype(float)
@@ -155,7 +158,7 @@ colour = lambda r, g, b, a: dict(r=float(r), g=float(g), b=float(b), a=float(a))
 texture = lambda use: dict(m_Texture=here(use) if use else nothing, m_Scale=dict(x=1., y=1.), m_Offset=dict(x=0., y=0.))
 channel = lambda offset, count: dict(stream=0, offset=offset, format=0, dimension=count)
 
-pictures = dict(colour="T_PDA_DiffuseSpec", normal="T_PDA_NormalPacked", gloss="T_PDA_Gloss")
+pictures = dict(colour=PICTURES + "_DiffuseSpec", normal=PICTURES + "_NormalPacked", gloss=PICTURES + "_Gloss")
 changes = {
     "root": dict(m_Component=parts("root place", "preview"), m_Layer=0, m_Name=NAME, m_Tag=0, m_IsActive=True),
     "part": dict(m_Component=parts("part place", "filter", "renderer", "collider"), m_Layer=0, m_Name="PDA", m_Tag=0, m_IsActive=True),

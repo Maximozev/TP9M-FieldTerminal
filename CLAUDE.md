@@ -70,13 +70,12 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Nobody has played it. The four steps under "To test in dev11" in `docs/notes-1.1.1.md` (on `dev`) are open. Tick a box only when a person says it worked in a raid.
+**Which dev build is where** is in the table in the CLAUDE.md on `dev`, and what to try is in `docs/notes-1.1.1.md` there. Both versions have the same content and the same build number since dev build 15 (Joel's wish, 2026-12-29).
 
-**Not in any build:**
+**Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29, for 5.0 only and in no build yet. **Nobody has run it in the game.** The CLAUDE.md on `dev` has the details.
-   - Next: a dev build 12 for 5.0, a raid with it, and then the same here. It needs its own item bundle for 4.1 (`make_item_bundle.py --device rugged`) and every place that knows the first PDA's ID.
+   - Here since dev build 15. **Nobody has run it on 4.1.** How it works is under "State" in the CLAUDE.md on `dev`.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough, Joel does not want it made again. Joel still has to say which kinds stay.
@@ -86,6 +85,10 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
+- **1.1.1, dev build 15** (2026-12-29, not released): the TP-9M v2 as on `dev`. 328 tests, 322 runs in the simulation and all checks pass, and a 4.1.7 server with only this mod sells both PDAs. **Not run in a raid yet.**
+  - Its item bundle is made from the 4.1 game: `make_item_bundle.py --game <a 4.1 install> --device rugged`. The one of 5.0 does not load here.
+  - `ItemSetup.cs` differs from 5.0 only in `Location`: 4.1 takes the `ItemLocation` itself.
+  - The tests are the same files as on `dev`. They also run on net472, where `Regex.Matches` needs `.Cast<Match>()`.
 - **1.1.1, dev build 11** (2026-12-29, not released, 4.1 and 5.0 alike): the wheel in the settings, the unload key of UI Fixes, no chime without a PDA. 312 tests, 292 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - The wheel moves the page of the settings and of the map's layers, not the picked line (`SettingsView.Roll`, `LayersView.Roll`, `OptionCursor.Scroll`). Before, the wheel moved the line and the pointer took it back at once, so it jumped. While the page glides the pointer picks again what is under it (`PdaScreen.PointAgain`); the trembling of the hands does not count as moving the mouse (`Trembles`).
   - `Compat/UnloadKey.cs` reads the key of UI Fixes by reflection (`UIFixes.Settings.UnloadKeyBind`), so that mod is not needed. `CarriedPda.MayUnload` decides, `PdaInInventory.ReadKey` does it.

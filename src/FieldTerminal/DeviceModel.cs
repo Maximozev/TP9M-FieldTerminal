@@ -28,13 +28,13 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private Task<(Shape[] Shapes, Picture[] Pictures, Relief Relief, Shape[] Batteries)>? _files;
     private int _step;
 
-    // The batteries that can be put into it. Only the Field PDA has a place for them.
+    // The batteries that can be put into it. The console has no place for them.
     private static readonly (BatteryShape Shape, string Mesh)[] Batteries = [(BatteryShape.Cells, "pda_battery_aa.mesh"), (BatteryShape.Green, "pda_battery_green.mesh"), (BatteryShape.Pack, "pda_battery_pack.mesh")];
     private static readonly string[] Maps = ["_DiffuseSpec", "_NormalPacked", "_Gloss"];
     private readonly Dictionary<BatteryShape, Mesh> _batteries = [];
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
-    private bool HasBatteries => unit.Kind == PdaUnit.FieldPda;
+    private bool HasBatteries => unit.Kind != PdaUnit.HandheldConsole;
 
     public DeviceUnit Unit => unit;
     /// <summary>Nothing more is to come. If it failed there is a plain box instead.</summary>
@@ -384,7 +384,12 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
             // Only the key under the thumb goes in, and OK stays up beside it.
             ok.localPosition = _ok + new Vector3(0f, 0f, down * unit.OkTravel * (1f - aside));
             for (int i = 0; i < 4; i++)
-                if (keys[i] is { } key) key.localPosition = _keys[i] + new Vector3(0f, 0f, down * unit.PadSink * Mathf.Clamp01(i switch { 0 => right.Y, 1 => -right.Y, 2 => -right.X, _ => right.X }));
+            {
+                if (keys[i] is not { } key) continue;
+                float sinks = down * Mathf.Clamp01(i switch { 0 => right.Y, 1 => -right.Y, 2 => -right.X, _ => right.X }), leans = sinks * unit.KeyTilt;
+                key.localPosition = _keys[i] + new Vector3(0f, 0f, sinks * unit.PadSink);
+                if (unit.KeyTilt > 0f) key.localRotation = Quaternion.Euler(i switch { 0 => leans, 1 => -leans, _ => 0f }, i switch { 2 => leans, 3 => -leans, _ => 0f }, 0f);
+            }
             return;
         }
         // The side under the thumb goes away from the player, a little already when the thumb only leans on it.

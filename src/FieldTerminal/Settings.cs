@@ -140,7 +140,7 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
     public readonly ConfigEntry<PdaUnit> Device = c.Bind("Look", "Device", PdaUnit.FieldPda, "The device itself. If it is out, it is put away and the new one is taken out. All of them show the same pages.");
 #else
-    /// <summary>Only the Field PDA is in the mod for now. The other two are shelved, see AllDevices in the project file.</summary>
+    /// <summary>The PDA that the player carries decides which device comes out. The console is shelved, see AllDevices in the project file.</summary>
     public readonly (PdaUnit Value, bool IsFixed) Device = (PdaUnit.FieldPda, true);
 #endif
     public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, "How the whole screen looks and is laid out. The PDA restarts when you change it, and comes back to where you were.");
@@ -198,6 +198,8 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaBatteryColours> BatteryColours = c.Bind(Realism, "Battery colours", PdaBatteryColours.Theme, new ConfigDescription("How the battery on the screen changes while it is used up. Theme: from the colour of your theme to amber and red. GreenToRed: like a phone. Plain: the colour of the text, red when it is nearly empty.", null, At(59)));
     public readonly ConfigEntry<bool> StartScreen = c.Bind(Realism, "Start-up screen", true, new ConfigDescription("Only with batteries. On: the PDA starts slowly the first time in a raid and after a battery change.", null, At(50)));
     public readonly ConfigEntry<float> StartSeconds = c.Bind(Realism, "Start-up time", Reboot.UsualStart, new ConfigDescription("How many seconds the start-up screen takes. Lower is quicker, 0 is at once. Only with the start-up screen on.", new AcceptableValueRange<float>(Reboot.LeastStart, Reboot.MostStart), At(49)));
+    /// <summary>The PDA used last, its template and its own ID: that one comes out again when several are carried.</summary>
+    public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
     public bool IsRealItem => PdaType.Value == RealItem;
     public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
     private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null) => new() { Order = order, ReadOnly = readOnly, DispName = name };

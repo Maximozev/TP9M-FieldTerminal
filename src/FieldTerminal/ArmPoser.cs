@@ -285,6 +285,8 @@ internal sealed class ArmPoser
         }
     }
 
+    private float _spreads = 1f; // how much of the forefinger's way to the side, see Grip.Aside
+
     /// <summary>The right hand at one moment of a battery change, while it is off its grip.</summary>
     /// <param name="arm">The wrist of the free arm.</param>
     /// <param name="thumb">On its rest.</param>
@@ -305,8 +307,10 @@ internal sealed class ArmPoser
             shape = shape with { Fingers = shape.Fingers.Select(bend => bend * bent).ToArray() };
         }
         Vector3 elbow = Vector3.Lerp(elbowHint, Vector3.Lerp(PdaPoses.WorkElbow, PdaPoses.PocketElbow, now.Free), now.Work * (1f - next.Near));
+        _spreads = 1f - now.Work; // around a battery the forefinger lies beside the others
         Move(Vector3.Lerp(Vector3.Lerp(from, Vector3.Lerp(to, arm, now.Free), now.Work), next.Wrist, next.Near), Quaternion.identity, grip, weight, frame, elbow, shape.Thumb, shape.Fingers,
             new Mix(lies * holds.Hand, space * hand, now.Arm, now.Free, now.Work, next.Hand, next.Near));
+        _spreads = 1f;
         return new(_palm, wrist, hand, Mathf.Clamp01(100f * Mathf.Max(now.Free, Mathf.Max(1f - now.Work, Mathf.Max(next.Near, 1f - weight)))));
     }
 
@@ -385,7 +389,7 @@ internal sealed class ArmPoser
             for (int j = 0; j < 3; j++)
             {
                 Quaternion curl = Quaternion.AngleAxis(Mathf.Lerp(Open[j], fingers != null ? fingers[(f - 1) * 3 + j] : On.Closed[f - 1, j], grip) * curled, Vector3.forward);
-                Set(5 + f * 3 + j, f == 1 && j == 0 && On.Unit.Grip is { } held ? Quaternion.AngleAxis(_side * held.Aside * Mathf.Max(0f, grip), Vector3.up) * curl : curl);
+                Set(5 + f * 3 + j, f == 1 && j == 0 && On.Unit.Grip is { } held ? Quaternion.AngleAxis(_side * held.Aside * _spreads * Mathf.Max(0f, grip), Vector3.up) * curl : curl);
             }
         (_upperSet, _palmSet) = (_upper.localRotation, _palm.localRotation);
     }

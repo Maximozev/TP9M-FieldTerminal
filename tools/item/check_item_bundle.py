@@ -2,8 +2,9 @@
 
     python -I tools/item/check_item_bundle.py <bundle> --game <SPT folder> [--unitypy <folder>] [--picture icon.png]"""
 import argparse, hashlib, math, pathlib, struct, sys, zlib
-arguments = argparse.ArgumentParser(); arguments.add_argument("bundle"); arguments.add_argument("--game", required=True); arguments.add_argument("--unitypy"); arguments.add_argument("--picture"); arguments.add_argument("--model", help="folder with pda.mesh and the packed pictures")
+arguments = argparse.ArgumentParser(); arguments.add_argument("bundle"); arguments.add_argument("--game", required=True); arguments.add_argument("--unitypy"); arguments.add_argument("--picture"); arguments.add_argument("--device", choices=("pda", "rugged"), default="pda"); arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 options = arguments.parse_args()
+MESH, PICTURES, BUILD = {"pda": ("pda.mesh", "T_PDA_", "build"), "rugged": ("rugged.mesh", "T_Rugged_", "build_rugged")}[options.device]
 if options.unitypy: sys.path.insert(0, options.unitypy)
 import numpy as np
 import UnityPy
@@ -63,21 +64,21 @@ pictures = {o.read_typetree()["m_Name"]: o.read() for o in file.objects.values()
 for name, p in pictures.items(): print(f"      {name}: {p.m_Width}x{p.m_Height}, format {p.m_TextureFormat}, {p.m_MipCount} sizes, colour space {p.m_ColorSpace}")
 
 # Is it our own model? The same points, faces and pictures as in the build folder, turned with the front to +z.
-model = pathlib.Path(options.model) if options.model else pathlib.Path(__file__).resolve().parents[2] / "assets/model/build"
-data, at, ours, faces, names = (model / "pda.mesh").read_bytes(), 4, [], [], []
+model = pathlib.Path(options.model) if options.model else pathlib.Path(__file__).resolve().parents[2] / "assets/model" / BUILD
+data, at, ours, faces, names = (model / MESH).read_bytes(), 4, [], [], []
 for _ in range(struct.unpack_from("<i", data)[0]):
     length = struct.unpack_from("<i", data, at)[0]; at += 4; names.append(data[at:at + length].decode()); at += length; pivot = np.frombuffer(data, "<f4", 3, at); at += 12
     count, corners = struct.unpack_from("<ii", data, at); at += 8; q = np.frombuffer(data, "<f4", count * 8, at).reshape(count, 8).copy(); at += count * 32; q[:, :3] += pivot
     faces.append(np.frombuffer(data, "<u2", corners, at).astype(int).reshape(-1, 3) + sum(map(len, ours))); at += corners * 2; ours.append(q)
 ours, faces = np.concatenate(ours), np.concatenate(faces); ours[:, [0, 2, 3, 5]] *= -1; extra = len(v) - len(ours)
-expect(np.array_equal(ours[:, :6].astype("<f4"), np.concatenate([v, n], 1)[:len(ours)].astype("<f4")) and np.array_equal(ours[:, 6:], uv[:len(ours)].astype("<f4")), f"all {len(ours)} points of pda.mesh ({', '.join(names)}), unchanged; {extra} more for the dark display")
-expect(len(t) == len(faces) and np.allclose(ours[faces][:, :, :3], v[t], atol=1e-7), f"all {len(faces)} triangles of pda.mesh")
+expect(np.array_equal(ours[:, :6].astype("<f4"), np.concatenate([v, n], 1)[:len(ours)].astype("<f4")) and np.array_equal(ours[:, 6:], uv[:len(ours)].astype("<f4")), f"all {len(ours)} points of {MESH} ({', '.join(names)}), unchanged; {extra} more for the dark display")
+expect(len(t) == len(faces) and np.allclose(ours[faces][:, :, :3], v[t], atol=1e-7), f"all {len(faces)} triangles of {MESH}")
 expect(np.allclose((ours[:, :3].min(0) + ours[:, :3].max(0)) / 2, middle, atol=1e-6) and np.allclose([kinds["BoxCollider"][0][1]["m_Size"][a] for a in "xyz"], high - low, atol=1e-6)
        and np.allclose([kinds["MonoBehaviour"][0][1]["pivotPosition"][a] for a in "xyz"], middle, atol=1e-6), "collider and pivot fit the case")
-for name in ("T_PDA_DiffuseSpec", "T_PDA_NormalPacked", "T_PDA_Gloss"):
+for name in (PICTURES + "DiffuseSpec", PICTURES + "NormalPacked", PICTURES + "Gloss"):
     packed = (model / f"{name}.tex").read_bytes(); own = zlib.decompress(packed[16:], -15); inside = next(x["image data"] for _, x in kinds["Texture2D"] if x["m_Name"] == name)
-    step = 8 if name.endswith("Gloss") else 16; changed = [k for k in range(0, len(own), step) if own[k:k + step] != bytes(inside[k:k + step])]
-    expect(len(own) == len(inside) and len(changed) <= {"T_PDA_DiffuseSpec": 4, "T_PDA_Gloss": 1}.get(name, 0), f"{name} is ours: sha1 {hashlib.sha1(own).hexdigest()[:12]}, in the bundle {hashlib.sha1(bytes(inside)).hexdigest()[:12]}, {len(changed)} of {len(own) // step} blocks differ (dark display)")
+    step = 8 if name.endswith("Gloss") else 16; dark = max(1, struct.unpack_from("<i", packed)[0] // 1024) ** 2 if not name.endswith("NormalPacked") else 0; changed = [k for k in range(0, len(own), step) if own[k:k + step] != bytes(inside[k:k + step])]
+    expect(len(own) == len(inside) and len(changed) <= dark, f"{name} is ours: sha1 {hashlib.sha1(own).hexdigest()[:12]}, in the bundle {hashlib.sha1(bytes(inside)).hexdigest()[:12]}, {len(changed)} of {len(own) // step} blocks differ (dark display)")
 preview = kinds["MonoBehaviour"][0][1]; icon = preview["Icon"]
 
 def turn(q):
@@ -85,7 +86,7 @@ def turn(q):
     return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
 
 def draw(path, size=900):
-    r = turn(icon["rotation"]); p = (v - middle) @ r.T; m = n @ r.T; colour = np.asarray(pictures["T_PDA_DiffuseSpec"].image.convert("RGB"), float) / 255
+    r = turn(icon["rotation"]); p = (v - middle) @ r.T; m = n @ r.T; colour = np.asarray(pictures[PICTURES + "DiffuseSpec"].image.convert("RGB"), float) / 255
     far = np.linalg.norm(half) / math.tan(math.radians(icon["perspective"] / 2)) * icon["boundsScale"]; k = 1 / math.tan(math.radians(icon["perspective"] / 2)) * size / 2
     z = p[:, 2] + far; s = np.stack([size / 2 + p[:, 0] / z * k, size / 2 - p[:, 1] / z * k], 1); depth = np.full((size, size), 1e9); picture = np.full((size, size, 3), (.1, .11, .12))
     sun = [np.array(d) / np.linalg.norm(d) for d in ((-.45, .7, -.55), (.7, .3, -.6))]

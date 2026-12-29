@@ -97,6 +97,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 **The PDA**
 
 - Mechanic sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
+- He also sells the TP-9M v2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
 - It takes up one cell, weighs nothing and fits the special slots
 - It works from anywhere in your gear, even your backpack or secure container
 - You can put it on a number key

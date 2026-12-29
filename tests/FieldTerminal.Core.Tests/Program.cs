@@ -397,6 +397,7 @@ ReachTests.Run(Test);
 CameraTests.Run(Test);
 BatteryTests.Run(Test);
 OtherTests.Run(Test);
+CarriedTests.Run(Test);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

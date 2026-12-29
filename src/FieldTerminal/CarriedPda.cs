@@ -7,8 +7,8 @@ using HarmonyLib;
 namespace FieldTerminal;
 
 /// <summary>
-/// The PDA as a real item, with the battery in it, as Maximozev made it. Only for the Field PDA, and only when that is chosen in the settings and the
-/// server part is installed. Otherwise everyone has a PDA that never runs out.
+/// The PDA as a real item, with the battery in it, as Maximozev made it. There are two, and the one that
+/// is carried decides which device comes out. Only when that is chosen in the settings and the server part is installed. Otherwise everyone has a PDA that never runs out.
 /// </summary>
 internal sealed class CarriedPda(Player player)
 {
@@ -19,6 +19,7 @@ internal sealed class CarriedPda(Player player)
     private ResourceComponent? _charge;
     private float _nextLook;
     private string _reported = "";
+    private (string Id, PdaUnit Unit)? _asked; // the one whose number key was pressed, until it is in the hands
 
     /// <summary>Asked for each time, because the setting can change during a raid.</summary>
     public static bool IsNeeded => Plugin.Settings.IsRealItem && Plugin.Settings.Device.Value == PdaUnit.FieldPda && HasServerPart() == true;
@@ -42,6 +43,23 @@ internal sealed class CarriedPda(Player player)
 
     public bool IsCarried => _pda != null;
 
+    /// <summary>Which device it is, or null when none is carried.</summary>
+    public PdaUnit? Unit => _pda == null ? null : PdaItem.UnitOf(_pda.StringTemplateId);
+
+    /// <summary>The device that should come out next, or stay out.</summary>
+    public PdaUnit? Wanted => _asked?.Unit ?? Unit;
+
+    /// <summary>The device that the player used last, also before the game was started.</summary>
+    public static PdaUnit? LastUnit => Plugin.Settings.IsRealItem ? PdaItem.UnitOf(Plugin.Settings.LastPda.Value.Split(' ')[0]) : null;
+
+    /// <summary>The number key of this one was pressed.</summary>
+    public void Ask(Item pda)
+    {
+        if (PdaItem.UnitOf(pda.StringTemplateId) is { } unit) _asked = (pda.Id, unit);
+    }
+
+    private float Lasts(string battery) => Plugin.Settings.Lasts(battery) * PdaItem.Life(Unit);
+
     public PowerSource Source { get; private set; }
 
     /// <summary>Which battery is inside, or null.</summary>
@@ -51,24 +69,36 @@ internal sealed class CarriedPda(Player player)
     public int? Percent => _charge == null || Source < PowerSource.Empty ? null : PdaItem.Percent(_charge.Value, _charge.MaxResource);
 
     /// <summary>Looks through everything the player carries, with the bags and cases in it.</summary>
-    public void Look(bool now = false)
+    /// <param name="inHands">The device that is out.</param>
+    public void Look(bool now = false, PdaUnit? inHands = null)
     {
         if (!now && UnityEngine.Time.time < _nextLook) return;
         _nextLook = UnityEngine.Time.time + 0.5f;
         // Looking through a full backpack twice a second is not needed while the one in use works and is still there.
-        Item? known = !now && Source == PowerSource.Charged && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;
+        Item? known = !now && Source == PowerSource.Charged && _asked == null && (inHands == null || Unit == inHands) && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;
         _pda = _battery = null;
         _charge = null;
         Source = PowerSource.None;
+        var found = new List<(Item Item, Item? Battery, ResourceComponent? Charge, PowerSource Source)>();
+        var carried = new List<CarriedOne>();
+        bool runsOut = NeedsBatteries;
         foreach (Item item in known != null ? [known] : ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController))
         {
-            if (item.StringTemplateId != PdaItem.Template) continue;
+            if (PdaItem.UnitOf(item.StringTemplateId) is not { } unit) continue;
             (Item? battery, ResourceComponent? charge, PowerSource source) = BatteryIn(item);
-            // Of two PDAs the one that works, and of two that work the fuller one.
-            if (_pda != null && (source < Source || source == Source && (charge?.Value ?? -1f) <= (_charge?.Value ?? -1f))) continue;
-            (_pda, _battery, _charge, Source) = (item, battery, charge, source);
+            found.Add((item, battery, charge, source));
+            carried.Add(new(item.Id, unit, runsOut ? source : PowerSource.Charged, charge?.Value ?? -1f));
         }
-        string state = _pda == null ? "not carried" : $"carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
+        string[] before = Plugin.Settings.LastPda.Value.Split(' ');
+        int best = PdaItem.Choose(carried, _asked?.Id, inHands, before[^1]);
+        if (best >= 0)
+        {
+            (_pda, _battery, _charge, Source) = found[best];
+            if (inHands != null && carried[best].Id != before[^1]) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
+        }
+        // Done once it is out, and forgotten when it is not carried any more.
+        if (_asked is { } asked && (inHands == asked.Unit || carried.All(one => one.Id != asked.Id))) _asked = null;
+        string state = _pda == null ? "not carried" : $"{(Unit == PdaUnit.RuggedTablet ? "v2 " : "")}carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
         if (state == _reported) return;
         _reported = state;
         Plugin.Logger.LogInfo($"PDA item: {state}{(_charge == null ? "" : $", {_charge.Value:F1} of {_charge.MaxResource:F0}")}");
@@ -79,7 +109,7 @@ internal sealed class CarriedPda(Player player)
     {
         if (Source != PowerSource.Charged || _charge == null || _battery == null || !Plugin.Settings.Battery.ContainsKey(_battery.StringTemplateId)) return;
         int? before = Percent;
-        _charge.Value = PdaItem.Drain(_charge.Value, _charge.MaxResource, seconds, Plugin.Settings.Lasts(_battery.StringTemplateId));
+        _charge.Value = PdaItem.Drain(_charge.Value, _charge.MaxResource, seconds, Lasts(_battery.StringTemplateId));
         if (_charge.Value <= 0f) Source = PowerSource.Empty;
         if (Percent == before) return;
         _battery.RaiseRefreshEvent(false, false); // the number on the battery in the inventory, and on the PDA
@@ -113,10 +143,10 @@ internal sealed class CarriedPda(Player player)
         Plugin.Logger.LogInfo($"Batteries at hand: {string.Join(", ", left.Select((b, i) => found[i].Shape + " " + b.Part.ToString("P0")))}; inside {inside?.Part.ToString("P0") ?? "none"}, takes {(best < 0 ? "none" : (best + 1).ToString())}");
         return best < 0 ? null : found[best];
 
-        static BatteryLeft Left(string template, ResourceComponent charge)
+        BatteryLeft Left(string template, ResourceComponent charge)
         {
             float part = charge.Value / charge.MaxResource;
-            return new(part, part * Plugin.Settings.Lasts(template));
+            return new(part, part * Lasts(template));
         }
     }
 
@@ -200,7 +230,7 @@ internal sealed class CarriedPda(Player player)
                 if (search != null && !search.IsItemKnown(item, null)) continue;
                 yield return item;
                 // Only bags and cases: a weapon has a lot of parts, and none of them holds anything.
-                if (item.StringTemplateId == PdaItem.Template || item.TryCast<CompoundItem>()?.Grids is not { Length: > 0 }) continue;
+                if (PdaItem.Is(item.StringTemplateId) || item.TryCast<CompoundItem>()?.Grids is not { Length: > 0 }) continue;
                 foreach (Item deeper in Inside(item)) yield return deeper;
             }
         }
@@ -211,8 +241,15 @@ internal sealed class CarriedPda(Player player)
     public static PdaUnit? Of(Player other)
     {
         if (other.Equipment is not { } worn) return null;
-        PdaUnit? carried = ItemsIn(worn, Anywhere, null).Any(item => item.StringTemplateId == PdaItem.Template) ? PdaUnit.FieldPda : null;
-        return OtherHands.Has(carried, IsNeeded, Plugin.Settings.Device.Value, Weapons.Any(s => worn.GetSlot(s)?.ContainedItem != null));
+        var carried = new List<CarriedOne>();
+        foreach (Item item in ItemsIn(worn, Anywhere, null))
+        {
+            if (PdaItem.UnitOf(item.StringTemplateId) is not { } unit) continue;
+            (_, ResourceComponent? charge, PowerSource source) = BatteryIn(item);
+            carried.Add(new(item.Id, unit, NeedsBatteries ? source : PowerSource.Charged, charge?.Value ?? -1f));
+        }
+        int best = PdaItem.Choose(carried, null, null, null);
+        return OtherHands.Has(best < 0 ? null : carried[best].Unit, IsNeeded, Plugin.Settings.Device.Value, Weapons.Any(s => worn.GetSlot(s)?.ContainedItem != null));
     }
 
     private static readonly EquipmentSlot[] Weapons = [EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster, EquipmentSlot.Scabbard];
@@ -269,7 +306,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (item == null || item.StringTemplateId != PdaItem.Template) return;
+            if (item == null || !PdaItem.Is(item.StringTemplateId)) return;
             __result = CarriedPda.IsNeeded && CarriedPda.IsOn(__instance.Inventory.Equipment, item);
         }
         catch (Exception e) { Tell("The PDA cannot go on a number key", e); }
@@ -281,8 +318,8 @@ internal static class PdaInInventory
         try
         {
             Item? item = __instance.InventoryController?.FastAccess?.GetBoundItem(quickSlot);
-            if (item == null || item.StringTemplateId != PdaItem.Template) return true;
-            PdaController.Instance?.AskByNumberKey(__instance);
+            if (item == null || !PdaItem.Is(item.StringTemplateId)) return true;
+            PdaController.Instance?.AskByNumberKey(__instance, item);
             return false;
         }
         catch (Exception e)
@@ -299,7 +336,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__result == null || itemContext?.Item is not { } pda || pda.StringTemplateId != PdaItem.Template) return;
+            if (__result == null || itemContext?.Item is not { } pda || !PdaItem.Is(pda.StringTemplateId)) return;
             ShortenSell(__result);
             if (!MayUnload(itemContext) || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
             UnityEngine.Sprite? sign = null;
@@ -311,7 +348,7 @@ internal static class PdaInInventory
     }
 
     /// <summary>In the player's own things, with a battery inside.</summary>
-    private static bool MayUnload(ItemContext at) => at.Item is { } pda && pda.StringTemplateId == PdaItem.Template
+    private static bool MayUnload(ItemContext at) => at.Item is { } pda && PdaItem.Is(pda.StringTemplateId)
         && at.ViewType is EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching
         && OwnerOf(pda) != null && CarriedPda.Contents(pda).Any();
 
@@ -356,7 +393,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__instance.Item is { } item && item.StringTemplateId == PdaItem.Template) Named.Add((__instance, UnityEngine.Time.frameCount + 5));
+            if (__instance.Item is { } item && PdaItem.Is(item.StringTemplateId)) Named.Add((__instance, UnityEngine.Time.frameCount + 5));
         }
         catch (Exception e) { Tell("The PDA's name may be missing on its icon", e); }
     }
@@ -371,7 +408,7 @@ internal static class PdaInInventory
             {
                 (EFT.UI.DragAndDrop.GridItemView view, int until) = Named[i];
                 // The game uses these again for other items.
-                if (view == null || UnityEngine.Time.frameCount > until || view.Item is not { } item || item.StringTemplateId != PdaItem.Template) { Named.RemoveAt(i); continue; }
+                if (view == null || UnityEngine.Time.frameCount > until || view.Item is not { } item || !PdaItem.Is(item.StringTemplateId)) { Named.RemoveAt(i); continue; }
                 if (view._tagColor is { } tag && tag != null && tag.gameObject.activeSelf || view.IsBeingExamined.Value) continue;
                 if (view.Caption is not { } name || name == null || name.gameObject.activeSelf) continue;
                 name.gameObject.SetActive(true);
@@ -437,7 +474,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__result != null || item == null || item.StringTemplateId != PdaItem.Template) return;
+            if (__result != null || item == null || !PdaItem.Is(item.StringTemplateId)) return;
             if (__instance._schemes is not { } prices || !prices.TryGetValue(item.Id, out EFT.BarterScheme price)) return;
             __result = price;
             if (Told.Add("price")) Plugin.Logger.LogInfo("The PDA has its price on the trader screen");
@@ -450,7 +487,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__instance.Item is not { } item || item.StringTemplateId != PdaItem.Template || item.Owner?.OwnerType != EOwnerType.Trader || __instance.IsTransparent) return;
+            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || item.Owner?.OwnerType != EOwnerType.Trader || __instance.IsTransparent) return;
             if (__instance.CanvasGroup is not { } look || look == null) return;
             look.alpha = 1f;
             look.interactable = true;
@@ -464,7 +501,7 @@ internal static class PdaInInventory
         try
         {
             // UI Fixes leaves all signs out on some flea market offers, and skips the game's own work for that.
-            if (!__runOriginal || !examined || item == null || item.StringTemplateId != PdaItem.Template) return;
+            if (!__runOriginal || !examined || item == null || !PdaItem.Is(item.StringTemplateId)) return;
             if (__instance._specialIcon is not { } sign || sign == null) return;
             UnityEngine.Sprite picture = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Special Icons/icon_special_item");
             if (picture == null) return;
@@ -489,7 +526,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (compoundItem == null || compoundItem.StringTemplateId != PdaItem.Template) return true;
+            if (compoundItem == null || !PdaItem.Is(compoundItem.StringTemplateId)) return true;
             if (__instance.GetComponentInParent<EFT.UI.DragAndDrop.SearchableSlotView>(true) == null) return true;
             // This object is often the slot itself, so it has to be on, as after the game's own work.
             __instance.gameObject.SetActive(true);
@@ -508,7 +545,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__instance.Item is not { } item || item.StringTemplateId != PdaItem.Template || !CarriedPda.NeedsBatteries) return;
+            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.NeedsBatteries) return;
             if (!__instance.IsSearched || !__instance.Examined || CarriedPda.ChargeIn(item) is not { MaxResource: > 0f } charge) return;
             __instance.UpdateItemValue($"<color=#dadabc>{(int)charge.Value}/{charge.MaxResource:F0}</color>");
             __instance.SetValueVisibility(true);
