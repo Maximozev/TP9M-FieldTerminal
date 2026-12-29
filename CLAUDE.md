@@ -59,6 +59,9 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **1.1.1, dev build 1** (2026-12-28, not released). Branches `dev` (5.0) and `dev-4.1` (4.1, made from `spt-4.1`). 285 tests, 277 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - `J` during a pistol reload, inspection or magazine check took the left arm off the gun for 0.4 s. The PDA now starts below (`TakeOut`: `_lowered` 1 while `_rules.Visible` is false) and comes up when the hand is free. In both versions.
+  - "Start-up time" goes from 0 to 2 s in 5.0 too, it was 0 to 10. A higher value a player saved becomes 2.
 - **1.1.0** (2026-12-28, 4.1 and 5.0). Installed in all three installs. Joel tries each build in the game; the fifth one (one cell at a time) works, the sixth's grip is good, the seventh (turned over out of view) has **not been run yet**. 279 tests, both simulations (262 runs) and all checks pass. Released on GitHub, with the UI Fixes and Flogger fix put into the same release (not seen in the game yet).
   - The PDA as an item with a battery, from Maximozev's 1.0.0 (427b5d2, 36db40e): `src/FieldTerminal.Server` (Prapor level 1), `CarriedPda`, `Batteries`, `BatteryPower`. Never change the item IDs: they are in players' profiles. The item is made from our own model: `python -I tools/item/make_item_bundle.py --game <install> --unitypy <UnityPy>`; run it again when the model or its pictures change.
   - The battery is used up only while the PDA is in front of the player with its screen on. Lowered, turned over, away or in the hideout: nothing.
