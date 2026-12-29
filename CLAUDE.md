@@ -51,6 +51,8 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 
 - The version number stays the same until the release. Only the build number in the zip's name goes up: `1.1.1-dev1`, `1.1.1-dev2`.
 - Every dev build is made for both SPT versions.
+- Every dev build that is made is posted, so no number is skipped, when a person says so. It is a pre-release on this repo with both zips, never "Latest". Its title is only the build, such as `1.1.1-dev4`, its tag `v1.1.1-dev4`, and the warning that it is a test build stays at the top of its text.
+- Only the newest dev build is listed. Once the new one is up and its downloads work, delete the post and the tag of the dev build before it, never those of a real release. Keep its zips on your own computer.
 - `docs/notes-<version>.md` on `dev` holds the patch notes for both versions. Whoever changes something that players notice adds it there in the same go. Compare with the last release, not with the last dev build, and say so when it is for one SPT version only.
 
 ## Release steps
