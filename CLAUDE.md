@@ -74,7 +74,7 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 # TP-9M Field Terminal (PDA)
 
-SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by Maximozev and JoelHauser together. Players read `README.md`; this file is for whoever works on the code.
+SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
 ## State
 
@@ -201,7 +201,7 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 - Look at first in a raid: changing the device (also from the F12 menu, and interrupted), the restart with the map open (`DynamicMapsBridge.Refit`), the font of the Handheld theme, the wipe, turning with the mouse while it is lowered, one-handed mode (never tried in a raid).
 - 0.17.0 was played: inspect clipped and bent joints oddly, first pull-out had a frame spike. Both are addressed in 0.19.0. 0.18.0 was never installed.
 - SPT 4.1: branch `spt-4.1`, worktree `H:\SPTMods\TP9M-FieldTerminal-4.1`, same version number. Its CLAUDE.md says how it differs and how to bring changes over.
-- **GitHub release:** v0.27.0 on the fork (https://github.com/JoelHauser/TP9M-FieldTerminal/releases), a pre-release for Maximozev and testers to try. One post with both zips, `-SPT5.0` and `-SPT4.1`; the tag is on `main`, the 4.1 source is the branch `spt-4.1`.
+- **GitHub release:** v0.27.0 on the fork, a pre-release for Maximozev and testers to try. One post with both zips, `-SPT5.0` and `-SPT4.1`; the tag is on `main`, the 4.1 source is the branch `spt-4.1`.
 - The smoking part needs SMOKER 2.1.1, which is committed locally only (branches `cigars` for 4.1 and `cigars-5.0` for 5.0; any newer SMOKER must contain those commits). Release it before announcing that feature.
   - The contract, checked against the installed 2.1.1 DLLs of all three installs: assembly `Smoker.Client`, public static class `Smoker.Client.TabletLink` with `int Step(int holds, bool free)`, `string Look()`, `string ToLips()`, `bool Palm(float[12] from, float[14] to)`, `void Fingers()`. Answers of `Step`: 1 smoking, 2 due, 4 asked, 8 busy, 16 homeward.
   - Nothing here depends on SMOKER's version number. As long as those names, parameters and numbers stay, a SMOKER update needs no change here. Without them the cigarette stays in the lips while the PDA is out (log: "SMOKER is different from what was expected").

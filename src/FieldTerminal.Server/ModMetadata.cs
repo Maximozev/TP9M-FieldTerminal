@@ -8,7 +8,7 @@ public record ModMetadata : IModMetadata
     public string ModGuid { get; init; } = "com.maximozev.fieldterminal";
     public string Name { get; init; } = "FieldTerminal";
     public string Author { get; init; } = "Maximozev";
-    public List<string>? Contributors { get; init; } = ["JoelHauser"];
+    public List<string>? Contributors { get; init; }
     /// <summary>Written out here: the Forge reads it from the DLL without running it. tools/package.py checks that it is the same everywhere.</summary>
     public SemanticVersioning.Version Version { get; init; } = new("1.1.1");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
