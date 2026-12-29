@@ -58,7 +58,7 @@ internal sealed class SettingsView
         (_screen, _options, _changed, _width, _skin, _top, _high) = (screen, options, changed, width - 2f * Side, screen.Skin, top, height);
         _board = board;
         _cursor = before?._cursor ?? new OptionCursor(options) { KeepsSection = true };
-        float thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
+        float thick = _track = _skin.Kind switch { PdaStyle.Handheld => 4f, PdaStyle.Field => 6f, _ => 3f };
         float right = _right = _width - 4f - PinWide;
         _list = PdaScreen.Place(panel, 0f, 0f, width, height);
         _list.gameObject.AddComponent<RectMask2D>();
@@ -84,6 +84,7 @@ internal sealed class SettingsView
             };
             _rows.Add(row);
             row.Mark.enabled = false;
+            _skin.Round(row.Back);
             if (_skin.IsHandheld)
             {
                 _skin.Edge(row.Button);

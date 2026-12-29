@@ -155,6 +155,7 @@ internal sealed class AppsView
         Image back = PdaScreen.Box(_list, x, y, wide, high, Palette.Raised);
         if (_skin.IsHandheld) _skin.Edge(back);
         Transform on = back.transform;
+        _skin.Round(back);
         const float disc = 20f;
         Entry entry = null!;
         var button = new ScreenButton(() => n == 0 ? "mouse on the PDA" : $"settings {_screen.Options.Cursor.Sections.ElementAtOrDefault(n - 1)}", _skin.Left + x, _skin.Top + y, wide, high,
@@ -489,7 +490,7 @@ internal sealed class AppsView
     /// <summary>The ground of a sign and what is drawn on it.</summary>
     private (Color Ground, Color Sign) Colour(AppSign sign, int place)
     {
-        if (Plugin.Settings.Theme.Value is PdaTheme.Own or PdaTheme.Original) return (Palette.Seen(Colours[(int)sign]), Palette.Seen(0xF7F7F7));
+        if (Plugin.Settings.ColoursApps) return (Palette.Seen(Colours[(int)sign]), Palette.Seen(0xF7F7F7));
         int accent = _screen.Colours.Accent;
         bool dark = (accent >> 16 & 255) * 0.3f + (accent >> 8 & 255) * 0.59f + (accent & 255) * 0.11f > 128f;
         return (Palette.Seen(Mix(accent, 0x0D0D0D, dark ? 0.09f * place : 0.06f + 0.13f * place)), Palette.Seen(dark ? 0x0D0D0D : 0xF7F7F7));

@@ -185,6 +185,7 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
             Dot = PdaScreen.Sign(root, Icon.Off, 4.5f, height / 2f - 5f, 10f, Palette.Ash), Text = screen.Text(root, 7f, 0f, 160f, height, Size, Palette.Ash, TextAlignmentOptions.Left),
         };
         if (screen.Skin.IsHandheld) screen.Skin.Edge(segment.Back);
+        screen.Skin.Round(segment.Back, null, 4f);
         screen.Buttons.Add(button);
         return segment;
     }

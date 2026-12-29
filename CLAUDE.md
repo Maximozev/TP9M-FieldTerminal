@@ -75,7 +75,7 @@ Read this first when you pick the work up again, and keep it current: change it 
 **Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - Here since dev build 15. **Nobody has run it on 4.1.** How it works is under "State" in the CLAUDE.md on `dev`.
+   - Here since dev build 15. Joel ran build 15 on 4.1 and all was good but carrying both PDAs, which build 16 is for. How it works is under "State" in the CLAUDE.md on `dev`.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough, Joel does not want it made again. Joel still has to say which kinds stay.
@@ -85,7 +85,13 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 15** (2026-12-29, not released): the TP-9M v2 as on `dev`. 328 tests, 322 runs in the simulation and all checks pass, and a 4.1.7 server with only this mod sells both PDAs. **Not run in a raid yet.**
+- **1.1.1, dev build 16** (2026-12-29, not released, 4.1 and 5.0 alike): 331 tests, 325 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
+  - Battery: `CarriedPda` asks which PDA is in the hands each time it looks (`held`). Before, loading an empty one looked without knowing that, and the charged one came out instead.
+  - Mini map: `IMapSource.Rest(comesBack)`. While the PDAs are changed the map stays ours for up to 4 s, and Dynamic Maps' own mini map only comes back if the player had it on (its End key counts too).
+  - Zooming out: icons shrink with the names on both maps (`NameShrink`), switch "Smaller when zoomed out".
+  - The v2 has its own three themes (`PdaSystem`: Command, Slate, Console), and the first PDA keeps its own.
+  - USB ports on the top edge of both models (`assets/model/usb.py`). Nothing uses them yet. Both models, their pictures and both item bundles are new; each version's bundles are made from its own game.
+- **1.1.1, dev build 15** (2026-12-29, not released): the TP-9M v2 as on `dev`. 328 tests, 322 runs in the simulation and all checks pass, and a 4.1.7 server with only this mod sells both PDAs. Joel ran it in raids.
   - Its item bundle is made from the 4.1 game: `make_item_bundle.py --game <a 4.1 install> --device rugged`. The one of 5.0 does not load here.
   - `ItemSetup.cs` differs from 5.0 only in `Location`: 4.1 takes the `ItemLocation` itself.
   - The tests are the same files as on `dev`. They also run on net472, where `Regex.Matches` needs `.Cast<Match>()`.

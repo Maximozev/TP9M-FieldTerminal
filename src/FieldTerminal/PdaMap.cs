@@ -93,7 +93,7 @@ internal static class PdaMap
     public static bool TryShow(RectTransform host) => Works(Now) && Ask(static (m, at) => m.TryShow(at), host, false);
     public static bool IsVisible => Ask(static (m, _) => m.IsVisible, 0, false);
     public static void Hide() { if (Now is { } now) GiveBack(now); }
-    public static void Rest() { if (Now is { } now) Guard(now, static m => m.Rest()); }
+    public static void Rest(bool comesBack) { if (Now is { } now) { if (comesBack) Guard(now, static m => m.Rest(true)); else Guard(now, static m => m.Rest(false)); } }
     public static bool Refit() => Ask(static (m, _) => m.Refit(), 0, false);
     public static void Update(float deltaTime) => Ask(static (m, dt) => { m.Update(dt); return true; }, deltaTime, false);
     public static bool IsMoving => Ask(static (m, _) => m.IsMoving, 0, false);

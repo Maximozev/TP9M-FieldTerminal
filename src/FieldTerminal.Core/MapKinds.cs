@@ -91,7 +91,7 @@ public static class MapKinds
 }
 
 /// <summary>
-/// The names on the map keep their size on the screen, so zoomed out they lie over each other. This makes them smaller there, in steps,
+/// Markers and names keep their size on the screen, so zoomed out they lie over each other. This makes them smaller there, in steps,
 /// because each size means writing all of them again.
 /// </summary>
 public static class NameShrink

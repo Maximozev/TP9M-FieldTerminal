@@ -43,6 +43,14 @@ static class CarriedTests
             CarriedOne empty = One("a", First, 0f), b = One("b", V2);
             Eq("a", Pick([empty, b], inHands: First, last: "a"), "run down"); Eq(null, Pick([b], inHands: First, last: "a"), "dropped"); Eq("b", Pick([empty, b], last: "a"), "once it is away");
         });
+        test("with an empty one in the hands, its battery is changed and not that of the other one, which works", () =>
+        {
+            foreach ((PdaUnit mine, PdaUnit other) in new[] { (First, V2), (V2, First) })
+                foreach (float flat in new[] { 0f, -1f })
+                    foreach (string? last in new[] { "mine", "other", null }) Eq("mine", Pick([One("other", other, 97f), One("mine", mine, flat)], inHands: mine, last: last), $"{mine}, last {last}");
+            string carried = Text("src/FieldTerminal/CarriedPda.cs");
+            if (Regex.IsMatch(carried, "Look\\([^)]*inHands")) throw new Exception("a look at what is carried must ask for itself what is in the hands");
+        });
         test("a number key brings out the one that lies on it, also with an empty battery", () =>
         {
             CarriedOne a = One("a", First), empty = One("b", V2, 0f);

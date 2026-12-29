@@ -2,7 +2,7 @@
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
-from camera import rear_camera
+from camera import rear_camera; from usb import usb_port
 W, H, D = .246, .146, .022; X0, Z0 = W/2, H/2
 SW = .17675; SH = SW * .1108 / .168; SX, SZ = -.012875, .0         # the same shape as the PDA's display, so the page is not stretched
 POWER, PAD, STEP = (-.1158, -.0140), (.1035, -.0220), .0103      # under the left and the right thumb; the keys are so far from the middle of the four
@@ -63,9 +63,9 @@ for sx in (-1, 1):
             block(f"RibA{sx}{sz}{k}", sx*(X0 + e), sz*(Z0 - t), .0026, .0032, .0010, D/2 - .0015, F + .0015, .0009, RUB, 4); block(f"RibB{sx}{sz}{k}", sx*(X0 - t), sz*(Z0 + e), .0032, .0026, .0010, D/2 - .0015, F + .0015, .0009, RUB, 4)
 for i, (x, z, a) in enumerate(BOLTS): screw(i, x, z, a, 1, .0023, .0017)
 for i, (x, z, a) in enumerate(BACK): screw(10 + i, x, z, a, -1)
-# along the top: two keys, a cover over a socket; on the right side a grip
+# along the top: two keys and the USB port, where the right hand can reach it while the left one holds the tablet
 for i, x in enumerate((-.052, -.036)): block(f"Top{i}", x, Z0 + .0004, .0110, .0030, .0010, .0035, -.0035, .0010, RUBBER, 4)
-block("Socket", .030, Z0 + .0002, .0300, .0022, .0008, .0060, -.0050, .0009, RUBBER, 4)
+USB = usb_port(kit.__dict__, .030, Z0, ("Case",), RUBBER, (.020, .075, .24))
 # back: a raised frame around the battery's compartment
 block("Bay", 0, -.0270, .150, .060, .0060, D/2 + .0006, D/2 - .002, .0005, SHELL, 5)
 kit.SLOT = SLOT = (0, -.0300, .110, .034, .0155); CX, CZ, CW, CH = 0, -.0300, .118, .040      # those of the PDA: the change of the battery is made for them
@@ -84,5 +84,5 @@ for n, (x, z) in KEYS.items(): part("Key" + n); block(f"Key{n}", x, z, .0098, .0
 part("Ok"); block("Ok", *PAD, .0086, .0086, .0043, F + .001, F - .0023, .0009, BUTTON, 8)
 part("LedRed"); block("LedRed", *LAMPS[0], .0064, .0022, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 part("LedGreen"); block("LedGreen", *LAMPS[1], .0064, .0022, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
-more, told = rear_camera(kit.__dict__, LENS, TORCH, D/2)
+more, told = rear_camera(kit.__dict__, LENS, TORCH, D/2); told["usb"] = USB
 close(dict(**more, Cover=(0, 0, 0), Power=(*POWER, F), Pad=(*PAD, F), Ok=(*PAD, F), LedRed=(*LAMPS[0], F), LedGreen=(*LAMPS[1], F), **{"Key" + n: (x, z, F) for n, (x, z) in KEYS.items()}), dict(power=[*POWER, F - .0028], pad=[*PAD, F - .0019], ok=[*PAD, F - .0023], **told), glass=-.0130)

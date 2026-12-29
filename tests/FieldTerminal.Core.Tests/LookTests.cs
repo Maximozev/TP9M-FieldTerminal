@@ -151,13 +151,24 @@ internal static class LookTests
             // Lowered, and the closeness was changed on the settings page meanwhile: it is kept.
             Same((0.6f, false), HoldDistance.Turned(0.6f, true, 1f, 0.2f));
         });
+        test("each of the two PDAs has its own themes, and none of the other's", () =>
+        {
+            List<PdaStyle> Of(PdaUnit unit) => [.. from first in Enum.GetValues<PdaInterface>() from second in Enum.GetValues<PdaSystem>() select Themes.Style(unit, first, second)];
+            var first = Of(PdaUnit.FieldPda).Distinct().ToList(); var v2 = Of(PdaUnit.RuggedTablet).Distinct().ToList();
+            Same(3, first.Count); Same(3, v2.Count); Same(0, first.Intersect(v2).Count()); Same(Enum.GetValues<PdaStyle>().Length, first.Count + v2.Count);
+            True(v2.All(Themes.IsV2) && !first.Any(Themes.IsV2), "whose is it");
+            foreach (var one in Enum.GetValues<PdaInterface>()) Same(one.ToString(), Themes.Style(PdaUnit.FieldPda, one, PdaSystem.Slate).ToString());
+            foreach (var one in Enum.GetValues<PdaSystem>()) Same(one.ToString(), Themes.Style(PdaUnit.RuggedTablet, PdaInterface.Field, one).ToString());
+            var old = Enum.GetValues<PdaTheme>().Select(t => Themes.Page(t, PdaAccent.Teal, PdaTone.Charcoal)).ToList();
+            True(v2.All(s => !old.Contains(Themes.Page(s, PdaTheme.Phosphor, default, default))), "its own colours");
+        });
         test("every interface has 14 different colours of its own and text that can be read, also on what is picked", () =>
         {
             float Light(int c) { float P(int s) { float v = (c >> s & 255) / 255f; return v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f); } return 0.2126f * P(16) + 0.7152f * P(8) + 0.0722f * P(0); }
             float Contrast(int a, int b) { float x = Light(a) + 0.05f, y = Light(b) + 0.05f; return MathF.Max(x, y) / MathF.Min(x, y); }
             var wrong = new List<string>();
             void Least(float least, int a, int b, string what) { if (Contrast(a, b) < least) wrong.Add($"{what} {Contrast(a, b):F2} of {least}"); }
-            foreach (var look in Enum.GetValues<PdaInterface>())
+            foreach (var look in Enum.GetValues<PdaStyle>())
             {
                 PageColours p = Themes.Page(look, PdaTheme.Original, PdaAccent.Red, PdaTone.Navy);
                 Same(14, p.All.Distinct().Count());
@@ -165,13 +176,13 @@ internal static class LookTests
                 Least(4f, p.Soft, p.Panel, $"{look}: soft");
                 Least(3f, p.Accent, p.Ink, $"{look}: accent");
                 Least(3f, p.Ash, p.Ink, $"{look}: ash");
-                if (look is PdaInterface.Handheld) Least(4.5f, p.Ink, p.Accent, $"{look}: picked line");
+                if (look is PdaStyle.Handheld or >= PdaStyle.Command) Least(4.5f, p.Ink, p.Accent, $"{look}: picked line");
                 foreach (var theme in Enum.GetValues<PdaTheme>().Where(t => t != PdaTheme.Original))
-                    Same(Themes.Page(theme, PdaAccent.Red, PdaTone.Navy), Themes.Page(look, theme, PdaAccent.Red, PdaTone.Navy));
+                    Same(Themes.IsV2(look) ? p : Themes.Page(theme, PdaAccent.Red, PdaTone.Navy), Themes.Page(look, theme, PdaAccent.Red, PdaTone.Navy));
             }
             True(wrong.Count == 0, string.Join("; ", wrong));
-            foreach (var look in Enum.GetValues<PdaInterface>()) { int page = Themes.Page(look, PdaTheme.Original, default, default).Accent; True((page >> 8 & 255) <= Math.Max(page >> 16 & 255, page & 255) + 16, $"{look} is green"); }
-            Same(Enum.GetValues<PdaInterface>().Length, Enum.GetValues<PdaInterface>().Select(l => Themes.Page(l, PdaTheme.Original, default, default)).Distinct().Count());
+            foreach (var look in Enum.GetValues<PdaStyle>()) { int page = Themes.Page(look, PdaTheme.Original, default, default).Accent; True((page >> 8 & 255) <= Math.Max(page >> 16 & 255, page & 255) + 16, $"{look} is green"); }
+            Same(Enum.GetValues<PdaStyle>().Length, Enum.GetValues<PdaStyle>().Select(l => Themes.Page(l, PdaTheme.Original, default, default)).Distinct().Count());
         });
     }
 }

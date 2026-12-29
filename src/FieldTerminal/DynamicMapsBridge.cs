@@ -50,6 +50,7 @@ internal sealed partial class DynamicMapsBridge : IMapSource
             {
                 Wake();
                 if (IsVisible && host.rect.size == _restSize) return true;
+                LooseCall.Invoke(_screen, "UnregisterExternalMap", Plugin.Id); // the page is another one now, see Refit
             }
             _host = host;
             _center = null;
@@ -109,9 +110,13 @@ internal sealed partial class DynamicMapsBridge : IMapSource
     private Behaviour? _keys; // what listens to its keys and decides what is shown. It would close it
     private FieldInfo? _miniSwitch;
 
-    public void Rest()
+    private const float SwapTime = 4f; // changing the device takes about two seconds
+    private float _staysUntil;
+
+    public void Rest(bool comesBack)
     {
         if (_rests) return;
+        _staysUntil = comesBack ? Time.time + SwapTime : 0f;
         try
         {
             if (_screen == null || Failed || !IsVisible || HasOwnSmallMap) { Hide(); return; }
@@ -132,14 +137,23 @@ internal sealed partial class DynamicMapsBridge : IMapSource
     /// <summary>The map screen itself.</summary>
     private Behaviour Whole => Compat.LentMap.Whole(_screen!);
 
-    /// <summary>Their small map is shown all the time.</summary>
+    /// <summary>Their small map is shown all the time. Hidden with its key counts as off, and between two devices it stays with the PDA: it only flashed up.</summary>
     private bool HasOwnSmallMap
     {
         get
         {
             _miniSwitch ??= Mod.GetTypes().Where(t => t.Name == "Settings").Select(t => t.GetField("MiniMapEnabled", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException("Settings", "MiniMapEnabled");
-            return _miniSwitch.GetValue(null) is not ConfigEntry<bool> { Value: false };
+            return _miniSwitch.GetValue(null) is not ConfigEntry<bool> { Value: false } && Time.time >= _staysUntil && !(Keys is { } keys && LooseCall.Find(keys, Hidden) is true);
         }
+    }
+
+    private const string Hidden = "_isMiniMapHidden";
+    private Behaviour? Keys => LooseCall.Find(Whole, "_peekComponent") as Behaviour is { } keys && keys != null ? keys : null;
+
+    /// <summary>Its keys are off while the PDA has the map, but the one that hides and shows the small map still counts.</summary>
+    private void Hear()
+    {
+        if (Keys is { enabled: false } keys && LooseCall.Find(keys, Hidden) is bool hidden && Compat.LentMap.IsPressed(LooseCall.Find(keys, "HideMinimapShortcut"))) LooseCall.Set(keys, Hidden, !hidden);
     }
 
     private void Still(bool still)
@@ -175,6 +189,7 @@ internal sealed partial class DynamicMapsBridge : IMapSource
             }
             Still(true);
             if (HasOwnSmallMap) { Hide(); return; }
+            Hear(); // it goes there in the next frame, or this press would count twice
             if (!Compat.LentMap.IsPressed(LooseCall.Get(_keys, "PeekShortcut"))) return;
             Behaviour keys = _keys;
             Hide();
@@ -274,6 +289,7 @@ internal sealed partial class DynamicMapsBridge : IMapSource
     public bool Paint(PageColours? page)
     {
         if (_rests) { Watch(); if (_rests) return false; } // nobody sees it, and it stays as it is for the next time
+        if (_screen is UnityEngine.Object there && there != null && !Failed && IsVisible) try { Hear(); } catch (Exception e) { Report("the key of the small map", e); }
         bool chosen = _screen != null && !Failed && (_marks?.Update(_screen, IsVisible, ZoomLevel) ?? false);
         return Ink(page) || chosen;
     }
