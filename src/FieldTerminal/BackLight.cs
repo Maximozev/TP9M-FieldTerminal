@@ -8,14 +8,14 @@ namespace FieldTerminal;
 internal sealed class BackLight
 {
     private const int Side = 96;
-    private const float Seconds = 0.09f, Room = 0.045f; // the glove around the case must not stand in it
+    private const float Seconds = 0.09f; // what is nearer than its near plane throws no shadow, so the glove around the case does not stand in it
 
     private Light? _light;
     private Texture2D? _shape;
     private float _soft = -1f, _lit;
 
     /// <summary>Every frame after the PDA has been placed.</summary>
-    /// <param name="at">Where the lamp is.</param>
+    /// <param name="at">Where the lamp is: the light begins at its glass.</param>
     public void Update(bool on, Vector3 at, Quaternion way, float dt)
     {
         _lit = Mathf.MoveTowards(_lit, on ? 1f : 0f, dt / Seconds);
@@ -24,7 +24,7 @@ internal sealed class BackLight
         if (_light == null) Make();
         Light light = _light!;
         if (_soft != set.TorchSoft.Value) Shape(set.TorchSoft.Value);
-        light.transform.SetPositionAndRotation(at + way * Vector3.forward * Room, way);
+        light.transform.SetPositionAndRotation(at, way);
         light.color = Colour(set.TorchColour.Value);
         light.intensity = 1.9f * set.TorchPower.Value * _lit;
         light.range = set.TorchRange.Value;

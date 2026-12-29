@@ -45,7 +45,7 @@ internal sealed class PdaScreen
 
     public Skin Skin { get; private set; } = null!;
 
-    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Settings"];
+    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Apps"];
 
     private sealed class Tab
     {
@@ -69,6 +69,9 @@ internal sealed class PdaScreen
     public NoticeListView Notices { get; private set; } = null!;
     public StatsView Stats { get; private set; } = null!;
     public SettingsView Options { get; private set; } = null!;
+    /// <summary>The fifth page: the apps, and behind them the settings.</summary>
+    public AppsView Apps { get; private set; } = null!;
+    private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
 
@@ -77,6 +80,7 @@ internal sealed class PdaScreen
     {
         _options = options;
         Options.Use(options);
+        Apps.Use(options);
         Layers.Use();
     }
 
@@ -96,6 +100,7 @@ internal sealed class PdaScreen
             _slantLine = DeviceModel.ReadTexture("slant_line.png", true, false);
             _icons = DeviceModel.ReadTexture("icons.png", true, false);
             _signs = DeviceModel.ReadTexture("tabs.png", true, false);
+            AppsView.Pictures = DeviceModel.ReadTexture("apps.png", true, false);
             // Like all the others without smaller copies of itself: with them these three were not to be seen in the game.
             Battery = DeviceModel.ReadTexture("battery.png", true, false);
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);
@@ -272,9 +277,11 @@ internal sealed class PdaScreen
         Tasks = new TaskListView(this, Panel(PdaPage.Tasks), Skin.Wide, Skin.High, tasks);
         Notices = new NoticeListView(this, Panel(PdaPage.Notices), Skin.Wide, Skin.High, notices);
         Stats = new StatsView(this, Panel(PdaPage.Stats), Skin.Wide, Skin.High, stats);
-        Options = new SettingsView(this, Panel(PdaPage.Settings), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _options, () => _page == PdaPage.Settings, _changed, options);
+        RectTransform fifth = Panel(PdaPage.Settings), lines = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
+        Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, _options, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
+        Apps = new AppsView(this, fifth, lines.gameObject, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
         MakeFrame(_over);
-        Layers = new LayersView(this, _over, _changed, () => { Options.Cursor.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
+        Layers = new LayersView(this, _over, _changed, () => { Apps.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
         MakeTabs(_over);
         // Under the buttons of the map, but over its edge.
         _context = new ContextBar(this, _over, Skin.Context, _actions);
@@ -345,7 +352,7 @@ internal sealed class PdaScreen
                 case PdaPage.Tasks: Tasks.ScrollTo(part); break;
                 case PdaPage.Notices: Notices.Scrolling.To(part); break;
                 case PdaPage.Stats: Stats.Scrolling.To(part); break;
-                case PdaPage.Settings: Options.Cursor.ScrollTo(part); break;
+                case PdaPage.Settings: Apps.ScrollTo(part); break;
             }
         });
         TextMeshProUGUI At(Spot at, float size, Color color, TextAlignmentOptions align, string text = "") => Text(on, at.X, at.Y, at.Wide, at.High, size, color, align, text);
@@ -677,6 +684,7 @@ internal sealed class PdaScreen
         _camera.backgroundColor = Palette.Ink; // behind the see-through parts of the map
         Recolour(before, Palette.All);
         ColourTabs();
+        Apps.Fill();
         return true;
     }
 
@@ -707,6 +715,7 @@ internal sealed class PdaScreen
             _panels[i]?.SetActive(shown);
         }
         if (page != PdaPage.Map) Layers.Close("another page");
+        if (page != PdaPage.Settings) Apps.Rest();
         ColourTabs();
     }
 
@@ -748,7 +757,7 @@ internal sealed class PdaScreen
             case PdaPage.Tasks: _bar.Show(Tasks.Place, Tasks.Size); break;
             case PdaPage.Notices: _bar.Show(Notices.Scrolling.Place, Notices.Scrolling.Size); break;
             case PdaPage.Stats: _bar.Show(Stats.Scrolling.Place, Stats.Scrolling.Size); break;
-            case PdaPage.Settings: _bar.Show(Options.Cursor.Place, Options.Cursor.Size); break;
+            case PdaPage.Settings: _bar.Show(Apps.Scrolled, Apps.Part); break;
             default: _bar.Show(0f, 1f); break;
         }
     }

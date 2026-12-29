@@ -110,6 +110,8 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
 
     /// <summary>Where the last button ends. 0 without any.</summary>
     public float End { get; private set; }
+    /// <summary>They end at the right side of the room instead of beginning at the left.</summary>
+    public bool AtRight { get; init; }
 
     public void Show(string page, params Item[] items)
     {
@@ -129,6 +131,7 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
         rest -= Gap;
         float pad = Mathf.Clamp((room - words - rest) / Math.Max(1, items.Length), LeastPad, Pad), letters = Mathf.Clamp((room - rest - items.Length * pad) / Math.Max(1f, words), 0.6f, 1f);
         float at = x;
+        if (AtRight) at += room - rest - items.Sum(_ => pad) - Enumerable.Range(0, items.Length).Sum(i => pad < Pad ? _all[i].Wide * letters : Mathf.Round(_all[i].Wide));
         for (int i = 0; i < _all.Count; i++)
         {
             Segment s = _all[i];

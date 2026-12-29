@@ -59,7 +59,8 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 | Mouse wheel | Zoom the map, or scroll |
 | `Alt` + mouse wheel | Bring the PDA closer or further away. One step past the furthest lowers it. |
 | Mouse | Turns your view as usual. With **Use the mouse on the PDA** on: point and click on the screen, drag the map and the sliders. |
-| `Alt` + `Up` / `Down` | On the settings page: next or previous group |
+| Hold `Enter` | On the app screen: arrange the icons. In the settings: pin the picked one to the app screen. |
+| `Alt` + `Up` / `Down` | In the settings: next or previous group |
 | Hold right mouse button | Turn your view while the mouse is on the PDA |
 | Free look key | Look around while the PDA stays where it is |
 | `L` | Look the PDA over from all sides |
@@ -167,7 +168,7 @@ Press `F12` and open **Realism**:
 
 ## Settings
 
-Almost everything is on the PDA's own **Settings** page. It works at once and is saved in `BepInEx/config/com.maximozev.fieldterminal.cfg`. The last page puts everything back except the keys.
+Almost everything is in the **Settings** app on the PDA's own **Apps** page. It works at once and is saved in `BepInEx/config/com.maximozev.fieldterminal.cfg`. The last page puts everything back except the keys.
 
 | On the PDA | What you can set |
 |---|---|

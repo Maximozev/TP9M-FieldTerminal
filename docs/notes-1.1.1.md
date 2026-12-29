@@ -1,16 +1,26 @@
 ## New since 1.1.0
 
-✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the line that says so. ⬜ has not been tried at all.
+✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
 ### 29 December 2026
 
 **Smoother**
 
 - ⬜ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
+- ⬜ **Walking and running:** the PDA moves in time with your steps, with a little more weight in each one, instead of gliding along
+- ⬜ **Opening and closing the camera:** no more short stutter
+
+**Fixed**
+
+- ⬜ Your character did not wipe rain and snow off the screen while the camera was open. Now they do, but not while a video is being filmed.
+- ⬜ The light started a little in front of the PDA. It now comes out of its lamp.
 
 **Changed**
 
-- ⬜ **Looking the PDA over (`L`):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
+- ⬜ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
+- ⬜ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
+- ⬜ **Mouse on the PDA:** its switch is now at the top of the Settings app
+- ✅ **Looking the PDA over (`L`, tried on SPT 4.1):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
 
 ### 28 December 2026
 

@@ -179,8 +179,26 @@ Test("the running sway is there, never jumps, and stops when standing", () =>
         if (i is > 300 and < 1000) most = Math.Max(most, Math.Abs(x));
     }
     if (most < 0.009f) throw new Exception($"hardly moves: {most}");
-    if (fastest > 0.30f) throw new Exception($"jumps, at {fastest} m/s");
+    if (fastest > 0.40f) throw new Exception($"jumps, at {fastest} m/s");
     if (Math.Abs(x) + Math.Abs(y) > 0.0005f) throw new Exception("still moves while standing");
+});
+
+foreach (float beat in new[] { 0.65f, 0.85f, 1.1f, 1.45f })
+foreach (float fps in new[] { 30f, 60f, 144f })
+Test($"the sway keeps time with legs that go at {beat * 2f:F1} steps a second, at {fps:F0} fps", () =>
+{
+    var s = new StrideSway(); float dt = 1f / fps, effort = beat > 1.2f ? 1f : 0.75f, worst = 0f; double sum = 0, legsAll = 0, own = 0;
+    for (int i = 0; i < 12 * fps; i++)
+    {
+        float t = i * dt, legs = 0.22f * MathF.Sin(2f * MathF.PI * beat * t + 2f);
+        s.Update(effort, legs, dt);
+        if (t < 4f) continue;
+        worst = Math.Max(worst, Math.Abs(s.Off));
+        // To the side it goes with the speed of the legs: over the right foot while the left leg goes ahead.
+        double speed = Math.Cos(2f * MathF.PI * beat * t + 2f); sum += speed * s.X; legsAll += speed * speed; own += s.X * s.X;
+    }
+    double goes = sum / Math.Sqrt(legsAll * own);
+    if (goes < 0.97 || worst > 0.12f || Math.Abs(s.Steps - beat * 2f) > 0.08f) throw new Exception($"together {goes:F3}, beside them {worst:F2}, steps {s.Steps:F2}");
 });
 
 // --- Picking tasks --------------------------------------------------------------------------------
@@ -371,6 +389,7 @@ LookTests.Run(Test);
 FinishTests.Run(Test);
 ShadeTests.Run(Test);
 MapChoiceTests.Run(Test);
+AppTests.Run(Test);
 SatelliteTests.Run(Test);
 MapTests.Run(Test);
 UnitTests.Run(Test);

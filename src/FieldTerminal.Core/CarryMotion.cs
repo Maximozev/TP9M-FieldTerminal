@@ -11,8 +11,8 @@ public sealed class CarryMotion
     /// <summary>What the body does right now, as the player sees it: metres and degrees a second.</summary>
     /// <param name="Effort">0 standing, 1 sprinting. Only with both hands: a gun arm brings its own steps.</param>
     /// <param name="Run">0 to 1: how far into a sprint, with both hands on it.</param>
-    /// <param name="Arms">How far one of the game's arms is in front of the other, in metres. It sets the beat.</param>
-    public readonly record struct Body(float Turn, float Raise, float Side, float Ahead, float Rise, float Effort, float Run, float Arms);
+    /// <param name="Legs">How far the left leg is in front of the right one, in metres. They set the beat.</param>
+    public readonly record struct Body(float Turn, float Raise, float Side, float Ahead, float Rise, float Effort, float Run, float Legs);
 
     private const float Calms = 3.5f; // how soon a steady walk no longer pushes the PDA back
     private readonly StrideSway _steps = new();
@@ -21,11 +21,12 @@ public sealed class CarryMotion
     private float _aheadUsual, _riseUsual, _time;
 
     public Pose Now { get; private set; }
+    public StrideSway Steps => _steps;
 
     public void Update(in Body body, float seconds)
     {
         seconds = Math.Clamp(seconds, 0f, 0.1f);
-        _steps.Update(body.Effort, body.Arms, seconds);
+        _steps.Update(body.Effort, body.Legs, seconds);
         _heft.Update(body.Turn, body.Raise, body.Side, seconds);
 
         // Setting off leaves it behind, stopping lets it swing on. The same up and down, for jumps, crouching and stairs.

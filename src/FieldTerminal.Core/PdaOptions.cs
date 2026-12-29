@@ -114,6 +114,9 @@ public sealed class OptionCursor
 
     public OptionCursor(IReadOnlyList<PdaOption> options) => Use(options);
 
+    /// <summary>Only through the section that is open, not on into the next one.</summary>
+    public bool KeepsSection { get; init; }
+
     public int Index { get; private set; }
     public IReadOnlyList<PdaOption> Options => _options;
     public PdaOption Selected => _options[Index];
@@ -147,7 +150,9 @@ public sealed class OptionCursor
         Follow();
     }
 
-    public bool Move(int direction) => Pick(Math.Clamp(Index + direction, 0, _options.Count - 1));
+    public bool Move(int direction) => Follows(Math.Clamp(Index + direction, 0, _options.Count - 1));
+
+    private bool Follows(int index) => (!KeepsSection || _options[index].Section == Section) && Pick(index);
 
     /// <summary>To the first line of the next group or section, or of the one before.</summary>
     public bool Jump(int direction)
@@ -158,12 +163,12 @@ public sealed class OptionCursor
         {
             int next = at;
             while (next < _options.Count && Same(next)) next++;
-            return next < _options.Count && Pick(next);
+            return next < _options.Count && Follows(next);
         }
         if (_part[0] == at && at > 0) at--; // from the first line to the part before
         int first = at;
         while (first > 0 && Same(first - 1)) first--;
-        return Pick(first);
+        return Follows(first);
     }
 
     public bool Pick(int index)
