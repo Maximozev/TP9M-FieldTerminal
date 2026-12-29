@@ -1,3 +1,65 @@
+# READ FIRST: how we work together
+
+Two people make this mod, each with their own Claude. Claude does the git work and explains it in plain words.
+
+## The three rules
+
+1. **All new work goes into `dev`.** Something big or risky gets its own branch, made from `dev` and merged back into `dev`.
+2. **Get the latest before you start. Push to `dev` when you stop**, and only if it builds and the tests pass.
+3. **Nobody changes `main` or `spt-4.1` until release day.** Those two are what players have.
+
+| | Being worked on | Released |
+|---|---|---|
+| **SPT 5.0** | `dev` | `main` |
+| **SPT 4.1** | `dev-4.1` | `spt-4.1` |
+
+You both work in `dev`. Claude copies finished changes from there to `dev-4.1`, so that SPT 4.1 can be tried as well.
+
+Tell each other what you are working on, so you are not both changing the same thing.
+
+## What you can say to Claude
+
+| You say | Claude does |
+|---|---|
+| "Start on the PDA" | Gets the latest `dev` and says what the other person changed |
+| "Add this" or "fix this" | Makes the change on `dev`, builds it and runs the tests |
+| "Save it" | Gets the latest again, checks that both people's changes work together, and pushes to `dev` |
+| "What changed?" | Sums up the other person's new work in plain words |
+| "Release it" | Follows the release steps below |
+
+## Claude: flag it when a rule is about to be broken
+
+This holds for both people. Check the branch and `git fetch` before the first change of a session and again before every push.
+
+**Stop before doing it, and ask, when someone is about to:**
+
+- commit, merge or push to `main` or `spt-4.1` outside a release
+- merge a 5.0 branch (`dev`, `main`) into a 4.1 branch (`dev-4.1`, `spt-4.1`), or the other way round. Never do this: the two versions have different code. Copy single commits with `git cherry-pick -x`.
+- force-push, or delete or rewrite anything already pushed on any of the four branches
+- push something that does not build, or fails its tests
+- push without having the other person's latest work
+- settle a conflict by throwing away the other person's change. Show both sides and ask which one to keep, or how to join them.
+- publish a release without the zips for both SPT versions, or before both were tried in the game
+
+**How to flag it:** say which rule it is, what could go wrong, and the right way to do it, in one or two plain sentences. Offer to do it the right way. Go on with the original request only if the person still says yes after that, except for the one marked "never".
+
+Example: "Hold on, this would go straight into `main`, which is what players download. Shall I put it into `dev` instead?"
+
+If a rule was already broken, say so and suggest a repair. Do not repair it by rewriting history.
+
+## Release steps
+
+1. Both people agree that `dev` and `dev-4.1` are ready.
+2. Merge `dev` into `main` with a normal merge, not a squash.
+3. Check that `dev-4.1` has every change that belongs in SPT 4.1. Copy what is missing with `git cherry-pick -x` and adapt what is different there. Then merge `dev-4.1` into `spt-4.1`, also with a normal merge.
+4. Same version number on both. Build the 5.0 zip from `main` and the 4.1 zip from `spt-4.1`.
+5. Try both in the game.
+6. Publish one release on this repo, tagged on `main`, with both zips and one set of notes. Publish only when a person says so.
+
+A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next release.
+
+---
+
 # TP-9M Field Terminal (PDA)
 
 **Branch `spt-4.1`**: the SPT 4.1.x version (BepInEx 5, Mono, net472). See "SPT 4.1" below first; the rest was written for the 5.0 version on the other branch and holds for both unless it says otherwise.
@@ -126,7 +188,7 @@ dotnet run -c Release --project tools/check41 -- "H:\SPT4.1.X" .work/dm41/rel-1.
 
 ## Rules
 
-- Push to the fork (JoelHauser), never to the original author's repo. Commits, pushes, releases and pull requests only when asked.
+- Branches, pushing and releases: see "READ FIRST" at the top. Commits, pushes, releases and pull requests only when asked.
 - Keep the GUID `com.maximozev.fieldterminal` and the folder `BepInEx/plugins/TP9M-FieldTerminal`: it replaces the original in place.
 - The version is in `Directory.Build.props` and `src/FieldTerminal/Plugin.cs`; the README names it too, with the number of tests.
 - No README in the release zip. Player-facing text is short.
