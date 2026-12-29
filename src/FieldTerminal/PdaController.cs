@@ -172,7 +172,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _model = model;
         _swap.Made(model.Unit.Kind);
         ArmPoser.Use(model.Unit);
-        _thumb.Use(model.Unit.Keys.Count, model.Unit.Steers);
+        _thumb.Use(model.Unit.Keys.Count, model.Unit.Steers, model.Unit.Swipes);
         _leftThumb.Use(model.Unit.Keys.Count, -1);
         _presses = _thumb;
         _wipe.Use(model.Unit.Kind);

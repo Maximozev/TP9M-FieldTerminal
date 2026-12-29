@@ -78,6 +78,8 @@ public sealed partial record DeviceUnit
     public float OkTravel { get; init; } = 0.0008f;
     public float PadSink { get; init; } = 0.0003f;
     public float PadTilt { get; init; } = 4.5f;
+    /// <summary>With a key for each direction: how far one leans to its outer edge while it is pressed, in degrees.</summary>
+    public float KeyTilt { get; init; }
 
     /// <summary>Both hands hold it so far to the right that its screen is where the PDA's is.</summary>
     public float Aside { get; init; }
@@ -138,14 +140,14 @@ public sealed partial record DeviceUnit
     public static readonly DeviceUnit Rugged = new()
     {
         Kind = PdaUnit.RuggedTablet, Name = "rugged tablet", Mesh = "rugged.mesh", Pictures = "T_Rugged",
-        Width = 0.246f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0225f, 0f, 0.1575f, 0.1038750f), Front = 0.0130f,
+        Width = 0.246f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.012875f, 0f, 0.17675f, 0.1165708f), Front = 0.0130f,
         Lens = new(-0.0075f, 0.0565f, 0.0124f), Lamp = new(0.0087f, 0.0565f, 0.0131f),
-        Busy = [new(0.101f, -0.012f, 0.036f, 0.036f), new(-0.1158f, -0.004f, 0.014f, 0.020f), new(-0.1158f, 0.0358f, 0.012f, 0.016f)],
+        Busy = [new(0.1035f, -0.022f, 0.036f, 0.036f), new(-0.1158f, -0.014f, 0.014f, 0.020f), new(-0.1158f, 0.0358f, 0.012f, 0.016f)],
         // From tools/hand_preview/fit_low.py.
-        LowGrip = new(-0.1943f, -0.0936f, 0.0469f, new(0.1789f, -0.7727f, -0.5982f, 0.1146f),
-            [[11.0f, 22.4f, 0.7f], [9.8f, 30.5f, 3.9f], [20.6f, 18.0f, 6.7f], [30.4f, 15.6f, 12.9f]], -26.5f),
-        LowThumb = new(new(0.6835f, 0.4749f, -0.1895f, 0.5209f), 21.5f, 52.8f),
-        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, Aside = 0.018f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), LookElbow = (-1.15f, -0.3f, 0.9f), ChangeElbow = (-0.6f, -1.2f, 0.2f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
+        LowGrip = new(-0.1874f, -0.0976f, 0.0397f, new(0.1541f, -0.6996f, -0.6873f, 0.1203f),
+            [[12.0f, 3.2f, 12.6f], [18.8f, 2.5f, 8.8f], [9.9f, 25.1f, 10.8f], [6.0f, 34.7f, 36.0f]], 0f),
+        LowThumb = new(new(0.8033f, 0.5380f, -0.2433f, 0.0781f), 31.4f, 54.1f),
+        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, KeyTilt = 5f, Keys = RuggedKeys, Steers = 0, Swipes = 0, Aside = 0.008375f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), LookElbow = (-1.03f, -0.66f, -0.68f), ChangeElbow = (-0.6f, -1.2f, 0.2f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
     };
 
     public static readonly DeviceUnit Console = new()

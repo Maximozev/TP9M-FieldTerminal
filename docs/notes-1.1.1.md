@@ -2,23 +2,28 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### New in the next build (SPT 5.0 so far)
+### To test in dev13 (SPT 5.0 so far)
+
+- ⬜ **TP-9M v2, larger screen:** it goes further to the right and has about a quarter more room than before.
+- ⬜ **TP-9M v2, how you hold it:** no fingers stick out above the tablet any more, and your forefinger no longer crosses the next one while you look it over with `L`.
+- ⬜ **TP-9M v2, keys:** the four keys have plain arrows now, and lean to their side when you press them.
+- ⬜ **TP-9M v2, touch pad:** the field above the keys is a touch pad. Your thumb glides over it with the mouse, taps it for clicks, goes along while you drag the map, and swipes for scrolling, zooming and going back.
+- ⬜ **Smaller names while zoomed out:** the names on the map now start to shrink soon after you zoom out, and get smaller than before.
+
+### Still to test from dev12 (SPT 5.0 so far)
 
 - ⬜ **TP-9M v2:** a second PDA in a rugged case, for 200,000 roubles at Mechanic. It does all that the first one does, and the same battery lasts 50% longer. The one you carry is the one that comes out, and with both on you it is the one you used last.
-
-To test:
-
 - ⬜ **Buy the TP-9M v2 from Mechanic** and look at it in your inventory. Its name should be on the case.
 - ⬜ **Take it out in a raid without the first PDA on you**, go through the pages, open the camera and look it over with `L`.
 - ⬜ **Change its battery** in the raid, and take the battery out in your stash with "Unload battery" in its menu.
 - ⬜ **Carry both PDAs**, put each on a number key, and switch between them.
 
-### To test in dev11
+### Tested from dev11
 
-- ⬜ **Turn the mouse wheel in the Settings app** with the cursor on a setting, for example in Screen. The page should glide, and the setting under the cursor should be the highlighted one.
-- ⬜ **Move the cursor over the settings while you turn the wheel.** The highlight should not jump back and forth.
-- ⬜ **With UI Fixes:** put the cursor on a PDA with a battery in your stash and press UI Fixes' unload key (`U`). The battery should land beside it.
-- ⬜ **Finish a task objective in a raid without a PDA on you.** There should be no chime. With a PDA and a charged battery it should still play.
+- ✅ **Turn the mouse wheel in the Settings app** with the cursor on a setting, for example in Screen. The page should glide, and the setting under the cursor should be the highlighted one.
+- ✅ **Move the cursor over the settings while you turn the wheel.** The highlight should not jump back and forth.
+- ✅ **With UI Fixes:** put the cursor on a PDA with a battery in your stash and press UI Fixes' unload key (`U`). The battery should land beside it.
+- ✅ **Finish a task objective in a raid without a PDA on you.** There should be no chime. With a PDA and a charged battery it should still play.
 
 ### 29 December 2026
 
@@ -37,13 +42,13 @@ To test:
 - ✅ Your character did not wipe rain and snow off the screen while the camera was open. Now they do, but not while a video is being filmed.
 - ✅ The light started a little in front of the PDA. It now comes out of its lamp.
 - ✅ **Dragging apps quickly:** the app and its name were drawn over the others. Now the others slide out of the way, and the name comes back when you let go. Hold an app at the top or bottom edge to reach more rows.
-- ⬜ **Mouse wheel in the settings and map layers:** with the cursor on, the highlight jumped back and forth. Now the page moves, and what is under the cursor stays highlighted.
-- ⬜ **Diary chime:** it played for every finished objective even when you had no PDA with you. Now you need to carry one with a charged battery.
+- ✅ **Mouse wheel in the settings and map layers:** with the cursor on, the highlight jumped back and forth. Now the page moves, and what is under the cursor stays highlighted.
+- ✅ **Diary chime:** it played for every finished objective even when you had no PDA with you. Now you need to carry one with a charged battery.
 - ✅ **Cut-off text:** the note on the empty Diary page was wider than the page in the Field interface. Such notes now go on in the next line.
 
 **Changed**
 
-- ⬜ **UI Fixes:** its unload key (`U`) now takes the battery out of the PDA in your inventory
+- ✅ **UI Fixes:** its unload key (`U`) now takes the battery out of the PDA in your inventory
 - ✅ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
 - ✅ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
 - ✅ **Mouse on the PDA:** its switch is now at the top of the Settings app

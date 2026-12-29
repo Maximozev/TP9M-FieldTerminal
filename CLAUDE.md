@@ -80,27 +80,35 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Nobody has played it. The four steps under "To test in dev11" in `docs/notes-1.1.1.md` (on `dev`) are open. Tick a box only when a person says it worked in a raid.
+**Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Joel ran it on 5.0 on 2026-12-29 (Customs, 7:53 to 8:12) and the wheel, the highlight and the unload key are good. The log has no errors of the PDA, and the unload key of UI Fixes took the battery out three times. All of its steps are good on 5.0; 4.1 is still to be tried. Tick a box only when a person says it worked in a raid.
 
-**Not in any build:**
+**The diary chime on 5.0:** done. On 2026-12-29 (dev build 12, Ground Zero) Joel heard only the game's own sound without a PDA on him, and the chime with it when he had one. Near the truck of Big Customer on Customs (build 11) nothing was logged; why is not known.
+
+**Made, not posted:** dev build 13, for 5.0 only (`dist/TP9M-FieldTerminal-1.1.1-dev13-SPT5.0.zip`): build 12 (Joel took the v2 out with it) and what Joel asked for after that: another hold, a larger screen, arrows, the touch pad, and names on the map that shrink sooner. All checks pass. **Nobody has run build 13.** It can be posted once `dev-4.1` has the v2 too, because every dev build is for both versions.
+
+**Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), for 5.0 only and in no build yet: dev build 11 does not have it. **Nobody has run it in the game.** The first entry under "State" has the details, and "New in the next build" in `docs/notes-1.1.1.md` what to try.
-   - Next: a dev build 12 for 5.0, a raid with it, and then the same for `dev-4.1`.
+   - It is in `dev` since 2026-12-29 (Joel's wish), for 5.0 only, and in dev builds 12 and 13. The first entry under "State" has the details, and "To test in dev13" in `docs/notes-1.1.1.md` what to try.
+   - Next: a raid with dev build 13 on 5.0, and then the same for `dev-4.1`.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`), made before the v2 had its name and without its lost cover. It is good enough: Joel does not want it made again. Joel still has to say which kinds stay.
 3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
 
+**Reported, not started:** with FIKA, friends see somebody who has the PDA out in the knife pose with nothing in the hands (a player, 2026-12-29). The mod empties the hands (`Hands.cs`, `SetEmptyHands`), and that is all the others get to know. Showing the PDA to them needs our own message over FIKA and a pose for the body. Joel has not said yet whether he wants it.
+
 **Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
 
 ## State
 
-- **TP-9M v2** (2026-12-29, merged into `dev` after build 11, 5.0 only, in no build yet, **not run in the game yet**; 321 tests, 307 simulation runs and all 5.0 checks pass): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
+- **TP-9M v2** (2026-12-29, merged into `dev` after build 11, 5.0 only, in dev build 12 and 13): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
   - Name in the game and on the case: "TP-9M v2" (Joel; it was "PDA-7M v2" before), never the Russian label. Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
   - The item that is carried decides which device comes out (`PdaItem.Choose`): the one used last, or the only one with a usable battery, else the one found first. The hidden setting "Last used" remembers it. With the PDA type "Original" it is always the first. The console stays out of the DLL.
   - Hands: `DeviceUnit.Rugged` has its own `LowGrip`, `LookElbow` and `ChangeElbow`, and `InspectMotion.Shape.Rugged` its own `Look`, `Snap` and `Edges`. The poses of the first PDA twist the forearm too far on this one. `Shape.Pda` holds the first one's numbers: they are approved, leave them.
+  - Dev build 13 (2026-12-29): the screen is 176.75 mm wide (it was 157.5), the power button and the keys are 10 mm lower so that the thumbs reach them from the new hold. `fit_grip.py` has rules for this device: no finger above the edge as the player sees it, none across another, none that touches the other hand's; `fit_low.py` fits the inspects with the same rules. `Aside` is 0: 26.5 degrees of it was the crossed forefinger.
+  - The touch pad is `Touch` in `units.json`, `DeviceUnit.Swipes` and `Steers`. `PadThumb` swipes, taps and drags on it; the arrows and OK are keys (`DeviceUnit.Button`), and a key leans by `KeyTilt`. It has no part of its own in the mesh.
   - The compartment has the size and place of the first one's (`SLOT`), so the change of the battery and the batteries fit both.
   - Making the model: `tools/model/make_v2.py` does it all (three bakes, pictures, bundle, check) and goes on where it was stopped. It refuses to run beside the game. No `split_keys.py`: its keys are parts already. The 4K pictures and the bundle here are from a run at 4096 on 2026-12-29, with the battery compartment and the new name. After a change to `build_rugged.py` give it a new `--work` folder, or it keeps the old bakes.
   - `kit.py`: `under()` cuts out what lies under something else, `pack()` puts all that nobody sees into one small tile, and above 2048 `fine_bake` works in quarters, because a picture of 8192 takes about 15 GB.

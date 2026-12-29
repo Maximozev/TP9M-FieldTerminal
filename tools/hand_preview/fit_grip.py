@@ -41,9 +41,25 @@ class Hand:
     def pads(self):
         """The palm's side of each finger's two outer bones: the fingers' inside faces -Y of their bones."""
         n = np.einsum("nij,nj->ni", self.bind[self.bone][:, :, :3], self.N); return [np.nonzero((self.bone == 1 + f*3 + j) & (n[:, 1] < -.5))[0] for f in range(1, 5) for j in (1, 2)], np.nonzero((self.bone == 0) & (n[:, 1] < -.5))[0]
+def eyes(name):
+    """The player's eye in the case's space, while both hands hold it, close up, and in one hand."""
+    s = np.array(units.ALL[name].get("shift", (0, 0, 0)), float); return [h.euler(*POSES[i][1]).T @ -h.in_game(np.array(POSES[i][0]) + (s if i < 3 else 0)) for i in (0, 1, 3)]
+def shows(v, eye, half, top=.073):
+    """How far the highest of these points shows above the case's upper edge, seen by that eye. Below 0 it is hidden."""
+    q = v[(v[:, 2] > .011) & (np.abs(v[:, 0]) < half - .004)]
+    return float((np.minimum(*(eye[1] + (q[:, 1] - eye[1]) * (z - eye[2]) / (q[:, 2] - eye[2]) for z in (-.011, .011))) - top).max()) if len(q) else -.05
+def lines(p, hand, v):
+    """The middle line of each finger, from its root to its end."""
+    out, k = [], np.linspace(0, 3, 13); i = np.minimum(k.astype(int), 2)
+    for b in range(4, 16, 3): a = np.concatenate([p[b:b+3], v[hand.bone == b + 2].mean(0)[None]]); out.append(a[i] + (a[i+1] - a[i]) * (k - i)[:, None])
+    return out
+def order(L):
+    """How far each finger stays on its own side of the next one, across the fingers. Below 0 they cross."""
+    d = sum(l[-1] - l[0] for l in L)[:2]; n = np.array((-d[1], d[0])) / np.linalg.norm(d); n = n * np.sign((L[0][0] - L[3][0])[:2] @ n); return [float(((a - b)[4:, :2] @ n).min()) for a, b in zip(L, L[1:])]
 def unpack(x, base): return base[0] + x[:3] / 1000, base[1] @ h.axis((0, 0, 1), x[5]) @ h.axis((0, 1, 0), x[4]) @ h.axis((1, 0, 0), x[3]), x[6:18].reshape(4, 3)
 def run(job):
     name, seed, seconds, start = job; rng = np.random.default_rng(seed); u = units.ALL[name]; room = units.Room(name); hand = Hand(1, 2); pads, palm = hand.pads(); arms = h.Arms(); base = (h.wrist_from_device(1), h.hand_in_device(1)); thumb = h.PRESS
+    look, half = eyes(name) if name == 'Rugged' else [], u['size'][0] / 2
     at = u['thumb_at']; power = np.array([*u['power'], -.011 - at['power_high']]); pad = np.array([-u['pad'][0] - at.get('grip_out', at.get('ok_out', 0)), u['pad'][1], -.011 - at['ok_high']])
     pda = Hand(1, 9).bones(*base, h.CLOSED, thumb)[1][1]; global PDA_ROOT, OWN; PDA_ROOT = pda; OWN = []
     for i, (p, e) in enumerate(POSES): arms.reset(); arms.touch(1, h.in_game(p), h.euler(*e), *base, 1, thumb, 1, ELBOW(i)); OWN.append(joints(arms))
@@ -56,13 +72,14 @@ def run(job):
             presses += WEIGHT[over] * (3*miss + 4*high + 9*inside.max() + 20*inside.mean() + .00003*np.abs(x5[:3]).sum() + .001*(max(0, -x5[3]) + max(0, -x5[4]) + max(0, x5[3] - 50) + max(0, x5[4] - 60)))
         s = 10*deep.max() + 30*deep.mean() + .9*sum(touch[1::2]) + .4*sum(touch[0::2]) + 1.2*hold + presses
         s += 2*np.maximum(0, -.004 - v[notthumb, 2]).max() + 3*max(0, w[1] - u['thumb_at'].get('wrist_below', 9))           # only the thumb comes to the front
+        if look: L = lines(hand.bones(w, R, c, thumb)[1], hand, v); fingers = v[own > 3]; s += 5*max(0, fingers[:, 0].max() + .008) + 6*sum(max(0, shows(fingers, e, half) + .004) for e in look) + 4*sum(max(0, .017 - q) for q in order(L))      # clear of the other hand's, no fingertip above the edge, and none across another
         want = np.array(h.CLOSED, float); lean = np.maximum(0, c - (55, 65, 45)) + np.maximum(0, (-4, 0, 0) - c); s += .0010*lean.sum() + .00002*np.abs(np.diff(c, axis=0)).sum() + .000012*np.abs(c - c.mean(0)).sum() + .00003*np.maximum(0, np.abs(x[3:6]) - 25).sum()
         s += .00004*np.maximum(0, np.abs(c[:, 1]*.62 - c[:, 2]) - 8).sum()
         worst = []
         if full or s < cost.best * 1.6 + .004:
             for i, (p, e) in enumerate(POSES):
                 arms.reset(); r = h.euler(*e); g = arms.touch(1, h.in_game(p), r, w, R, 1, thumb, 1, ELBOW(i)); q = joints(arms); worst.append(q); s += .0009*sum(max(0, min(a + 2, o) - v_) + max(0, v_ - max(b - 2, o)) for v_, o, (a, b) in zip(q[:4], OWN[i], LIMITS)) + .02*max(0, getattr(arms, "pulled", 0) - .02)
-        if full: return s, dict(deep=round(float(deep.max())*1000, 2), touch=[round(float(t)*1000, 1) for t in touch], palm=round(float(hold)*1000, 1), presses=told, root=(root*1000).round().tolist(), joints=[[round(z) for z in q] for q in worst])
+        if full: return s, dict(deep=round(float(deep.max())*1000, 2), touch=[round(float(t)*1000, 1) for t in touch], palm=round(float(hold)*1000, 1), presses=told, reach=round(float(v[own > 3, 0].max())*1000, 1), shows=[round(shows(v[own > 3], e, half)*1000, 1) for e in look], order=[round(q*1000, 1) for q in order(lines(hand.bones(w, R, c, thumb)[1], hand, v))], root=(root*1000).round().tolist(), joints=[[round(z) for z in q] for q in worst])
         return s
     cost.best = 9; x = np.array(start, float); best = cost(x); cost.best = best; step = np.array([12, 12, 12, 14, 14, 14] + [10]*12 + [18, 18, 18, 14, 14]*2, float); began = time.time(); k = 0; top, now = x, best; hot = float(os.environ.get('HOT', 1))
     while (gone := (time.time() - began) / seconds) < 1:
@@ -78,10 +95,11 @@ if __name__ == "__main__":
     starts = [[(-half + .1175)*1000 + a - 12, b, c + 14, d, e, 0, *np.ravel([(0, 6, 4)]*4), *[0, 0, 0, 30, 36]*2] for a, b, c, d, e in ((0, 0, 0, 0, 0), (-4, 6, 8, 0, 15), (-4, 6, 8, 0, -15), (-10, 10, 5, 15, 0), (-10, 10, 5, -15, 0), (-12, 16, 14, 0, 25), (-12, 16, 14, 0, -25), (-6, 20, 18, 10, 10))]
     if name == "Console":                                         # the palm at the side of the grip, the fingers around it
         full = np.ravel([(20, 50, 25), (30, 50, 25), (40, 45, 25), (45, 50, 25)]).tolist(); starts = [[x_, y_ - 45, z_, a_, b_, c_, *full, 0, 0, 0, 30, 36, 0, 0, 0, 20, 20] for x_, y_, z_, a_, b_, c_ in ((-50, 50, -22, 39, 4, -15), (-55, 45, -20, 45, 0, 0), (-55, 35, -20, 50, 10, 15), (-60, 50, -25, 45, 20, 0), (-48, 40, -10, 30, 0, 10), (-60, 30, -15, 55, 0, 20), (-55, 60, -25, 40, 10, 0), (-50, 40, -20, 35, -10, 25), (-60, 45, -30, 60, 10, 10), (-55, 25, -20, 45, 20, 0), (-45, 55, -10, 35, 10, 20), (-65, 45, -20, 50, -5, 30))]
+    if name == "Rugged": starts = [[a, b, c, d, 0, e, *np.ravel([(4, 10, 8), (8, 13, 8), (8, 13, 8), (8, 10, 8)]), *[0, 0, 0, 30, 36]*2] for a, b, c, d, e in ((-6, 0, 2, 0, 0), (-6, 4, 2, 0, -6), (-9, -4, 3, 5, 6), (-6, 8, 3, 0, -12), (-10, 4, 5, 8, 0), (-4, -8, 2, 0, 8), (-8, 0, 4, -6, -4), (-8, 6, 4, 10, -8))]
     keep = os.path.join(os.environ.get("TEMP", "."), f"grip_{name}.json")
     if "on" in sys.argv: starts = [json.load(open(keep)) if os.path.exists(keep) else known(name)] * 12                   # goes on from the last run
     if 'wide' in sys.argv: starts = [[*(np.array(starts[i % len(starts)][:6]) + np.random.default_rng(i).normal(0, (8, 10, 8, 12, 8, 14))), *starts[i % len(starts)][6:]] for i in range(16)] + [[*x_, *starts[0][6:]] for x_ in ((-57, 60, -28, 54, 4, -15), (-57, 50, -28, 54, 4, 0))]
-    with ProcessPoolExecutor(18) as ex: done = sorted(ex.map(run, [(name, i, seconds, s) for i, s in enumerate(starts)]), key=lambda r: r[0][0])
+    with ProcessPoolExecutor(int(os.environ.get('CORES', 18))) as ex: done = sorted(ex.map(run, [(name, i, seconds, s) for i, s in enumerate(starts)]), key=lambda r: r[0][0])
     print("PDA root", (Hand(1, 9).bones(h.wrist_from_device(1), h.hand_in_device(1), h.CLOSED, h.PRESS)[1][1]*1000).round())
     for (s, info), x, k in done[:4]: print(round(s, 5), k, info, x[:6].round(1).tolist(), flush=True)
     (s, info), x, _ = done[0]; json.dump(x.tolist(), open(keep, "w")); w, R, c = unpack(x, (h.wrist_from_device(1), h.hand_in_device(1))); units.ALL[name]["grip"] = dict(wrist=[round(float(q), 4) for q in w], hand=[round(float(q), 4) for q in h.m2q(R)], closed=[[round(float(q), 1) for q in r] for r in c])

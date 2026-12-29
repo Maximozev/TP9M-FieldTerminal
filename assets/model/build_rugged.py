@@ -1,12 +1,12 @@
-"""Builds the TP-9M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a reader and keys
+"""Builds the TP-9M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
 from camera import rear_camera
 W, H, D = .246, .146, .022; X0, Z0 = W/2, H/2
-SW = .1575; SH = SW * .1108 / .168; SX, SZ = -.0225, .0          # the same shape as the PDA's display, so the page is not stretched
-POWER, PAD, STEP = (-.1158, -.0040), (.1010, -.0120), .0103      # under the left and the right thumb; the keys are so far from the middle of the four
-READER = (.1000, .0365, .0310, .0420)
+SW = .17675; SH = SW * .1108 / .168; SX, SZ = -.012875, .0         # the same shape as the PDA's display, so the page is not stretched
+POWER, PAD, STEP = (-.1158, -.0140), (.1035, -.0220), .0103      # under the left and the right thumb; the keys are so far from the middle of the four
+READER = (.1022, .0365, .0296, .0420)
 LENS, TORCH = (-.0075, .0565), (.0087, .0565)                    # the camera and the lamp on the back: between the hands
 LAMPS = ((-.1158, .0390), (-.1158, .0325))
 BOLTS = [(sx*(X0 - .0044), sz*(Z0 - .0044), a) for sx, sz, a in ((-1, 1, .3), (1, 1, 1.0), (-1, -1, .7), (1, -1, .1))]
@@ -14,16 +14,12 @@ BACK = [(-.088, .050, .2), (.088, .050, .9), (-.088, -.050, .5), (.088, -.050, 1
 KEYS = dict(Up=(PAD[0], PAD[1] + STEP), Down=(PAD[0], PAD[1] - STEP), Left=(PAD[0] - STEP, PAD[1]), Right=(PAD[0] + STEP, PAD[1]))
 keys = list(KEYS.values())
 def front(text, shape, bar, arc):
-    text("TP-9M v2", .0975, -.0598, .0036, ink="pale"); text("PWR", POWER[0] + .0009, POWER[1] - .0118, .0024, ink="pale")
-    x, z = READER[:2]                                            # a card before a reader
-    for r in (.0050, .0068, .0086): arc(x, z + .0050, r, r + .0007, 50, 130, "pale")
-    bar(x, z - .0030, .0125, .0078, "pale", -14); c, q = math.cos(math.radians(-14)), math.sin(math.radians(-14)); shape([(x + u*c - v*q, z - .0030 + u*q + v*c) for u, v in ((-.00625, .0008), (.00625, .0008), (.00625, .0024), (-.00625, .0024))], "black", .001); shape([(x + u*c - v*q, z - .0030 + u*q + v*c) for u, v in ((-.0050, -.0024), (-.0012, -.0024), (-.0012, -.0014), (-.0050, -.0014))], "black", .001)
-    x, z = KEYS["Up"]                                            # signs on the keys
+    text("TP-9M v2", .1022, -.0598, .0036, ink="pale"); text("PWR", POWER[0] + .0009, POWER[1] - .0118, .0024, ink="pale")
+    x, z = READER[:2]                                            # the touch pad: only its corners are marked
     for sx in (-1, 1):
-        for sz in (-1, 1): bar(x + sx*.0021, z + sz*.0026, .0015, .0005, "pale"); bar(x + sx*.0026, z + sz*.0021, .0005, .0015, "pale")
-    bar(x, z, .0056, .0005, "pale"); x, z = KEYS["Left"]; text("F1", x, z, .0040, ink="pale")
-    x, z = KEYS["Right"]; shape([(x - .0030, z + .0002), (x + .0030, z + .0002), (x, z + .0029)], "pale"); bar(x, z - .0012, .0040, .0028, "pale"); shape([(x + a, z + b) for a, b in ((-.0006, -.0026), (.0006, -.0026), (.0006, -.0008), (-.0006, -.0008))], "black", .001)
-    x, z = KEYS["Down"]; bar(x + .0004, z + .0013, .0036, .0006, "pale"); bar(x, z - .0013, .0044, .0006, "pale"); arc(x + .0022, z, .0010, .0016, -90, 90, "pale", 10); shape([(x - .0030, z - .0013), (x - .0010, z - .0001), (x - .0010, z - .0025)], "pale")
+        for sz in (-1, 1): bar(x + sx*.0106, z + sz*.0180, .0030, .0004, "pale"); bar(x + sx*.0119, z + sz*.0167, .0004, .0030, "pale")
+    for n, (x, z) in KEYS.items():                               # an arrow on each key
+        c, q = dict(Up=(1, 0), Right=(0, -1), Down=(-1, 0), Left=(0, 1))[n]; shape([(x + u*c - v*q, z + u*q + v*c) for u, v in ((-.0025, -.0014), (.0025, -.0014), (0, .0022))], "pale")
 def back(text, shape, bar, arc):
     text("TP-9M v2", 0, .0374, .0110, ink="pale"); text("FIELD COMPUTER", 0, .0236, .0040, ink="pale"); text("SHOCKPROOF CASE   3.6 V", 0, .0168, .0032, ink="pale")
     text("BATTERY", 0, -.0300, .0042, ink="pale")                   # on the cover, with the way it slides
@@ -33,9 +29,9 @@ start("Rugged", (W, H, D), (SX, SZ, SW, SH), [(X0, Z0 - .014), (X0 - .014, Z0), 
     RIM=.0065,
     HELD=dict(front=[(-.1180, .020, .008, .020, .8), (*POWER, .010, .8), (.1190, -.010, .008, .030, .8), (*PAD, .020, .7), (-.1200, -.040, .008, .030, .9), (.1200, -.040, .008, .030, .9)], back=[(-.060, .000, .030, .040, .6), (.060, .000, .030, .040, .6), (-.118, -.02, .010, .040, .9), (.118, -.02, .010, .040, .9)]),
     TOUCHED=dict(front=[(*POWER, 1.)] + [(x, z, p) for (x, z), p in zip(keys, (.30, .25, .20, .30))] + [(*PAD, .9)], back=[]),
-    GREASY=dict(front=[(*POWER, .0110, .0130, 1.), (*PAD, .019, .019, .9), (READER[0], READER[1] - .010, .012, .016, .5)], back=[(-.055, .000, .030, .030, .5), (.055, .000, .030, .030, .5)]),
+    GREASY=dict(front=[(*POWER, .0110, .0130, 1.), (*PAD, .019, .019, .9), (READER[0], READER[1] - .0065, .0115, .0130, .8)], back=[(-.055, .000, .030, .030, .5), (.055, .000, .030, .030, .5)]),
     SEAMS=dict(front=[(READER[0], READER[1], READER[2] + .001, READER[3] + .001, .004, .0008, .9)] + [(x, z, .0120, .0120, .003, .0008, .9) for x, z in keys] + [(*POWER, .0092, .0150, .0046, .0008, 1.)] + [(x, z, .0080, .0040, .0014, .0007, .8) for x, z in LAMPS], back=[(0, -.0270, .150, .060, .006, .0011, 1.), (0, -.0300, .1186, .0406, .004, .0009, 1.), (0, .0565, .0310, .0155, .0040, .0011, 1.)]),
-    SCREWS=dict(front=[], back=BACK), LABELS=dict(front=[(.0976, -.060, .020, .004), (POWER[0], POWER[1] - .012, .009, .005), *[(x, z, .0065, .0065) for x, z in keys], (READER[0], READER[1], .011, .014)], back=[(0, .030, .050, .014), (0, -.030, .030, .005)]))
+    SCREWS=dict(front=[], back=BACK), LABELS=dict(front=[(.1022, -.060, .020, .004), (POWER[0], POWER[1] - .012, .009, .005), *[(x, z, .0065, .0065) for x, z in keys], (READER[0], READER[1], .0125, .0190)], back=[(0, .030, .050, .014), (0, -.030, .030, .005)]))
 SHELL = material("Shell", (.040, .042, .043), (.052, .053, .053), edge=(.185, .182, .170), chips=.93, rough=.64, spec=.22, edge_spec=.45, grain=.8, dirt=1., scratches=.9, decal=True, rubbed=(.080, .081, .078), polish=.85, dust=1., primer=(.026, .026, .025))
 PANEL = material("Panel", (.0065, .0068, .0072), (.010, .010, .010), chips=0, rough=.24, spec=.42, grain=0, dirt=.55, scratches=.8, decal=True, rubbed=(.012, .012, .012), polish=.5, dust=.55, dents=0)
 BUTTON = material("Button", (.050, .052, .053), (.064, .065, .064), edge=(.115, .112, .104), chips=.7, rough=.62, spec=.22, edge_spec=.30, grain=.3, scratches=.6, dirt=1., decal=True, rubbed=(.082, .082, .079), polish=.8, dust=.5, dents=0, primer=(.030, .030, .029))
@@ -50,7 +46,7 @@ block("Lip", SX, SZ, gw + .0030, gh + .0030, .0070, F + .001, F - .0009, .0008, 
 block("Panel", SX, SZ, gw, gh, .0055, F, F - .00145, .0004, PANEL, 6); solid("Mask", box(SX, SZ, SW + .0010, SH + .0010), .0008, F, F - .0012, .0001, DARK, 2)
 round_("Eye", SX, SZ + SH/2 + kit.RIM/2, .0014, F, F - .00152, .0001, FRAME, 5)
 # the column: a raised plate, the reader's window
-solid("Plate", [(.1190, Z0 - .0100), (.0800, Z0 - .0100), (.0800, -Z0 + .0080), (.1190, -Z0 + .0080)], .0060, F + .001, F - .0006, .0005, SHELL, 6)
+solid("Plate", [(.1195, Z0 - .0100), (.0858, Z0 - .0100), (.0858, -Z0 + .0080), (.1195, -Z0 + .0080)], .0060, F + .001, F - .0006, .0005, SHELL, 6)
 block("ReaderWell", *READER[:2], READER[2] + .0016, READER[3] + .0016, .0042, F, F - .00072, .0001, DARK, 5); block("Reader", *READER, .0036, F, F - .0013, .0004, PANEL, 6)
 for n, (x, z) in KEYS.items(): block(f"Well{n}", x, z, .0108, .0108, .0028, F, F - .00072, .0001, DARK, 4)
 block("WellOk", *PAD, .0096, .0096, .0048, F, F - .00072, .0001, DARK, 6)

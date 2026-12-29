@@ -96,7 +96,7 @@ public static class MapKinds
 /// </summary>
 public static class NameShrink
 {
-    private const float Full = 0.55f, Least = 0.55f, Step = 0.05f;
+    private const float Full = 0.90f, Least = 0.50f, Step = 0.05f; // from 0.55 on nobody saw it: at half zoom the names were 95%
 
     /// <param name="zoom">0 is all the way out, 1 all the way in. Null: not known.</param>
     /// <param name="before">The size they have now: it only changes once the zoom is clearly past the next step.</param>
