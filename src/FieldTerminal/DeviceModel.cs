@@ -59,7 +59,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     public void Step()
     {
         // What the case is made of can change at any time.
-        if (_finish.Step(_material, Plugin.Settings.Case.Value)) Paint();
+        if (_finish.Step(_material, Plugin.Settings.CaseOf(unit.Kind).Value)) Paint();
         if (IsReady) return;
         Begin();
         if (!_files!.IsCompleted) return;
@@ -142,7 +142,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     {
         if (_material == null) return;
         _finish.Put(_material, _color!, _gloss!, _normal!);
-        (float red, float green, float blue) = _finish.IsMetal ? (1f, 1f, 1f) : Themes.Paint(Plugin.Settings.Case.Value);
+        (float red, float green, float blue) = _finish.IsMetal ? (1f, 1f, 1f) : Themes.Paint(Plugin.Settings.CaseOf(unit.Kind).Value);
         _colour = new Color(red, green, blue);
         Wet(_wet);
     }

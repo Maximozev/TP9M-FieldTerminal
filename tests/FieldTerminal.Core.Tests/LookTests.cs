@@ -162,6 +162,33 @@ internal static class LookTests
             var old = Enum.GetValues<PdaTheme>().Select(t => Themes.Page(t, PdaAccent.Teal, PdaTone.Charcoal)).ToList();
             True(v2.All(s => !old.Contains(Themes.Page(s, PdaTheme.Phosphor, default, default))), "its own colours");
         });
+        test("the v2 has colours of its own for each of its themes: none is on the first PDA, none is green, all can be read", () =>
+        {
+            float Light(int c) { float P(int s) { float v = (c >> s & 255) / 255f; return v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f); } return 0.2126f * P(16) + 0.7152f * P(8) + 0.0722f * P(0); }
+            float Contrast(int a, int b) { float x = Light(a) + 0.05f, y = Light(b) + 0.05f; return MathF.Max(x, y) / MathF.Min(x, y); }
+            var wrong = new List<string>();
+            void Least(float least, int a, int b, string what) { if (Contrast(a, b) < least) wrong.Add($"{what} {Contrast(a, b):F2} of {least}"); }
+            var first = Enum.GetValues<PdaTheme>().Select(t => Themes.Page(t, PdaAccent.Teal, PdaTone.Charcoal).Accent).ToList();
+            foreach (var look in Enum.GetValues<PdaSystem>())
+            {
+                Same(Themes.Page(PdaStyle.Command + (int)look, PdaTheme.Own, default, default), Themes.Page(look, PdaShade.Original, PdaAccent.Red, PdaTone.Navy));
+                var seen = new HashSet<int>();
+                foreach (var shade in Enum.GetValues<PdaShade>())
+                {
+                    PageColours p = Themes.Page(look, shade, PdaAccent.Red, PdaTone.Navy); string name = $"{look} {shade}";
+                    Same(14, p.All.Distinct().Count());
+                    foreach (int ground in (int[])[p.Ink, p.Panel, p.Raised, p.Picked]) Least(4.5f, p.Text, ground, $"{name}: text on {ground:X}");
+                    Least(4f, p.Soft, p.Panel, $"{name}: soft"); Least(3f, p.Ash, p.Ink, $"{name}: ash"); Least(4.5f, p.Ink, p.Accent, $"{name}: picked line");
+                    True(seen.Add(p.Accent), $"{name}: twice");
+                    if (shade == PdaShade.Own) { Same(Themes.Page(PdaTheme.Own, PdaAccent.Red, PdaTone.Navy).Accent, p.Accent); continue; }
+                    True(!first.Contains(p.Accent), $"{name}: on the first PDA too");
+                    True((p.Accent >> 8 & 255) <= Math.Max(p.Accent >> 16 & 255, p.Accent & 255) + 16, $"{name} is green");
+                }
+                foreach (var accent in Enum.GetValues<PdaAccent>()) foreach (var tone in Enum.GetValues<PdaTone>())
+                    { PageColours p = Themes.Page(look, PdaShade.Own, accent, tone); Same(14, p.All.Distinct().Count()); Least(4.5f, p.Ink, p.Accent, $"{look} {accent} on {tone}"); }
+            }
+            True(wrong.Count == 0, string.Join("; ", wrong));
+        });
         test("every interface has 14 different colours of its own and text that can be read, also on what is picked", () =>
         {
             float Light(int c) { float P(int s) { float v = (c >> s & 255) / 255f; return v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f); } return 0.2126f * P(16) + 0.7152f * P(8) + 0.0722f * P(0); }

@@ -85,6 +85,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
+- **1.1.1, dev build 17** (2026-12-29, not released, 4.1 and 5.0 alike): 332 tests, 326 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
+  - Each PDA has a case of its own (`Settings.CaseOf`): "Case paint" is the first one's, "Case paint, TP-9M v2" the other's. Before, a metal on one was on both.
+  - The v2 has Colours, Accent and Background under Look as well (`PdaShade`, `Settings.Shade`, one choice for each theme). Its sets are only on the v2.
 - **1.1.1, dev build 16** (2026-12-29, not released, 4.1 and 5.0 alike): 331 tests, 325 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
   - Battery: `CarriedPda` asks which PDA is in the hands each time it looks (`held`). Before, loading an empty one looked without knowing that, and the charged one came out instead.
   - Mini map: `IMapSource.Rest(comesBack)`. While the PDAs are changed the map stays ours for up to 4 s, and Dynamic Maps' own mini map only comes back if the player had it on (its End key counts too).
