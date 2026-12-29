@@ -94,6 +94,7 @@ Part("Names that are only looked up at run time", () =>
     Field("EFT.Player", "_playerSounds", "Sounds");
     Field("EFT.Player", "_firstPersonLeftHand", "Single");
     Field("EFT.UI.CameraImage", "_renderTexture", "RenderTexture");
+    Field("EFT.UI.ItemSpecificationPanel", "_item", "Item");
     void Named(string type, string name, string kind)
     {
         FieldDefinition? field = All(eft).First(t => t.Name == type).Fields.FirstOrDefault(f => f.Name == name);

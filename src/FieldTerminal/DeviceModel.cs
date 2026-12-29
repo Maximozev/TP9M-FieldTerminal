@@ -457,6 +457,7 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
 internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] materials, DeviceUnit unit, List<GameObject> all, Mesh? light, Lamp? lit, Lamp? dark)
 {
     private MeshRenderer? _light;
+    private bool? _lit;
 
     private GameObject? _part;
     private MeshFilter? _mesh;
@@ -499,9 +500,10 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
             glow.transform.SetParent(_part!.transform, false);
             glow.AddComponent<MeshFilter>().sharedMesh = light;
             _light = glow.AddComponent<MeshRenderer>();
+            _lit = null;
         }
         if (_light.enabled != shows) _light.enabled = shows;
-        if (shows) _light.sharedMaterial = on == true ? lit!.Lit : dark!.Lit;
+        if (shows && _lit != on) { _light.sharedMaterial = on == true ? lit!.Lit : dark!.Lit; _lit = on; }
     }
 
     private Transform? Part(UsbDrive drive)

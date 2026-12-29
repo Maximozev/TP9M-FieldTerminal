@@ -122,10 +122,4 @@ internal static class Mathf
         t = -2f * t * t * t + 3f * t * t;
         return to * t + from * (1f - t);
     }
-    public static float DeltaAngle(float from, float to)
-    {
-        float turn = to - from;
-        turn = Clamp(turn - MathF.Floor(turn / 360f) * 360f, 0f, 360f);
-        return turn > 180f ? turn - 360f : turn;
-    }
 }

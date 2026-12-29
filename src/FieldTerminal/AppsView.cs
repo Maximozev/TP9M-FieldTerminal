@@ -395,8 +395,8 @@ internal sealed class AppsView
 
     private static bool IsMouse(PdaOption o) => o.Name == Settings.PointerLine;
 
-    /// <summary>What the keys do here, for the line at the bottom. Null: the usual ones.</summary>
-    public IEnumerable<(string, string)>? Hints()
+    /// <summary>What the keys do here, for the line at the bottom.</summary>
+    public IEnumerable<(string, string)> Hints()
     {
         Settings keys = Plugin.Settings;
         string ok = FootBar.Name(keys.Select.Value), left = FootBar.Name(keys.Left.Value);

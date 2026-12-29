@@ -20,8 +20,6 @@ public sealed class ScreenGlow
 
     /// <summary>What the light of the page is multiplied with.</summary>
     public float Now { get; private set; } = 1f;
-    /// <summary>The light around the player as the screen follows it: 0 is dark, 1 is full sun.</summary>
-    public float Light => Math.Max(_light, 0f);
 
     /// <param name="on">Follow the light around the player. Eye adaptation is evened out in any case.</param>
     /// <param name="stops">How bright it is around the player.</param>

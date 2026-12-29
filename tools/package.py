@@ -50,6 +50,11 @@ plugin = re.search(r'BepInPlugin\(Id, "(.+?)", "(.+?)"\)', (root / "src/FieldTer
 if plugin[2] != version: sys.exit(f"Plugin.cs says {plugin[2]}, Directory.Build.props says {version}")
 if not re.fullmatch(r"[A-Za-z0-9]+-[A-Za-z0-9]+", plugin[1]): sys.exit(f"{plugin[1]} is not Username-ModName")
 
+# A server only loads a mod that was made for its own version or an older one, so ours is made for the first one.
+project = (root / "src/FieldTerminal.Server/FieldTerminal.Server.csproj").read_text("utf-8")
+packages = re.findall(r'<PackageReference Include="SP\w+\.[\w.]+" Version="(.+?)"', project)
+if "<Reference " in project or not packages or not all(re.fullmatch(r"\[\d+\.\d+\.0\]", p) for p in packages): sys.exit(f"The server part is not made for the oldest server: {packages}")
+
 bundles = [server / f"bundles/assets/content/items/fieldterminal/item_fieldterminal{which}.bundle" for which in ("", "_v2")]
 server_files = [server / "FieldTerminal.Server.dll", server / "bundles.json", *bundles]
 if version.encode() not in server_files[0].read_bytes(): sys.exit(f"The server part was not built as {version}")

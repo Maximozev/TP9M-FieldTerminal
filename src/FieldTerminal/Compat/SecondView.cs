@@ -31,8 +31,9 @@ internal sealed class SecondView(Camera camera, int without)
 
     private readonly record struct Plants(GPUInstancerManager Manager, Camera Before, GPUInstancerHiZOcclusionGenerator? Hidden, bool Hides);
     private readonly List<Plants> _plants = [];
-    private DistantShadow[] _shadows = [], _knownShadows = [];
-    private AmbientLight[] _knownLights = [];
+    private DistantShadow[] _shadows = [];
+    private DistantShadow[]? _knownShadows;
+    private AmbientLight[]? _knownLights;
     private OpticCameraManager? _manager;
     private Camera? _scope;
     private bool _lent;
@@ -48,9 +49,9 @@ internal sealed class SecondView(Camera camera, int without)
     /// Looking through a whole map takes a tenth of a second, and opening and closing the camera each did it. It is done once while the raid is loading, and again
     /// only when nothing was found or something of it is gone.
     /// </summary>
-    private static T[] Known<T>(ref T[] known) where T : Component
+    private static T[] Known<T>(ref T[]? known) where T : Component
     {
-        if (known.Length == 0 || Array.Exists(known, one => one == null)) known = UnityEngine.Object.FindObjectsOfType<T>();
+        if (known == null || Array.Exists(known, one => one == null)) known = UnityEngine.Object.FindObjectsOfType<T>();
         return Array.FindAll(known, one => one.gameObject.activeInHierarchy);
     }
 

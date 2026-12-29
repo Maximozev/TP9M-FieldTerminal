@@ -1,8 +1,6 @@
 using BepInEx;
-using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Bootstrap;
-using FieldTerminal.Core;
 using HarmonyLib;
 using UnityEngine;
 

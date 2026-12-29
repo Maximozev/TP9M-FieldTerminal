@@ -1,4 +1,3 @@
-using EFT.Weather;
 using FieldTerminal.Core;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;

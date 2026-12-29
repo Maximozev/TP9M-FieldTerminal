@@ -211,9 +211,9 @@ internal sealed class FootBar
         PdaPage page = screen.Page;
         TaskListView tasks = screen.Tasks;
         bool scrolls = page == PdaPage.Notices ? screen.Notices.CanScroll : page == PdaPage.Stats && screen.Stats.CanScroll, zooms = page == PdaPage.Map && now.Zoom != null, show = Plugin.Settings.Hints.Value;
-        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, grouped = page == PdaPage.Settings && screen.Options.Cursor.Groups.Count > 0, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
+        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
         static int Bits(params bool[] all) { int bits = 0; foreach (bool on in all) bits = bits << 1 | (on ? 1 : 0); return bits; }
-        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, grouped, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState));
+        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState));
         if (state == _shown) return;
         _shown = state;
         PdaScreen.Touched = true;
@@ -237,17 +237,16 @@ internal sealed class FootBar
             hints.Add((Name(keys.Select.Value), "Pick"));
             hints.Add((Name(keys.Left.Value), "Close"));
         }
-        else if (page == PdaPage.Settings && screen.Apps.Hints() is { } own) hints.AddRange(own);
+        else if (page == PdaPage.Settings) hints.AddRange(screen.Apps.Hints());
         else
         {
             string? turned = keys.WheelModifier.Value == KeyCode.None ? null : $"{Name(keys.WheelModifier.Value)} + Wheel";
-            bool closer = keys.Wheel.Value == PdaWheel.Distance, moves = page == PdaPage.Map ? zooms : page == PdaPage.Settings || (page == PdaPage.Tasks ? tasks.Count > 0 : scrolls);
+            bool closer = keys.Wheel.Value == PdaWheel.Distance, moves = page == PdaPage.Map ? zooms : page == PdaPage.Tasks ? tasks.Count > 0 : scrolls;
             if (now.Battery <= LowBattery.Low && keys.ChangeBattery.Value != KeyCode.None) hints.Add((Name(keys.ChangeBattery.Value), "Battery"));
             if (page == PdaPage.Map && now.Moved) hints.Add((Name(keys.Select.Value), "Centre"));
             if ((closer ? "Wheel" : turned) is { } near) hints.Add((near, "Closer"));
-            if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page switch { PdaPage.Map => "Zoom", PdaPage.Settings => "Pick", _ => "Scroll" }));
+            if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page == PdaPage.Map ? "Zoom" : "Scroll"));
             if (hints.Count < 3 && map) hints.Add((Name(keys.Down.Value), "Layers"));
-            if (hints.Count < 3 && grouped && keys.TabModifier.Value != KeyCode.None) hints.Add(($"{Name(keys.TabModifier.Value)} + {Name(keys.Down.Value)}", "Group"));
             // Three at most, or they reach the raid time.
             if (hints.Count < 3 && keys.UsesPointer.Value && keys.Look.Value != KeyCode.None) hints.Add((Name(keys.Look.Value), "Look"));
         }
