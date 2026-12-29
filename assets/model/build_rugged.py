@@ -1,4 +1,4 @@
-"""Builds the Field PDA-7M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a reader and keys
+"""Builds the TP-9M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a reader and keys
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
@@ -14,7 +14,7 @@ BACK = [(-.088, .050, .2), (.088, .050, .9), (-.088, -.050, .5), (.088, -.050, 1
 KEYS = dict(Up=(PAD[0], PAD[1] + STEP), Down=(PAD[0], PAD[1] - STEP), Left=(PAD[0] - STEP, PAD[1]), Right=(PAD[0] + STEP, PAD[1]))
 keys = list(KEYS.values())
 def front(text, shape, bar, arc):
-    text("PDA-7M v2", .0975, -.0598, .0036, ink="pale"); text("PWR", POWER[0] + .0009, POWER[1] - .0118, .0024, ink="pale")
+    text("TP-9M v2", .0975, -.0598, .0036, ink="pale"); text("PWR", POWER[0] + .0009, POWER[1] - .0118, .0024, ink="pale")
     x, z = READER[:2]                                            # a card before a reader
     for r in (.0050, .0068, .0086): arc(x, z + .0050, r, r + .0007, 50, 130, "pale")
     bar(x, z - .0030, .0125, .0078, "pale", -14); c, q = math.cos(math.radians(-14)), math.sin(math.radians(-14)); shape([(x + u*c - v*q, z - .0030 + u*q + v*c) for u, v in ((-.00625, .0008), (.00625, .0008), (.00625, .0024), (-.00625, .0024))], "black", .001); shape([(x + u*c - v*q, z - .0030 + u*q + v*c) for u, v in ((-.0050, -.0024), (-.0012, -.0024), (-.0012, -.0014), (-.0050, -.0014))], "black", .001)
@@ -25,7 +25,7 @@ def front(text, shape, bar, arc):
     x, z = KEYS["Right"]; shape([(x - .0030, z + .0002), (x + .0030, z + .0002), (x, z + .0029)], "pale"); bar(x, z - .0012, .0040, .0028, "pale"); shape([(x + a, z + b) for a, b in ((-.0006, -.0026), (.0006, -.0026), (.0006, -.0008), (-.0006, -.0008))], "black", .001)
     x, z = KEYS["Down"]; bar(x + .0004, z + .0013, .0036, .0006, "pale"); bar(x, z - .0013, .0044, .0006, "pale"); arc(x + .0022, z, .0010, .0016, -90, 90, "pale", 10); shape([(x - .0030, z - .0013), (x - .0010, z - .0001), (x - .0010, z - .0025)], "pale")
 def back(text, shape, bar, arc):
-    text("PDA-7M v2", 0, .0374, .0110, ink="pale"); text("FIELD COMPUTER", 0, .0236, .0040, ink="pale"); text("SHOCKPROOF CASE   3.6 V", 0, .0168, .0032, ink="pale")
+    text("TP-9M v2", 0, .0374, .0110, ink="pale"); text("FIELD COMPUTER", 0, .0236, .0040, ink="pale"); text("SHOCKPROOF CASE   3.6 V", 0, .0168, .0032, ink="pale")
     text("BATTERY", 0, -.0300, .0042, ink="pale")                   # on the cover, with the way it slides
     for s in (-1, 1): x = s*.0260; bar(x, -.0312, .0010, .0050, "pale"); shape([(x - .0024, -.0290), (x + .0024, -.0290), (x, -.0258)], "pale")
 start("Rugged", (W, H, D), (SX, SZ, SW, SH), [(X0, Z0 - .014), (X0 - .014, Z0), (-X0 + .014, Z0), (-X0, Z0 - .014), (-X0, -Z0 + .014), (-X0 + .014, -Z0), (X0 - .014, -Z0), (X0, -Z0 + .014)], front, back,

@@ -14,7 +14,7 @@ public static class PdaItem
     /// <summary>The item made by the server part. Never change it: it is in the profiles.</summary>
     public const string Template = "6b2fa3d45e81c07b92f4d001";
 
-    /// <summary>The Field PDA-7M v2. Never change it either.</summary>
+    /// <summary>The TP-9M v2. Never change it either.</summary>
     public const string TemplateV2 = "6b2fa3d45e81c07b92f4d011";
 
     /// <summary>The same battery lasts this much longer in the v2.</summary>

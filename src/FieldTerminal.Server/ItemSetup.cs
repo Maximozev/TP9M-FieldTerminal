@@ -26,7 +26,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     [
         new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "Field PDA-7M", "PDA", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000,
             "A worn field PDA with a live map, your tasks, messages and raid statistics. It runs on one battery, which goes inside. It works from anywhere in your gear."),
-        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "Field PDA-7M v2", "PDA v2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
+        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M v2", "TP-9M v2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
             "The second version of the field PDA, in a rugged case. It does all that the first one does, and the same battery lasts 50% longer. It runs on one battery, which goes inside. It works from anywhere in your gear."),
     ];
     private const string BatteryOffer = "6b2fa3d45e81c07b92f4d0a3";
