@@ -514,7 +514,7 @@ public sealed partial class PdaController : MonoBehaviour
             TakeOut();
             _work.Note("taking it out");
         }
-        if (mode == PdaMode.Hidden && _restoreWeapon && _installs == null && _poses.Phase == PosePhase.Hidden && !now.LongAction
+        if (mode == PdaMode.Hidden && _restoreWeapon && _installs == null && _poses.Phase == PosePhase.Hidden && _hands.MayRestore(now)
             && _waiting == null && Time.time >= _noRestoreBefore && Time.time >= _hands.LoadedAt && !_hands.IsVaulting)
         {
             // Give up after a while: then the weapon never left the hands.
@@ -1868,13 +1868,15 @@ public sealed partial class PdaController : MonoBehaviour
         catch (Exception e) { Plugin.Logger.LogError($"The USB drive could not be used up: {e}"); }
     }
 
-    /// <summary>Goes on with an update while the player can see it, and restarts the PDA once it is loaded.</summary>
+    private bool HasPower => !CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged && !_change.IsOut;
+
+    /// <summary>Goes on with an update, and restarts the PDA once it is loaded and the player can see it.</summary>
     private void UpdateUpdate(float dt)
     {
         if (_update.Stage == UpdateStage.None && !_screen!.Update.IsOpen) return;
-        bool own = _updateOf == PdaId, seen = own && _power.State == ScreenState.On && !_screen!.IsBooting && _poses.DeviceVisible && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && _lowered <= 0f && _down.Now < 0.5f;
+        bool own = _updateOf == PdaId, runs = own && HasPower && !_screen!.IsBooting && _poses.Phase is PosePhase.Drawing or PosePhase.Holding, seen = own && _power.State == ScreenState.On && !_screen!.IsBooting && _poses.DeviceVisible && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && _lowered <= 0f && _down.Now < 0.5f;
         UpdateStage before = _update.Stage;
-        if (_update.Step(Math.Min(dt, 0.1f), seen))
+        if (_update.Step(Math.Min(dt, 0.1f), seen, runs))
         {
             // Kept before the restart: whatever happens during it, the update is there.
             InstalledUpdates installed = Installed;
@@ -1967,7 +1969,7 @@ public sealed partial class PdaController : MonoBehaviour
     {
         // For something that takes both hands it is switched off as well, unless that is in a hurry.
         bool wanted = _quick || _poses.Phase is PosePhase.Drawing or PosePhase.Holding && (_downFor == Down.No || _comesUp);
-        bool runs = !CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged && !_change.IsOut, presses = false;
+        bool runs = HasPower, presses = false;
         if (CarriedPda.NeedsBatteries)
         {
             // Whoever presses something on the dark PDA wants it on.
@@ -2496,6 +2498,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (stick is { } alone_) _body?.Stick?.Show(alone_, null);
         }
         if (stick == null) _body?.Stick?.Rest(_stickIn == _model.Unit.Kind, _stick.Drive);
+        _body?.Stick?.Light(_stickIn == _model.Unit.Kind && HasPower ? DriveLight.IsLit(_update.Stage == UpdateStage.Loads && _updateOf == PdaId, Time.time) : null);
         UpdateCamera(eye, dt);
         UpdateTorch(eye, dt);
 

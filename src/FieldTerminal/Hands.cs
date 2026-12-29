@@ -73,6 +73,12 @@ internal sealed class Hands(Player player)
         return caliber == "9x18PMM" ? "9x18PM" : caliber; // the cartridges of both have the same name
     }
 
+    /// <summary>
+    /// The weapon may come back into the hands. The game does that with the inventory open as well, after a med for example. Only a magazine that is
+    /// being loaded there would be broken off.
+    /// </summary>
+    public bool MayRestore(PlayerContext now) => !now.LongAction || player.IsInventoryOpened && !IsClimbing && player.InventoryController?.TryCast<Player.PlayerInventoryController>()?._loadProcess == null;
+
     public bool AreEmpty => Held() == null;
 
     public bool HaveWeapon => player.HandsController?.TryCast<Player.FirearmController>() != null;

@@ -28,6 +28,7 @@ internal static class Game41
     private static readonly AccessTools.FieldRef<Player, Sounds> PlayerSounds = AccessTools.FieldRefAccess<Player, Sounds>("_playerSounds");
     private static readonly AccessTools.FieldRef<Player, float> FirstPersonLeftHand = AccessTools.FieldRefAccess<Player, float>("_firstPersonLeftHand");
     private static readonly AccessTools.FieldRef<CameraImage, RenderTexture?> Picture = AccessTools.FieldRefAccess<CameraImage, RenderTexture?>("_renderTexture");
+    private static readonly AccessTools.FieldRef<ItemSpecificationPanel, Item?> Shown = AccessTools.FieldRefAccess<ItemSpecificationPanel, Item?>("_item");
 
     extension(Player player)
     {
@@ -38,6 +39,11 @@ internal static class Game41
     extension(CameraImage image)
     {
         public RenderTexture? _renderTexture { set => Picture(image) = value; }
+    }
+
+    extension(ItemSpecificationPanel panel)
+    {
+        public Item? _item => Shown(panel);
     }
 
     extension(EffectsController effects)

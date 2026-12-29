@@ -74,7 +74,7 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 **Being worked on:**
 
-1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
+1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
    - Here since dev build 15. Joel ran build 15 on 4.1 and all was good but carrying both PDAs, which build 16 repaired. Joel has ticked that on 5.0, not here yet. How it works is under "State" in the CLAUDE.md on `dev`.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
@@ -87,7 +87,15 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 20, second version** (2026-12-29, 4.1 and 5.0 alike; zips `-dev20-` in `dist`, installed in Joel's three installs, pushed, posted in place of the first version under the same name `v1.1.1-dev20` (Joel's wish), the only dev post; not run in a raid): all of the first version, and two wishes of Joel's. 352 tests, 368 runs in each simulation and all checks pass.
+- **1.1.1, dev build 21** (2026-12-29, 4.1 and 5.0 alike; zips `-dev21-` in `dist`; pushed, posted as `v1.1.1-dev21`, the only dev post; not run in a raid): all of build 20, and what Joel found in it. 353 tests, 370 runs in each simulation and all checks pass.
+  - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПДА-7М v2" with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
+  - **The left hand's hold while a drive goes in** (`Cradle*` in `Units.cs`, `Tilted`, `InTheAir`): the v2's numbers were made from the first PDA's grip, so the fingers went 13 mm through the front. The wrist now bends 32 degrees at most (it was 53). `StickTests` keeps fingertips behind the case and the thumb on its front. The tools in `.work/stick` read the mod's own numbers now, not a copy.
+  - **Lowered, the download goes on** (`UpdateFlow.Step` with `runs`); the restart waits until it is seen. Put away it waits, as Joel ticked.
+  - **The weapon comes back with the inventory open** (`Hands.MayRestore`), but not while climbing or loading a magazine.
+  - **Updated or not:** a green arrow for each update on the icon (`PdaInInventory.MarkUpdated`) and a text in the Inspect window (`TellUpdates`). The white drive's light flashes (`DriveLight`, `pda_usb_key_light.mesh` from `make_usb_light.py`).
+  - **2K pictures on both PDAs** (Joel). The v2 had 4K.
+  - USB drives stay in dev builds only until Joel says otherwise. The switch for a release without them is not built yet.
+- **1.1.1, dev build 20, second version** (2026-12-29, 4.1 and 5.0 alike; zips `-dev20-` in `dist`, installed in Joel's three installs, pushed, posted in place of the first version under the same name `v1.1.1-dev20` (Joel's wish), its post is gone since build 21 is up; Joel played it on 4.1 and ticked all but "The next raid" and "Both PDAs, both drives"): all of the first version, and two wishes of Joel's. 352 tests, 368 runs in each simulation and all checks pass.
   - **USB movement** (`StickMotion.cs`): the port edge tilts towards the eyes, the tablet never stands quite still, and the drive finds the port and goes in without a stop. In 4.6 s, out 4.2 s. The left hand's hold for it is `Cradle`, `CradleThumb` and `CradleElbow` in `Units.cs`.
   - **"Install update"** in the right-click menu of a USB drive (`CarriedPda.OfferInstall`, `PdaController.AskToInstall` and `UpdateInstall`): closes the inventory, takes the PDA out in both hands, plugs that drive in. While it waits, the weapon is not given back, or the PDA would go away again. It gives up after 8 s.
 - **1.1.1, dev build 20, first version** (2026-12-29, 4.1 and 5.0 alike; zips `-dev20-first-` in `dist`, pushed; its zips in the post were replaced by the second version, the tag still points to this one; not run in a raid): all of build 19, and three things Joel saw in it. 351 tests, 351 runs in each simulation and all checks pass.
@@ -110,7 +118,7 @@ Read this first when you pick the work up again, and keep it current: change it 
   - Models: `tools/model/make_usb_key.py` and `make_usb_slider.py` (with `usb_parts.py`, `slider_shape.py`), then `pack_textures.py`, all on `dev`. They start from the game's own picture `flash_card_d` and, for the Slider, the game's mesh, neither of which is in this repo. Measured with `.work/stick/meas.sh`, drawn with `film2.sh`: nothing of the right hand is before the page, the left one is at most 5 mm in the case, and the joints are inside their limits but for the right wrist's short ends out of view. Friends in FIKA do not see the stick.
 - **1.1.1, dev build 18** (2026-12-29): the first movement of the USB stick, with a stick drawn by us. Installed in Joel's three installs, never posted or committed, replaced by 19.
 - **1.1.1, dev build 17** (2026-12-29, not released, 4.1 and 5.0 alike): 332 tests, 326 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
-  - Each PDA has a case of its own (`Settings.CaseOf`): "Case paint" is the first one's, "Case paint, TP-9M v2" the other's. Before, a metal on one was on both.
+  - Each PDA has a case of its own (`Settings.CaseOf`): "Case paint" is the first one's, "Case paint, PDA-7M v2" the other's. Before, a metal on one was on both.
   - The v2 has Colours, Accent and Background under Look as well (`PdaShade`, `Settings.Shade`, one choice for each theme). Its sets are only on the v2.
 - **1.1.1, dev build 16** (2026-12-29, not released, 4.1 and 5.0 alike): 331 tests, 325 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
   - Battery: `CarriedPda` asks which PDA is in the hands each time it looks (`held`). Before, loading an empty one looked without knowing that, and the charged one came out instead.

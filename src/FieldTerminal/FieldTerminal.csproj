@@ -34,7 +34,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\sounds\pda_*.wav" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\assets\screen\*.png;..\..\assets\model\build\*.mesh;..\..\assets\model\build\*.tex;..\..\assets\model\build\*.mask;..\..\assets\model\build_rugged\*.mesh;..\..\assets\model\build_rugged\*.tex;..\..\assets\model\build_rugged\*.mask" LogicalName="%(Filename)%(Extension)" />
-    <!-- The rugged tablet is the TP-9M v2. The handheld console is shelved: -p:AllDevices=true builds it in again, with a setting to choose any device without its item. -->
+    <!-- The rugged tablet is the PDA-7M v2. The handheld console is shelved: -p:AllDevices=true builds it in again, with a setting to choose any device without its item. -->
     <EmbeddedResource Condition="'$(AllDevices)' == 'true'" Include="..\..\assets\model\build_console\*.mesh;..\..\assets\model\build_console\*.tex;..\..\assets\model\build_console\*.mask" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

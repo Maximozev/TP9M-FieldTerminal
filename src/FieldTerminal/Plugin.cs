@@ -43,6 +43,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     {
         Logger = base.Logger;
         CarryOldSettings();
+        Settings.KeepOldNames(Config);
         Settings = new Settings(Config);
         Settings.KeepSaved();
         PdaMap.Begin(Config);

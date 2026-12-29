@@ -119,7 +119,7 @@ internal sealed class BootView
         Skin.Lines(block.transform, Palette.Edge, Palette.Edge, 1f);
         PdaScreen.Box(block.transform, 0f, 38f, wide, 1f, Palette.Edge);
         PdaScreen.Box(block.transform, 0f, 72f, wide, 1f, Palette.Edge);
-        screen.Text(block.transform, 12f, 3f, 150f, 33f, 25f, Palette.Text, TextAlignmentOptions.Left, "TP-9M v2");
+        screen.Text(block.transform, 12f, 3f, 150f, 33f, 25f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M v2");
         screen.Text(block.transform, wide - 92f, 3f, 80f, 33f, 13f, Palette.Accent, TextAlignmentOptions.Right, "Command");
         TextMeshProUGUI step = screen.Text(block.transform, 12f, 39f, wide - 24f, 32f, 13f, Palette.Soft, TextAlignmentOptions.Left);
         PdaScreen.Box(block.transform, 12f, 84f, wide - 24f, 8f, Palette.Line);
@@ -143,7 +143,7 @@ internal sealed class BootView
         Color[] colours = [Palette.Accent, Palette.Edge, Palette.Edge, Palette.Accent];
         Image[] tiles = [.. Enumerable.Range(0, 4).Select(i => PdaScreen.Box(_page!, left + i % 2 * (tile + gap), top + i / 2 * (tile + gap), tile, tile, colours[i]))];
         foreach (Image one in tiles) screen.Skin.Round(one);
-        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle + 8f, W, 30f, 24f, Palette.Text, TextAlignmentOptions.Center, "TP-9M v2");
+        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle + 8f, W, 30f, 24f, Palette.Text, TextAlignmentOptions.Center, "PDA-7M v2");
         const int dots = 5;
         Image[] dot = [.. Enumerable.Range(0, dots).Select(i => PdaScreen.Box(_page!, W / 2f + (i - (dots - 1) / 2f) * 14f - 3f, Middle + 56f, 6f, 6f, Palette.Accent))];
         foreach (Image one in dot) screen.Skin.Round(one, null, 3f);
@@ -168,7 +168,7 @@ internal sealed class BootView
     /// <summary>What a computer says while it starts, line after line.</summary>
     private Action<float> Console(PdaScreen screen)
     {
-        (string What, string Is)[] lines = [("TP-9M v2 console", ""), ("memory", "ok"), ("battery", "ok"), ("display", "ok"), ("receiver", "ok"), ("map", "loaded"), ("tasks", "loaded"), ("diary", "loaded"), ("start pages", "")];
+        (string What, string Is)[] lines = [("PDA-7M v2 console", ""), ("memory", "ok"), ("battery", "ok"), ("display", "ok"), ("receiver", "ok"), ("map", "loaded"), ("tasks", "loaded"), ("diary", "loaded"), ("start pages", "")];
         const float row = 17f, left = 16f;
         (TextMeshProUGUI What, TextMeshProUGUI Is)[] rows = [.. lines.Select((line, i) => (screen.Text(_page!, left, 18f + i * row, 200f, row, 13f, i == 0 ? Palette.Accent : Palette.Text, TextAlignmentOptions.Left, line.What),
             screen.Text(_page!, left + 150f, 18f + i * row, 100f, row, 13f, Palette.Green, TextAlignmentOptions.Left, line.Is)))];

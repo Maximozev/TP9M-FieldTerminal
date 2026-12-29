@@ -28,7 +28,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     [
         new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "Field PDA-7M", "PDA", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000,
             "A worn field PDA with a live map, your tasks, messages and raid statistics. It runs on one battery, which goes inside. It works from anywhere in your gear."),
-        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M v2", "TP-9M v2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
+        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "Field PDA-7M v2", "PDA v2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
             "The second version of the field PDA, in a rugged case. It does all that the first one does, and the same battery lasts 50% longer. It runs on one battery, which goes inside. It works from anywhere in your gear."),
     ];
 
@@ -41,7 +41,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "USB drive with system update 1", "Update 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, DriveText),
         new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "USB drive with system update 2", "Update 2", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, DriveText),
     ];
-    private const string DriveText = "A USB drive with an update for the Field PDA-7M and the TP-9M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";
+    private const string DriveText = "A USB drive with an update for one PDA, the Field PDA-7M or the Field PDA-7M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 
     private const string BatteryOffer = "6b2fa3d45e81c07b92f4d0a3";

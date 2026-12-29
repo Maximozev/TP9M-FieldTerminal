@@ -34,9 +34,10 @@ public sealed class StickMotion
     public const float HeldAbove = 0.026f, Travel = 0.0115f;
 
     // From .work/stick/tilt.py and cradle2.py: turned on its side the upper edge is tilted towards the eyes, so the player looks at the port, and still reads the screen.
+    // No further than this: at 34 degrees the left wrist was bent by up to 53, now by 32 at most.
     // With this and the hands as in ArmPoser and DeviceUnit.Cradle, both arms are in the middle of what they can do on both devices, and nothing of the right one is before the screen.
     private static readonly Pose Offered = new(0.000f, -0.004f, 0.038f, 0f, 0f, -50f, 0f, 0f, 0f, 0f);
-    private static readonly Pose Tilted = Pose.Add(new(-0.0080f, -0.0200f, 0.0280f, -33.7f, 15.7f, -48.3f, 0f, 0f, 0f, 0f), Offered, -1f);
+    private static readonly Pose Tilted = Pose.Add(new(0.0156f, -0.0199f, 0.0027f, -22.9f, 18.2f, -40.2f, 0f, 0f, 0f, 0f), Offered, -1f);
     /// <summary>So far it is turned while the left hand changes its hold: as far as the right one can follow.</summary>
     private const float Handed = 0.62f;
 

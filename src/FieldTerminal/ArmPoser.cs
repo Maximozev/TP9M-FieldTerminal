@@ -108,7 +108,7 @@ internal sealed class ArmPoser
     ];
 
     // The left hand's thumb while it is off the case, on the way to its lower edge.
-    private static readonly ThumbPose InTheAir = new(new Quaternion(0.7495f, 0.4070f, 0.1036f, 0.5118f).normalized, 18.3f, 40.8f);
+    private static readonly ThumbPose InTheAir = new(new Quaternion(0.7376f, 0.4500f, 0.1685f, 0.4744f).normalized, 12.3f, 32.8f);
 
     /// <summary>Where the fingertips hold the USB stick that is all the way in, on this device.</summary>
     public static Vector3 StickAt(DeviceUnit unit) => unit.Usb is { } port ? new(port.X, port.Y + StickMotion.HeldAbove, 0f) : Vector3.zero;

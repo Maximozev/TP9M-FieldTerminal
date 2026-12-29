@@ -189,8 +189,9 @@ def decals(front, back):
         inks[name] = bpy.data.materials.new("ink_" + name); inks[name].diffuse_color = (*c, 1)
     cd = bpy.data.cameras.new("dc"); cd.type = "ORTHO"; cd.ortho_scale = W; cam = bpy.data.objects.new("dc", cd); cam.location = (0, 0, 1); s2.collection.objects.link(cam); s2.camera = cam
     objs = []
+    arial = os.path.join(os.environ.get("WINDIR", ""), "Fonts", "arial.ttf"); font = bpy.data.fonts.load(arial) if os.path.exists(arial) else None      # Blender's own one has overlapping strokes in Р, Ь and Я, which it fills with holes
     def text(body, x, y, size, al="CENTER", ink="dark", turn=0):
-        cu = bpy.data.curves.new("t", "FONT"); cu.body = body; cu.size = size * 1.35; cu.align_x = al; cu.align_y = "CENTER"; cu.space_character = 1.12; cu.materials.append(inks[ink])
+        cu = bpy.data.curves.new("t", "FONT"); cu.body = body; cu.size = size * (1.35 if font is None else 1.72); cu.font = font or cu.font; cu.align_x = al; cu.align_y = "CENTER"; cu.space_character = 1.12; cu.materials.append(inks[ink])
         for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):      # bolder by laying copies side by side: the curve's own offset breaks letters such as В and З
             ob = bpy.data.objects.new("t", cu); ob.location = (x + dx*size*.014, y + dy*size*.014, 0); ob.rotation_euler.z = math.radians(turn); s2.collection.objects.link(ob); objs.append(ob)
     def shape(points, ink, z=0):

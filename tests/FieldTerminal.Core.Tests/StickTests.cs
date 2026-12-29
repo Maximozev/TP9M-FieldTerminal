@@ -122,7 +122,8 @@ static class StickTests
                 foreach (float vary in new[] { 0f, 1.3f, 3f, 5.1f })
                 {
                     var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key, vary);
-                    True(m.At(m.Done).Look.Pitch < -30f, $"{m.At(m.Done).Look.Pitch} at the port"); float still = 0f;
+                    True(m.At(m.Done).Look.Pitch is < -20f and > -30f, // any further, and the left wrist folds back
+                         $"{m.At(m.Done).Look.Pitch} at the port"); float still = 0f;
                     for (float t = 0.2f; t <= m.Seconds - 0.3f; t += 0.01f)
                     {
                         Pose a = m.At(t).Look, b = m.At(t + 0.01f).Look;
@@ -147,6 +148,32 @@ static class StickTests
             foreach (DeviceUnit u in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })
                 True(u.Cradle is { } c && c.Y < -u.Height / 2f && Math.Abs(c.X) < 0.05f && c.Closed.Length == 4 && Math.Abs(c.Hand.X * c.Hand.X + c.Hand.Y * c.Hand.Y + c.Hand.Z * c.Hand.Z + c.Hand.W * c.Hand.W - 1f) < 2e-3f && u.CradleElbow.Y < 0f, u.Name);
             True(DeviceUnit.Console.Cradle == null, "the console has none");
+        });
+        test("that hold has the fingertips behind the case and the thumb on its front", () =>
+        {
+            // The bones of the game's left hand, in metres: from the wrist to each finger's root, and its two next joints. The last one ends about 2 cm further.
+            (float X, float Y, float Z, float Second, float Third)[] bones =
+                [(-0.04128f, -0.02087f, 0.04004f, 0.03977f, 0.03727f), (-0.10534f, 0.00032f, 0.03605f, 0.05621f, 0.02715f), (-0.10750f, 0.01189f, 0.00888f, 0.05877f, 0.03350f), (-0.10514f, 0.00993f, -0.01627f, 0.05061f, 0.03003f), (-0.09870f, 0.00212f, -0.03863f, 0.04016f, 0.01978f)];
+            static System.Numerics.Quaternion Bend(float degrees) => System.Numerics.Quaternion.CreateFromAxisAngle(System.Numerics.Vector3.UnitZ, degrees * (float)Math.PI / 180f);
+            foreach (DeviceUnit u in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })
+            {
+                Grip c = u.Cradle!;
+                ThumbAt thumb = u.CradleThumb;
+                var hand = new System.Numerics.Quaternion(c.Hand.X, c.Hand.Y, c.Hand.Z, c.Hand.W);
+                for (int f = 0; f < 5; f++)
+                {
+                    var (x, y, z, second, third) = bones[f];
+                    System.Numerics.Quaternion turn = hand * (f == 0 ? new System.Numerics.Quaternion(thumb.Root.X, thumb.Root.Y, thumb.Root.Z, thumb.Root.W) : Bend(c.Closed[f - 1][0]));
+                    System.Numerics.Vector3 at = new System.Numerics.Vector3(c.X, c.Y, c.Z) + System.Numerics.Vector3.Transform(new(x, y, z), hand);
+                    at += System.Numerics.Vector3.Transform(new(-second, 0f, 0f), turn);
+                    turn *= Bend(f == 0 ? thumb.Curl1 : c.Closed[f - 1][1]);
+                    at += System.Numerics.Vector3.Transform(new(-third, 0f, 0f), turn);
+                    turn *= Bend(f == 0 ? thumb.Curl2 : c.Closed[f - 1][2]);
+                    at += System.Numerics.Vector3.Transform(new(-0.020f, 0f, 0f), turn);
+                    if (f == 0) True(at.Z is > -0.027f and < -0.013f && Math.Abs(at.X) < u.Width / 2f && at.Y > -u.Height / 2f + 0.01f, $"{u.Name}: the thumb is at {at}");
+                    else True(at.Z is > 0.012f and < 0.030f && Math.Abs(at.X) < u.Width / 2f && Math.Abs(at.Y) < u.Height / 2f, $"{u.Name}: finger {f} is at {at}");
+                }
+            }
         });
         test("only what has a USB port says where it is, on the upper edge", () =>
         {

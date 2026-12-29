@@ -16,10 +16,13 @@ public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, str
 /// </summary>
 public static class DriveUpdates
 {
+    // One drive, one PDA, however many the player carries.
+    private const string OnePda = "Only for this PDA. It uses up the USB drive.";
+
     public static readonly IReadOnlyList<DriveUpdate> All =
     [
-        new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, "For the Field PDA-7M and the TP-9M v2."),
-        new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, "For the Field PDA-7M and the TP-9M v2."),
+        new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, OnePda),
+        new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, OnePda),
     ];
 
     public static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
@@ -62,6 +65,15 @@ public sealed class InstalledUpdates(string? saved)
     /// <summary>What the start-up screen says. Empty: it is as it came.</summary>
     public string Version(string pda) => Count(pda) is > 0 and var count ? $"System 1.{count}" : "";
 
+    /// <summary>For the window of the item in the inventory: its version, and which updates it has and which it does not.</summary>
+    public string About(string pda)
+    {
+        string Names(bool has) => string.Join(", ", DriveUpdates.All.Where(u => Has(pda, u) == has).Select(u => u.Name));
+        if (Count(pda) == 0) return $"No updates installed. Missing: {Names(false)}";
+        string missing = Names(false);
+        return $"{Version(pda)}. Installed: {Names(true)}{(missing.Length > 0 ? $". Missing: {missing}" : "")}";
+    }
+
     public void Add(string pda, DriveUpdate update)
     {
         if (Has(pda, update)) return;
@@ -76,12 +88,43 @@ public sealed class InstalledUpdates(string? saved)
     public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
 }
 
+/// <summary>The sign on the icon of a PDA that has updates.</summary>
+public static class UpdateSign
+{
+    /// <summary>How far this point is outside the arrows, below 0 inside, in the same measure as the size. y goes up.</summary>
+    public static float Distance(float x, float y, float size, int count)
+    {
+        float least = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            // An arrow head without its lower side: two strokes that meet at the top.
+            float top = size * (count == 1 ? 0.70f : 0.84f - 0.36f * i), wide = size * 0.32f, high = size * 0.30f;
+            float across = Math.Abs(x - size / 2f), down = top - y, along = Math.Clamp((across * wide + down * high) / (wide * wide + high * high), 0f, 1f);
+            float dx = across - along * wide, dy = down - along * high;
+            least = Math.Min(least, (float)Math.Sqrt(dx * dx + dy * dy) - size * 0.09f);
+        }
+        return least;
+    }
+}
+
+/// <summary>The green light on the white drive while it is in a PDA that has power.</summary>
+public static class DriveLight
+{
+    /// <summary>A calm blink, and a quick, uneven one while it is read.</summary>
+    public static bool IsLit(bool loads, float time)
+    {
+        if (!loads) return time % 1.2f < 0.6f;
+        float at = time % 0.9f;
+        return at is < 0.10f or > 0.18f and < 0.26f or > 0.38f and < 0.56f or > 0.64f and < 0.72f;
+    }
+}
+
 /// <summary>None: the page is free. Ask: install it? Known: it is installed already. Loads, then Restarts counts down to the restart. Done, and Stopped before it was.</summary>
 public enum UpdateStage { None, Ask, Known, Loads, Restarts, Done, Stopped }
 
 /// <summary>
-/// An update from a USB drive: the PDA asks, loads it, and restarts with it. The drive has to stay in until it is loaded. It only goes on while
-/// the player has the lit screen in front of them, so nothing of it is missed.
+/// An update from a USB drive: the PDA asks, loads it, and restarts with it. The drive has to stay in until it is loaded. It also loads while the PDA is
+/// lowered. All else only goes on while the player has the lit screen in front of them, so nothing of it is missed.
 /// </summary>
 public sealed class UpdateFlow
 {
@@ -141,10 +184,11 @@ public sealed class UpdateFlow
     }
 
     /// <param name="seen">The screen is on and in front of the player, and the PDA is not restarting.</param>
+    /// <param name="runs">It is in the hands and has power, wherever they hold it: enough to load.</param>
     /// <returns>True in the step in which the update is installed and the PDA has to restart.</returns>
-    public bool Step(float seconds, bool seen)
+    public bool Step(float seconds, bool seen, bool runs = false)
     {
-        if (Stage == UpdateStage.None || !seen) return false;
+        if (Stage == UpdateStage.None || !(seen || runs && Stage == UpdateStage.Loads)) return false;
         if (_restarted) { Enter(UpdateStage.Done); return false; }
         _time += seconds;
         switch (Stage)
