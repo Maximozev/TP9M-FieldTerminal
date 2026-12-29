@@ -162,6 +162,8 @@ internal sealed class DeviceWeather
             _glass = Glass.Changes;
             _smears.Match(SmearShine);
             _streaks.Match(StreakShine);
+            _drops.Light();
+            _mist.Light();
         }
         _drops.Send();
         _mist.Send();
@@ -237,6 +239,7 @@ internal abstract class WeatherMesh
 
     /// <summary>As the glass is right now, see Glass.</summary>
     public void Match(float shine) => Glass.Match(_material, shine);
+    public void Light() => Glass.Light(_material);
 
     public void Warm(bool on) => _renderer.enabled = on || _seen;
 

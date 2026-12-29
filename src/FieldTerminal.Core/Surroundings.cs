@@ -7,6 +7,8 @@ public static class Surroundings
 {
     // What gets in under a roof through doors and cracks, and what the lamps of a building give.
     private const float Leaks = 0.03f, Lamps = -4.6f;
+    // What comes in from the sides under a roof that the game does not take for a building: a shed, a filling station.
+    private const float Sides = 0.18f;
 
     /// <param name="sun">How high the sun stands, -1 to 1: the upward part of the way to it.</param>
     /// <param name="clouds">0 is a clear sky, 1 is covered.</param>
@@ -19,6 +21,7 @@ public static class Surroundings
         float day = Math.Clamp((sun + 0.10f) / 0.42f, 0f, 1f), light = -6.2f + 4.8f * MathF.Sqrt(day) - 1.2f * clouds * day;
         // The clearer it is, the more of the light comes straight from the sun.
         float straight = 0.40f * (1f - clouds) * day, reaches = (1f - straight) * (Leaks + (1f - Leaks) * MathF.Pow(Math.Clamp(open, 0f, 1f), 0.7f)) + (sunlit ? straight : 0f);
+        if (!inside) reaches = Math.Max(reaches, Sides);
         light += (float)Math.Log(reaches, 2);
         return inside ? Math.Max(light, Lamps) : Math.Max(light, -7f);
     }
