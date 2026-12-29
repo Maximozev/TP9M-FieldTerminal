@@ -80,6 +80,7 @@ public sealed partial class PdaController : MonoBehaviour
     private float _eyeMoved, _sprint, _closest;
     private Vector3 _gunMiddle, _sway, _swaySpeed; // what the steps do to the gun arm, and the PDA's share of it
     private float _pulled, _swayMost, _swung;
+    private (float Steps, float Off) _walked;
     private float _effort; // 0 to 1: how much the arms have to be kept calm
     private readonly GunClearance _clearance = new(); // room for the gun, once it has come to rest
     private readonly GunRest _gun = new();
@@ -553,9 +554,9 @@ public sealed partial class PdaController : MonoBehaviour
             Plugin.Logger.LogInfo($"{mode}, {_poses.Phase}, map of {PdaMap.Name} visible {_mapShown && PdaMap.IsVisible}, frame {Time.smoothDeltaTime * 1000f:F1} ms, longest {_work.LongestFrame:F1} ms, the PDA's own work usually {_work.Usual:F2} and up to {_work.Most:F2} ms{_work.Where}, " +
                 $"placed after the {(_cameraLast ? "camera" : "player")}, camera moved {_eyeMoved * 100f:F2} cm later, " +
                 $"PDA {-_clearance.Now * 100f:F1} cm aside for the gun, which still lacked up to {_closest * 100f:F1} cm, " +
-                $"arm pulled by up to {_pulled * 100f:F2} cm, sway up to {_swayMost * 100f:F2} cm, shoulders calmed by up to {_swung * 100f:F2} cm");
+                $"arm pulled by up to {_pulled * 100f:F2} cm, sway up to {_swayMost * 100f:F2} cm at {_walked.Steps:F1} steps a second and {_walked.Off:P0} beside them, shoulders calmed by up to {_swung * 100f:F2} cm");
             _work.Reset();
-            _pulled = _swayMost = _swung = 0f;
+            (_pulled, _swayMost, _swung, _walked) = (0f, 0f, 0f, default);
             _eyeMoved = _closest = 0f;
         }
     }
@@ -720,7 +721,12 @@ public sealed partial class PdaController : MonoBehaviour
         float wheel = Cursor.visible ? 0f : Input.mouseScrollDelta.y;
         if (wheel != 0f && MagazineLoading.HasKey) wheel = 0f;
         if (wheel != 0f) _lastUse = Time.time;
-        if (ReadCamera(now, wheel)) return;
+        if (ReadCamera(now, wheel))
+        {
+            // The glass gets wet there too. Not during a video: the hand that wipes would shake it.
+            if (_lens is { IsOpen: true, IsFilming: false }) ReadWipe(now);
+            return;
+        }
         if (wheel != 0f && !turnsPage && !now.LongAction && UsesWheel && !_change.IsOn) MoveCloser(wheel * (keys.InvertDistance.Value ? -1f : 1f));
         ReadInspect(now);
         ReadWipe(now);
@@ -738,6 +744,7 @@ public sealed partial class PdaController : MonoBehaviour
         int turn = (Input.GetKeyDown(keys.Right.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Left.Value) ? 1 : 0);
         bool layers = _page == PdaPage.Map && _screen.Layers.IsOpen;
         if (layers && turn < 0) Press(Deed.Left, "left key", () => { _screen?.Layers.Close("left key"); _contentMoves = 3; });
+        else if (turn != 0 && _page == PdaPage.Settings && _screen.Apps.Takes(turn)) Press(turn > 0 ? Deed.Right : Deed.Left, turn > 0 ? "right key" : "left key", () => { if (_page == PdaPage.Settings && _screen!.Apps.Turn(turn)) ActionLog.Goes("moved on Apps", Where); });
         else if (PdaPages.Beside(_page, turn, Plugin.Settings.Shows) != _page) Press(turn > 0 ? Deed.Right : Deed.Left, turn > 0 ? "right key" : "left key", () => Open(PdaPages.Beside(_page, turn, Plugin.Settings.Shows)));
         else if (turn != 0) ActionLog.Did(turn > 0 ? "right key, this is the last page" : "left key, this is the first page");
 
@@ -750,7 +757,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (wheel != 0f && _page switch
         {
             PdaPage.Map => layers && (!UsesMouse || _screen.Layers.Contains(_pointer.X, _pointer.Y)) ? _screen.Layers.Move(wheel > 0f ? -1 : 1) : _mapShown && ZoomMap(wheel), PdaPage.Tasks => _screen.Tasks.Scroll(-wheel),
-            PdaPage.Notices => _screen.Notices.Scroll(-wheel), PdaPage.Stats => _screen.Stats.Scroll(-wheel), _ => _screen.Options.Cursor.Move(wheel > 0f ? -1 : 1),
+            PdaPage.Notices => _screen.Notices.Scroll(-wheel), PdaPage.Stats => _screen.Stats.Scroll(-wheel), _ => _screen.Apps.Roll(wheel > 0f ? -1 : 1),
         })
         {
             // The wheel answers at once, and the thumb follows as well as it can.
@@ -774,7 +781,7 @@ public sealed partial class PdaController : MonoBehaviour
         }
 
         // Through the groups of the settings, for whoever does not want to pass every line.
-        if (_page == PdaPage.Settings && keys.TabModifier.Value != KeyCode.None && Input.GetKey(keys.TabModifier.Value))
+        if (_page == PdaPage.Settings && _screen.Apps.Place == AppPlace.Section && keys.TabModifier.Value != KeyCode.None && Input.GetKey(keys.TabModifier.Value))
         {
             int jump = (Input.GetKeyDown(keys.Down.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Up.Value) ? 1 : 0);
             if (jump != 0) Press(jump > 0 ? Deed.Down : Deed.Up, jump > 0 ? "down key, next group" : "up key, group before", () => { _nextStep = Time.time + 0.5f; if (_page == PdaPage.Settings && _screen!.Options.Cursor.Jump(jump)) ActionLog.Did($"jumped, {Where()}"); });
@@ -794,9 +801,16 @@ public sealed partial class PdaController : MonoBehaviour
             Press(Deed.Ok, "OK key", () => { if (_page == PdaPage.Tasks && _screen!.Tasks.Toggle()) TellTask(); });
         else if (layers && select)
             Press(Deed.Ok, "OK key", () => { if (_page == PdaPage.Map && _screen!.Layers.IsOpen) _screen.Layers.Press(); });
-        else if (_page == PdaPage.Settings && select)
-            Press(Deed.Ok, "OK key", () => { if (_page == PdaPage.Settings) _screen!.Options.Step(1, true); });
+        else if (_page == PdaPage.Settings)
+        {
+            bool held = Input.GetKey(keys.Select.Value) || keys.Select.Value == KeyCode.Return && Input.GetKey(KeyCode.KeypadEnter);
+            HoldKey.Does does = _ok.Step(select, held, Time.time);
+            if (does == HoldKey.Does.Short) Press(Deed.Ok, "OK key", () => { if (_page == PdaPage.Settings) _screen!.Apps.Press(); });
+            else if (does == HoldKey.Does.Held) Press(Deed.Ok, "OK key held", () => { if (_page == PdaPage.Settings) _screen!.Apps.PressLong(); });
+        }
     }
+
+    private readonly HoldKey _ok = new(); // on the fifth page
 
     /// <summary>The pointer goes as fast as the player is used to from the game.</summary>
     private void ReadSensitivity()
@@ -815,7 +829,7 @@ public sealed partial class PdaController : MonoBehaviour
     {
         Settings keys = Plugin.Settings;
         bool asked = keys.Wipe.Value != KeyCode.None && Input.GetKeyDown(keys.Wipe.Value), can = !now.LongAction && CanPress && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn && !BatteryIsAsked && _held == null && !_dragging && !_thumb.IsOnItsWay && !_thumb.IsDown;
-        if (!asked && !(can && keys.WipeAlone.Value && !_looking && !_low && WipeMotion.IsDue(_weather!.Cover, Time.time - _lastUse, Time.time - _lastWipe, keys.WipeAt.Value, keys.WipePause.Value))) return;
+        if (!asked && !(can && keys.WipeAlone.Value && (!_looking || _lens.IsOpen) && !_low && WipeMotion.IsDue(_weather!.Cover, Time.time - _lastUse, Time.time - _lastWipe, keys.WipeAt.Value, keys.WipePause.Value))) return;
         if (!can || _wipe.IsOn) { ActionLog.Did($"wipe key, not possible now ({_rules.Mode}, {_poses.Phase})"); return; }
         _wipe.Start(_weather!.Cover);
         _sounds.Wipe(_wipe);
@@ -955,7 +969,7 @@ public sealed partial class PdaController : MonoBehaviour
     /// <summary>What the buttons on the screen do.</summary>
     private PdaActions Actions() => new()
     {
-        Open = page => { if (!Plugin.Settings.Shows(page)) Refuse("That page is switched off"); else if (page != _page) Open(page); else if (page == PdaPage.Map) FollowPlayer(); },
+        Open = page => { if (!Plugin.Settings.Shows(page)) Refuse("That page is switched off"); else if (page != _page) Open(page); else if (page == PdaPage.Map) FollowPlayer(); else if (page == PdaPage.Settings) _screen?.Apps.Home(); },
         Zoom = notches => { if (_mapShown && PdaMap.Zoom(notches)) { _contentMoves = 3; ActionLog.Goes("map zoomed", Where); } },
         ZoomTo = level => { if (_mapShown && PdaMap.ZoomTo(level)) { _contentMoves = 3; ActionLog.Goes("map zoomed", Where); } },
         // The map goes the other way than the view.
@@ -976,7 +990,7 @@ public sealed partial class PdaController : MonoBehaviour
         PdaPage.Map => PdaMap.ZoomLevel is { } zoom ? $"zoom {zoom:P0}" : "",
         PdaPage.Tasks => $"task {_screen.Tasks.Index + 1} of {_screen.Tasks.Count}, {_screen.Tasks.Selected?.Name}, scrolled {_screen.Tasks.Place:P0}",
         PdaPage.Notices => $"scrolled {_screen.Notices.Scrolling.Place:P0}", PdaPage.Stats => $"scrolled {_screen.Stats.Scrolling.Place:P0}",
-        _ => $"on {_screen.Options.Cursor.Section} / {_screen.Options.Cursor.Selected.Name}",
+        _ => _screen.Apps.Where,
     };
 
     private void TellTask() => ActionLog.Did($"task {_screen!.Tasks.Selected?.Name} {(_screen.Tasks.IsOpen ? "opened" : "closed")}");
@@ -1088,7 +1102,7 @@ public sealed partial class PdaController : MonoBehaviour
 
     private bool Go(int step)
     {
-        bool moved = _page switch { PdaPage.Tasks => _screen!.Tasks.Move(step), PdaPage.Notices => _screen!.Notices.Scroll(step), PdaPage.Stats => _screen!.Stats.Scroll(step), PdaPage.Settings => _screen!.Options.Cursor.Move(step), PdaPage.Map => _screen!.Layers.IsOpen && _screen.Layers.Move(step), _ => false };
+        bool moved = _page switch { PdaPage.Tasks => _screen!.Tasks.Move(step), PdaPage.Notices => _screen!.Notices.Scroll(step), PdaPage.Stats => _screen!.Stats.Scroll(step), PdaPage.Settings => _screen!.Apps.Move(step), PdaPage.Map => _screen!.Layers.IsOpen && _screen.Layers.Move(step), _ => false };
         if (moved) ActionLog.Goes($"moved on {_page}", Where);
         return moved;
     }
@@ -1779,7 +1793,7 @@ public sealed partial class PdaController : MonoBehaviour
                 if (_poses.Phase == PosePhase.Holding && _power.State == ScreenState.On) _watch.Notices.MarkRead(Plugin.Settings.DiaryObjectives.Value, Plugin.Settings.DiaryAchievements.Value);
                 break;
             case PdaPage.Stats: moving = _screen!.Stats.Update(_stats!.Page, _player!, dt); break;
-            case PdaPage.Settings: moving = look && _screen!.Options.Update(); break;
+            case PdaPage.Settings: moving = look && _screen!.Apps.Update(); break;
         }
         if (_page != PdaPage.Stats) _screen!.Stats.Pause();
         float light = _light ?? Plugin.Settings.Brightness.Value;
@@ -2050,14 +2064,14 @@ public sealed partial class PdaController : MonoBehaviour
         _sway = Vector3.SmoothDamp(_sway, pump, ref _swaySpeed, 0.11f, 1f, Mathf.Max(dt, 0.0001f));
         // With both hands on the PDA there is no gun arm to follow, so it sways with the steps.
         float effort = steps * both;
-        Vector3 other = Quaternion.Inverse(facing) * (_left.PalmAt - eyes) / scale;
         // Jumping, landing and crouching: what the eyes do.
         float rise = dt > 0.0001f && !float.IsNaN(_eyeHeight) ? (eyes.y - _eyeHeight) / dt : 0f;
         _eyeHeight = eyes.y;
         Vector3 going = Quaternion.Inverse(Quaternion.Euler(0f, heading, 0f)) * velocity;
         float alone = 1f - 0.75f * beside; // beside the gun the trail does most of this
         // How low it is carried in a sprint is a setting of its own, so nothing is said of that here.
-        _carry.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, 0f, wrist.z - other.z), dt);
+        _carry.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, 0f, effort > 0f ? Legs.Apart(_player, Quaternion.Euler(0f, heading, 0f) * Vector3.forward) : 0f), dt);
+        if (effort > 0.5f) _walked = (_carry.Steps.Steps, Mathf.Max(_walked.Off * 0.99f, Mathf.Abs(_carry.Steps.Off)));
         _idle.Update(dt, !Plugin.Settings.Idle.Value || _poses.Phase != PosePhase.Holding || _inspect.IsOn || _wipe.IsOn || _change.IsOn || Smokes || _reach.IsOn || _held != null || _dragging || effort > 0.15f || run > 0f || aim > 0f,
             Time.time - _lastUse < 1.5f || _low || _lens.IsOpen || _power.State != ScreenState.On || _waiting != null || _rules.Mode == PdaMode.Hidden, _oneHand <= 0f && _rightHand >= 1f || _resting, near > 0.4f);
         Pose moves = Pose.Add(Pose.Add(default, _carry.Now, heft), _idle.Now, heft);
@@ -2376,7 +2390,7 @@ public sealed partial class PdaController : MonoBehaviour
                         var page = (PdaPage)Math.Min((_warm - 431) / 6, PdaPages.Count - 1);
                         if (kept.Screen.Page != page) kept.Screen.Show(page);
                         if (page == PdaPage.Tasks) kept.Screen.Tasks.Update(Time.deltaTime);
-                        if (page == PdaPage.Settings) kept.Screen.Options.Update();
+                        if (page == PdaPage.Settings) kept.Screen.Apps.Update();
                     }
                     break;
                 default: EndWarmUp(); return;
