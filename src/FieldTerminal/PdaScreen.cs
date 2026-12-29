@@ -260,7 +260,7 @@ internal sealed class PdaScreen
         _hovered = null;
 
         _under = Place(_canvas, 0f, 0f, PageWidth, PageHeight);
-        _notice = Text(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
+        _notice = Note(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
         // The host has a fixed size, so Dynamic Maps can use it before the first layout pass.
         Host.sizeDelta = new Vector2(Skin.Wide, Skin.High);
         Host.anchoredPosition = new Vector2((Skin.Left + Skin.Right - PageWidth) / 2f, (PageHeight - Skin.Top - Skin.Bottom) / 2f);
@@ -933,6 +933,15 @@ internal sealed class PdaScreen
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.text = text;
         return label;
+    }
+
+    /// <summary>A sentence in the middle of a page. What is too long for the page goes on in the next line: the game's letters are wider than those of the preview.</summary>
+    internal TextMeshProUGUI Note(Transform parent, float x, float y, float width, float height, float size, Color color, TextAlignmentOptions align)
+    {
+        const float side = 8f;
+        TextMeshProUGUI note = Text(parent, x + side, y, width - 2f * side, height, size, color, align);
+        note.textWrappingMode = TextWrappingModes.Normal;
+        return note;
     }
 
     /// <summary>The screen camera only sees the UI layer; markers that Dynamic Maps adds later must be on it too.</summary>

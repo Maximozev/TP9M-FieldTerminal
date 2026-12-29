@@ -68,7 +68,10 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
-- **1.1.1, dev build 7** (2026-12-29, not released, 4.1 and 5.0 alike): less bounce, apps by drag and drop, compact settings, the camera opens in steps. 311 tests, 287 runs in each simulation and all checks pass. **Not run in a raid yet.**
+- **1.1.1, dev build 8** (2026-12-29, not released, 4.1 and 5.0 alike): notes on empty pages wrap, apps slide out of the way. 311 tests, 287 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - `PdaScreen.Note` is for sentences in the middle of a page: it goes on in the next line. `Text` never wraps, and the game's letters are wider than those of the preview, so a long line that fits there can be cut off in the game.
+  - `AppsView._drawn` holds where each app is drawn, by its ID, since a cell shows another app after a move. Apps slide only while they are moved; an opened or scrolled page is just there.
+- **1.1.1, dev build 7** (2026-12-29, not released, 4.1 and 5.0 alike): less bounce, apps by drag and drop, compact settings, the camera opens in steps. 311 tests, 287 runs in each simulation and all checks pass. Played on 4.1: the first opening of the camera has one frame of 62 ms when it joins, all others are clean.
   - Joel on dev build 6 (5.0): start-up bar, apps, pinning, mouse switch and the light are good. The camera still froze the game for 0.2 s when it opened, with only 2 to 18 ms of it in the PDA's own work: something in the game or another mod answers when the camera joins the drawing. So it now joins 3 frames after its page is there, draws 3 frames later, and stays joined while both hands are on the PDA (`BackCamera.GiveBack`). `FrameWatch` logs 24 frames after each step ("The camera opened, frames in ms: ... (joins) ... (draws)"): look there first for what freezes.
   - `PdaOption.Apart()`: can be an app but is no line on the settings page (the camera, the mouse switch). Joel wants no second way to them there, and no Mouse button in the corner.
   - A `ScreenButton` can be carried (`Carry`, `Release`): apps open when the mouse lets go. The ring follows the pointer only when it moves (`Points`), or a page that opens under a resting pointer would take the picked line away from the keys.

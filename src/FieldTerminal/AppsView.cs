@@ -56,10 +56,16 @@ internal sealed class AppsView
     private List<App> _apps = [];
     private int _app, _entry, _first; // the picked app, the picked line of the list (0: the mouse), the first row of apps that is seen
     // What the pointer does with an app. It is taken along once the pointer has moved, and before that a click opens it.
-    private const float Slack = 5f, HoldsStill = 0.6f;
+    private const float Slack = 5f, HoldsStill = 0.6f, ScrollEdge = 18f, ScrollAfter = 0.45f;
     private int _holds = -1;
     private bool _drags;
     private float _fromX, _fromY, _heldFor, _liftX, _liftY, _grabX, _grabY;
+    // Where each app is drawn. One that has to make room, or was let go, slides to its place.
+    private readonly Dictionary<string, Vector2> _drawn = [];
+    private bool _slides;
+    private float _atEdge;
+    private int _drawnFirst;
+    private float _step;
     private bool _fromHome; // the section was opened by an app of its own
     private string _state = "";
 
@@ -86,7 +92,7 @@ internal sealed class AppsView
         float wide = _skin.Wide, high = _skin.High;
 
         _home = PdaScreen.Place(panel, 0f, 0f, wide, high);
-        _hint = screen.Text(_home, 0f, high - 34f, wide, 18f, 12f, Palette.Ash, TextAlignmentOptions.Center);
+        _hint = screen.Note(_home, 0f, high - 38f, wide, 34f, 12f, Palette.Ash, TextAlignmentOptions.Center);
         (int columns, int rows) = AppGrid.Of(PdaAppSize.Small); // the most there can be
         for (int i = 0; i < columns * rows; i++) _cells.Add(NewCell(shown));
 
@@ -178,7 +184,8 @@ internal sealed class AppsView
     {
         Place = place;
         IsArranging &= place == AppPlace.Home;
-        (_holds, _drags) = (-1, false);
+        (_holds, _drags, _slides) = (-1, false, false);
+        _drawn.Clear();
         _home.gameObject.SetActive(place == AppPlace.Home);
         _list.gameObject.SetActive(place == AppPlace.List);
         if (_lines.activeSelf != (place == AppPlace.Section)) _lines.SetActive(place == AppPlace.Section);
@@ -380,10 +387,14 @@ internal sealed class AppsView
             // Held still, as on a phone: all of them can be moved and taken away.
             if (!IsArranging && _heldFor > HoldsStill) Arrange(true);
             if (Math.Abs(x - _fromX) + Math.Abs(y - _fromY) < Slack) return;
-            _drags = true;
+            (_drags, _atEdge) = (true, 0f);
             ActionLog.Did($"dragging the app {Picked?.Name}");
         }
         (_liftX, _liftY) = (Math.Clamp(x, 0f, _skin.Wide), Math.Clamp(y, 0f, _skin.High));
+        // At the upper or lower edge the other rows come into view.
+        int turn = y < ScrollEdge ? -1 : y > _skin.High - ScrollEdge ? 1 : 0;
+        _atEdge = turn == 0 ? 0f : _atEdge + seconds;
+        if (_atEdge > ScrollAfter && _first + turn >= 0 && _first + turn <= AllRows - rows) (_first, _atEdge) = (_first + turn, 0f);
         int at = _first * columns + Math.Clamp((int)(y / _skin.High * rows), 0, rows - 1) * columns + Math.Clamp((int)((x - Side) / (_skin.Wide - 2f * Side) * columns), 0, columns - 1);
         at = Math.Min(at, _apps.Count - 1);
         if (at == _app || !To(at)) Fill();
@@ -409,7 +420,10 @@ internal sealed class AppsView
     public bool Update()
     {
         if (Place == AppPlace.Section) return _screen.Options.Update();
-        return Fill();
+        _step = Time.deltaTime;
+        bool changed = Fill();
+        _step = 0f;
+        return changed;
     }
 
     private List<App> Read()
@@ -467,7 +481,7 @@ internal sealed class AppsView
         }
         string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{set.Theme.Value}{Palette.Accent}{set.AppSize.Value}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
             + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
-        if (state == _state) return false;
+        if (state == _state && !(_slides && _step > 0f)) return false;
         _state = state;
         PdaScreen.Touched = true;
         if (Place == AppPlace.Home) FillHome(); else FillList();
@@ -479,7 +493,10 @@ internal sealed class AppsView
         (int columns, int rows) = Grid;
         float a = (_skin.Wide - 2f * Side) / columns, b = _skin.High / rows, d = Disc, top = TopOf;
         bool small = rows == 3;
-        float size = small ? 10f : 13f;
+        float size = small ? 10f : 13f, nearer = 1f - Mathf.Exp(-20f * Math.Min(_step, 0.05f));
+        // Only where they are moved. A page that was opened or scrolled is just there.
+        bool eases = (IsArranging || _drags || _slides) && _drawnFirst == _first;
+        (_drawnFirst, _slides) = (_first, false);
         for (int i = 0; i < _cells.Count; i++)
         {
             Cell cell = _cells[i];
@@ -490,13 +507,22 @@ internal sealed class AppsView
             App app = _apps[n];
             float x = Side + i % columns * a, y = i / columns * b, l = (a - d) / 2f;
             bool lifted = _drags && n == _app;
-            cell.Root.anchoredPosition = lifted ? new Vector2(_liftX - _grabX, -(_liftY - _grabY)) : new Vector2(x, -y);
+            Vector2 place = lifted ? new Vector2(_liftX - _grabX, -(_liftY - _grabY)) : new Vector2(x, -y);
+            if (!lifted && eases && _drawn.TryGetValue(app.Id, out Vector2 from))
+            {
+                float dx = place.x - from.x, dy = place.y - from.y;
+                if (dx * dx + dy * dy > 0.25f) { place = new Vector2(from.x + dx * nearer, from.y + dy * nearer); _slides = true; }
+            }
+            _drawn[app.Id] = cell.Root.anchoredPosition = place;
             if (lifted) cell.Root.SetAsLastSibling(); // over the others
             (cell.Button.X, cell.Button.Y, cell.Button.Width, cell.Button.Height) = (_skin.Left + x, _skin.Top + y, a, b);
             bool picked = n == _app, off = app.Line?.IsOn() == false;
-            Lay(cell.Ring, l - d * 0.09f, top - d * 0.09f, d * 1.18f, d * 1.18f);
-            Lay(cell.Disc, l, top, d, d);
-            Lay(cell.Sign, l + d * 0.21f, top + d * 0.21f, d * 0.58f, d * 0.58f);
+            // In the hand it is a little larger, and without its name, which would lie on the names of the others.
+            float more = lifted ? d * 0.05f : 0f, u = d + 2f * more, ux = l - more, uy = top - more;
+            Lay(cell.Ring, ux - u * 0.09f, uy - u * 0.09f, u * 1.18f, u * 1.18f);
+            Lay(cell.Disc, ux, uy, u, u);
+            Lay(cell.Sign, ux + u * 0.21f, uy + u * 0.21f, u * 0.58f, u * 0.58f);
+            Skin.Show(cell.Name, !lifted);
             Lay(cell.Value, l + 2f, top, d - 4f, d);
             Lay(cell.Name, 0f, top + d + (small ? 3.5f : d * 0.10f + 1f), a, small ? 25f : 30f);
             (Color ground, Color sign) = off ? (Palette.Line, Palette.Ash) : Colour(app.Sign, (n % columns + n / columns) % 4);
