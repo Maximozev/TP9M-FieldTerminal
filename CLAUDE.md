@@ -47,6 +47,12 @@ Example: "Hold on, this would go straight into `main`, which is what players dow
 
 If a rule was already broken, say so and suggest a repair. Do not repair it by rewriting history.
 
+## Dev builds and patch notes
+
+- The version number stays the same until the release. Only the build number in the zip's name goes up: `1.1.1-dev1`, `1.1.1-dev2`.
+- Every dev build is made for both SPT versions.
+- `docs/notes-<version>.md` on `dev` holds the patch notes for both versions. Whoever changes something that players notice adds it there in the same go. Compare with the last release, not with the last dev build, and say so when it is for one SPT version only.
+
 ## Release steps
 
 1. Both people agree that `dev` and `dev-4.1` are ready.
