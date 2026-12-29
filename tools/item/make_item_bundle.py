@@ -92,6 +92,7 @@ def dark_glass(p, corners):
     glass = within & (abs(c[:, :, 2] - plane) < 5e-5).all(1)
     if not .9 < area[glass].sum() / (screen["w"] * screen["h"]) < 1.1: sys.exit(f"The display was not found: {area[glass].sum() * 1e4:.1f} square cm")
     # The tile of 8 by 8 points nearest to the speck's middle that no other face's picture touches.
+    # Counted in points of a picture with 2048. In a larger one the tile has as many times more of them.
     width = 2048; middle = p[t[glass]][:, :, 6:].reshape(-1, 2); middle = (middle.min(0) + middle.max(0)) / 2 * width; others = p[t[~glass]][:, :, 6:] * width
     base = np.round(middle / 8 - .5).astype(int); tiles = sorted(((x, y) for x in range(-2, 3) for y in range(-2, 3)), key=lambda e: np.abs((base + e) * 8 + 4 - middle).max())
     free = next((base + e for e in tiles if np.abs((base + e) * 8 + 4 - middle).max() < 8 and not touches(others, (base + e) * 8 - .5, (base + e) * 8 + 8.5)), None)
@@ -103,7 +104,7 @@ def dark_glass(p, corners):
 
 
 def fill(pixels, width, kind, spot, colour, alpha=255):
-    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024."""
+    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024, 16 by 16 of one with 4096."""
     step = 16 if kind == 12 else 8; blocks = max(1, width // 1024); r, g, b = colour
     block = struct.pack("<HHI", *[(r * 31 // 255 << 11) | (g * 63 // 255 << 5) | b * 31 // 255] * 2, 0)
     if kind == 12: block = bytes([alpha, alpha]) + bytes(6) + block
