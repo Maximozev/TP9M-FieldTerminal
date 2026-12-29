@@ -32,6 +32,8 @@ public sealed class PdaOption
     public bool IsQuick { get; private set; }
     /// <summary>It only does something, and has no value.</summary>
     public bool IsButton { get; private set; }
+    /// <summary>It has a place of its own and can be an app, but is no line on the settings page.</summary>
+    public bool IsApart { get; private set; }
     /// <summary>Why it does nothing at the moment, in a few words. Empty: it works.</summary>
     public Func<string> Note { get; private set; } = () => "";
     public Func<string> Value { get; }
@@ -46,9 +48,11 @@ public sealed class PdaOption
     }
 
     /// <summary>The same option as a part of another section. What was its section becomes its group there.</summary>
-    public PdaOption In(string section, string? group = null) => new(section, Name, Value, Part, IsOn, _step, _to) { Group = group ?? Section, IsQuick = IsQuick, IsButton = IsButton, Note = Note };
+    public PdaOption In(string section, string? group = null) => new(section, Name, Value, Part, IsOn, _step, _to) { Group = group ?? Section, IsQuick = IsQuick, IsButton = IsButton, IsApart = IsApart, Note = Note };
 
     public PdaOption Quick(bool quick = true) { IsQuick = quick; return this; }
+
+    public PdaOption Apart() { IsApart = true; return this; }
 
     public PdaOption Noted(Func<string> note) { Note = note; return this; }
 
@@ -114,6 +118,9 @@ public sealed class OptionCursor
 
     public OptionCursor(IReadOnlyList<PdaOption> options) => Use(options);
 
+    /// <summary>Only through the section that is open, not on into the next one.</summary>
+    public bool KeepsSection { get; init; }
+
     public int Index { get; private set; }
     public IReadOnlyList<PdaOption> Options => _options;
     public PdaOption Selected => _options[Index];
@@ -127,6 +134,11 @@ public sealed class OptionCursor
 
     /// <summary>The lines that can be seen, as places in the whole list.</summary>
     public IReadOnlyList<int> Shown => _part.GetRange(_first, Math.Min(_lines, _part.Count - _first));
+
+    /// <summary>The first line that can be seen, counted within the shown group, how many the group has, and their places in the whole list.</summary>
+    public int First => _first;
+    public int Count => _part.Count;
+    public int At(int line) => _part[line];
 
     /// <summary>How far the shown group is scrolled, 0 to 1, and the part of it that can be seen.</summary>
     public float Place => _part.Count > _lines ? _first / (float)(_part.Count - _lines) : 0f;
@@ -147,7 +159,9 @@ public sealed class OptionCursor
         Follow();
     }
 
-    public bool Move(int direction) => Pick(Math.Clamp(Index + direction, 0, _options.Count - 1));
+    public bool Move(int direction) => Follows(Math.Clamp(Index + direction, 0, _options.Count - 1));
+
+    private bool Follows(int index) => (!KeepsSection || _options[index].Section == Section) && Pick(index);
 
     /// <summary>To the first line of the next group or section, or of the one before.</summary>
     public bool Jump(int direction)
@@ -158,12 +172,12 @@ public sealed class OptionCursor
         {
             int next = at;
             while (next < _options.Count && Same(next)) next++;
-            return next < _options.Count && Pick(next);
+            return next < _options.Count && Follows(next);
         }
         if (_part[0] == at && at > 0) at--; // from the first line to the part before
         int first = at;
         while (first > 0 && Same(first - 1)) first--;
-        return Pick(first);
+        return Follows(first);
     }
 
     public bool Pick(int index)
@@ -174,21 +188,25 @@ public sealed class OptionCursor
         return true;
     }
 
-    public bool Open(string section) => section != Section && Pick(First(o => o.Section == section));
+    public bool Open(string section) => section != Section && Pick(Find(o => o.Section == section));
 
-    public bool OpenGroup(string group) => group != Group && Pick(First(o => o.Section == Section && o.Group == group));
+    public bool OpenGroup(string group) => group != Group && Pick(Find(o => o.Section == Section && o.Group == group));
 
     /// <summary>To a place in the shown group, 0 to 1, as when the bar beside the page is pulled. The picked line goes along when it would be out of view.</summary>
-    public bool ScrollTo(float part)
+    public bool ScrollTo(float part) => ScrollFrom((int)MathF.Round(Math.Clamp(part, 0f, 1f) * Math.Max(0, _part.Count - _lines)));
+
+    /// <summary>So many lines further down, or up. False at the end of the group.</summary>
+    public bool Scroll(int lines) => ScrollFrom(Math.Clamp(_first + lines, 0, Math.Max(0, _part.Count - _lines)));
+
+    private bool ScrollFrom(int first)
     {
-        int first = (int)MathF.Round(Math.Clamp(part, 0f, 1f) * Math.Max(0, _part.Count - _lines));
         if (first == _first) return false;
         _first = first;
         Index = _part[Math.Clamp(_part.IndexOf(Index), first, first + _lines - 1)];
         return true;
     }
 
-    private int First(Func<PdaOption, bool> fits) => Enumerable.Range(0, _options.Count).FirstOrDefault(i => fits(_options[i]), -1);
+    private int Find(Func<PdaOption, bool> fits) => Enumerable.Range(0, _options.Count).FirstOrDefault(i => fits(_options[i]), -1);
 
     private void Follow()
     {

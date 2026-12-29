@@ -89,7 +89,7 @@ internal sealed class BatterySign
 internal sealed class ContextBar
 {
     private const float Size = 11.5f;
-    private readonly SegmentBar _segments;
+    private readonly SegmentBar _segments, _end;
     private readonly TextMeshProUGUI _title, _side, _initial;
     private readonly Image _face, _back;
     private readonly float _x, _width, _height;
@@ -109,6 +109,7 @@ internal sealed class ContextBar
         _side = screen.Text(canvas, x + width - 130f, y, 128f, height, Size, Palette.Ash, TextAlignmentOptions.Right);
         // On a layer of its own: its buttons are made later, and would lie over the pointer.
         _segments = new SegmentBar(screen, PdaScreen.Place(canvas, 0f, 0f, PdaScreen.PageWidth, PdaScreen.PageHeight), x, y, height, width);
+        _end = new SegmentBar(screen, PdaScreen.Place(canvas, 0f, 0f, PdaScreen.PageWidth, PdaScreen.PageHeight), x, y, height, width) { AtRight = true };
         screen.Buttons.Add(new ScreenButton(() => $"picked task above the map: {screen.Tasks.Selected?.Name}", x, y, width - 100f, height, () => screen.Page == PdaPage.Map && _hasTask, () => actions.Open(PdaPage.Tasks)) { Does = Deed.Page, Hover = over => _over = over });
     }
 
@@ -141,10 +142,14 @@ internal sealed class ContextBar
                 _segments.Show("stats");
                 break;
             default:
-                OptionCursor cursor = screen.Options.Cursor;
-                _segments.Show("settings", cursor.Sections.Select(s => new SegmentBar.Item(s, null, s == cursor.Section, () => cursor.Open(s))).ToArray());
+                AppsView apps = screen.Apps;
+                title = apps.Title;
+                _segments.Show("apps", apps.Before is { } before ? [new SegmentBar.Item($"<  {before}", null, false, () => apps.Back())] : []);
+                // The buttons are for the pointer. The keys have their own way to both.
+                _end.Show("apps", set.UsesPointer.Value && apps.Place == AppPlace.Home ? [new SegmentBar.Item(apps.IsArranging ? "Done" : "Edit", null, apps.IsArranging, () => apps.Arrange(!apps.IsArranging))] : []);
                 break;
         }
+        if (screen.Page != PdaPage.Settings) _end.Show("none");
         PdaScreen.Set(_title, title);
         // The game's letters are wider than those of the preview, so what does not fit beside the buttons is left out.
         if (side.Length > 0 && _segments.End > 0f)
@@ -155,7 +160,7 @@ internal sealed class ContextBar
         PdaScreen.Set(_side, side);
         _title.color = _over && task != null ? Palette.Bright : Palette.Text;
         _back.enabled = _face.enabled = _initial.enabled = task != null;
-        _title.rectTransform.anchoredPosition = new Vector2(_x + (task != null ? _height + 7f : 4f), _title.rectTransform.anchoredPosition.y);
+        _title.rectTransform.anchoredPosition = new Vector2(_x + (task != null ? _height + 7f : screen.Page == PdaPage.Settings && _segments.End > 0f ? _segments.End - _x + 9f : 4f), _title.rectTransform.anchoredPosition.y);
         if (task == null) return;
         if (_measured != title)
         {
@@ -208,7 +213,7 @@ internal sealed class FootBar
         bool scrolls = page == PdaPage.Notices ? screen.Notices.CanScroll : page == PdaPage.Stats && screen.Stats.CanScroll, zooms = page == PdaPage.Map && now.Zoom != null, show = Plugin.Settings.Hints.Value;
         bool layers = page == PdaPage.Map && screen.Layers.IsOpen, grouped = page == PdaPage.Settings && screen.Options.Cursor.Groups.Count > 0, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
         static int Bits(params bool[] all) { int bits = 0; foreach (bool on in all) bits = bits << 1 | (on ? 1 : 0); return bits; }
-        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, grouped, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, Plugin.Settings.KeyState);
+        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, grouped, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState));
         if (state == _shown) return;
         _shown = state;
         PdaScreen.Touched = true;
@@ -231,6 +236,7 @@ internal sealed class FootBar
             hints.Add((Name(keys.Select.Value), "Pick"));
             hints.Add((Name(keys.Left.Value), "Close"));
         }
+        else if (page == PdaPage.Settings && screen.Apps.Hints() is { } own) hints.AddRange(own);
         else
         {
             string? turned = keys.WheelModifier.Value == KeyCode.None ? null : $"{Name(keys.WheelModifier.Value)} + Wheel";

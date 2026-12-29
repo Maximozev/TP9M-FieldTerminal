@@ -30,6 +30,9 @@ internal sealed class CameraView
     private float _dark;
 
     public bool IsOpen { get; private set; }
+    /// <summary>The middle of the picture on the page.</summary>
+    public float MiddleX { get; }
+    public float MiddleY { get; }
 
     /// <param name="shoot">The shutter.</param>
     /// <param name="zoom">So many steps closer.</param>
@@ -54,6 +57,7 @@ internal sealed class CameraView
             PdaScreen.Box(_root, right ? cx - 1f : cx, low ? cy - 14f : cy, 1f, 14f, Sign);
         }
         float mx = x + across / 2f, my = y + height / 2f;
+        (MiddleX, MiddleY) = (mx, my);
         PdaScreen.Box(_root, mx - 5f, my - 0.4f, 10f, 0.8f, Sign);
         PdaScreen.Box(_root, mx - 0.4f, my - 5f, 0.8f, 10f, Sign);
         _blink = PdaScreen.Box(_root, x, y, across, height, Color.black);

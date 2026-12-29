@@ -59,7 +59,8 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 | Mouse wheel | Zoom the map, or scroll |
 | `Alt` + mouse wheel | Bring the PDA closer or further away. One step past the furthest lowers it. |
 | Mouse | Turns your view as usual. With **Use the mouse on the PDA** on: point and click on the screen, drag the map and the sliders. |
-| `Alt` + `Up` / `Down` | On the settings page: next or previous group |
+| Hold `Enter` | On the app screen: arrange the icons. In the settings: pin the picked one to the app screen. |
+| `Alt` + `Up` / `Down` | In the settings: next or previous group |
 | Hold right mouse button | Turn your view while the mouse is on the PDA |
 | Free look key | Look around while the PDA stays where it is |
 | `L` | Look the PDA over from all sides |
@@ -79,6 +80,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 **The PDA**
 
 - Mechanic sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
+- SPT 5.0: he also sells the TP-9M v2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
 - It takes up one cell, weighs nothing and fits the special slots
 - It works from anywhere in your gear, even your backpack or secure container
 - You can put it on a number key
@@ -167,7 +169,7 @@ Press `F12` and open **Realism**:
 
 ## Settings
 
-Almost everything is on the PDA's own **Settings** page. It works at once and is saved in `BepInEx/config/com.maximozev.fieldterminal.cfg`. The last page puts everything back except the keys.
+Almost everything is in the **Settings** app on the PDA's own **Apps** page. It works at once and is saved in `BepInEx/config/com.maximozev.fieldterminal.cfg`. The last page puts everything back except the keys.
 
 | On the PDA | What you can set |
 |---|---|
@@ -199,7 +201,7 @@ You need none of these.
 | Mod | What for |
 |---|---|
 | [Satellite](https://github.com/mrfums/satellite/releases) 2.0.1 | Photographs from above, with the floors inside buildings. For SPT 5.0 take the zip with `spt5` in its name. The first time, take the full zip: `NoMaps` has no pictures in it. With Satellite alone the map page works too. |
-| [UI Fixes](https://github.com/tyfon7/UIFixes) | The PDA keeps its name on its icon. A tag you give it is shown as you set it there. |
+| [UI Fixes](https://github.com/tyfon7/UIFixes) | Its unload key (`U`) takes the battery out when the cursor is on the PDA in your inventory. The PDA keeps its name on its icon, and a tag you give it is shown as you set it there. |
 | [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too, and is kept short so that the menu stays narrow |
 
 ## If something does not work

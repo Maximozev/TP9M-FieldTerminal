@@ -34,7 +34,7 @@ internal sealed class CharacterView
         _picture = PdaScreen.Place(panel, x, y, width, height).gameObject.AddComponent<RawImage>();
         _picture.raycastTarget = false;
         _picture.enabled = false;
-        _note = screen.Text(panel, x, y + height / 2f - 9f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _note = screen.Note(panel, x, y + height / 2f - 9f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
     }
 
     /// <summary>Every frame while the page is shown. Returns true when the picture has just appeared.</summary>

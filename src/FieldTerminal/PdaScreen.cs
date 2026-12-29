@@ -45,7 +45,7 @@ internal sealed class PdaScreen
 
     public Skin Skin { get; private set; } = null!;
 
-    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Settings"];
+    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Apps"];
 
     private sealed class Tab
     {
@@ -69,14 +69,20 @@ internal sealed class PdaScreen
     public NoticeListView Notices { get; private set; } = null!;
     public StatsView Stats { get; private set; } = null!;
     public SettingsView Options { get; private set; } = null!;
+    /// <summary>The fifth page: the apps, and behind them the settings.</summary>
+    public AppsView Apps { get; private set; } = null!;
+    private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
+
+    private IReadOnlyList<PdaOption> Lines => _options.Where(o => !o.IsApart).ToList();
 
     /// <summary>Other lines for the settings page: the map comes from another mod now.</summary>
     public void SetOptions(IReadOnlyList<PdaOption> options)
     {
         _options = options;
-        Options.Use(options);
+        Options.Use(Lines);
+        Apps.Use(options);
         Layers.Use();
     }
 
@@ -96,6 +102,7 @@ internal sealed class PdaScreen
             _slantLine = DeviceModel.ReadTexture("slant_line.png", true, false);
             _icons = DeviceModel.ReadTexture("icons.png", true, false);
             _signs = DeviceModel.ReadTexture("tabs.png", true, false);
+            AppsView.Pictures = DeviceModel.ReadTexture("apps.png", true, false);
             // Like all the others without smaller copies of itself: with them these three were not to be seen in the game.
             Battery = DeviceModel.ReadTexture("battery.png", true, false);
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);
@@ -252,7 +259,7 @@ internal sealed class PdaScreen
         _hovered = null;
 
         _under = Place(_canvas, 0f, 0f, PageWidth, PageHeight);
-        _notice = Text(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
+        _notice = Note(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
         // The host has a fixed size, so Dynamic Maps can use it before the first layout pass.
         Host.sizeDelta = new Vector2(Skin.Wide, Skin.High);
         Host.anchoredPosition = new Vector2((Skin.Left + Skin.Right - PageWidth) / 2f, (PageHeight - Skin.Top - Skin.Bottom) / 2f);
@@ -272,9 +279,11 @@ internal sealed class PdaScreen
         Tasks = new TaskListView(this, Panel(PdaPage.Tasks), Skin.Wide, Skin.High, tasks);
         Notices = new NoticeListView(this, Panel(PdaPage.Notices), Skin.Wide, Skin.High, notices);
         Stats = new StatsView(this, Panel(PdaPage.Stats), Skin.Wide, Skin.High, stats);
-        Options = new SettingsView(this, Panel(PdaPage.Settings), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _options, () => _page == PdaPage.Settings, _changed, options);
+        RectTransform fifth = Panel(PdaPage.Settings), lines = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
+        Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, Lines, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
+        Apps = new AppsView(this, fifth, lines.gameObject, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
         MakeFrame(_over);
-        Layers = new LayersView(this, _over, _changed, () => { Options.Cursor.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
+        Layers = new LayersView(this, _over, _changed, () => { Apps.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
         MakeTabs(_over);
         // Under the buttons of the map, but over its edge.
         _context = new ContextBar(this, _over, Skin.Context, _actions);
@@ -345,7 +354,7 @@ internal sealed class PdaScreen
                 case PdaPage.Tasks: Tasks.ScrollTo(part); break;
                 case PdaPage.Notices: Notices.Scrolling.To(part); break;
                 case PdaPage.Stats: Stats.Scrolling.To(part); break;
-                case PdaPage.Settings: Options.Cursor.ScrollTo(part); break;
+                case PdaPage.Settings: Apps.ScrollTo(part); break;
             }
         });
         TextMeshProUGUI At(Spot at, float size, Color color, TextAlignmentOptions align, string text = "") => Text(on, at.X, at.Y, at.Wide, at.High, size, color, align, text);
@@ -579,6 +588,9 @@ internal sealed class PdaScreen
     private readonly RectTransform? _pointerPlace;
     private PagePointer? _pointerLook;
     private Color _pointerPage;
+    private float _pointedX = float.NaN, _pointedY; // where it was the last time
+    private float _pickedX, _pickedY; // where it was when it last picked something
+    private const float Trembles = 3f; // so far a hand on the wheel or the keys moves the mouse without wanting to
 
     /// <summary>Shows the pointer there, and lights up what is under it. Returns true when something changed.</summary>
     public bool Point(bool visible, float x, float y)
@@ -600,15 +612,33 @@ internal sealed class PdaScreen
         var place = new Vector2(x - look.TipX, -(y - look.TipY));
         if (_pointerPlace != null && visible && _pointerPlace.anchoredPosition != place) { _pointerPlace.anchoredPosition = place; changed = true; }
         ScreenButton? under = visible ? ButtonAt(x, y) : null;
-        if (under != _hovered)
+        bool other = under != _hovered;
+        if (other)
         {
             _hovered?.Hover?.Invoke(false);
             _hovered = under;
             under?.Hover?.Invoke(true);
             changed = true;
         }
+        if (visible && (x != _pointedX || y != _pointedY))
+        {
+            if (!float.IsNaN(_pointedX) && (other || Math.Abs(x - _pickedX) + Math.Abs(y - _pickedY) > Trembles))
+            {
+                (_pickedX, _pickedY) = (x, y);
+                under?.Points?.Invoke();
+            }
+            (_pointedX, _pointedY) = (x, y);
+        }
         Tasks.Pointed = visible && under == null && _page == PdaPage.Tasks && InWindow(x, y) ? Tasks.At(WindowY(y)) : -1;
         return changed;
+    }
+
+    /// <summary>The page went on under the pointer: what lies there now is picked.</summary>
+    public void PointAgain()
+    {
+        if (_pointer is not { enabled: true } || float.IsNaN(_pointedX)) return;
+        (_pickedX, _pickedY) = (_pointedX, _pointedY);
+        ButtonAt(_pointedX, _pointedY)?.Points?.Invoke();
     }
 
     public ScreenButton? ButtonAt(float x, float y)
@@ -677,6 +707,7 @@ internal sealed class PdaScreen
         _camera.backgroundColor = Palette.Ink; // behind the see-through parts of the map
         Recolour(before, Palette.All);
         ColourTabs();
+        Apps.Fill();
         return true;
     }
 
@@ -707,6 +738,7 @@ internal sealed class PdaScreen
             _panels[i]?.SetActive(shown);
         }
         if (page != PdaPage.Map) Layers.Close("another page");
+        if (page != PdaPage.Settings) Apps.Rest();
         ColourTabs();
     }
 
@@ -748,7 +780,7 @@ internal sealed class PdaScreen
             case PdaPage.Tasks: _bar.Show(Tasks.Place, Tasks.Size); break;
             case PdaPage.Notices: _bar.Show(Notices.Scrolling.Place, Notices.Scrolling.Size); break;
             case PdaPage.Stats: _bar.Show(Stats.Scrolling.Place, Stats.Scrolling.Size); break;
-            case PdaPage.Settings: _bar.Show(Options.Cursor.Place, Options.Cursor.Size); break;
+            case PdaPage.Settings: _bar.Show(Apps.Scrolled, Apps.Part); break;
             default: _bar.Show(0f, 1f); break;
         }
     }
@@ -915,6 +947,15 @@ internal sealed class PdaScreen
         label.textWrappingMode = TextWrappingModes.NoWrap;
         label.text = text;
         return label;
+    }
+
+    /// <summary>A sentence in the middle of a page. What is too long for the page goes on in the next line: the game's letters are wider than those of the preview.</summary>
+    internal TextMeshProUGUI Note(Transform parent, float x, float y, float width, float height, float size, Color color, TextAlignmentOptions align)
+    {
+        const float side = 8f;
+        TextMeshProUGUI note = Text(parent, x + side, y, width - 2f * side, height, size, color, align);
+        note.textWrappingMode = TextWrappingModes.Normal;
+        return note;
     }
 
     /// <summary>The screen camera only sees the UI layer; markers that Dynamic Maps adds later must be on it too.</summary>

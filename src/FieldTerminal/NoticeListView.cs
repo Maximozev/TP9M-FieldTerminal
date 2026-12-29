@@ -40,7 +40,7 @@ internal sealed class NoticeListView
         _width = width - 2f * Side;
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
-        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _emptyHint = screen.Note(panel, 0f, height / 2f - 2f, width, 40f, 12.5f, Palette.Ash, TextAlignmentOptions.Top);
         _scroll = new PageScroll(_content, height, before?._scroll);
     }
 
@@ -58,7 +58,7 @@ internal sealed class NoticeListView
             _notices = notices.Where(n => n.Kind == NoticeKind.Achievement ? achievements : objectives).ToList();
             _filled = state;
             PdaScreen.Set(_empty, notices.Count > 0 ? "Nothing to show" : "Nothing finished yet");
-            PdaScreen.Set(_emptyHint, notices.Count > 0 ? "The buttons above hide it." : "Achievements and objectives you finish in this raid show up here.");
+            PdaScreen.Set(_emptyHint, notices.Count > 0 ? "The buttons above hide it." : "What you finish in this raid shows up here.");
         }
         Count = _notices.Count;
         if (changed) Fill();

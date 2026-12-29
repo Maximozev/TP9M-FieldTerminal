@@ -33,6 +33,12 @@ internal sealed class BackCamera
     private Compat.PictureReader? _measures, _reads;
     private Task<(string? Path, float? Exposure)>? _saves;
     private int _settle;
+    // It joins the game's drawing a moment after its page is there, and draws a moment after that: never all of it in one frame. It then stays joined for as long as
+    // both hands are on the PDA, because joining costs the game and other mods a lot, and nobody can look through a scope meanwhile.
+    private const int JoinsAfter = 3, DrawsAfter = 3;
+    private int _joinsIn, _drawsIn;
+    private bool _joined;
+    private readonly FrameWatch _frames = new();
     private bool _drawn, _shoots, _hasLast;
     private float _next, _nextMeter, _exposure = 1f, _goal = 1f, _noteUntil;
     private string _note = "", _place = "";
@@ -70,16 +76,41 @@ internal sealed class BackCamera
     {
         if (IsOpen) return true;
         Ready();
-        if (_kept is { IsGone: true }) { _kept.Destroy(); _kept = null; }
+        if (_kept is { IsGone: true }) { _kept.Destroy(); (_kept, _joined) = (null, false); }
         if ((_kept ??= Compat.WorldCamera.Make(DrawnWide, DrawnHigh, _without)) is not { } scope) return false;
         scope.Resize(DrawnWide, DrawnHigh);
-        try { Plugin.Logger.LogInfo($"The camera draws the world: {scope.Wake()}"); }
-        catch (Exception e) { Plugin.Logger.LogWarning($"The camera sees only a part of the world: {e}"); }
+        _frames.Begin(_joined ? "opened again" : "opened");
+        (_joinsIn, _drawsIn) = (_joined ? 0 : JoinsAfter, _joined ? 0 : DrawsAfter);
+        Clear(_view!);
         (_scope, _dark, _again, _seen) = (scope, 0, false, RoomLight.Stops);
         (_settle, _drawn, _next, _nextMeter, Zoom, _noteUntil) = (Settles, false, 0f, 0f, 1f, 0f);
         _exposure = _goal = Darkroom.Exposure(RoomLight.Stops);
         _steady.Reset();
         return true;
+    }
+
+    private void Join(Compat.WorldCamera scope)
+    {
+        _frames.Mark("joins");
+        _joined = true;
+        try { Plugin.Logger.LogInfo($"The camera draws the world: {scope.Wake()}"); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The camera sees only a part of the world: {e}"); }
+    }
+
+    /// <summary>The scopes get their place in the game's drawing back. In every frame in which the hands may be needed for one.</summary>
+    public void GiveBack()
+    {
+        if (!_joined || IsOpen) return;
+        _joined = false;
+        _frames.Begin("gives its place back");
+        if (_kept is not { } kept) return;
+        try { kept.Rest(); }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The camera could not be laid to rest, the next opening makes a new one: {e}");
+            _kept = null;
+            kept.Destroy();
+        }
     }
 
     /// <summary>
@@ -133,11 +164,16 @@ internal sealed class BackCamera
         var made = new RenderTexture(wide, high, 0, format) { name = "FieldTerminal camera", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
         made.Create();
         // Nothing has been seen yet: black instead of what was in that memory before.
+        Clear(made);
+        return made;
+    }
+
+    private static void Clear(RenderTexture picture)
+    {
         RenderTexture before = RenderTexture.active;
-        RenderTexture.active = made;
+        RenderTexture.active = picture;
         GL.Clear(false, true, Color.black);
         RenderTexture.active = before;
-        return made;
     }
 
     public void Turn(float notches) => Zoom = Mathf.Clamp(Zoom * Mathf.Pow(1.25f, notches), 1f, MostZoom);
@@ -296,7 +332,7 @@ internal sealed class BackCamera
     }
 
     /// <summary>While the PDA is away: the last photo or video may still be on its way.</summary>
-    public void Step() { UpdatePhoto(); UpdateFilm(); }
+    public void Step() { GiveBack(); _frames.Step(); UpdatePhoto(); UpdateFilm(); }
 
     /// <summary>Every frame after the PDA has been placed, also while it is closed: the last photo may still be on its way.</summary>
     /// <param name="lens">Where the lens is.</param>
@@ -305,7 +341,10 @@ internal sealed class BackCamera
     {
         bool news = UpdatePhoto() | UpdateFilm();
         if (_again) Repair();
+        _frames.Step();
         if (_scope is not { } scope) return news;
+        if (_joinsIn > 0) { if (--_joinsIn == 0) Join(scope); return news; }
+        if (_drawsIn > 0 && --_drawsIn > 0) return news;
         Camera camera = scope.Camera;
         scope.Before();
         PdaFlash flash = Plugin.Settings.Flash.Value;
@@ -340,6 +379,7 @@ internal sealed class BackCamera
             }
         }
         _exposure = Mathf.Lerp(_exposure, _goal, 1f - Mathf.Exp(-4f * dt));
+        if (_frames.IsOn && !_drawn && _settle == Settles) _frames.Mark("draws");
         bool due = _settle > 0 || _shoots || Time.unscaledTime >= _next;
         if (camera.enabled != due) camera.enabled = due;
         if (!due) return news;
@@ -491,18 +531,16 @@ internal sealed class BackCamera
         (_scope, _shoots, _drawn, Shines) = (null, false, false, false);
         _flash.Off();
         if (scope == null) return;
-        try { scope.Rest(); }
-        catch (Exception e)
-        {
-            Plugin.Logger.LogWarning($"The camera could not be laid to rest, the next opening makes a new one: {e}");
-            _kept = null;
-            scope.Destroy();
-        }
+        _frames.Begin("closed");
+        if (scope.IsGone) return;
+        scope.Before();
+        scope.Camera.enabled = false;
     }
 
     public void Destroy()
     {
         Close();
+        GiveBack();
         _kept?.Destroy();
         _kept = null;
         _flash.Destroy();

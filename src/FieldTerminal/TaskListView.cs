@@ -69,7 +69,7 @@ internal sealed class TaskListView
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _card = new TaskCard(screen, _content, _width);
         _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
-        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _emptyHint = screen.Note(panel, 0f, height / 2f - 2f, width, 40f, 12.5f, Palette.Ash, TextAlignmentOptions.Top);
         if (before != null) Empty();
     }
 

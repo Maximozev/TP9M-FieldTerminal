@@ -321,14 +321,31 @@ internal static class PdaInInventory
         {
             if (__result == null || itemContext?.Item is not { } pda || !PdaItem.Is(pda.StringTemplateId)) return;
             ShortenSell(__result);
-            if (itemContext.ViewType is not (EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching)) return;
-            if (OwnerOf(pda) == null || !CarriedPda.Contents(pda).Any() || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
+            if (!MayUnload(itemContext) || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
             UnityEngine.Sprite? sign = null;
             try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Unload"); }
             catch (Exception e) { Tell("The menu's line for the battery has no picture", e); }
             lines.Add(UnloadText, new EFT.UI.DynamicContextInteraction(UnloadText, UnloadText, (Action)(() => Unload(pda)), sign, null, null));
         }
         catch (Exception e) { Tell("The PDA's menu has no line for the battery", e); }
+    }
+
+    /// <summary>In the player's own things, with a battery inside.</summary>
+    private static bool MayUnload(ItemContext at) => at.Item is { } pda && PdaItem.Is(pda.StringTemplateId)
+        && at.ViewType is EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching
+        && OwnerOf(pda) != null && CarriedPda.Contents(pda).Any();
+
+    /// <summary>Every frame: the unload key of UI Fixes does what the line in the menu does.</summary>
+    internal static void ReadKey()
+    {
+        if (Compat.UnloadKey.Pressed() is not { } at) return;
+        try
+        {
+            if (!MayUnload(at)) return;
+            ActionLog.Did("unload key of UI Fixes on the PDA");
+            Unload(at.Item);
+        }
+        catch (Exception e) { Tell("The unload key of UI Fixes does not take the battery out", e); }
     }
 
     private static void ShortenSell(EFT.UI.ContextInteractions<EItemInfoButton> menu)
