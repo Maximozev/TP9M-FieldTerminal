@@ -1,10 +1,10 @@
 ## New since 1.1.0
 
-✅ means it was tried in a raid and works. So far that was on SPT 5.0 only; the same build for SPT 4.1 still has to be tried. ⬜ has not been tried at all.
+✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the line that says so. ⬜ has not been tried at all.
 
 ### Smoother
 
-- ⬜ **Taking the PDA out for the first time (SPT 4.1):** the PDA gets itself ready while the raid loads, to avoid a stutter at that moment
+- ✅ **Taking the PDA out for the first time (SPT 4.1):** the PDA gets itself ready while the raid loads, to avoid a stutter at that moment
 - ✅ **Raid loading:** the PDA does less work while it waits for the map
 - ✅ **Automatic brightness:** the screen gets brighter and dimmer smoothly instead of in steps, with less work for the game
 
