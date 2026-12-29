@@ -167,6 +167,12 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         return best < 0 ? null : carried[best];
     }
 
+    public bool Carries(DriveUpdate update) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.StringTemplateId == update.Template);
+
+    /// <summary>A PDA in the player's gear that this update is still missing in, or null.</summary>
+    public Item? Without(DriveUpdate update, InstalledUpdates installed) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController)
+        .FirstOrDefault(i => PdaItem.Is(i.StringTemplateId) && !installed.Has(i.Id, update) && (!NeedsBatteries || BatteryIn(i).Item3 == PowerSource.Charged));
+
     /// <summary>Its update is installed: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
     public bool UseUp(DriveUpdate update)
     {
@@ -360,7 +366,7 @@ internal static class PdaInInventory
         }
     }
 
-    private const string UnloadText = "Unload battery";
+    private const string UnloadText = "Unload battery", InstallText = "Install update";
 
     /// <summary>The menu of the right mouse button has a line to take the battery out, for a PDA of the player's own with one inside.</summary>
     private static void OfferUnload(ItemContext itemContext, EFT.UI.ContextInteractions<EItemInfoButton> __result)
@@ -371,7 +377,7 @@ internal static class PdaInInventory
             bool drive = DriveUpdates.Of(pda.StringTemplateId) != null;
             if (!drive && !PdaItem.Is(pda.StringTemplateId)) return;
             ShortenSell(__result);
-            if (drive) return;
+            if (drive) { OfferInstall(itemContext, __result); return; }
             if (!MayUnload(itemContext) || __result._dynamicInteractions is not { } lines || lines.ContainsKey(UnloadText)) return;
             UnityEngine.Sprite? sign = null;
             try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Unload"); }
@@ -381,9 +387,28 @@ internal static class PdaInInventory
         catch (Exception e) { Tell("The PDA's menu has no line for the battery", e); }
     }
 
+    /// <summary>A USB drive of the player's own has a line that takes the PDA out and plugs it in.</summary>
+    private static void OfferInstall(ItemContext at, EFT.UI.ContextInteractions<EItemInfoButton> menu)
+    {
+        if (!IsInInventory(at) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText)) return;
+        string template = at.Item.StringTemplateId;
+        UnityEngine.Sprite? sign = null;
+        try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Install"); }
+        catch (Exception e) { Tell("The menu's line for the update has no picture", e); }
+        lines.Add(InstallText, new EFT.UI.DynamicContextInteraction(InstallText, InstallText, (Action)(() => Install(template)), sign, null, null));
+    }
+
+    private static void Install(string template)
+    {
+        try { if (DriveUpdates.Of(template) is { } update) PdaController.Instance?.AskToInstall(update); }
+        catch (Exception e) { Tell("The update cannot be installed from the inventory", e); }
+    }
+
+    private static bool IsInInventory(ItemContext at) => at.ViewType is EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching;
+
     /// <summary>In the player's own things, with a battery inside.</summary>
     private static bool MayUnload(ItemContext at) => at.Item is { } pda && PdaItem.Is(pda.StringTemplateId)
-        && at.ViewType is EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching
+        && IsInInventory(at)
         && OwnerOf(pda) != null && CarriedPda.Contents(pda).Any();
 
     /// <summary>Every frame: the unload key of UI Fixes does what the line in the menu does.</summary>

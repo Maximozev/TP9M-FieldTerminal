@@ -42,6 +42,12 @@ internal sealed class Hands(Player player)
             || now.TryCast<Player.FirearmController.FoldStockOperation>() != null;
     }
 
+    /// <summary>Closes the inventory as its key does. Only when it is open: the game would open it otherwise.</summary>
+    public void CloseInventory()
+    {
+        if (player.IsInventoryOpened) player.GetComponent<GamePlayerOwner>()?.CloseInventoryIfOpen();
+    }
+
     private float _loadsSince = -1f;
 
     /// <summary>Before this a loaded magazine has just been put back, and more may follow. Whoever loads it takes the weapon back himself.</summary>

@@ -6,6 +6,8 @@
 
 **New in dev20 (SPT 4.1 and 5.0)**
 
+- ⬜ **Install from the inventory:** right-click a USB drive you carry in a raid and pick "Install update". The inventory closes, the PDA comes out in both hands, and the drive goes in. Try it with a rifle in your hands, with a pistol beside the PDA, and right after you put the PDA away.
+- ⬜ **Plugging the drive in, smoother:** your character tilts the PDA towards you, so you see the port and the drive going in. It should look like one calm movement, on both PDAs, going in and coming out.
 - ⬜ **USB drive, quicker:** move the mouse on the PDA and press F3 right after. Your hands should start almost at once. Before, they waited until the mouse was still.
 - ⬜ **Take the PDA out with a rifle in your hands:** it comes up sooner. It should not go through the rifle while that is going down. If it does, tell us which weapon.
 - ⬜ **Switch to your other PDA:** it should come out without a wait.
