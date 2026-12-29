@@ -77,8 +77,9 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
-- **1.1.1, dev build 5** (2026-12-28, not released, 4.1 and 5.0 alike): looking the field PDA over. 293 tests, 280 runs in each simulation and all checks pass. **Not run in a raid yet.**
-  - Only the field PDA: `DeviceUnit.LowGrip` is null for the other two, which keep `InspectWay.Plain` as it was (their hands leave the lens free). `Sides`, `Lens` (the camera close to the eyes) and `Edges` (both hands stay on it) come in a random order, never the same twice in a row.
+- **1.1.1, dev build 5** (2026-12-28, not released, 4.1 and 5.0 alike): looking the field PDA over. 295 tests, 280 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - Only the field PDA: `DeviceUnit.LowGrip` is null for the other two, which keep `InspectWay.Plain` as it was (their hands leave the lens free). `Sides`, `Edges` (both hands stay on it), `Toss`, `Smack` and `Snap` come in a random order, never the same twice in a row. A close look at the lens was tried and dropped: Joel did not like it.
+  - Joel asked for some flair here. It comes from the hands, with real weight: `Toss` falls with real gravity and both hands are there when it lands (`Air`), `Smack` claps on its side (`Beside`), `Snap` is a flick of the wrist. It still never spins in the air or between the fingers.
   - `LowGrip`: the left hand 25 mm up the back instead of 70, found by `tools/hand_preview/fit_low.py`. It goes there while the right hand is off, one finger after the other (`ArmPoser.HoldLow`), and is back before the right one returns.
   - So that it does not look mechanical: movements overlap (`Move`), the turn trails the arm by 0.1 s, the hands never stand still (`Drift`), and speed and angles vary each time. The tests check that nothing jumps and nothing stops.
 - **1.1.1, dev build 4** (2026-12-28, not released, 4.1 and 5.0 alike): the camera in the middle of the back, contacts of the rechargeable pack. Played on 5.0 and good; not yet on 4.1.
@@ -208,7 +209,7 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 - All devices show the same interface; only the case and the hands differ. No brand names, logos or parts of real products on them.
 - The mouse is always on the PDA's screen while it is out; there is no setting for that. Holding the right mouse button turns the view, the free look key looks around. Walking keeps working. The inventory stays closed.
 - It is just pulled out and put away: no belt or pouch, in words or sounds.
-- Animations are calm and natural: no flips or flourishes, not fast.
+- Animations are calm and natural: no flips or flourishes, not fast. The exception, by request: looking the PDA over (`InspectMotion`) may have some flair.
 - The wipe is one sweep, right to left, with the hand in front of the tablet all the time, never from behind it. A wipe clears the whole glass (the user's wish): what the glove's edge has passed goes, up to the frame, and nothing new lands for 1.5 s after it. Behind the glove `WetGlass.Smears` leaves clear, thin films that narrow and are gone within about half a second. A wipe that is broken off half way clears only that half. `.work/smearsee` draws it.
 - Lowered, as much of the case's upper edge stays in view with every device (`PdaPoses.Lowered` takes its height).
 - After the wipe the right hand drops straight down out of view; on the console it must not drift along the lower edge.
