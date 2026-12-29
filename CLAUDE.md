@@ -78,6 +78,13 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **Field PDA-7M v2** (2026-12-29, branch `v2-tablet`, 5.0 only, not released, **not run in the game yet**): the rugged device as an item of its own, at Prapor beside the first for 200,000. In the files it is still "Rugged".
+  - Name in the game: "Field PDA-7M v2", never the Russian label. Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
+  - The item that is carried decides which device comes out (`PdaItem.Choose`): the one used last, or the only one with a usable battery, else the one found first. The hidden setting "Last used" remembers it. With the PDA type "Original" it is always the first. The console stays out of the DLL.
+  - Hands: `DeviceUnit.Rugged` has its own `LowGrip`, `LookElbow` and `ChangeElbow`, and `InspectMotion.Shape.Rugged` its own `Look`, `Snap` and `Edges`. The poses of the first PDA twist the forearm too far on this one. `Shape.Pda` holds the first one's numbers: they are approved, leave them.
+  - The compartment has the size and place of the first one's (`SLOT`), so the change of the battery and the batteries fit both.
+  - Making the model: `tools/model/make_v2.py` does it all (three bakes, pictures, bundle, check) and goes on where it was stopped. It refuses to run beside the game. No `split_keys.py`: its keys are parts already. **The pictures and the mesh in `assets/model/build_rugged` are still those from before the battery compartment, and the v2 has no bundle yet, until it has been run at 4096.**
+  - `kit.py`: `under()` cuts out what lies under something else, `pack()` puts all that nobody sees into one small tile, and above 2048 `fine_bake` works in quarters, because a picture of 8192 takes about 15 GB.
 - **1.1.1, dev build 6** (2026-12-29, not released, 4.1 and 5.0 alike): the start-up screen. 294 tests, 280 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - The bar of every interface follows `Reboot.Bar`: no steps, no stops. Zone skipped on purpose before, and Joel did not like it. The screen is drawn in every frame while it starts, and a long frame holds the bar up instead of moving it ahead.
 - **1.1.1, dev build 5** (2026-12-28, not released, 4.1 and 5.0 alike): looking the field PDA over. 293 tests, 280 runs in each simulation and all checks pass. A first version of it was played on 4.1: no stutter at the first pull-out, `Snap` and `Edges` seen and good. **`Look` has not been seen in a raid yet.**
