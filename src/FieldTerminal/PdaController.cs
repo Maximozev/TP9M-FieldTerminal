@@ -260,7 +260,11 @@ public sealed partial class PdaController : MonoBehaviour
         Plugin.Settings.Save(true);
     }
 
-    private void LateUpdate() => PdaInInventory.KeepNames();
+    private void LateUpdate()
+    {
+        PdaInInventory.ReadKey();
+        PdaInInventory.KeepNames();
+    }
 
     private void Update()
     {
@@ -1009,6 +1013,14 @@ public sealed partial class PdaController : MonoBehaviour
     private int _known; // entries of the diary that were announced
     private bool _looking, _menu;
 
+    /// <summary>The player has a PDA that could make a sound. It is a real item only with the server part.</summary>
+    private bool CanSignal()
+    {
+        if (!CarriedPda.IsNeeded) return true;
+        _item!.Look(true);
+        return _item.IsCarried && (!CarriedPda.NeedsBatteries || _item.Source == PowerSource.Charged);
+    }
+
     /// <summary>A signal for new entries of the kinds that the diary shows. Several at once make one signal.</summary>
     private void TellNews()
     {
@@ -1016,9 +1028,10 @@ public sealed partial class PdaController : MonoBehaviour
         if (all.Count <= _known) return;
         Settings show = Plugin.Settings;
         bool shown = show.ShowDiary.Value && all.Take(all.Count - _known).Any(n => (n.Kind == NoticeKind.Achievement ? show.DiaryAchievements : show.DiaryObjectives).Value);
-        ActionLog.Did($"{all.Count - _known} new in the diary{(shown ? "" : ", hidden by the diary's switches")}");
+        bool heard = shown && CanSignal();
+        ActionLog.Did($"{all.Count - _known} new in the diary{(!shown ? ", hidden by the diary's switches" : heard ? "" : ", no signal without a PDA that works")}");
         _known = all.Count;
-        if (shown) _sounds.Entry();
+        if (heard) _sounds.Entry();
     }
 
     /// <summary>Who has the mouse: the PDA, the view, or a menu of the game.</summary>

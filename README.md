@@ -218,7 +218,7 @@ You need none of these.
 | Mod | What for |
 |---|---|
 | [Satellite](https://github.com/mrfums/satellite/releases) 2.0.1 | Photographs from above, with the floors inside buildings. For SPT 5.0 take the zip with `spt5` in its name. The first time, take the full zip: `NoMaps` has no pictures in it. With Satellite alone the map page works too. |
-| [UI Fixes](https://github.com/tyfon7/UIFixes) | The PDA keeps its name on its icon. A tag you give it is shown as you set it there. |
+| [UI Fixes](https://github.com/tyfon7/UIFixes) | Its unload key (`U`) takes the battery out when the cursor is on the PDA in your inventory. The PDA keeps its name on its icon, and a tag you give it is shown as you set it there. |
 | [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too, and is kept short so that the menu stays narrow |
 | [Continuous Load Ammo](https://github.com/ozen-m/SPT-ContinuousLoadAmmo) | The PDA makes way when you load a magazine, and your weapon comes back afterwards |
 | [Stance Overhaul](https://github.com/space-commits/spt-stance-overhaul/releases) | The pistol is held beside the PDA and goes back to its stance afterwards. SPT 4.1 only. |
