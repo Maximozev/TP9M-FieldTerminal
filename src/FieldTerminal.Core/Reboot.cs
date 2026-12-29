@@ -21,6 +21,16 @@ public sealed class Reboot
     /// <summary>How far this stage has come, 0 to 1.</summary>
     public float Part => Stage == BootStage.None ? 0f : Math.Clamp(_time / Length(Stage), 0f, 1f);
 
+    /// <summary>
+    /// How full the bar of the start-up screen is, 0 to 1, with every interface. Quicker in the middle, but it never stops and never
+    /// jumps, and it is full a moment before the page opens.
+    /// </summary>
+    public static float Bar(float part)
+    {
+        float t = Math.Clamp((part - 0.06f) / 0.86f, 0f, 1f);
+        return 0.5f * t + 0.5f * t * t * (3f - 2f * t);
+    }
+
     public void Start()
     {
         if (IsOn) return;
@@ -46,7 +56,8 @@ public sealed class Reboot
     public bool Update(float seconds)
     {
         if (!IsOn) return false;
-        _time += Math.Min(seconds, 0.1f);
+        // A frame that takes long holds the bar up for a moment, or it would skip ahead.
+        _time += Math.Min(seconds, Stage == BootStage.Loading ? 0.05f : 0.1f);
         if (_time < Length(Stage)) return false;
         Enter(Stage == BootStage.Opening ? BootStage.None : Stage + 1);
         return Stage == BootStage.Dark;
