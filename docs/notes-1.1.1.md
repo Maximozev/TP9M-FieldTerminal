@@ -6,20 +6,24 @@
 
 **Smoother**
 
-- ⬜ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
+- ✅ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
 - ⬜ **Walking and running:** the PDA moves gently in time with your steps instead of gliding along
-- ⬜ **Opening and closing the camera:** no more short stutter
+- ⬜ **Opening and closing the camera:** less stutter
 
 **Fixed**
 
 - ⬜ Your character did not wipe rain and snow off the screen while the camera was open. Now they do, but not while a video is being filmed.
-- ⬜ The light started a little in front of the PDA. It now comes out of its lamp.
+- ✅ The light started a little in front of the PDA. It now comes out of its lamp.
 
 **Changed**
 
-- ⬜ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
-- ⬜ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
-- ⬜ **Mouse on the PDA:** its switch is now at the top of the Settings app
+- ✅ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
+- ✅ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
+- ✅ **Mouse on the PDA:** its switch is now at the top of the Settings app
+- ⬜ **Moving apps:** drag an app with the mouse to move it. You no longer have to press Edit first. Hold it still to take apps away. The white ring follows your cursor.
+- ⬜ **Compact settings:** a new switch in the Settings app, under Screen, that fits more settings on the page
+- ⬜ **Camera:** the cursor starts in the middle of the picture when the camera opens
+- ⬜ **Fewer lines in the settings:** "Camera on the back", "Photo or video" and "Mouse on the PDA" are gone from the pages, and so is the Mouse button in the corner. The camera has its app, and the mouse its switch at the top of the Settings app.
 - ✅ **Looking the PDA over (`L`, tried on SPT 4.1):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
 
 ### 28 December 2026

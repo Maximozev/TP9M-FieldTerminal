@@ -49,5 +49,12 @@ public sealed class ScreenPointer(float width, float height)
         if (MathF.Abs(_speedX) + MathF.Abs(_speedY) < 0.5f) _speedX = _speedY = 0f;
     }
 
+    /// <summary>To a place that somebody else has chosen, such as the middle of the camera's picture.</summary>
+    public void Put(float x, float y)
+    {
+        (X, Y) = (Math.Clamp(x, Margin, width - Margin), Math.Clamp(y, Margin, height - Margin));
+        Rest();
+    }
+
     public void Rest() => MovedX = MovedY = _speedX = _speedY = 0f;
 }

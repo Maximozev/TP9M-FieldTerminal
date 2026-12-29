@@ -26,9 +26,15 @@ internal sealed class ScreenButton(Func<string> name, float x, float y, float wi
 
     /// <summary>While it is held down: where, 0 to 1 across and down, and for how long since the last time.</summary>
     public Action<float, float, float>? Hold;
+    /// <summary>The same with places on the whole page, also outside of it. For what can be carried away.</summary>
+    public Action<float, float, float>? Carry;
+    /// <summary>The mouse has let go of it. False: something came in between.</summary>
+    public Action<bool>? Release;
     /// <summary>It stops when the mouse leaves it.</summary>
     public bool HoldsInside;
     public Action<bool>? Hover;
+    /// <summary>The pointer moves on it. Not when it only comes to lie under a pointer that rests, such as with another page.</summary>
+    public Action? Points;
     /// <summary>What it does: the thumb presses the button of the device that is for this.</summary>
     public Deed Does = Deed.Choose;
 
@@ -38,6 +44,7 @@ internal sealed class ScreenButton(Func<string> name, float x, float y, float wi
     public bool Contains(float px, float py) => px >= X && px < X + Width && py >= Y && py < Y + Height;
     public void HoldAt(float px, float py, float seconds)
     {
+        Carry?.Invoke(px, py, seconds);
         if (!HoldsInside || Contains(px, py)) Hold?.Invoke(Mathf.Clamp01((px - X) / Width), Mathf.Clamp01((py - Y) / Height), seconds);
     }
 }
