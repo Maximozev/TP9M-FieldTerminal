@@ -97,9 +97,11 @@ internal sealed class BackCamera
                 return (_kept ??= Compat.WorldCamera.Make(DrawnWide, DrawnHigh, _without)) == null ? "camera, not there yet" : "camera";
             }
             if (_kept is not { IsGone: false } kept) return null;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             kept.Wake();
+            double joined = watch.Elapsed.TotalMilliseconds;
             kept.Rest();
-            return "camera, joined and left";
+            return $"camera, joined in {joined:F1} ms and left";
         }
         catch (Exception e)
         {

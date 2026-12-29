@@ -20,6 +20,11 @@ internal sealed class WorkWatch
     public double Most { get; private set; }
     public float LongestFrame { get; private set; }
 
+    /// <summary>Milliseconds in an ordinary frame: the average since the last report.</summary>
+    public double Usual => _frames > 0 ? _all / _frames : 0;
+    private double _all;
+    private int _frames;
+
     public readonly struct Part(WorkWatch watch) : IDisposable
     {
         public void Dispose() => watch.Stop();
@@ -52,6 +57,7 @@ internal sealed class WorkWatch
     public void NextFrame(float last)
     {
         double spent = _spent * 1000.0 / Stopwatch.Frequency;
+        (_all, _frames) = (_all + spent, _frames + 1);
         if (spent > Most)
         {
             Most = spent;
@@ -67,7 +73,7 @@ internal sealed class WorkWatch
         return all.Length > 0 ? $" ({all})" : "";
     }
 
-    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where) = (0, 0, false, 0, 0f, "");
+    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where, _all, _frames) = (0, 0, false, 0, 0f, "", 0, 0);
 }
 
 /// <summary>
