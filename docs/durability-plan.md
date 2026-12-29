@@ -1,6 +1,6 @@
 # PDA durability: how to build it (research 2026-12-29)
 
-**Built since dev build 23:** the condition, the four patches, the server part, the setting and the damage on the screen. **Not built:** damage on the case and the lost battery cover.
+**All of it is built:** the condition, the four patches, the server part, the setting and the damage on the screen since dev build 23, the damage on the case and the lost battery cover since dev build 24.
 
 Verdict: the game's own durability (`RepairableComponent`) works for the PDA on both versions, with three small client patches, one guard, and some server data.
 - 4.1: proven offline with the game's own classes on the game's own Mono. Not run in the game.

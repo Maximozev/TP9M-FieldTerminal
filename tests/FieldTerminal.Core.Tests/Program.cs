@@ -400,6 +400,7 @@ StickTests.Run(Test);
 UpdateTests.Run(Test);
 WearTests.Run(Test);
 ScreenDamageTests.Run(Test);
+CaseDamageTests.Run(Test);
 OtherTests.Run(Test);
 CarriedTests.Run(Test);
 

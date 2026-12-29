@@ -341,8 +341,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         try
         {
             if (CarriedPda.IsNeeded) _item!.WearOut(Time.deltaTime);
+            bool shows = Plugin.Settings.CaseDamage.Value;
+            if (!shows || !CarriedPda.IsNeeded || _item!.Unit == _model.Unit.Kind) _model.Damage(PdaId, shows ? ShownWear : 0f);
+            // The other one gets it while it lies ready.
+            if (_nextModel != null && _item?.Spare == _nextModel.Unit.Kind) _nextModel.Damage(_item.SpareId, !shows ? 0f : PdaCondition.Preview(Plugin.Settings.ShowWear.Value) ?? _item.SpareWear);
             // While it is put away too, so that it comes out with its cracks.
-            if ((_screen ?? _kept?.Screen) is { IsAlive: true } worn && worn.Damage(CarriedPda.IsNeeded ? PdaId : "", CarriedPda.IsNeeded ? _item!.Wear : 0f)) _contentMoves = 3;
+            if ((_screen ?? _kept?.Screen) is { IsAlive: true } worn && worn.Damage(PdaId, ShownWear)) _contentMoves = 3;
         }
         catch (Exception e)
         {
@@ -1733,7 +1737,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _fresh = best.Item;
         _health = Health();
         _changeSince = Time.time;
-        _change.Start(_item.ShapeInside, best.Shape);
+        _change.Start(_item.ShapeInside, best.Shape, !CoverIsLost);
         ActionLog.Did($"battery change: {_change.Old?.ToString() ?? "nothing"} out, {best.Shape} in, {_change.Seconds:F1} s");
     }
 
@@ -1786,8 +1790,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Seconds:F1} s");
     }
 
-    /// <summary>"Install update" in the menu of a USB drive in the inventory.</summary>
-    internal void AskToInstall(DriveUpdate update)
+    /// <summary>"Install update" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>
+    /// <param name="onto">That PDA. Null: the one that needs it.</param>
+    internal void AskToInstall(DriveUpdate update, Item? onto = null)
     {
         ForgetLostStick();
         string? not = _player == null || _item == null || InHideout ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? "Take the USB drive with you first" : _stickIn != null ? "Take the USB drive out of your PDA first" : null;
@@ -1795,11 +1800,14 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             _item!.Look(true);
             if (!_item.IsCarried) not = "You have no Field PDA with you";
+            else if (onto != null && !_item.Holds(onto.Id)) not = "Take the PDA with you first";
+            else if (onto != null && Installed.Has(onto.Id, update)) not = "This PDA has that update already";
         }
-        ActionLog.Did($"update chosen in the inventory, {update.Name}{(not == null ? "" : $", not possible: {not}")}");
+        ActionLog.Did($"update {(onto == null ? "chosen" : "dragged onto a PDA")} in the inventory, {update.Name}{(not == null ? "" : $", not possible: {not}")}");
         if (not != null) { _sounds.Refused(); Warn(not); return; }
         // Of two PDAs it is meant for the one that does not have it yet.
-        if (_item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
+        if (onto != null) { _item!.Ask(onto); _item.Look(true); }
+        else if (_item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
         (_installs, _installUntil) = (update, Time.time + 8f);
     }
 
@@ -2336,6 +2344,14 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _poses.Draw();
     }
 
+    /// <summary>How worn the PDA looks, 0 to 1: as it is, or as chosen in the settings.</summary>
+    private float ShownWear => PdaCondition.Preview(Plugin.Settings.ShowWear.Value) ?? (CarriedPda.IsNeeded ? _item?.Wear ?? 0f : 0f);
+
+    private bool CoverIsLost => Plugin.Settings.CaseDamage.Value && PdaCondition.HasLostCover(ShownWear);
+
+    /// <summary>What is to be seen of the battery while no hand is at it.</summary>
+    private void RestBattery() => _body?.Bay?.Rest(CoverIsLost, CarriedPda.NeedsBatteries ? _item?.ShapeInside : BatteryShape.Cells);
+
     /// <summary>Nothing of a battery change is left: neither in the hands nor on the back.</summary>
     private void EndChange()
     {
@@ -2343,7 +2359,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         (_fresh, _changed, _changeAsked, _lowUntil) = (null, false, -100f, 0f);
         _changeWaits = false;
         _battery.TakenOut();
-        _body?.Bay?.Close();
+        RestBattery();
         // A stick that is in stays in.
         _stick.Reset();
         (_stickAsked, _stickWaits) = (-100f, false);
@@ -2560,9 +2576,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             if (_changed && lower <= 0f && cradle <= 0f)
             {
                 (_inRightHand ? _right : _left).PutInHand(_device!.transform);
-                _body?.Bay?.Close();
                 _changed = false;
             }
+            RestBattery();
             if (cradle > 0f)
             {
                 _left.HoldCradle(_device!.transform, cradle, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));

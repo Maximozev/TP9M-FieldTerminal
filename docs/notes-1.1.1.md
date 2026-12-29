@@ -2,37 +2,43 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev23
+### To test in dev24
 
-**New in dev23 (SPT 4.1 and 5.0): your PDA wears out**
+**New in dev24 (SPT 4.1 and 5.0)**
+
+- ⬜ **See every state at once:** press F12 and pick one under "Show wear": New, Used, Worn, Damaged or Broken. It only changes how the PDA looks, not its condition. "Real wear" goes back.
+- ⬜ **The case wears too:** worn edges, scratches, dents and rust, then cracks. Metal cases get dull and dented instead. Every PDA wears in its own way. Look it over with `L`, on both PDAs and with different cases. The switch is "Case damage" in the F12 menu.
+- ⬜ **The battery cover gets lost** at a condition of 45 and below, on both PDAs. You see the batteries in the back, and your character changes them without sliding a cover. A repair brings it back.
+- ⬜ **Drag a USB drive onto a PDA** in your inventory during a raid: the inventory closes, the PDA comes out and the drive goes in. With two PDAs it goes into the one you dropped it on.
+- ⬜ **Is my PDA updated?** Its icon says 1.1 with one update and 1.2 with both, and its name is amber or green. In dev23 nothing could be seen.
+- ⬜ **The black and blue USB drive** flashes blue while it is plugged in, faster during the download.
+- ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
+
+**Still to test from before (SPT 4.1 and 5.0)**
 
 - ⬜ **Condition:** a PDA you carry in raids slowly wears, about 3 points an hour. Inspect it in your inventory to read its condition. It never stops working. **To see it sooner,** press F12 and turn down "Hours until worn out" (30; 0 turns it off).
 - ⬜ **The screen shows it:** first scratches and dead pixels, then cracks, dead lines and dark patches. Every PDA breaks in its own way. Take a worn PDA out and look at each page, in the dark too. The switch is "Screen damage" in the F12 menu.
 - ⬜ **It stays worn:** after the raid, and after you restart the game and the server.
 - ⬜ **Repair:** only Mechanic repairs it. It is back at 100 and the screen is whole again. If you cannot trade with Mechanic yet, a message says so.
-
-**Fixed or changed in dev23 (SPT 4.1 and 5.0)**
-
-- ⬜ **Empty hands:** press the PDA key and Tab at the same time, or put the PDA away and take it out again quickly. Your weapon should always come back.
-- ⬜ **Drop the PDA in the snow:** it keeps its colours. Before, it turned white.
-- ⬜ **Drop the PDA with a USB drive in it:** the drive is seen in its port on the ground. Pick the PDA up and the drive is still in it.
-- ⬜ **Metal cases** look like solid metal, without the lines all over them. Copper has a new colour. Look at yours in the sun and indoors.
-- ⬜ **Is my PDA updated?** The name on its icon changes colour instead of the arrows: amber with one update, green with both.
-- ⬜ **The first PDA is called "PDA-7M"** on its start-up screens too.
-
-**Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.
-
-**Still to test from dev22 (SPT 4.1 and 5.0)**
-
 - ⬜ **USB drives in the hideout:** the PDA says that they only work in a raid. What you installed there was lost.
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
+**Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.
+
 ### FIKA (SPT 4.1 and 5.0)
 
-**Everyone in the group needs dev23.** PDAs now have a condition, and a player with an older build can get errors when somebody has a PDA with them.
+**Everyone in the group needs dev23 or newer.** Since then PDAs have a condition, and a player with an older build can get errors when somebody has a PDA with them.
 
 - ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
 - ⬜ **Not in yet:** a friend who has the PDA beside their pistol is still seen with only the pistol, and their PDA light cannot be seen.
+
+### Tested in dev23
+
+- ✅ **Empty hands:** press the PDA key and Tab at the same time, or put the PDA away and take it out again quickly. Your weapon should always come back.
+- ✅ **Drop the PDA in the snow:** it keeps its colours. Before, it turned white.
+- ✅ **Drop the PDA with a USB drive in it:** the drive is seen in its port on the ground. Pick the PDA up and the drive is still in it.
+- ✅ **Metal cases** look like solid metal, without the lines all over them. Copper has a new colour. Look at yours in the sun and indoors.
+- ✅ **The first PDA is called "PDA-7M"** on its start-up screens too.
 
 ### Tested in dev22 on SPT 5.0
 
