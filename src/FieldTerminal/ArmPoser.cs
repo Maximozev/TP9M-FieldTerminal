@@ -48,7 +48,7 @@ internal sealed class ArmPoser
         public readonly ThumbSet Thumbs;
         public readonly float[,] Closed = ArmPoser.Closed;
         public readonly float[] ClosedAll;
-        public Shape? Low;
+        public Shape? Low, Cradle;
 
         public Fit(DeviceUnit unit)
         {
@@ -96,6 +96,22 @@ internal sealed class ArmPoser
             [37.3f, 26.3f, 17.1f, 35.4f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f], new(new Quaternion(0.5502f, 0.3023f, 0.0530f, 0.7766f).normalized, 15.4f, 14.5f)),
         OnCover = new(new(-0.0970f, -0.1149f, -0.0836f), new Quaternion(-0.3602f, 0.5177f, -0.6906f, 0.3539f).normalized,
             [39.5f, 34.0f, 22.1f, 39.3f, 27.8f, 18.0f, 36.8f, 27.7f, 18.0f, 36.8f, 27.7f, 18.0f], new(new Quaternion(0.5174f, 0.2923f, 0.1023f, 0.7977f).normalized, 17.2f, 14.3f));
+
+    // Around the two USB sticks, in the order of UsbDrive, from .work/stick/right.py: thumb and forefinger on the wide sides, the other fingers behind.
+    // Here the space is that of the stick itself. The elbow is the right one while the stick is at the port.
+    private static readonly (Shape Hand, Vector3 Elbow)[] Sticks =
+    [
+        (new(new(-0.1408f, -0.0112f, -0.0284f), new Quaternion(-0.3326f, 0.8687f, 0.1960f, 0.3103f).normalized,
+            [53.4f, 51.0f, 35.6f, 62.4f, 61.6f, 40.3f, 40.9f, 40.4f, 26.4f, 40.5f, 39.9f, 26.1f], new(new Quaternion(0.3894f, 0.3007f, 0.2662f, 0.8289f).normalized, 1.3f, 50.3f)), new(0.42f, -1.79f, -1.19f)),
+        (new(new(-0.1403f, 0.0129f, -0.0312f), new Quaternion(-0.2676f, 0.8866f, 0.1574f, 0.3428f).normalized,
+            [54.0f, 55.0f, 20.6f, 68.0f, 59.3f, 39.1f, 51.4f, 44.8f, 29.6f, 51.7f, 45.1f, 29.8f], new(new Quaternion(0.3987f, 0.4455f, 0.1138f, 0.7935f).normalized, 45.2f, 11.1f)), new(0.04f, -3.08f, -0.35f)),
+    ];
+
+    // The left hand's thumb while it is off the case, on the way to its lower edge.
+    private static readonly ThumbPose InTheAir = new(new Quaternion(0.7495f, 0.4070f, 0.1036f, 0.5118f).normalized, 18.3f, 40.8f);
+
+    /// <summary>Where the fingertips hold the USB stick that is all the way in, on this device.</summary>
+    public static Vector3 StickAt(DeviceUnit unit) => unit.Usb is { } port ? new(port.X, port.Y + StickMotion.HeldAbove, 0f) : Vector3.zero;
 
     /// <summary>The middle of the battery in the PDA.</summary>
     public static readonly Vector3 Slot = new(0f, -0.030f, 0.003f);
@@ -236,6 +252,30 @@ internal sealed class ArmPoser
         device.localRotation = toHand;
     }
 
+    /// <summary>The left hand has the PDA alone and is on its way around the corner to its lower edge, see DeviceUnit.Cradle. The PDA stays where Hold would have it.</summary>
+    /// <param name="there">1: all the way there.</param>
+    public void HoldCradle(Transform device, float there, Vector3 at, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose pose)
+    {
+        if (On.Unit.Cradle is not { Hand: var h } to) return;
+        On.Cradle ??= new(new(to.X, to.Y, to.Z), new Quaternion(h.X, h.Y, h.Z, h.W).normalized, [.. to.Closed.SelectMany(f => f)], ThumbSet.Of(On.Unit.CradleThumb));
+        Shape end = On.Cradle.Value, shape = Shape.Blend(new(WristFromDevice(), HandInDevice(), On.ClosedAll, pose), end, there);
+        // Around the corner and not through it, with the thumb in the air.
+        float around = 4f * there * (1f - there);
+        shape = shape with { Wrist = shape.Wrist + new Vector3(-0.045f, -0.072f, 0f) * around, Thumb = ThumbPose.Blend(shape.Thumb, InTheAir, Mathf.Min(1f, 1.4f * around)) };
+        // The fingers open and close again one after the other, the index finger first.
+        for (int f = 0; there is > 0f and < 1f && f < 4; f++)
+        {
+            float own = Mathf.Clamp01(there * 1.24f - 0.08f * f), lift = 56f * own * (1f - own);
+            for (int j = 0; j < 3; j++) shape.Fingers[f * 3 + j] = Mathf.Lerp(On.ClosedAll[f * 3 + j], end.Fingers[f * 3 + j], own) - lift * (j == 0 ? 1f : 0.4f);
+        }
+        _spreads = 1f - there;
+        Move(at + Sized(rotation * shape.Wrist), rotation * shape.Hand, grip, weight, frame, Vector3.Lerp(elbowHint, PdaPoses.Way(On.Unit.CradleElbow), there), shape.Thumb, shape.Fingers);
+        _spreads = 1f;
+        Quaternion toHand = Quaternion.Inverse(shape.Hand);
+        device.localPosition = toHand * -shape.Wrist;
+        device.localRotation = toHand;
+    }
+
     /// <summary>
     /// The game shrinks the arms in depth, and what they hold with them. The way from the PDA to the wrist shrinks as well.
     /// </summary>
@@ -312,6 +352,30 @@ internal sealed class ArmPoser
             new Mix(lies * holds.Hand, space * hand, now.Arm, now.Free, now.Work, next.Hand, next.Near));
         _spreads = 1f;
         return new(_palm, wrist, hand, Mathf.Clamp01(100f * Mathf.Max(now.Free, Mathf.Max(1f - now.Work, Mathf.Max(next.Near, 1f - weight)))));
+    }
+
+    /// <summary>The right hand at one moment of plugging the USB stick in or pulling it out. The left one has the case.</summary>
+    /// <param name="arm">The wrist of the free arm.</param>
+    /// <param name="next">Out of view, where the hand sinks to. How far it is comes from the movement as well.</param>
+    /// <param name="lowElbow">Where its elbow points there.</param>
+    /// <returns>What it takes to draw the stick in the hand.</returns>
+    public Carry Plug(Transform device, in StickState now, Vector3 arm, float grip, float weight, Quaternion frame, Vector3 elbowHint, Vector3 lowElbow, ThumbPose thumb, Place next)
+    {
+        float sunk = Mathf.Max(next.Near, now.Sunk);
+        (float x, float y, float z) = On.Unit.JoinsFrom;
+        (Shape stick, Vector3 atPort) = Sticks[(int)now.Drive];
+        // The stick turns around the fingertips, with the hand.
+        Quaternion lies = device.rotation, turned = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll), hand = turned * Mirrored(stick.Hand);
+        Vector3 wrist = new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-stick.Wrist.x, stick.Wrist.y, stick.Wrist.z);
+        Vector3 from = device.TransformPoint(WristFromDevice() + new Vector3(x, y, z) * now.Off);
+        Vector3 to = device.TransformPoint(StickAt(On.Unit)) + (UnityEngine.Vector3)Sized(lies * wrist);
+        Shape shape = Shape.Blend(new(WristFromDevice(), HandInDevice(), On.ClosedAll, thumb), stick, now.Work);
+        Vector3 elbow = Vector3.Lerp(Vector3.Lerp(elbowHint, Vector3.Lerp(atPort, PdaPoses.PocketElbow, now.Free), now.Work), lowElbow, sunk);
+        _spreads = 1f - now.Work;
+        Move(Vector3.Lerp(Vector3.Lerp(from, Vector3.Lerp(to, arm, now.Free), now.Work), next.Wrist, sunk), Quaternion.identity, grip * now.Grip, weight, frame, elbow, shape.Thumb, shape.Fingers,
+            new Mix(lies * HandInDevice(), lies * hand, now.Arm, now.Free, now.Work, next.Hand, sunk));
+        _spreads = 1f;
+        return new(_palm, wrist, hand, Mathf.Clamp01(100f * Mathf.Max(now.Free, Mathf.Max(1f - now.Work, Mathf.Max(sunk, 1f - weight)))));
     }
 
     /// <summary>The turn of a left hand for this one: seen in a mirror, with the bone's own z the other way.</summary>

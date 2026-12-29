@@ -202,6 +202,7 @@ internal sealed class Settings(ConfigFile c)
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
     public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Puts the fullest battery from your pockets, rig or backpack into the PDA. The old one goes where the new one was. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB stick (test)", KeyCode.None, "Only to look at the movement: plugs a USB stick into the tablet, and pulls it out again when pressed once more. It does nothing else yet. Needs both hands on the PDA.");
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));
     public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));

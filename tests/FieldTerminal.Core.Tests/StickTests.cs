@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using FieldTerminal.Core;
+
+/// <summary>The USB stick: plugged in, left in, and pulled out.</summary>
+static class StickTests
+{
+    private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
+
+    /// <summary>Everything that moves, in numbers of about the same size: metres, and a hundredth of a degree's worth for turns.</summary>
+    private static float[] All(in StickState s) => [s.Look.X, s.Look.Y, s.Look.Z, s.Look.Pitch / 300f, s.Look.Yaw / 300f, s.Look.Roll / 300f, s.Offer / 4f, s.Cradle / 4f, s.Work / 4f, s.Off / 8f, s.Sunk / 3f, s.Free / 4f,
+        s.Arm.X, s.Arm.Y, s.Arm.Z, s.Arm.Turn / 300f, s.Arm.Bend / 300f, s.X, s.Y, s.Z, s.Pitch / 300f, s.Yaw / 300f, s.Roll / 300f, s.Grip / 8f];
+
+    /// <summary>Goes through it, and looks at every frame for a jump.</summary>
+    private static (int Done, float Seconds, List<StickCue> Cues) Go(StickMotion m, Action<StickMotion, float>? each = null, float fps = 120f, float speed = 1f)
+    {
+        float[] before = All(m.Now); int done = 0; float time = 0f; var cues = new List<StickCue>();
+        while (m.IsOn && time < 20f)
+        {
+            each?.Invoke(m, time);
+            if (m.Step(1f / fps)) done++;
+            cues.AddRange(m.Heard.Select(h => h.Cue));
+            time += 1f / fps;
+            if (!m.IsOn) break;
+            float[] now = All(m.Now);
+            for (int i = 0; i < now.Length; i++) if (Math.Abs(now[i] - before[i]) > 0.2f * 60f / fps * speed) throw new Exception($"number {i} jumps by {now[i] - before[i]:F3} at {time:F2} s");
+            before = now;
+        }
+        True(!m.IsOn, "it ends");
+        return (done, time, cues);
+    }
+
+    private static StickMotion Begun(bool goesIn) { var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key); return m; }
+
+    public static void Run(Action<string, Action> test)
+    {
+        test("the USB stick goes in once and comes out once, without a jump and with its sounds in order", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var m = Begun(goesIn);
+                (int done, float seconds, List<StickCue> cues) = Go(m);
+                True(done == 1, $"done {done} times"); True(Math.Abs(seconds - m.Seconds) < 0.2f && seconds is > 2f and < 5f, $"{seconds} s");
+                True(cues.SequenceEqual(goesIn ? [StickCue.Leave, StickCue.Take, StickCue.In, StickCue.Hold] : [StickCue.Leave, StickCue.Grab, StickCue.Out, StickCue.Stow, StickCue.Hold]), string.Join(" ", cues));
+            }
+        });
+        test("the USB stick begins and ends with both hands on the case", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var m = Begun(goesIn);
+                foreach (float at in new[] { 0f, m.Seconds })
+                {
+                    StickState s = m.At(at);
+                    True(s.Work == 0f && s.Off == 0f && s.Sunk == 0f && Math.Abs(s.Grip - 1f) < 1e-3f && s.Offer == 0f && s.Cradle == 0f && Math.Abs(s.Look.Y) < 1e-3f && Math.Abs(s.Look.Pitch) < 0.05f, $"at {at}: {s}");
+                }
+            }
+        });
+        test("the USB stick goes straight into the port, and straight out of it", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var m = Begun(goesIn);
+                for (float t = 0f; t <= m.Seconds; t += 0.004f)
+                {
+                    StickState s = m.At(t);
+                    if (!s.Seen || !s.Held) continue;
+                    if (s.Y < StickMotion.Travel && s.Free <= 0f) True(Math.Abs(s.X) < 0.0004f && Math.Abs(s.Z) < 0.0004f && Math.Abs(s.Roll) < 0.4f && Math.Abs(s.Pitch) < 0.4f && s.Work >= 1f && s.Grip > 0.99f, $"beside the port at {t:F2}: {s.X} {s.Z} {s.Roll}");
+                    True(s.Y > -0.0004f, $"{s.Y} too deep at {t:F2}");
+                }
+                True(m.At(m.Done).Y < 0.0005f == goesIn, "in or out when it says so");
+                True(m.At(m.Done + 0.05f).Seen, "seen"); True(m.At(m.Seconds).Seen == goesIn, "stays in, or is gone");
+            }
+        });
+        test("the USB stick comes and goes only where nobody sees it", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var m = Begun(goesIn); bool? before = null;
+                for (float t = 0f; t <= m.Seconds; t += 0.004f)
+                {
+                    StickState s = m.At(t);
+                    if (before is { } was && was != s.Seen) True(s.Arm.Y < -0.40f && Math.Max(s.Free, s.Sunk) > 0.99f && s.Work > 0.99f, $"seen {s.Seen} at {t:F2}");
+                    before = s.Seen;
+                }
+            }
+        });
+        test("the USB stick broken off at any moment is either in or out, and the hands come back", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+                for (float at = 0.05f; at < 4.7f; at += 0.09f)
+                    foreach (float speed in new[] { 2.5f, 7f })
+                    {
+                        var m = Begun(goesIn); bool ended = false;
+                        float stop = 0f;
+                        (int done, float seconds, _) = Go(m, (x, t) => { if (!ended && t >= at) { ended = true; stop = t; x.End(speed); } }, 240f, speed);
+                        if (!ended) continue; // it was over before
+                        True(done == (stop >= m.Done ? 1 : 0), $"in {goesIn}, broken off at {at:F2}: done {done} times"); True(seconds - at < 2.2f, $"took {seconds - at:F1} s");
+                    }
+        });
+        test("while the USB stick goes in or out, one hand always has the case", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var m = Begun(goesIn); bool alone = false;
+                for (float t = 0f; t <= m.Seconds; t += 0.004f)
+                {
+                    StickState s = m.At(t);
+                    bool right = s.Work <= 0f && s.Off < 0.12f && s.Sunk <= 0f && s.Grip > 0.7f, left = s.Cradle is < 0.05f or > 0.95f;
+                    True(right || left, $"nobody has it at {t:F2}: {s}");
+                    if (s.Work > 0f) True(s.Cradle > 0.95f, $"the left hand is not at the lower edge at {t:F2}");
+                    alone |= s.Cradle >= 1f && s.Offer > 0.99f;
+                }
+                True(alone, "never in the left hand alone");
+            }
+        });
+        test("the USB stick that goes in is the one that comes out", () =>
+        {
+            foreach (UsbDrive drive in new[] { UsbDrive.Key, UsbDrive.Slider })
+            {
+                var m = new StickMotion(); m.Start(true, drive);
+                while (m.IsOn) { True(m.Now.Drive == drive, "in"); m.Step(0.02f); }
+                True(m.Drive == drive, "kept"); m.Start(false, m.Drive); True(m.Now.Drive == drive, "out"); m.Reset(); True(m.Drive == drive, "kept after a reset");
+            }
+        });
+        test("what has a USB port has a hold for the left hand alone, on its lower edge", () =>
+        {
+            foreach (DeviceUnit u in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })
+                True(u.Cradle is { } c && c.Y < -u.Height / 2f && Math.Abs(c.X) < 0.05f && c.Closed.Length == 4 && Math.Abs(c.Hand.X * c.Hand.X + c.Hand.Y * c.Hand.Y + c.Hand.Z * c.Hand.Z + c.Hand.W * c.Hand.W - 1f) < 2e-3f && u.CradleElbow.Y < 0f, u.Name);
+            True(DeviceUnit.Console.Cradle == null, "the console has none");
+        });
+        test("only what has a USB port says where it is, on the upper edge", () =>
+        {
+            foreach (DeviceUnit u in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })
+                True(u.Usb is { } p && Math.Abs(p.Y - u.Height / 2f) < 0.008f && Math.Abs(p.X) < u.Width / 2f, u.Name);
+            True(DeviceUnit.Console.Usb == null, "the console has none");
+        });
+    }
+}

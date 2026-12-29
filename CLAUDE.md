@@ -85,6 +85,13 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
+- **1.1.1, dev build 19** (2026-12-29, not released, 4.1 and 5.0 alike): 341 tests, 335 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
+  - **The USB stick's movement, made anew** (Joel's wishes; build 18 had the right hand across the screen). Both hands turn the tablet, the left one goes around to its lower edge with the thumb on the front and has it alone, and the right one comes from the side. There is no update and no item yet. The key "USB stick (test)" (`Settings.StickKey`, none at first) plugs it in and pulls it out; take that key out before a release.
+  - **Two drives, `UsbDrive` Key and Slider,** the only ones for the upgrades: the game's Secure Flash drive and Sliderkey, made larger and sharper. For testing, `PdaController` takes the other one with each insertion.
+  - `StickMotion` is the movement, `ArmPoser.HoldCradle` the left hand (`DeviceUnit.Cradle`), `ArmPoser.Plug` the right one (`Sticks`, one hold for each drive), `UsbStick` (in `DeviceModel.cs`) what is drawn, `DeviceUnit.Usb` the port. `_stickIn` in `PdaController` is the tablet it is in, for this raid only. `HandsWork` is true during this and a battery change.
+  - Whatever starts an update later: `_stick.Start(true, drive)`, and `_stick.Start(false, _stick.Drive)` when it is done. With the stick in, the battery cannot be changed, because the stick would be in the hand's way.
+  - Models: `tools/model/make_usb_key.py` and `make_usb_slider.py` (with `usb_parts.py`, `slider_shape.py`), then `pack_textures.py`, all on `dev`. They start from the game's own picture `flash_card_d` and, for the Slider, the game's mesh, neither of which is in this repo. Measured with `.work/stick/meas.sh`, drawn with `film2.sh`: nothing of the right hand is before the page, the left one is at most 5 mm in the case, and the joints are inside their limits but for the right wrist's short ends out of view. Friends in FIKA do not see the stick.
+- **1.1.1, dev build 18** (2026-12-29): the first movement of the USB stick, with a stick drawn by us. Installed in Joel's three installs, never posted or committed, replaced by 19.
 - **1.1.1, dev build 17** (2026-12-29, not released, 4.1 and 5.0 alike): 332 tests, 326 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
   - Each PDA has a case of its own (`Settings.CaseOf`): "Case paint" is the first one's, "Case paint, TP-9M v2" the other's. Before, a metal on one was on both.
   - The v2 has Colours, Accent and Background under Look as well (`PdaShade`, `Settings.Shade`, one choice for each theme). Its sets are only on the v2.

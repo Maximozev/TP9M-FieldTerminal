@@ -141,7 +141,7 @@ Part("Files inside the plugin, read by the plugin", () =>
         using Stream stream = live.GetManifestResourceStream(name)!;
         var bytes = new byte[Math.Min(stream.Length, 16)];
         _ = stream.Read(bytes, 0, bytes.Length);
-        if (name.StartsWith("pda_battery", StringComparison.Ordinal))
+        if (name.StartsWith("pda_battery", StringComparison.Ordinal) || name.StartsWith("pda_usb_", StringComparison.Ordinal))
         {
             object shape = model.GetMethod("ReadShape", Any)!.Invoke(null, new object[] { name })!;
             int points = ((float[])shape.GetType().GetProperty("Points", Any)!.GetValue(shape)!).Length / 8;

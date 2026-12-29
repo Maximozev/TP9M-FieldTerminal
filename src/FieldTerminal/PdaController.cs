@@ -150,6 +150,10 @@ public sealed partial class PdaController : MonoBehaviour
     private bool _changeWaits; // asked for, and neither begun nor given up yet
     private float _changeAsked = -100f, _changeSince, _health, _lowUntil;
     private string _lowText = "";
+    private readonly StickMotion _stick = new();
+    private PdaUnit? _stickIn; // the device with the USB stick in its port
+    private bool _stickWaits; // asked for, and neither begun nor given up yet
+    private float _stickAsked = -100f, _stickSince;
     private float _afterLips; // until then the PDA comes out as soon as the cigarette is in the lips and the hands are free
 
     private void Awake()
@@ -387,6 +391,7 @@ public sealed partial class PdaController : MonoBehaviour
         _watch = null;
         _stats = null;
         _item = null;
+        _stickIn = null;
         _numberKey = false;
         NoSprintFor = null;
         _sounds.Stop();
@@ -511,6 +516,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (!atEase) _inspect.End();
         UpdateWipe(dt, atEase);
         UpdateChange(now, mode, dt);
+        UpdateStick(now, mode, dt);
         if (_inspect.IsOn && !_inspect.IsRunning) _sounds.BreakOff();
         _inspect.Update(dt);
         bool holding = _poses.Phase == PosePhase.Holding, one = mode == PdaMode.OneHanded;
@@ -522,11 +528,11 @@ public sealed partial class PdaController : MonoBehaviour
         _aim = Mathf.MoveTowards(_aim, one && holding && _player!.ProceduralWeaponAnimation.IsAiming ? 1f : 0f, dt / 0.40f);
         bool join = mode == PdaMode.TwoHanded && _hands.AreEmpty && _poses.Phase != PosePhase.PuttingAway && _poses.DeviceVisible && PdaPoses.FacesPlayer(_poses.Current) && !_inspect.FreesRight;
         // It does not let go of a battery in the air.
-        join |= _change.IsOn && _rightHand > 0f && _hands.AreEmpty && _poses.DeviceVisible;
+        join |= HandsWork && _rightHand > 0f && _hands.AreEmpty && _poses.DeviceVisible;
         // Whatever else happens to the hands ends the rest.
-        _resting = join && atEase && !_change.IsOn && !BatteryIsAsked && holding && !_wipe.IsOn && !_inspect.IsOn && !_smokes && (_idle.FreesRight || _resting && _rightHand < 1f);
+        _resting = join && atEase && !HandsWork && !HandsAreAsked && holding && !_wipe.IsOn && !_inspect.IsOn && !_smokes && (_idle.FreesRight || _resting && _rightHand < 1f);
         if (_resting && _idle.FreesRight) join = false;
-        if ((_wipe.IsOn && !atEase || sinks) && !_change.IsOn) join = false;
+        if ((_wipe.IsOn && !atEase || sinks) && !HandsWork) join = false;
         // What the right hand carries, it puts away as well: the left one is at a container. In a hurry the left one takes it back.
         bool takesDown = _inRightHand && _poses.Phase == PosePhase.PuttingAway && (_haste <= 1f || _smoke > 0f) && _hands.AreEmpty;
         join |= takesDown || _smoker.Busy; // the left hand brings the cigarette back to the lips first
@@ -544,7 +550,7 @@ public sealed partial class PdaController : MonoBehaviour
         bool presses = goesDown && _downFor == Down.Calm && _power.IsLit && _lowered <= 0f && holding && Time.time < _offUntil;
         if (!presses) _lowered = Mathf.MoveTowards(_lowered, goesDown ? 1f : 0f, dt / (!goesDown && _rules.Visible ? 0.65f : sinks ? 0.38f : _quick ? 0.30f : 0.50f));
         if (_rightHand <= 0f) _wipe.Reset();
-        bool carries = holding && !_wipe.IsOn && !_change.IsOn && mode == PdaMode.TwoHanded && _rightHand >= 1f;
+        bool carries = holding && !_wipe.IsOn && !HandsWork && mode == PdaMode.TwoHanded && _rightHand >= 1f;
         bool reaches = carries && _reach.IsOn && _reachesRight;
         bool smokes = carries && _smokes || _smoker.Busy && !_smoker.Homeward;
         _vault = Mathf.MoveTowards(_vault, takesDown || reaches || smokes || carries && _hands.IsVaulting ? 1f : 0f, dt / (!carries || _hands.IsVaulting ? 0.15f : reaches ? 0.18f : 0.35f));
@@ -584,7 +590,7 @@ public sealed partial class PdaController : MonoBehaviour
         bool can = mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding && _rules.Visible && _hands!.AreEmpty && !now.LongAction && !_hands.IsVaulting && !_reach.IsOn && !_player!.IsSprintEnabled
             && _device != null && !_lens.IsOpen && _waiting == null && !_swap.IsOn;
         // Until its hand is back it is still allowed to be away.
-        bool free = can && !_change.IsOn && (_smokes ? _smoke >= 1f && _smokeArm >= 1f && _vault >= 1f : _smoker.Busy);
+        bool free = can && !HandsWork && (_smokes ? _smoke >= 1f && _smokeArm >= 1f && _vault >= 1f : _smoker.Busy);
         _smoker.Step(_device == null && mode == PdaMode.Hidden ? 0 : mode == PdaMode.OneHanded || _oneHand > 0f ? 2 : _smokes && !_smoker.Busy ? 3 : 1, free);
         if (_smoker.Busy) _smokedAt = Time.time;
         if (_smokes)
@@ -594,7 +600,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (!_smokes) ActionLog.Did(can ? "the left hand comes back to the PDA" : "the left hand is needed, the cigarette goes back to the lips");
             return;
         }
-        if (!can || !_smoker.Due || _smoker.Busy || _wipe.IsOn || _change.IsOn || _inspect.IsOn || _presses.IsOnItsWay || _presses.IsDown || !_leftThumb.IsIdle || _held != null || _dragging || !(_rightHand >= 1f || _resting)) return;
+        if (!can || !_smoker.Due || _smoker.Busy || _wipe.IsOn || HandsWork || _inspect.IsOn || _presses.IsOnItsWay || _presses.IsDown || !_leftThumb.IsIdle || _held != null || _dragging || !(_rightHand >= 1f || _resting)) return;
         bool alone = Plugin.Settings.Idle.Value && !_looking && Time.time - _lastUse > 4f && Time.time - _smokedAt > 45f && _idle.Moment == null;
         if (!_smoker.Asked && !alone) return;
         _smokes = true;
@@ -639,7 +645,7 @@ public sealed partial class PdaController : MonoBehaviour
             _reach.Reset();
             return;
         }
-        bool both = _rules.Mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding && _rightHand >= 1f && !_wipe.IsOn && !_change.IsOn && !_inspect.FreesRight;
+        bool both = _rules.Mode == PdaMode.TwoHanded && _poses.Phase == PosePhase.Holding && _rightHand >= 1f && !_wipe.IsOn && !HandsWork && !_inspect.FreesRight;
         if (changed && _reach.IsOn)
         {
             _reachesRight = both;
@@ -738,6 +744,7 @@ public sealed partial class PdaController : MonoBehaviour
         ReadMouse(now);
         if (_screen == null) return;
         ReadBattery(now);
+        ReadStick(now);
         bool turnsPage = (keys.Wheel.Value == PdaWheel.Page) != (keys.WheelModifier.Value != KeyCode.None && Input.GetKey(keys.WheelModifier.Value));
         float wheel = Cursor.visible ? 0f : Input.mouseScrollDelta.y;
         if (wheel != 0f && MagazineLoading.HasKey) wheel = 0f;
@@ -748,7 +755,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (_lens is { IsOpen: true, IsFilming: false }) ReadWipe(now);
             return;
         }
-        if (wheel != 0f && !turnsPage && !now.LongAction && UsesWheel && !_change.IsOn) MoveCloser(wheel * (keys.InvertDistance.Value ? -1f : 1f));
+        if (wheel != 0f && !turnsPage && !now.LongAction && UsesWheel && !HandsWork) MoveCloser(wheel * (keys.InvertDistance.Value ? -1f : 1f));
         ReadInspect(now);
         ReadWipe(now);
         // Whoever uses it wants to see it.
@@ -849,7 +856,7 @@ public sealed partial class PdaController : MonoBehaviour
     private void ReadWipe(PlayerContext now)
     {
         Settings keys = Plugin.Settings;
-        bool asked = keys.Wipe.Value != KeyCode.None && Input.GetKeyDown(keys.Wipe.Value), can = !now.LongAction && CanPress && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn && !BatteryIsAsked && _held == null && !_dragging && !_thumb.IsOnItsWay && !_thumb.IsDown;
+        bool asked = keys.Wipe.Value != KeyCode.None && Input.GetKeyDown(keys.Wipe.Value), can = !now.LongAction && CanPress && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn && !HandsAreAsked && _held == null && !_dragging && !_thumb.IsOnItsWay && !_thumb.IsDown;
         if (!asked && !(can && keys.WipeAlone.Value && (!_looking || _lens.IsOpen) && !_low && WipeMotion.IsDue(_weather!.Cover, Time.time - _lastUse, Time.time - _lastWipe, keys.WipeAt.Value, keys.WipePause.Value))) return;
         if (!can || _wipe.IsOn) { ActionLog.Did($"wipe key, not possible now ({_rules.Mode}, {_poses.Phase})"); return; }
         _wipe.Start(_weather!.Cover);
@@ -880,7 +887,7 @@ public sealed partial class PdaController : MonoBehaviour
         else if (Input.GetKeyDown(keys.Inspect.Value))
         {
             if (_inspect.IsRunning) { _inspect.End(); ActionLog.Did("inspect key, stopped looking it over"); }
-            else if (!now.LongAction && (CanPress || _resting && CanUse) && !BatteryIsAsked && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn)
+            else if (!now.LongAction && (CanPress || _resting && CanUse) && !HandsAreAsked && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn)
             {
                 RunPressed();
                 _inspect.Start();
@@ -903,7 +910,7 @@ public sealed partial class PdaController : MonoBehaviour
     /// own mouse for a menu, and not while the PDA is out of view because the hands do something else.
     /// </summary>
     /// <remarks>Not while it is lowered either: then the player wants to see where they are going.</remarks>
-    internal bool HasMouse => !_low && !_change.IsOn && HasButtons;
+    internal bool HasMouse => !_low && !HandsWork && HasButtons;
 
     /// <summary>The mouse buttons do nothing in the game, also while the PDA is lowered.</summary>
     internal bool HasButtons => (Plugin.Settings.UsesPointer.Value || _lens.IsOpen) && _screen != null && _rules.Mode == PdaMode.TwoHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding
@@ -1379,7 +1386,7 @@ public sealed partial class PdaController : MonoBehaviour
     /// <summary>There is no weapon to look at, so the game's own key for that belongs to the PDA.</summary>
     internal bool UsesBothHands => _screen != null && _rules.Mode == PdaMode.TwoHanded;
 
-    private bool BothHandsReady => _rules.Mode == PdaMode.TwoHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && (_rightHand >= 1f || _resting) && (_vault <= 0f || Smokes) && !_change.IsOn;
+    private bool BothHandsReady => _rules.Mode == PdaMode.TwoHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && (_rightHand >= 1f || _resting) && (_vault <= 0f || Smokes) && !HandsWork;
 
     /// <summary>The right hand has the PDA aside for the cigarette, or is on its way there or back.</summary>
     private bool Smokes => _smokes || _smoke > 0f;
@@ -1586,13 +1593,31 @@ public sealed partial class PdaController : MonoBehaviour
 
     /// <summary>A battery change was asked for a moment ago and waits for the hands.</summary>
     private bool BatteryIsAsked => Time.time - _changeAsked < 4f;
+    private bool StickIsAsked => Time.time - _stickAsked < 4f;
+    private bool HandsAreAsked => BatteryIsAsked || StickIsAsked;
+
+    /// <summary>The hands are at the battery or at the USB stick, and nothing else can be done with them.</summary>
+    private bool HandsWork => _change.IsOn || _stick.IsOn;
+
+    /// <summary>Both hands hold the PDA in front of the eyes and do nothing else, so they can begin something longer.</summary>
+    private bool HandsCanBegin(PlayerContext now) => !now.LongAction && _rules.Mode == PdaMode.TwoHanded && _rules.Visible && _poses.Phase == PosePhase.Holding && _rightHand >= 1f && !_resting && _vault <= 0f && _lowered <= 0f && _down.Now < 0.4f
+        && !_wipe.IsOn && !_inspect.IsOn && !Smokes && !_smoker.Busy && !_reach.IsOn && !_hands!.IsReaching && !_hands.IsVaulting && _thumb.IsIdle && _leftThumb.IsIdle && _power.Thumb.Hover <= 0f && _waiting == null && !_swap.IsOn && !_screen!.IsBooting;
+
+    /// <summary>What needs the hands while they are at work, or null. A hit does as well: bleeding and hunger take less than this at once.</summary>
+    private string? NeedsHands(PlayerContext now, PdaMode mode)
+    {
+        float health = Health(), lost = _health - health;
+        _health = health;
+        return mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA goes away" : now.LongAction || !_rules.Visible || _hands!.IsVaulting || _reach.IsOn || _hands.IsReaching || _waiting != null ? "the hands are needed"
+            : lost >= 3f ? $"hit, {lost:F0} health" : null;
+    }
 
     /// <summary>The key for the battery. It waits a few seconds for the hands to be ready, and brings the PDA up when it was lowered. When it gives up, it says so.</summary>
     private void ReadBattery(PlayerContext now)
     {
         if (!CarriedPda.NeedsBatteries) return;
         Settings keys = Plugin.Settings;
-        if (keys.ChangeBattery.Value != KeyCode.None && Input.GetKeyDown(keys.ChangeBattery.Value) && !_change.IsOn && IsOut)
+        if (keys.ChangeBattery.Value != KeyCode.None && Input.GetKeyDown(keys.ChangeBattery.Value) && !HandsWork && IsOut)
         {
             if (now.LongAction)
             {
@@ -1601,6 +1626,8 @@ public sealed partial class PdaController : MonoBehaviour
                 return;
             }
             if (_rules.Mode != PdaMode.TwoHanded) { ActionLog.Did("battery key, not with the pistol out"); _sounds.Refused(); Warn("Changing the battery needs both hands"); return; }
+            // It would be in the way of the hand when the back is up.
+            if (_stickIn == _model.Unit.Kind) { ActionLog.Did("battery key, the USB stick is in"); _sounds.Refused(); Warn("Take the USB stick out first"); return; }
             if (_item!.BestAtHand() == null)
             {
                 bool fine = _item.Source == PowerSource.Charged;
@@ -1614,10 +1641,11 @@ public sealed partial class PdaController : MonoBehaviour
             CloseCamera("the battery is changed");
             _changeAsked = _lastUse = Time.time; // a hand that rests comes back for it
             _changeWaits = true;
+            (_stickAsked, _stickWaits) = (-100f, false);
             Lower(false, "battery key");
             _inspect.End();
         }
-        if (_change.IsOn) return;
+        if (HandsWork) return;
         if (!BatteryIsAsked)
         {
             if (!_changeWaits) return;
@@ -1630,9 +1658,7 @@ public sealed partial class PdaController : MonoBehaviour
         }
         // These end by themselves, and it comes right after them.
         if (_poses.Phase == PosePhase.Drawing || _wipe.IsOn || _screen!.IsBooting) _changeAsked = Time.time;
-        bool ready = !now.LongAction && _rules.Mode == PdaMode.TwoHanded && _rules.Visible && _poses.Phase == PosePhase.Holding && _rightHand >= 1f && !_resting && _vault <= 0f && _lowered <= 0f && _down.Now < 0.4f
-            && !_wipe.IsOn && !_inspect.IsOn && !Smokes && !_smoker.Busy && !_reach.IsOn && !_hands!.IsReaching && !_hands.IsVaulting && _thumb.IsIdle && _leftThumb.IsIdle && _power.Thumb.Hover <= 0f && _waiting == null && !_swap.IsOn && !_screen!.IsBooting;
-        if (!ready) return;
+        if (!HandsCanBegin(now)) return;
         _changeAsked = -100f;
         _changeWaits = false;
         if (_item!.BestAtHand() is not { } best) return;
@@ -1644,18 +1670,78 @@ public sealed partial class PdaController : MonoBehaviour
         ActionLog.Did($"battery change: {_change.Old?.ToString() ?? "nothing"} out, {best.Shape} in, {_change.Seconds:F1} s");
     }
 
+    /// <summary>The key for the USB stick: plugs it in, or pulls out the one that is in. Only the movement so far. It waits for the hands as the battery key does.</summary>
+    private void ReadStick(PlayerContext now)
+    {
+        Settings keys = Plugin.Settings;
+        if (keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
+        {
+            string? not = _model.Unit.Usb == null ? "This device has no USB port" : _stickIn is { } other && other != _model.Unit.Kind ? "The USB stick is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB stick needs both hands" : null;
+            if (not != null)
+            {
+                ActionLog.Did($"USB stick key, not possible: {not}");
+                if (!_player!.IsInventoryOpened) { _sounds.Refused(); Warn(not); }
+                return;
+            }
+            ActionLog.Did("USB stick key");
+            RunPressed();
+            CloseCamera("the USB stick");
+            _stickAsked = _lastUse = Time.time;
+            _stickWaits = true;
+            Lower(false, "USB stick key");
+            _inspect.End();
+        }
+        if (HandsWork) return;
+        if (!StickIsAsked)
+        {
+            if (!_stickWaits) return;
+            _stickWaits = false;
+            ActionLog.Did($"USB stick given up: {_rules.Mode}, {_poses.Phase}, right hand {_rightHand:F1}, aside {_vault:F1}");
+            if (_rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding) return;
+            _sounds.Refused();
+            Warn("Your hands are busy");
+            return;
+        }
+        if (_poses.Phase == PosePhase.Drawing || _wipe.IsOn || _screen!.IsBooting) _stickAsked = Time.time; // these end by themselves
+        if (!HandsCanBegin(now)) return;
+        _stickAsked = -100f;
+        _stickWaits = false;
+        (_held, _dragging, _early) = (null, false, false);
+        _health = Health();
+        _stickSince = Time.time;
+        bool goesIn = _stickIn != _model.Unit.Kind;
+        // As long as this is only for looking at, each time the other one is plugged in.
+        _stick.Start(goesIn, goesIn == (_stick.Drive == UsbDrive.Key) ? UsbDrive.Slider : UsbDrive.Key);
+        ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Seconds:F1} s");
+    }
+
+    /// <summary>Goes on with the USB stick, or ends that when the hands are needed or the player is hit.</summary>
+    private void UpdateStick(PlayerContext now, PdaMode mode, float dt)
+    {
+        if (!_stick.IsOn) return;
+        if (NeedsHands(now, mode) is { } why)
+        {
+            if (!_stick.IsEnding) ActionLog.Did($"USB stick broken off: {why}");
+            _stick.End(why[0] == 'h' ? 2.5f : 7f);
+        }
+        if (_stick.Step(dt))
+        {
+            _stickIn = _stick.GoesIn ? _model.Unit.Kind : null;
+            ActionLog.Did(_stick.GoesIn ? "the USB stick is in" : "the USB stick is out");
+        }
+        foreach ((float _, StickCue cue) in _stick.Heard) _sounds.Stick(cue);
+        if (_stick.IsOn) return;
+        ActionLog.Did($"USB stick over after {Time.time - _stickSince:F1} s");
+        _lastUse = Time.time;
+    }
+
     private float Health() => _player!.HealthController.GetBodyPartHealth(EBodyPart.Common, false).Current;
 
     /// <summary>Goes on with a battery change, or ends it when the hands are needed or the player is hit.</summary>
     private void UpdateChange(PlayerContext now, PdaMode mode, float dt)
     {
         if (!_change.IsOn) return;
-        float health = Health(), lost = _health - health;
-        _health = health;
-        // Bleeding and hunger take less than this at once.
-        string why = mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA goes away" : now.LongAction || !_rules.Visible || _hands!.IsVaulting || _reach.IsOn || _hands.IsReaching || _waiting != null ? "the hands are needed"
-            : lost >= 3f ? $"hit, {lost:F0} health" : "";
-        if (why.Length > 0)
+        if (NeedsHands(now, mode) is { } why)
         {
             if (!_change.IsEnding) ActionLog.Did($"battery change broken off: {why}");
             _change.End(why[0] == 'h' ? 2.5f : 7f);
@@ -1724,7 +1810,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (CarriedPda.NeedsBatteries)
         {
             // Whoever presses something on the dark PDA wants it on.
-            if (!runs && _rules.Mode != PdaMode.Hidden && !_change.IsOn && !Cursor.visible && !GamePlayerOwner.IgnoreInput && (Pressed(Plugin.Settings) != null || Plugin.Settings.UsesPointer.Value && _rules.Mode == PdaMode.TwoHanded && Input.GetMouseButtonDown(0))) _battery.Ask();
+            if (!runs && _rules.Mode != PdaMode.Hidden && !HandsWork && !Cursor.visible && !GamePlayerOwner.IgnoreInput && (Pressed(Plugin.Settings) != null || Plugin.Settings.UsesPointer.Value && _rules.Mode == PdaMode.TwoHanded && Input.GetMouseButtonDown(0))) _battery.Ask();
             wanted = _battery.Wants(wanted, runs);
         }
         // On the way up the thumb waits until the PDA can be seen. Going away it does not matter how high it is.
@@ -1981,6 +2067,10 @@ public sealed partial class PdaController : MonoBehaviour
         _changeWaits = false;
         _battery.TakenOut();
         _body?.Bay?.Close();
+        // A stick that is in stays in.
+        _stick.Reset();
+        (_stickAsked, _stickWaits) = (-100f, false);
+        _body?.Stick?.Rest(_stickIn == _model.Unit.Kind, _stick.Drive);
     }
 
     private void ShowMap()
@@ -2046,16 +2136,18 @@ public sealed partial class PdaController : MonoBehaviour
         float heading = facing.eulerAngles.y;
         float beside = Mathf.SmoothStep(0f, 1f, _oneHand), one = beside * (1f - _poses.Current.Away), aim = Mathf.SmoothStep(0f, 1f, _aim);
         ChangeState? change = _change.IsOn ? _change.Now : null;
+        StickState? stick = _stick.IsOn ? _stick.Now : null;
+        float offered = stick?.Offer ?? 0f; // to the hand with the USB stick
         // Put away it goes back from the eyes first and then down, and taken out it comes up at the usual distance first and then closer. The setting stays as it is.
         bool leaves = _poses.Phase == PosePhase.PuttingAway, rises = _poses.Phase == PosePhase.Drawing && _poses.Seconds < HoldDistance.Comes;
         _near.Update(leaves || rises ? 0f : Plugin.Settings.Distance.Value, Time.deltaTime * (leaves ? _haste : 1f));
         // One hand holds it beside the gun, so only with both it comes closer.
         float reach = Mathf.SmoothStep(0f, 1f, _aside);
-        float both = Mathf.SmoothStep(0f, 1f, 1f - _oneHand), near = both * _near.Now * (1f - 0.7f * _inspect.Amount) * (1f - 0.7f * _wipe.Offered) * (1f - 0.8f * reach) * (1f - (change?.Turn ?? 0f)), smoke = Mathf.SmoothStep(0f, 1f, _smoke) * both;
+        float both = Mathf.SmoothStep(0f, 1f, 1f - _oneHand), near = both * _near.Now * (1f - 0.7f * _inspect.Amount) * (1f - 0.7f * _wipe.Offered) * (1f - 0.8f * reach) * (1f - (change?.Turn ?? 0f)) * (1f - offered), smoke = Mathf.SmoothStep(0f, 1f, _smoke) * both;
         near *= 1f - smoke;
         // Looking it over and wiping it need it in front of the eyes.
-        _down.Update(_low && !_wipe.IsOn && !_change.IsOn && !_inspect.IsOn && !_smokes ? 1f : 0f, Time.deltaTime);
-        Pose now = PdaPoses.Lowered(PdaPoses.Closer(_poses.Current, near, camera.fieldOfView, Mathf.Lerp(0.5f, Plugin.Settings.High.Value, both)), both * _down.Now, camera.fieldOfView, ArmPoser.Unit.Height), seen = change is { } turns ? Pose.Lerp(turns.Look, default, _poses.Current.Away) : _inspect.Now, place = Pose.Lerp(PdaPoses.OneHand, PdaPoses.Aim, aim);
+        _down.Update(_low && !_wipe.IsOn && !HandsWork && !_inspect.IsOn && !_smokes ? 1f : 0f, Time.deltaTime);
+        Pose now = PdaPoses.Lowered(PdaPoses.Closer(_poses.Current, near, camera.fieldOfView, Mathf.Lerp(0.5f, Plugin.Settings.High.Value, both * (1f - offered))), both * _down.Now, camera.fieldOfView, ArmPoser.Unit.Height), seen = change is { } turns ? Pose.Lerp(turns.Look, default, _poses.Current.Away) : stick is { } offers ? Pose.Lerp(offers.Look, default, _poses.Current.Away) : _inspect.Now, place = Pose.Lerp(PdaPoses.OneHand, PdaPoses.Aim, aim);
         Pose pose = Pose.Lerp(Pose.Lerp(now, place with { Weight = now.Weight }, one),
             Pose.Lerp(now, SidePath.At(now, PdaPoses.Hold, PdaPoses.Away, place), beside), _side);
         if (_mirror > 0f) pose = PdaPoses.Mirrored(pose, Mathf.SmoothStep(0f, 1f, _mirror));
@@ -2079,7 +2171,7 @@ public sealed partial class PdaController : MonoBehaviour
         float perSecond = dt > 0.0001f && turned.w > 0.9f ? 2f * Mathf.Rad2Deg / dt : 0f; // more than that is not a turn, but being moved
         if (perSecond > 0f) _trail.Update(turned.y * perSecond, turned.x * perSecond, dt); else if (dt > 0.0001f) _trail.Reset();
         followed = Quaternion.Slerp(Quaternion.Slerp(facing, followed, trails), facing * Quaternion.Euler(_trail.Pitch * trails, _trail.Yaw * trails, 0f), beside);
-        float heft = Plugin.Settings.Motion.Value * (1f - aim) * (1f - 0.6f * one) * (1f - pose.Away) * (1f - 0.35f * near) * (1f - 0.6f * smoke) * (1f - 0.5f * (change?.Turn ?? 0f));
+        float heft = Plugin.Settings.Motion.Value * (1f - aim) * (1f - 0.6f * one) * (1f - pose.Away) * (1f - 0.35f * near) * (1f - 0.6f * smoke) * (1f - 0.5f * Mathf.Max(change?.Turn ?? 0f, offered));
         _lastView = facing;
         // While the gun is drawn or reloaded it swings all over the view, and the PDA must not swing along.
         _gun.Update(Plain(wrist), _oneHand >= 1f && _lowered <= 0f && _poses.Phase is PosePhase.Holding or PosePhase.PuttingAway, dt);
@@ -2089,7 +2181,7 @@ public sealed partial class PdaController : MonoBehaviour
         // Sprinting with the gun: the PDA goes lower and to the left, out of the way of the arms.
         offset += PdaPoses.Sprint * (run * beside_);
         // Carried low while sprinting, and up again afterwards. It eases in and out, however short the sprint is.
-        bool dips = sprinting && Plugin.Settings.LowerInSprint.Value && _poses.Phase == PosePhase.Holding && _lowered <= 0f && !_low && !_inspect.IsOn && !_wipe.IsOn && !_change.IsOn && !_lens.IsOpen && !Smokes;
+        bool dips = sprinting && Plugin.Settings.LowerInSprint.Value && _poses.Phase == PosePhase.Holding && _lowered <= 0f && !_low && !_inspect.IsOn && !_wipe.IsOn && !HandsWork && !_lens.IsOpen && !Smokes;
         _dips.Update(dips ? 1f : 0f, dt);
         float dip = _dips.Now * (1f - aim) * (1f - pose.Away);
         offset += Vector3.Lerp(PdaPoses.Carry, PdaPoses.CarryOneHand, beside) * dip;
@@ -2124,7 +2216,7 @@ public sealed partial class PdaController : MonoBehaviour
         // How low it is carried in a sprint is a setting of its own, so nothing is said of that here.
         _carry.Update(new CarryMotion.Body(turned.y * perSecond * alone, -turned.x * perSecond * alone, going.x, going.z, rise, effort, 0f, effort > 0f ? Legs.Apart(_player, Quaternion.Euler(0f, heading, 0f) * Vector3.forward) : 0f), dt);
         if (effort > 0.5f) _walked = (_carry.Steps.Steps, Mathf.Max(_walked.Off * 0.99f, Mathf.Abs(_carry.Steps.Off)));
-        _idle.Update(dt, !Plugin.Settings.Idle.Value || _poses.Phase != PosePhase.Holding || _inspect.IsOn || _wipe.IsOn || _change.IsOn || Smokes || _reach.IsOn || _held != null || _dragging || effort > 0.15f || run > 0f || aim > 0f,
+        _idle.Update(dt, !Plugin.Settings.Idle.Value || _poses.Phase != PosePhase.Holding || _inspect.IsOn || _wipe.IsOn || HandsWork || Smokes || _reach.IsOn || _held != null || _dragging || effort > 0.15f || run > 0f || aim > 0f,
             Time.time - _lastUse < 1.5f || _low || _lens.IsOpen || _power.State != ScreenState.On || _waiting != null || _rules.Mode == PdaMode.Hidden, _oneHand <= 0f && _rightHand >= 1f || _resting, near > 0.4f);
         Pose moves = Pose.Add(Pose.Add(default, _carry.Now, heft), _idle.Now, heft);
         Vector3 sway = _sway;
@@ -2187,20 +2279,25 @@ public sealed partial class PdaController : MonoBehaviour
         }
         else
         {
-            float lower = _inRightHand ? 0f : _inspect.Low;
-            if (_changed && lower <= 0f)
+            float lower = _inRightHand ? 0f : _inspect.Low, cradle = _inRightHand ? 0f : stick?.Cradle ?? 0f;
+            if (_changed && lower <= 0f && cradle <= 0f)
             {
                 (_inRightHand ? _right : _left).PutInHand(_device!.transform);
                 _body?.Bay?.Close();
                 _changed = false;
             }
-            if (lower > 0f)
+            if (cradle > 0f)
+            {
+                _left.HoldCradle(_device!.transform, cradle, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
+                (_changed, _slid) = (true, 0f);
+            }
+            else if (lower > 0f)
             {
                 _left.HoldLow(_device!.transform, lower, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
                 (_changed, _slid) = (true, 0f);
             }
             else _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
-            if (lower <= 0f && slide != _slid) _left.Slid(_device!.transform, _slid = slide);
+            if (lower <= 0f && cradle <= 0f && slide != _slid) _left.Slid(_device!.transform, _slid = slide);
         }
         _smoker.Pose(_left, eyes + facing * new Vector3(-LowWrist.x, LowWrist.y, LowWrist.z) * scale, facing * LowLeftHand, Mathf.SmoothStep(0f, 1f, _smokeArm), facing * PdaPoses.HangingElbow);
         if (_lowered <= 0f && _vault <= 0f) _pulled = Mathf.Max(_pulled, _left.Pulled);
@@ -2221,6 +2318,7 @@ public sealed partial class PdaController : MonoBehaviour
                 _right.Touch(held, new Vector3(glove.X, glove.Y, glove.Z), palm, glove.Grip, HandJoin.Reach(_rightHand), frame, Vector3.Lerp(PdaPoses.WipingElbow(glove.HandAngle, ArmPoser.Unit), lowElbow, low), ArmPoser.FlatThumb(ArmPoser.RightThumb(_thumb), glove.HandAngle), sunk);
             }
             else if (change is { } works && !_inRightHand) _body?.Bay?.Show(works, _change.Old, _change.New, _right.Work(held, works, eyes + frame * new Vector3(works.Arm.X, works.Arm.Y, works.Arm.Z) * scale, HandJoin.Grip(_rightHand), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(rightElbow, lowElbow, low), ArmPoser.RightThumb(_thumb), sunk));
+            else if (stick is { } plugs && !_inRightHand) _body?.Stick?.Show(plugs, _right.Plug(held, plugs, eyes + frame * new Vector3(plugs.Arm.X, plugs.Arm.Y, plugs.Arm.Z) * scale, HandJoin.Grip(_rightHand), HandJoin.Reach(_rightHand), frame, rightElbow, lowElbow, ArmPoser.RightThumb(_thumb), sunk));
             // While the right hand carries the PDA, the PDA follows the hand and not the other way round.
             else if (_inRightHand) _right.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.RightLoose), pose.Weight, frame, Vector3.Lerp(rightElbow, PdaPoses.Way(ArmPoser.Unit.LowElbow), pose.Away), ArmPoser.RightThumb(_thumb));
             else
@@ -2230,7 +2328,12 @@ public sealed partial class PdaController : MonoBehaviour
                 _right.Touch(held, at + new Vector3(x, y + ArmPoser.Slides(_thumb), z), lies, HandJoin.Grip(_rightHand) * (1f - 0.55f * _idle.RightLoose), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(rightElbow, lowElbow, low), ArmPoser.RightThumb(_thumb), sunk);
             }
         }
-        else _right.Release();
+        else
+        {
+            _right.Release();
+            if (stick is { } alone_) _body?.Stick?.Show(alone_, null);
+        }
+        if (stick == null) _body?.Stick?.Rest(_stickIn == _model.Unit.Kind, _stick.Drive);
         UpdateCamera(eye, dt);
         UpdateTorch(eye, dt);
 

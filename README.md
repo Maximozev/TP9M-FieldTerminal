@@ -238,6 +238,6 @@ See [docs/BUILDING.md](docs/BUILDING.md) for the build and the sources of the mo
 
 ## Credits and license
 
-Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser). The devices, their textures and the electronic sounds are original. Its look is a nod to the S.T.A.L.K.E.R. games; nothing from them is included, and this mod has no connection to them. The handling sounds are played from your own game installation and are not included. The maps come from separate mods, which are not included: Dynamic Maps by mpstark, CJ, acidphantasm and contributors, and Satellite by Fums, whose map scans are under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser). The devices, their textures and the electronic sounds are original. The two USB drives are made after the game's own flash drives. Its look is a nod to the S.T.A.L.K.E.R. games; nothing from them is included, and this mod has no connection to them. The handling sounds are played from your own game installation and are not included. The maps come from separate mods, which are not included: Dynamic Maps by mpstark, CJ, acidphantasm and contributors, and Satellite by Fums, whose map scans are under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 MIT license, see [LICENSE](LICENSE).
