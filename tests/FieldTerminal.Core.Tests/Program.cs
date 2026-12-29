@@ -398,6 +398,8 @@ CameraTests.Run(Test);
 BatteryTests.Run(Test);
 StickTests.Run(Test);
 UpdateTests.Run(Test);
+WearTests.Run(Test);
+ScreenDamageTests.Run(Test);
 OtherTests.Run(Test);
 CarriedTests.Run(Test);
 

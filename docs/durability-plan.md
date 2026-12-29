@@ -1,4 +1,6 @@
-# PDA durability: how to build it (research 2026-12-29, nothing in the mod changed)
+# PDA durability: how to build it (research 2026-12-29)
+
+**Built since dev build 23:** the condition, the four patches, the server part, the setting and the damage on the screen. **Not built:** damage on the case and the lost battery cover.
 
 Verdict: the game's own durability (`RepairableComponent`) works for the PDA on both versions, with three small client patches, one guard, and some server data.
 - 4.1: proven offline with the game's own classes on the game's own Mono. Not run in the game.
@@ -12,7 +14,7 @@ Rerun: `bash runcli.sh`. `low.sh` keeps it on 2 slow cores at low priority.
 - Both tablets wear, the first PDA and the Field PDA-7M v2.
 - Only Mechanic repairs them.
 - The battery cover can get lost on both, from condition 45 down. A repair brings it back. Without it the change of the battery leaves out the cover.
-- Still open: raid hours or real time as the measure (see Wear), and which kinds of damage stay.
+- It wears by raid hours carried, 30 until it is worn out. Joel has not said anything against it.
 - The scripts and outputs named here are in `.work/durability` on Joel's PC, not in the repo.
 
 ## What was wrong in the starting assumptions

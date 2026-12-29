@@ -143,6 +143,12 @@ internal sealed class Glass
         SetSky(Sky * strength * eased * (1f - hidden));
     }
 
+    /// <summary>With cracks in it. Null: it is whole.</summary>
+    public void Crack(Texture? cracked)
+    {
+        if (_mirrors) _material.SetTexture("_MainTex", cracked != null ? cracked : _dust);
+    }
+
     private void SetStrength(float strength, float wear)
     {
         (_strength, _wear) = (strength, wear);

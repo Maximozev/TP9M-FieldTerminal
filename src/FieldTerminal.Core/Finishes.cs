@@ -8,10 +8,9 @@ namespace FieldTerminal.Core;
 /// <summary>A case of bare or coloured metal, in place of the paint. Rubber, buttons, screws and the lens stay what they are.</summary>
 /// <param name="Tint">What it mirrors is of this colour.</param>
 /// <param name="Smooth">0 to 1: how sharp lights are on it.</param>
-/// <param name="Brushed">How much one sees of the fine lines from brushing it.</param>
 /// <param name="Rainbow">Its colour changes with the way it is looked at.</param>
 /// <param name="PaleInk">The letters on it are light.</param>
-public sealed record Finish(Vector3 Tint, float Smooth = 0.80f, float Brushed = 1f, bool Rainbow = false, bool PaleInk = false)
+public sealed record Finish(Vector3 Tint, float Smooth = 0.84f, bool Rainbow = false, bool PaleInk = false)
 {
     /// <summary>Null: it is painted.</summary>
     public static Finish? Of(PdaCase paint) => paint switch
@@ -19,13 +18,13 @@ public sealed record Finish(Vector3 Tint, float Smooth = 0.80f, float Brushed = 
         PdaCase.Gold => new(new Vector3(1.00f, 0.71f, 0.29f)),
         PdaCase.Silver => new(new Vector3(0.95f, 0.94f, 0.91f)),
         PdaCase.RoseGold => new(new Vector3(0.98f, 0.62f, 0.52f)),
-        PdaCase.Copper => new(new Vector3(0.95f, 0.50f, 0.30f), 0.78f, 1.2f),
-        PdaCase.BlackChrome => new(new Vector3(0.27f, 0.28f, 0.31f), 0.86f, 0.5f, PaleInk: true),
-        PdaCase.Cobalt => new(new Vector3(0.11f, 0.27f, 0.80f), 0.82f, 0.7f, PaleInk: true),
-        PdaCase.Crimson => new(new Vector3(0.70f, 0.06f, 0.09f), 0.82f, 0.7f, PaleInk: true),
-        PdaCase.Jade => new(new Vector3(0.07f, 0.53f, 0.31f), 0.82f, 0.7f, PaleInk: true),
-        PdaCase.Violet => new(new Vector3(0.43f, 0.18f, 0.74f), 0.82f, 0.7f, PaleInk: true),
-        PdaCase.OilSlick => new(new Vector3(0.80f, 0.80f, 0.86f), 0.86f, 0.4f, true),
+        PdaCase.Copper => new(new Vector3(0.96f, 0.53f, 0.36f)),
+        PdaCase.BlackChrome => new(new Vector3(0.27f, 0.28f, 0.31f), 0.86f, PaleInk: true),
+        PdaCase.Cobalt => new(new Vector3(0.11f, 0.27f, 0.80f), 0.82f, PaleInk: true),
+        PdaCase.Crimson => new(new Vector3(0.70f, 0.06f, 0.09f), 0.82f, PaleInk: true),
+        PdaCase.Jade => new(new Vector3(0.07f, 0.53f, 0.31f), 0.82f, PaleInk: true),
+        PdaCase.Violet => new(new Vector3(0.43f, 0.18f, 0.74f), 0.82f, PaleInk: true),
+        PdaCase.OilSlick => new(new Vector3(0.80f, 0.80f, 0.86f), 0.86f, Rainbow: true),
         _ => null,
     };
 }
@@ -40,8 +39,8 @@ public static class FinishPaint
     /// <param name="picture">Colour and, in alpha, strength of the shine: DXT5 with all smaller sizes.</param>
     /// <param name="gloss">How sharp the shine is: DXT1 with all smaller sizes, half as large.</param>
     /// <param name="mask">A byte for each point of the picture: the upper half how much paint is there, the lower how much ink.</param>
-    /// <param name="sheen">Two channels (BC5) with all smaller sizes, as large as the picture: how open a place is, and the lines of the brushing around a
-    /// half. Null: even everywhere.</param>
+    /// <param name="sheen">Two channels (BC5) with all smaller sizes, as large as the picture: how open a place is, and lines of brushing, which
+    /// are left out: in the game they looked like wood. Null: open everywhere.</param>
     /// <returns>The gloss has one channel (BC4): the ordinary format has only 31 steps, and a mirror shows them.</returns>
     public static (byte[] Picture, byte[] Gloss) Make(byte[] picture, byte[] gloss, byte[] mask, byte[]? sheen, int size, int glossSize, Finish finish)
     {
@@ -83,17 +82,17 @@ public static class FinishPaint
         void Row(int row)
         {
             var texel = new Vector4[16];
-            float[] open = new float[16], lines = new float[16], one = new float[16];
-            for (int i = 0; i < 16; i++) (open[i], lines[i]) = (1f, 0.5f);
+            float[] open = new float[16], one = new float[16];
+            for (int i = 0; i < 16; i++) open[i] = 1f;
             for (int column = 0; column < across; column++)
             {
                 int start = at + (row * across + column) * block, seen = sheenAt + (row * across + column) * 16;
                 Read(from, start, block, texel);
-                if (sheen != null) { ReadOne(sheen, seen, open); ReadOne(sheen, seen + 8, lines); }
+                if (sheen != null) ReadOne(sheen, seen, open);
                 for (int i = 0; i < 16; i++)
                 {
                     int m = mask[Math.Min(size - 1, row * 4 + i / 4) * size + Math.Min(size - 1, column * 4 + i % 4)];
-                    texel[i] = block == 16 ? Colour(texel[i], (m >> 4) / 15f, (m & 15) / 15f, open[i], lines[i] - 0.5f, finish) : Sharp(texel[i], (m >> 4) / 15f, (m & 15) / 15f, open[i], lines[i] - 0.5f, finish);
+                    texel[i] = block == 16 ? Colour(texel[i], (m >> 4) / 15f, (m & 15) / 15f, open[i], finish) : Sharp(texel[i], (m >> 4) / 15f, (m & 15) / 15f, open[i], finish);
                 }
                 if (block == 16) Write(to, start, block, texel);
                 else { for (int i = 0; i < 16; i++) one[i] = texel[i].X; WriteOne(to, start, one); }
@@ -104,21 +103,21 @@ public static class FinishPaint
         return across * across * block;
     }
 
-    private static Vector4 Colour(Vector4 was, float paint, float ink, float open, float line, Finish finish)
+    private static Vector4 Colour(Vector4 was, float paint, float ink, float open, Finish finish)
     {
         // The material's shine is four times as strong as for a painted case, see DeviceModel.
         Vector4 other = was with { W = was.W * 0.25f };
         if (paint <= 0f) return other;
-        // Darker in corners and gaps, and very little along the lines.
+        // Darker in corners and gaps, else the same everywhere: it is solid metal.
         float shade = 0.40f + 0.60f * open;
-        Vector4 bare = new(finish.Tint * (0.17f * shade), Math.Clamp(0.93f * shade * (1f + 0.70f * finish.Brushed * line), 0f, 1f));
+        Vector4 bare = new(finish.Tint * (0.17f * shade), 0.93f * shade);
         Vector4 letter = finish.PaleInk ? new(0.90f, 0.90f, 0.87f, 0.12f) : new(0.045f, 0.040f, 0.035f, 0.12f);
         return Vector4.Lerp(other, Vector4.Lerp(bare, letter, ink), paint);
     }
 
-    private static Vector4 Sharp(Vector4 was, float paint, float ink, float open, float line, Finish finish)
+    private static Vector4 Sharp(Vector4 was, float paint, float ink, float open, Finish finish)
     {
-        float smooth = Math.Clamp(finish.Smooth + 0.35f * finish.Brushed * line - 0.18f * (1f - open), 0.45f, 0.94f);
+        float smooth = Math.Clamp(finish.Smooth - 0.18f * (1f - open), 0.45f, 0.94f);
         smooth += (0.45f - smooth) * ink;
         return Vector4.Lerp(was, new Vector4(smooth, smooth, smooth, 1f), paint);
     }

@@ -180,10 +180,11 @@ changes = {
     "material": dict(m_Name=NAME, m_Shader=dict(m_FileID=1, m_PathID=shader), m_ValidKeywords=[], m_InvalidKeywords=[], m_LightmapFlags=4, m_EnableInstancingVariants=False,
                      m_DoubleSidedGI=False, m_CustomRenderQueue=-1, stringTagMap=[], disabledShaderPasses=[], m_BuildTextureStacks=[], m_SavedProperties=dict(
         m_TexEnvs=[("_BumpMap", texture("normal")), ("_Cube", texture(None)), ("_MainTex", texture("colour")), ("_SpecMap", texture("gloss")), ("_TintMask", texture(None))], m_Ints=[],
+        # Stencil 1 is the mark of the game's own items: without one winter covers the PDA with snow.
         # The same as DeviceModel.cs sets: strength of the shine is the colour's alpha, its sharpness the gloss picture. The rest as the shader has it.
         m_Floats=[("USEHEAT", 0.), ("_BumpTiling", 1.), ("_DropsSpec", 128.), ("_Factor", 0.), ("_Glossness", 1.), ("_HasTint", 0.), ("_HeatTemp", 0.), ("_HeatVisible", 1.), ("_NdotLOffset", .4),
                   ("_NightRippleFakeLightOffset", .2), ("_NormalIntensity", 1.), ("_NormalUVMultiplier", 1.), ("_RippleFakeLightIntensityOffset", .7), ("_RippleTexScale", 4.),
-                  ("_SkinnedMeshMaterial", 0.), ("_Specularness", 1.), ("_StencilType", 0.), ("_USERAIN", 0.), ("_Units", 0.)],
+                  ("_SkinnedMeshMaterial", 0.), ("_Specularness", 1.), ("_StencilType", 1.), ("_USERAIN", 0.), ("_Units", 0.)],
         m_Colors=[("_BaseTintColor", colour(1, 1, 1, 1)), ("_Color", colour(1, 1, 1, 1)), ("_DefVals", colour(1, 1, 0, 0)), ("_HeatCenter", colour(0, 0, 0, 1)), ("_HeatColor1", colour(1, 0, 0, 1)),
                   ("_HeatColor2", colour(1, .34, 0, 1)), ("_HeatSize", colour(.02, .04, .02, 1)), ("_ReflectColor", colour(0, 0, 0, .5)), ("_SpecColor", colour(1, 1, 1, 1)),
                   ("_SpecVals", colour(1, 1, 0, 0)), ("_Temperature", colour(.1, .2, .28, 0))])),

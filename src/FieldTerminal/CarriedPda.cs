@@ -47,6 +47,9 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The item's own ID, which it keeps from raid to raid. Null when none is carried.</summary>
     public string? PdaId { get; private set; }
 
+    /// <summary>How worn it is: 0 is new, 1 as worn as it gets.</summary>
+    public float Wear { get; private set; }
+
     /// <summary>Which device it is, or null when none is carried.</summary>
     public PdaUnit? Unit => _pda == null ? null : PdaItem.UnitOf(_pda.StringTemplateId);
 
@@ -104,6 +107,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             if (inHands != null && carried[best].Id != before[^1] && player.TryCast<HideoutPlayer>() == null) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
         }
         PdaId = _pda?.Id;
+        Wear = PdaCondition.Wear(PdaWear.Of(_pda) ?? PdaCondition.New);
         if (known == null) Spare = best < 0 ? null : carried.Where(one => one.Unit != carried[best].Unit).Select(one => (PdaUnit?)one.Unit).FirstOrDefault();
         // Done once it is out, and forgotten when it is not carried any more.
         if (_asked is { } asked && (inHands == asked.Unit || carried.All(one => one.Id != asked.Id))) _asked = null;
@@ -124,6 +128,18 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         _battery.RaiseRefreshEvent(false, false); // the number on the battery in the inventory, and on the PDA
         _pda?.RaiseRefreshEvent(false, false);
         if (Percent is 0 or 5 or 20 or 50) Plugin.Logger.LogInfo($"PDA battery: {Percent}%");
+    }
+
+    private float _worn; // seconds since the last time
+
+    /// <summary>Every frame of a raid. All PDAs in the gear wear, out or not. Not in the hideout: nothing of that is saved.</summary>
+    public void WearOut(float seconds)
+    {
+        _worn += seconds;
+        if (_worn < 10f) return;
+        (seconds, _worn) = (_worn, 0f);
+        if (!(Plugin.Settings.WearHours.Value > 0f) || player.TryCast<HideoutPlayer>() != null) return;
+        foreach (Item item in ItemsIn(player.Equipment, Anywhere, null)) if (PdaItem.Is(item.StringTemplateId)) PdaWear.Carried(item, seconds);
     }
 
     public void Report(string when)
@@ -326,13 +342,13 @@ internal static class PdaInInventory
         Try(harmony, typeof(EFT.Trading.Assortment), nameof(EFT.Trading.Assortment.GetSchemeForItem), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepPrice)));
         Try(harmony, typeof(EFT.UI.DragAndDrop.TradingItemView), nameof(EFT.UI.DragAndDrop.TradingItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepLit)));
         Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkSpecial)));
-        Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
         Try(harmony, typeof(EFT.UI.ItemSpecificationPanel), nameof(EFT.UI.ItemSpecificationPanel.RecreateAttributeBars), null, new HarmonyMethod(typeof(PdaInInventory), nameof(TellUpdates)));
         Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
     }
 
-    private static void Try(Harmony harmony, Type type, string method, HarmonyMethod? before, HarmonyMethod? after)
+    internal static void Try(Harmony harmony, Type type, string method, HarmonyMethod? before, HarmonyMethod? after)
     {
         try { harmony.Patch(AccessTools.DeclaredMethod(type, method) ?? throw new MissingMethodException(type.Name, method), before, after); }
         catch (Exception e) { Plugin.Logger.LogWarning($"The PDA as an item works without {type.Name}.{method}: {e.Message}"); }
@@ -581,76 +597,34 @@ internal static class PdaInInventory
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
     }
 
-    // The game uses its icons again for other items, so each one that ever had the sign is remembered.
-    private static readonly Dictionary<int, UnityEngine.UI.Image> Signs = [];
-    private static readonly UnityEngine.Sprite?[] Arrows = new UnityEngine.Sprite?[2];
+    // The game uses its icons again for other items, so each one whose name was coloured is remembered, with the colour it had.
+    private static readonly Dictionary<int, UnityEngine.Color> Coloured = [];
+    // Between nothing and all of it, as on a charger: amber with one update, green with both.
+    private static readonly UnityEngine.Color OneUpdate = new(0.93f, 0.74f, 0.30f), AllUpdates = new(0.50f, 0.86f, 0.42f);
 
     private static int UpdatesIn(Item item) => CarriedPda.IsNeeded && PdaItem.Is(item.StringTemplateId) ? new InstalledUpdates(Plugin.Settings.Updates.Value).Count(item.Id) : 0;
 
-    /// <summary>A PDA with an update has a green arrow on its icon, beside SPEC. With both updates it has two.</summary>
-    private static void MarkUpdated(ItemViewStats __instance, Item item, bool examined)
+    /// <summary>The name on the icon of a PDA with an update has a colour.</summary>
+    private static void MarkUpdated(EFT.UI.DragAndDrop.GridItemView __instance)
     {
         try
         {
-            int count = item != null && examined ? UpdatesIn(item) : 0;
-            if (count == 0 && Signs.Count == 0) return;
+            int count = __instance.Item is { } item && __instance.Examined ? UpdatesIn(item) : 0;
+            if (count == 0 && Coloured.Count == 0) return;
             int id = __instance.GetInstanceID();
-            bool had = Signs.TryGetValue(id, out UnityEngine.UI.Image? sign) && sign != null;
-            if (count == 0) { if (had) sign!.gameObject.SetActive(false); return; }
-            if (!had)
-            {
-                if (__instance._specialIcon is not { } special || special == null) return;
-                var made = new UnityEngine.GameObject("FieldTerminalUpdates");
-                var place = made.AddComponent<UnityEngine.RectTransform>();
-                place.SetParent(special.transform.parent, false);
-                place.SetSiblingIndex(special.transform.GetSiblingIndex() + 1);
-                sign = made.AddComponent<UnityEngine.UI.Image>();
-                sign.raycastTarget = false;
-                var room = made.AddComponent<UnityEngine.UI.LayoutElement>();
-                room.minWidth = room.preferredWidth = room.minHeight = room.preferredHeight = ArrowSize;
-                // Without a row that places it, it goes to the right of the sign itself.
-                if (special.transform.parent.GetComponent<UnityEngine.UI.LayoutGroup>() == null)
-                {
-                    UnityEngine.RectTransform beside = special.rectTransform;
-                    (place.anchorMin, place.anchorMax, place.pivot) = (beside.anchorMin, beside.anchorMax, beside.pivot);
-                    place.anchoredPosition = beside.anchoredPosition + new UnityEngine.Vector2(beside.rect.width + 2f, 0f);
-                }
-                place.sizeDelta = new UnityEngine.Vector2(ArrowSize, ArrowSize);
-                if (Signs.Count > 400) foreach (int gone in Signs.Where(s => s.Value == null).Select(s => s.Key).ToArray()) Signs.Remove(gone);
-                Signs[id] = sign;
-            }
-            sign!.sprite = Arrow(Math.Min(count, 2));
-            sign.gameObject.SetActive(true);
-            if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's icon shows its updates: {count}");
+            bool had = Coloured.TryGetValue(id, out UnityEngine.Color own);
+            if (count == 0 && !had || __instance.Caption is not { } name || name == null) return;
+            if (!had) Coloured[id] = own = name.color;
+            name.color = count == 0 ? own : count == 1 ? OneUpdate : AllUpdates;
+            if (count == 0) Coloured.Remove(id);
+            else if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's name on its icon shows its updates: {count}");
         }
         catch (Exception e) { Tell("The PDA's icon does not show its updates", e); }
     }
 
-    private const int ArrowSize = 14;
+    private const string UpdatesFrom = "\n\n<color=#8fd16a>Condition</color>\n", SystemFrom = "\n\n<color=#8fd16a>System</color>\n";
 
-    /// <summary>One arrow up, or two on top of each other, with a dark edge so that it can be seen on any colour.</summary>
-    private static UnityEngine.Sprite Arrow(int count)
-    {
-        if (Arrows[count - 1] is { } known && known != null) return known;
-        const int fine = 4, size = ArrowSize * fine;
-        var picture = new UnityEngine.Texture2D(size, size, UnityEngine.TextureFormat.RGBA32, false) { hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset, wrapMode = UnityEngine.TextureWrapMode.Clamp };
-        var points = new UnityEngine.Color32[size * size];
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float far = UpdateSign.Distance((x + 0.5f) / fine, (y + 0.5f) / fine, ArrowSize, count), inside = Math.Clamp(0.5f - far * fine, 0f, 1f), edge = Math.Clamp(0.5f - (far - 1f) * fine, 0f, 1f);
-                points[y * size + x] = new UnityEngine.Color(0.05f + 0.42f * inside, 0.07f + 0.80f * inside, 0.05f + 0.30f * inside, edge);
-            }
-        picture.SetPixels32(points);
-        picture.Apply();
-        var made = UnityEngine.Sprite.Create(picture, new UnityEngine.Rect(0f, 0f, size, size), new UnityEngine.Vector2(0.5f, 0.5f), 100f);
-        made.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
-        return Arrows[count - 1] = made;
-    }
-
-    private const string UpdatesFrom = "\n\n<color=#8fd16a>System</color>\n";
-
-    /// <summary>The window that Inspect opens says at the end of the description which updates this PDA has.</summary>
+    /// <summary>The window that Inspect opens says at the end of the description how worn this PDA is and which updates it has.</summary>
     private static void TellUpdates(EFT.UI.ItemSpecificationPanel __instance)
     {
         try
@@ -659,7 +633,7 @@ internal static class PdaInInventory
             if (__instance._itemLabels is not { } labels || labels == null || labels._description is not { } about || about == null) return;
             string text = about.text ?? "";
             int from = text.IndexOf(UpdatesFrom, StringComparison.Ordinal); // the game comes here more than once
-            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + UpdatesFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id));
+            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + (PdaWear.Of(item) is { } now ? UpdatesFrom + PdaCondition.Words(now) : UpdatesFrom + "Unknown") + SystemFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id));
         }
         catch (Exception e) { Tell("The PDA's window does not say which updates it has", e); }
     }

@@ -110,6 +110,7 @@ internal sealed class PdaScreen
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);
             BatteryLarge = DeviceModel.ReadTexture("battery_large.png", true, false);
             Glass.LoadPictures();
+            ScreenCracks.LoadPictures();
         }
         catch (Exception e) { Plugin.Logger.LogWarning($"The PDA's frame could not be loaded, the screen works without it: {e.Message}"); }
     }
@@ -166,6 +167,7 @@ internal sealed class PdaScreen
         if (_pointer != null) _pointer.enabled = false;
         _power = new PowerView(this, canvasRect, width, height);
         _bootView = new BootView(canvasRect);
+        _cracks = new ScreenCracks(canvasRect);
         _rows = Picture(canvasRect, _scan, 0f, 0f, width, height, Color.black);
         // Lies over everything, so the map and the trader pictures keep their details. See Palette.Dim.
         _shade = Box(canvasRect, 0f, 0f, width, height, Color.black);
@@ -557,9 +559,23 @@ internal sealed class PdaScreen
         {
             Glass? before = _surface[i];
             _surface[i] = new Glass(_picture, _plain);
+            _surface[i].Crack(_cracks.Glass);
             _panes[i].sharedMaterial = _surface[i].Material;
             before?.Destroy();
         }
+    }
+
+    private readonly ScreenCracks _cracks;
+
+    /// <summary>Every frame, also while it is put away: how worn this PDA is. Returns true when the page looks different.</summary>
+    /// <param name="id">Of the item, each has its own cracks.</param>
+    /// <param name="wear">0 is new, 1 as worn as it gets.</param>
+    public bool Damage(string id, float wear)
+    {
+        // Nothing glows behind the cracks while the screen is dark. There only light that falls on them shows them, see Glass.
+        bool changed = _cracks.Update(id, wear, _boot.Stage == BootStage.Dark ? 0f : _power.Lit, out bool glass);
+        if (glass) foreach (Glass surface in _surface) surface.Crack(_cracks.Glass);
+        return changed;
     }
 
     /// <summary>What the glass mirrors, with the light of this moment.</summary>
@@ -1034,6 +1050,7 @@ internal sealed class PdaScreen
         if (_camera != null) _camera.targetTexture = null;
         if (_picture != null) { _picture.Release(); UnityEngine.Object.Destroy(_picture); }
         foreach (Glass? surface in _surface) surface?.Destroy();
+        _cracks.Destroy();
         Shadow.Destroy();
         Stats.Destroy();
         if (_root != null) UnityEngine.Object.Destroy(_root);

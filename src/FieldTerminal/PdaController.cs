@@ -338,6 +338,18 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         TellNews();
         _sounds.Listen(player);
         _stats!.Step(_screen != null && _page == PdaPage.Stats);
+        try
+        {
+            if (CarriedPda.IsNeeded) _item!.WearOut(Time.deltaTime);
+            // While it is put away too, so that it comes out with its cracks.
+            if ((_screen ?? _kept?.Screen) is { IsAlive: true } worn && worn.Damage(CarriedPda.IsNeeded ? PdaId : "", CarriedPda.IsNeeded ? _item!.Wear : 0f)) _contentMoves = 3;
+        }
+        catch (Exception e)
+        {
+            if (!_wearFailed) Plugin.Logger.LogWarning($"The PDA could not be worn: {e}");
+            _wearFailed = true;
+        }
+        ShowDropped();
         _work.Note("raid");
         if (_device == null) _lens.Step();
 
@@ -359,7 +371,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _work.Note("hands");
     }
 
-    private bool _sprintFailed;
+    private bool _sprintFailed, _wearFailed;
 
     /// <summary>The player whose sprint is off because of the PDA, or zero. The game asks for it (see SprintRule).</summary>
     internal static IntPtr NoSprintFor;
@@ -406,6 +418,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _stats = null;
         _item = null;
         _stickIn = null;
+        _isDropped = false;
+        _onGround.Clear();
+        _missing = 0;
         _update.Reset();
         _spent = null;
         _numberKey = _keyWaits = false;
@@ -439,7 +454,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     /// <summary>The PDA is away and nobody asks for it, so there is nothing to find out about the player's hands.</summary>
-    private bool IsIdle => _device == null && _installs == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits
+    private bool IsIdle => _device == null && _installs == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _missing == 0 && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits
         && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Wanted && !Input.GetKeyDown(Plugin.Settings.Key.Value);
 
     private void UpdateMode()
@@ -522,8 +537,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             // Give up after a while: then the weapon never left the hands.
             _restoreWeapon = !_hands.Restore() && Time.time < _restoreUntil;
-            if (!_restoreWeapon && _hands.Returns) _restoredAt = Time.time;
+            if (!_restoreWeapon && _hands.Returns) (_restoredAt, _missing, _nextAsk) = (Time.time, AsksAgain, Time.time + 0.5f);
         }
+        else if (_missing > 0) CheckWeapon(mode, now);
         if (_device == null) return;
 
         float dt = Time.deltaTime;
@@ -1823,7 +1839,22 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     private bool _installCloses;
-    private float _restoredAt = -100f;
+    private float _restoredAt = -100f, _nextAsk;
+    private const int AsksAgain = 5;
+    private int _missing; // so often it may still be asked for, until it is seen in the hands
+
+    /// <summary>The weapon was given back, but the game may have dropped that. Then it is asked again, or the hands would stay empty.</summary>
+    private void CheckWeapon(PdaMode mode, PlayerContext now)
+    {
+        if (mode != PdaMode.Hidden || !_hands!.AreEmpty) { _missing = 0; return; }
+        if (Time.time < _nextAsk) return;
+        _nextAsk = Time.time + 0.5f;
+        if (!_hands.IsMissing || !_hands.MayRestore(now) || _hands.IsVaulting || Time.time < _hands.LoadedAt || Time.time < _noRestoreBefore) return;
+        _missing--;
+        _hands.AskAgain();
+        _restoredAt = Time.time;
+    }
+
     /// <summary>The game was asked for the weapon and it is not in the hands yet.</summary>
     private bool WeaponComes => Time.time < _restoredAt + 2f && _rules.Mode == PdaMode.Hidden && _hands!.AreEmpty;
 
@@ -1876,6 +1907,33 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _update.Reset();
         UseUp();
     }
+
+    private readonly DroppedStick _onGround = new();
+    private float _nextDropped;
+    private bool _isDropped;
+
+    /// <summary>Every frame: a PDA that was dropped with a drive in it lies there with it.</summary>
+    private void ShowDropped()
+    {
+        if (_stickIn == null && !_isDropped) return;
+        try
+        {
+            if (Time.time >= _nextDropped)
+            {
+                _nextDropped = Time.time + 0.25f;
+                _isDropped = _stickIn != null && CarriedPda.IsNeeded && _item?.Holds(_stickPda) == false;
+            }
+            bool lies = _isDropped && _stickIn != null;
+            _onGround.Update(Singleton<GameWorld>.Instance, lies ? _stickPda : null, _stickIn is { } kind ? DeviceUnit.Of(kind) : null, _stick.Drive, _model);
+        }
+        catch (Exception e)
+        {
+            if (!_dropFailed) Plugin.Logger.LogWarning($"The USB drive is not seen in the PDA on the ground: {e}");
+            _dropFailed = true;
+        }
+    }
+
+    private bool _dropFailed;
 
     private static InstalledUpdates Installed => new(Plugin.Settings.Updates.Value);
     /// <summary>The update has something on the screen that is out.</summary>

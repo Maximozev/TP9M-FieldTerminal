@@ -54,6 +54,7 @@ public sealed class Plugin : BasePlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        PdaWear.Patch(harmony);
         OtherPlayers.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
         Logger.LogInfo($"Loaded. Dynamic Maps found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(DynamicMapsId)}, Satellite found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(SatelliteId)}");

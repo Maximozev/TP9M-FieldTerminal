@@ -2,40 +2,55 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev22
+### To test in dev23
 
-**New in dev22 (SPT 4.1 and 5.0)**
+**New in dev23 (SPT 4.1 and 5.0): your PDA wears out**
 
-- ⬜ **Heal right after you press the PDA key:** the med comes out and the PDA stays away. Before, it came up over your hands. The same goes for picking another weapon.
-- ⬜ **Put the PDA away and press its key again while your weapon comes back:** the weapon comes up first, then the PDA comes out and stays. Press the key twice and it stays away.
-- ⬜ **Drop the PDA with the USB drive in it:** you can plug the drive into another PDA. Before, no drive would go in for the rest of the raid.
-- ⬜ **Drop the USB drive during the download:** the PDA stops and nothing is installed.
+- ⬜ **Condition:** a PDA you carry in raids slowly wears, about 3 points an hour. Inspect it in your inventory to read its condition. It never stops working. **To see it sooner,** press F12 and turn down "Hours until worn out" (30; 0 turns it off).
+- ⬜ **The screen shows it:** first scratches and dead pixels, then cracks, dead lines and dark patches. Every PDA breaks in its own way. Take a worn PDA out and look at each page, in the dark too. The switch is "Screen damage" in the F12 menu.
+- ⬜ **It stays worn:** after the raid, and after you restart the game and the server.
+- ⬜ **Repair:** only Mechanic repairs it. It is back at 100 and the screen is whole again. If you cannot trade with Mechanic yet, a message says so.
+
+**Fixed or changed in dev23 (SPT 4.1 and 5.0)**
+
+- ⬜ **Empty hands:** press the PDA key and Tab at the same time, or put the PDA away and take it out again quickly. Your weapon should always come back.
+- ⬜ **Drop the PDA in the snow:** it keeps its colours. Before, it turned white.
+- ⬜ **Drop the PDA with a USB drive in it:** the drive is seen in its port on the ground. Pick the PDA up and the drive is still in it.
+- ⬜ **Metal cases** look like solid metal, without the lines all over them. Copper has a new colour. Look at yours in the sun and indoors.
+- ⬜ **Is my PDA updated?** The name on its icon changes colour instead of the arrows: amber with one update, green with both.
+- ⬜ **The first PDA is called "PDA-7M"** on its start-up screens too.
+
+**Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.
+
+**Still to test from dev22 (SPT 4.1 and 5.0)**
+
 - ⬜ **USB drives in the hideout:** the PDA says that they only work in a raid. What you installed there was lost.
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
-- ⬜ **Long raids:** the PDA does less work while it is away. Tell us if anything on it is slow to update when you take it out: the stats, the quests or your character.
-
-PDAs no longer turn up at Fence, in the scav case or as rewards, where they came without a battery. The SPT 5.0 build now also runs on a 5.0.0 server.
-
-**New in dev21 (SPT 4.1 and 5.0)**
-
-- ⬜ **The second PDA is now the "Field PDA-7M v2".** Its case has Russian lettering like the first one's, and stickers on the back: look it over with `L`. Yours should still have the theme, colours and case you picked for it.
-- ⬜ **Your left hand while you plug a drive in or out:** the wrist stays nearly straight, no finger goes through the screen, and the thumb lies on the front. Look at it with both PDAs and with both drives.
-- ⬜ **Lower the PDA during the download:** the download goes on. It restarts once you look at the PDA again. Put away in your gear it still waits.
-- ⬜ **Put the PDA away and open your inventory right after:** your weapon should come up while the inventory is open.
-- ⬜ **The light on the white USB drive** flashes green while it is plugged in, faster during the download.
-- ⬜ **Is my PDA updated?** Its icon has a green arrow for each update. Inspect it in your inventory to read which updates it has and which are missing.
-- ⬜ **One drive, one PDA:** with both PDAs on you, a drive only updates the one you plug it into. The text before you install says so now.
-
-**Updates from USB drives (SPT 4.1 and 5.0)**
-
-What the updates add to the PDA is not decided yet. For now the start-up screen says "System 1.1" once one is installed, and "System 1.2" with both.
-
-- ⬜ **The next raid:** this PDA still has the update. Another PDA needs a drive of its own.
 
 ### FIKA (SPT 4.1 and 5.0)
 
+**Everyone in the group needs dev23.** PDAs now have a condition, and a player with an older build can get errors when somebody has a PDA with them.
+
 - ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
 - ⬜ **Not in yet:** a friend who has the PDA beside their pistol is still seen with only the pistol, and their PDA light cannot be seen.
+
+### Tested in dev22 on SPT 5.0
+
+- ✅ **Heal right after you press the PDA key:** the med comes out and the PDA stays away. Before, it came up over your hands. The same goes for picking another weapon.
+- ✅ **Put the PDA away and press its key again while your weapon comes back:** the weapon comes up first, then the PDA comes out and stays. Press the key twice and it stays away.
+- ✅ **Drop the PDA with the USB drive in it:** you can plug the drive into another PDA. Before, no drive would go in for the rest of the raid.
+- ✅ **Drop the USB drive during the download:** the PDA stops and nothing is installed.
+- ✅ **Long raids:** the PDA does less work while it is away. Tell us if anything on it is slow to update when you take it out: the stats, the quests or your character.
+- ✅ **The second PDA is now the "Field PDA-7M v2".** Its case has Russian lettering like the first one's, and stickers on the back: look it over with `L`. Yours should still have the theme, colours and case you picked for it.
+- ✅ **Your left hand while you plug a drive in or out:** the wrist stays nearly straight, no finger goes through the screen, and the thumb lies on the front. Look at it with both PDAs and with both drives.
+- ✅ **Lower the PDA during the download:** the download goes on. It restarts once you look at the PDA again. Put away in your gear it still waits.
+- ✅ **Put the PDA away and open your inventory right after:** your weapon should come up while the inventory is open.
+- ✅ **The light on the white USB drive** flashes green while it is plugged in, faster during the download.
+- ✅ **Which updates does it have?** Inspect the PDA in your inventory to read which updates it has and which are missing.
+- ✅ **One drive, one PDA:** with both PDAs on you, a drive only updates the one you plug it into. The text before you install says so now.
+- ✅ **The next raid:** this PDA still has the update. Another PDA needs a drive of its own.
+
+PDAs no longer turn up at Fence, in the scav case or as rewards, where they came without a battery. The SPT 5.0 build now also runs on a 5.0.0 server. What the updates add to the PDA is not decided yet: for now the start-up screen says "System 1.1" once one is installed, and "System 1.2" with both.
 
 ### Tested in dev20 on SPT 4.1
 
@@ -45,7 +60,6 @@ What the updates add to the PDA is not decided yet. For now the start-up screen 
 - ✅ **Take the PDA out with a rifle in your hands:** it comes up sooner. It should not go through the rifle while that is going down. If it does, tell us which weapon.
 - ✅ **Switch to your other PDA:** it should come out without a wait.
 - ✅ **Apps page:** an app is only picked when the pointer is on its icon or its name, and the ring goes away when you move off it.
-- ✅ **Right-click a USB drive in your inventory with Flogger's Quick Sell:** the menu should not be wider than usual.
 - ✅ **Buy one:** Mechanic sells two USB drives with updates, for 50,000 roubles each, at loyalty level 1. Take one with you, in a pocket, the rig, the backpack or the secure container.
 - ✅ **Plug it in:** hold the PDA in both hands and press F3 ("USB drive" in the F12 menu). You hand the PDA to your left hand and plug the drive in with the right one. It should never cross the screen.
 - ✅ **Leave it in:** use the PDA, look it over and put it away. The drive should stay in.

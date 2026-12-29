@@ -123,6 +123,8 @@ internal sealed class DeviceModel(DeviceUnit unit)
         Array.Clear(_stickMaps, 0, _stickMaps.Length);
         foreach (Material? material in _stickMaterials) if (material != null) UnityEngine.Object.Destroy(material);
         Array.Clear(_stickMaterials, 0, _stickMaterials.Length);
+        foreach (Material? material in _looseMaterials) if (material != null) UnityEngine.Object.Destroy(material);
+        Array.Clear(_looseMaterials, 0, _looseMaterials.Length);
         foreach (Texture2D? texture in (Texture2D?[])[_color, _normal, _gloss]) if (texture != null) UnityEngine.Object.Destroy(texture);
         if (_material != null) UnityEngine.Object.Destroy(_material);
         _finish.Destroy();
@@ -224,6 +226,20 @@ internal sealed class DeviceModel(DeviceUnit unit)
             : new DeviceBody(unit, all, power, pad, ok, keys, others, red, _red, green, _green, flash, _flash, _material, cover == null || _batteryMaterial == null ? null : new BatteryBay(cover, _batteries, _batteryMaterial, all),
                 Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLight, _driveLit, _driveDark));
     }
+
+    /// <summary>A drive for something that lies in the world. It has a material of its own, with the mark that the game gives to things.</summary>
+    public GameObject? LooseStick(UsbDrive drive)
+    {
+        if (_sticks[(int)drive] is not { } shape || shape == null || _stickMaterials[(int)drive] is not { } material || material == null) return null;
+        if (_looseMaterials[(int)drive] == null) _looseMaterials[(int)drive] = new Material(material) { hideFlags = HideFlags.DontUnloadUnusedAsset };
+        _looseMaterials[(int)drive]!.SetFloat("_StencilType", 1f);
+        var part = new GameObject("FieldTerminal USB drive");
+        part.AddComponent<MeshFilter>().sharedMesh = shape;
+        part.AddComponent<MeshRenderer>().sharedMaterial = _looseMaterials[(int)drive];
+        return part;
+    }
+
+    private readonly Material?[] _looseMaterials = new Material?[Drives.Length];
 
     /// <summary>With the game's own shader, or a plain one when the game does not have it any more.</summary>
     private static Material? Made(Texture2D colour, Texture2D bumps, Texture2D shine)

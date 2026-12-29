@@ -88,25 +88,6 @@ public sealed class InstalledUpdates(string? saved)
     public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
 }
 
-/// <summary>The sign on the icon of a PDA that has updates.</summary>
-public static class UpdateSign
-{
-    /// <summary>How far this point is outside the arrows, below 0 inside, in the same measure as the size. y goes up.</summary>
-    public static float Distance(float x, float y, float size, int count)
-    {
-        float least = float.MaxValue;
-        for (int i = 0; i < count; i++)
-        {
-            // An arrow head without its lower side: two strokes that meet at the top.
-            float top = size * (count == 1 ? 0.70f : 0.84f - 0.36f * i), wide = size * 0.32f, high = size * 0.30f;
-            float across = Math.Abs(x - size / 2f), down = top - y, along = Math.Clamp((across * wide + down * high) / (wide * wide + high * high), 0f, 1f);
-            float dx = across - along * wide, dy = down - along * high;
-            least = Math.Min(least, (float)Math.Sqrt(dx * dx + dy * dy) - size * 0.09f);
-        }
-        return least;
-    }
-}
-
 /// <summary>The green light on the white drive while it is in a PDA that has power.</summary>
 public static class DriveLight
 {

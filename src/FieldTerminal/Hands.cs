@@ -112,7 +112,14 @@ internal sealed class Hands(Player player)
     public void Empty()
     {
         Item? held = Held();
-        if (held == null) return;
+        if (held == null)
+        {
+            // The weapon was still on its way back. Without this nothing was given back later, and the hands stayed empty for good.
+            _stowed ??= player.LastEquippedWeaponOrKnifeItem;
+            // One that the game has been asked for but does not show yet would come up over the PDA.
+            if (IsChanging) player.SetEmptyHands(null!);
+            return;
+        }
         _stowed = held;
         StopInspecting();
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -181,11 +188,26 @@ internal sealed class Hands(Player player)
         if (_stowed == null) return true;
         Item? held = Held();
         if (held != null && held.Pointer == _stowed.Pointer) return false;
+        // While the game still puts something away it can lose what it is asked for.
+        if (held == null && IsChanging) return false;
         _stowed = null;
         if (held != null) return true;
         ActionLog.Did("weapon taken back into the hands");
         player.TrySetLastEquippedWeapon(true);
         return Returns = true;
+    }
+
+    /// <summary>The game is busy with a change of what is in the hands.</summary>
+    private bool IsChanging => player.ProcessStatus != Player.EProcessStatus.None;
+
+    /// <summary>The game was asked for the weapon, is not busy with it, and still there is nothing in the hands.</summary>
+    public bool IsMissing => AreEmpty && !IsChanging;
+
+    /// <summary>Asks once more for the weapon that did not come.</summary>
+    public void AskAgain()
+    {
+        ActionLog.Did("the weapon did not come, asked for it again");
+        player.TrySetLastEquippedWeapon(true);
     }
 
     /// <summary>The last Restore has asked the game for a weapon, so one is on its way into the hands.</summary>
