@@ -121,6 +121,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
     public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));
     public readonly ConfigEntry<bool> CompactSettings = c.Bind("Apps", "Compact settings", false, Inside("Lower lines on the settings pages, so that more of them fit."));
+    public readonly ConfigEntry<bool> Others = c.Bind("Screen", "PDAs of other players", true, "Only with FIKA. On: you see the PDA in the hands of the other players while they have it out. Off: they stand there as if they held a knife.");
     public bool Shows(PdaPage page) => page switch { PdaPage.Tasks => ShowTasks.Value, PdaPage.Notices => ShowDiary.Value, PdaPage.Stats => ShowStats.Value, PdaPage.Settings => ShowSettings.Value, _ => true };
     /// <summary>Changes when a page is switched on or off.</summary>
     public int ShownPages => (ShowTasks.Value ? 1 : 0) | (ShowDiary.Value ? 2 : 0) | (ShowStats.Value ? 4 : 0) | (ShowSettings.Value ? 8 : 0);

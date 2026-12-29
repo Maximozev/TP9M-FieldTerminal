@@ -2,23 +2,36 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev13 (SPT 5.0 so far)
+### To test in dev14
 
-- ⬜ **TP-9M v2, larger screen:** it goes further to the right and has about a quarter more room than before.
-- ⬜ **TP-9M v2, how you hold it:** no fingers stick out above the tablet any more, and your forefinger no longer crosses the next one while you look it over with `L`.
-- ⬜ **TP-9M v2, keys:** the four keys have plain arrows now, and lean to their side when you press them.
-- ⬜ **TP-9M v2, touch pad:** the field above the keys is a touch pad. Your thumb glides over it with the mouse, taps it for clicks, goes along while you drag the map, and swipes for scrolling, zooming and going back.
-- ⬜ **Smaller names while zoomed out:** the names on the map now start to shrink soon after you zoom out, and get smaller than before.
+**TP-9M v2 (SPT 5.0 only so far)**
 
-### Still to test from dev12 (SPT 5.0 so far)
-
-- ⬜ **TP-9M v2:** a second PDA in a rugged case, for 200,000 roubles at Mechanic. It does all that the first one does, and the same battery lasts 50% longer. The one you carry is the one that comes out, and with both on you it is the one you used last.
-- ⬜ **Buy the TP-9M v2 from Mechanic** and look at it in your inventory. Its name should be on the case.
-- ⬜ **Take it out in a raid without the first PDA on you**, go through the pages, open the camera and look it over with `L`.
+- ⬜ **Buy it from Mechanic** for 200,000 roubles and look at it in your inventory. Its name should be on the case.
+- ⬜ **Take it out in a raid without the first PDA on you**, go through the pages and open the camera. It does all that the first one does, and the same battery lasts 50% longer.
+- ⬜ **Holding it:** no fingers should stick out above the tablet. Look it over with `L` a few times: your forefinger should not cross the next one.
+- ⬜ **Larger screen:** it goes almost to the keys on the right.
+- ⬜ **Keys:** the four keys have plain arrows and lean to their side when you press them.
+- ⬜ **Touch pad above the keys:** with the mouse on, your thumb should glide over it, tap it for clicks, go along while you drag the map, and swipe for scrolling, zooming and going back.
 - ⬜ **Change its battery** in the raid, and take the battery out in your stash with "Unload battery" in its menu.
-- ⬜ **Carry both PDAs**, put each on a number key, and switch between them.
+- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key.
 
-### Tested from dev11
+**Map (SPT 4.1 and 5.0)**
+
+- ⬜ **Smaller names while zoomed out:** switch it on in the map settings and zoom out. The names should start to shrink soon, and get smaller than before.
+
+**FIKA (SPT 4.1 and 5.0)**
+
+- ⬜ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
+
+### Still to test on SPT 4.1
+
+These work on SPT 5.0:
+
+- ⬜ **The mouse wheel in the Settings app**, with the cursor on a setting
+- ⬜ **UI Fixes' unload key (`U`)** on a PDA with a battery in it
+- ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery
+
+### Tested in dev11 on SPT 5.0
 
 - ✅ **Turn the mouse wheel in the Settings app** with the cursor on a setting, for example in Screen. The page should glide, and the setting under the cursor should be the highlighted one.
 - ✅ **Move the cursor over the settings while you turn the wheel.** The highlight should not jump back and forth.

@@ -80,29 +80,44 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Joel ran it on 5.0 on 2026-12-29 (Customs, 7:53 to 8:12) and the wheel, the highlight and the unload key are good. The log has no errors of the PDA, and the unload key of UI Fixes took the battery out three times. All of its steps are good on 5.0; 4.1 is still to be tried. Tick a box only when a person says it worked in a raid.
+| Dev build | For | What is new in it | Where it is | Tried |
+|---|---|---|---|---|
+| 11 | 4.1, 5.0 | wheel in the settings, unload key of UI Fixes, no chime without a PDA | **posted**, `v1.1.1-dev11`, the only dev post; pushed | all good on 5.0, not on 4.1 |
+| 12 | 5.0 | the TP-9M v2 | pushed, not posted | taken out and looked over; its hold was wrong, see 13 |
+| 13 | 5.0 | new hold, larger screen, arrows and touch pad of the v2, names on the map | pushed (`027ebeb`), not posted | no |
+| 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | **in Joel's three installs**; pushed, not posted | no |
+
+What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
+
+**Before the next post:** `dev-4.1` needs the v2, because every dev build is for both versions, and Joel's word.
 
 **The diary chime on 5.0:** done. On 2026-12-29 (dev build 12, Ground Zero) Joel heard only the game's own sound without a PDA on him, and the chime with it when he had one. Near the truck of Big Customer on Customs (build 11) nothing was logged; why is not known.
 
-**Made, not posted:** dev build 13, for 5.0 only (`dist/TP9M-FieldTerminal-1.1.1-dev13-SPT5.0.zip`): build 12 (Joel took the v2 out with it) and what Joel asked for after that: another hold, a larger screen, arrows, the touch pad, and names on the map that shrink sooner. All checks pass. **Nobody has run build 13.** It can be posted once `dev-4.1` has the v2 too, because every dev build is for both versions.
+**A freeze to keep in mind:** on 2026-12-29 (dev build 12, 5.0) the game hung once as a raid on Ground Zero started. The hooks of four of the game's methods called themselves without end, most of all `Player.ExecuteLocalSceneIkBatch`. The PDA hooked none of them then; Smoker and ScopeHandjob name that method. It has not come back, and the cause is not known. **Since build 14 the PDA hooks that method too, but only with FIKA installed.** If a FIKA player reports a freeze at the start of a raid, look there first.
 
 **Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), for 5.0 only, and in dev builds 12 and 13. The first entry under "State" has the details, and "To test in dev13" in `docs/notes-1.1.1.md` what to try.
-   - Next: a raid with dev build 13 on 5.0, and then the same for `dev-4.1`.
+   - It is in `dev` since 2026-12-29 (Joel's wish), for 5.0 only, and in dev builds 12 to 14. The first entry under "State" has the details, and "To test in dev14" in `docs/notes-1.1.1.md` what to try.
+   - Next: a raid with dev build 14 on 5.0, and then the same for `dev-4.1`.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`), made before the v2 had its name and without its lost cover. It is good enough: Joel does not want it made again. Joel still has to say which kinds stay.
 3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
 
-**Reported, not started:** with FIKA, friends see somebody who has the PDA out in the knife pose with nothing in the hands (a player, 2026-12-29). The mod empties the hands (`Hands.cs`, `SetEmptyHands`), and that is all the others get to know. Showing the PDA to them needs our own message over FIKA and a pose for the body. Joel has not said yet whether he wants it.
+**FIKA, made and not tried:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. The entry in "State" says how it works.
 
 **Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
 
 ## State
 
+- **The PDA of other players, FIKA** (2026-12-29, dev build 14, 5.0 and 4.1): `OtherPlayers` (hands, model, hooks) and `OtherHands` in Core (the rules, tested). **Never run with FIKA**, only in the simulation (`.work/run23/Main36.cs`).
+  - Nothing is sent. FIKA tells the others only that the hands are empty, so each computer works it out: a human player (`GroupId` is "Fika") with empty hands for 0.35 s who carries a PDA item. A message of our own would throw an error for every player who does not have this build, and on headless hosts.
+  - What cannot be known: the page, whether the screen is on, and with both PDAs carried which one is out (`PdaItem.Choose` decides without "last used"). A friend with the PDA type "Original" is only seen with it by those who play as "Original" too.
+  - The arms are set after the game's: on 5.0 after `Player.ExecuteLocalSceneIkBatch` and `EndLocalSceneIkLateUpdate`, on 4.1 after `LateUpdate` of FIKA's own `ObservedPlayer`, found by name. After the camera once more, but only when the game has moved them since. `ArmPoser` takes the device as a third argument for hands that are not the player's own.
+  - The hold is measured with `tools/hand_preview`: 30 cm in front of the shoulders, 12 cm below, tilted 30 degrees.
+  - Only patched with FIKA installed, never on a headless host. FIKA's licence (CC BY-NC-SA) does not go with ours: its source was read, nothing is copied.
 - **TP-9M v2** (2026-12-29, merged into `dev` after build 11, 5.0 only, in dev build 12 and 13): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
   - Name in the game and on the case: "TP-9M v2" (Joel; it was "PDA-7M v2" before), never the Russian label. Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
   - The item that is carried decides which device comes out (`PdaItem.Choose`): the one used last, or the only one with a usable battery, else the one found first. The hidden setting "Last used" remembers it. With the PDA type "Original" it is always the first. The console stays out of the DLL.

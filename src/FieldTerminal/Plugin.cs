@@ -13,6 +13,7 @@ namespace FieldTerminal;
 [BepInDependency(DynamicMapsId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(SatelliteId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(MagazineLoading.Id, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(OtherPlayers.FikaId, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
     public const string Id = "com.maximozev.fieldterminal";
@@ -54,6 +55,7 @@ public sealed class Plugin : BasePlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        OtherPlayers.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
         Logger.LogInfo($"Loaded. Dynamic Maps found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(DynamicMapsId)}, Satellite found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(SatelliteId)}");
     }

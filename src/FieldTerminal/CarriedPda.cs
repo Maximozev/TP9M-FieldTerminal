@@ -237,6 +237,23 @@ internal sealed class CarriedPda(Player player)
         return slots.Select(s => equipment.GetSlot(s)?.ContainedItem).OfType<Item>().SelectMany(Inside);
     }
 
+    /// <summary>Which PDA another player has, or null.</summary>
+    public static PdaUnit? Of(Player other)
+    {
+        if (other.Equipment is not { } worn) return null;
+        var carried = new List<CarriedOne>();
+        foreach (Item item in ItemsIn(worn, Anywhere, null))
+        {
+            if (PdaItem.UnitOf(item.StringTemplateId) is not { } unit) continue;
+            (_, ResourceComponent? charge, PowerSource source) = BatteryIn(item);
+            carried.Add(new(item.Id, unit, NeedsBatteries ? source : PowerSource.Charged, charge?.Value ?? -1f));
+        }
+        int best = PdaItem.Choose(carried, null, null, null);
+        return OtherHands.Has(best < 0 ? null : carried[best].Unit, IsNeeded, Plugin.Settings.Device.Value, Weapons.Any(s => worn.GetSlot(s)?.ContainedItem != null));
+    }
+
+    private static readonly EquipmentSlot[] Weapons = [EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster, EquipmentSlot.Scabbard];
+
     /// <summary>What lies directly in it, in slots and in grids.</summary>
     internal static IEnumerable<Item> Contents(Item item)
     {
