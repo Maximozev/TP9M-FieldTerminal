@@ -32,7 +32,7 @@ Press `J` and your character takes it out, switches it on with a thumb and holds
 
 ## Where to get it
 
-- **Prapor, loyalty level 1:** 100,000 roubles, with AA batteries already inside. No quest needed.
+- **Mechanic, loyalty level 1:** 100,000 roubles, with AA batteries already inside. You can buy it as soon as he trades with you.
 - **Carry it** anywhere in your gear, even in your backpack. Put it on a number key if you like.
 - **Try it for free:** send this to **Commando** in the in-game messages:
 
@@ -118,7 +118,7 @@ It comes in plain worn grey and stays that way until you pick something else. Ev
 1. Take the zip for your SPT: `SPT4.1` or `SPT5.0`. They are not interchangeable.
 2. Close the game and unpack the zip into your SPT folder.
 3. Install [Dynamic Maps](https://github.com/acidphantasm/SPT-DynamicMaps/releases) for your SPT.
-4. Buy the PDA from Prapor, put it anywhere in your gear, go into a raid and press `J`.
+4. Buy the PDA from Mechanic, put it anywhere in your gear, go into a raid and press `J`.
 
 This replaces older versions of TP9M-FieldTerminal.
 

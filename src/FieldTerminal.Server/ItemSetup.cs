@@ -11,7 +11,7 @@ using SPTarkov.Server.Core.Services.Modding.Custom;
 namespace FieldTerminal.Server;
 
 /// <summary>
-/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Prapor.
+/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Mechanic. The batteries are at Prapor.
 /// Runs at Preload, because the server refuses new items once the profiles are loaded.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Preload + 1)]
@@ -53,16 +53,16 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             about.Resource = Charge;
             charged++;
         }
-        Trader? prapor = traders.GetTrader(Traders.PRAPOR);
+        Trader? mechanic = traders.GetTrader(Traders.MECHANIC), prapor = traders.GetTrader(Traders.PRAPOR);
         // One that fails takes nothing away from the other.
-        string[] ready = [.. Pdas.Select(pda => Make(pda, prapor))];
+        string[] ready = [.. Pdas.Select(pda => Make(pda, mechanic))];
         bool sold = prapor != null && Sell(prapor, BatteryOffer, Cells, CellsPrice);
         string told = $"[FieldTerminal] {string.Join("; ", ready)}; {charged} batteries with a charge, sold by Prapor {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
     }
 
-    private string Make(Device device, Trader? prapor)
+    private string Make(Device device, Trader? mechanic)
     {
         bool modelled = File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(ItemSetup).Assembly.Location) ?? ".", "bundles", device.Model));
         CreateItemResult made = items.CreateItemFromClone(new NewItemFromCloneDetails
@@ -107,8 +107,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             foreach (Slot slot in pocket.Properties?.Slots ?? [])
                 if (slot.Name?.StartsWith("SpecialSlot") == true && slot.Properties?.Filters?.FirstOrDefault()?.Filter is { } allowed && allowed.Add(device.Id)) slots++;
 
-        bool sold = prapor != null && Sell(prapor, device.Offer, device.Id, device.Price, device.Inside);
-        return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Prapor {sold}, ready";
+        bool sold = mechanic != null && Sell(mechanic, device.Offer, device.Id, device.Price, device.Inside);
+        return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Mechanic {sold}, ready";
     }
 
     private static bool Sell(Trader trader, string offer, string item, double price, string? inside = null)
