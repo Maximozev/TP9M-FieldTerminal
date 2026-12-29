@@ -3,7 +3,7 @@
     python -I tools/model/make_v2.py --blender <blender.exe> --game <SPT folder> --unitypy <folder> [--size 4096] [--cpu] [--threads 8] [--work <folder>] [--baked]
 
 --baked: the bakes are in the work folder already. Each bake that is there and whole is kept, so it can go on where it was stopped.
-It does not start beside the game or its server, and stops its own Blender when one of them starts."""
+It does not start beside the game or its server, and stops its own Blender when one of them starts, or when less than 4 GB of memory stays free."""
 import argparse, ctypes, filecmp, pathlib, shutil, subprocess, sys, time
 from ctypes import wintypes
 
@@ -16,6 +16,12 @@ NEEDS = dict(main=["DiffuseSpec", "Gloss", "Normal", "NormalPacked"], finish=["F
 def busy():
     running = subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower()
     return "escapefromtarkov.exe" in running or "spt.server.exe" in running
+
+
+def free():
+    """Memory nobody uses, in GB."""
+    class Memory(ctypes.Structure): _fields_ = [("size", wintypes.DWORD), ("load", wintypes.DWORD)] + [(n, ctypes.c_ulonglong) for n in ("all", "free", "a", "b", "c", "d", "e")]
+    m = Memory(); m.size = ctypes.sizeof(m); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)); return m.free / 2**30
 
 
 def most(process):
@@ -38,6 +44,7 @@ for name in NEEDS:
         while bake.poll() is None:
             time.sleep(2)
             if busy(): bake.kill(); sys.exit(f"The game or its server started: {name} was stopped, run this again later")
+            if free() < 4 or most(bake) > 20: bake.kill(); sys.exit(f"Too little memory ({free():.1f} GB free): {name} was stopped")
     print(f"{name}: {time.time() - start:.0f} s, at most {most(bake):.1f} GB", flush=True)
     if not whole(name): sys.exit(f"{name} failed, see {folder / 'log.txt'}")
 for name in ("finish", "metal"):
