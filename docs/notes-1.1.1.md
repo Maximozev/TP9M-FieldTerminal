@@ -6,6 +6,8 @@
 
 - ⬜ **Turn the mouse wheel in the Settings app** with the cursor on a setting, for example in Screen. The page should glide, and the setting under the cursor should be the highlighted one.
 - ⬜ **Move the cursor over the settings while you turn the wheel.** The highlight should not jump back and forth.
+- ⬜ **With UI Fixes:** put the cursor on a PDA with a battery in your stash and press UI Fixes' unload key (`U`). The battery should land beside it.
+- ⬜ **Finish a task objective in a raid without a PDA on you.** There should be no chime. With a PDA and a charged battery it should still play.
 
 ### 29 December 2026
 
@@ -25,10 +27,12 @@
 - ✅ The light started a little in front of the PDA. It now comes out of its lamp.
 - ✅ **Dragging apps quickly:** the app and its name were drawn over the others. Now the others slide out of the way, and the name comes back when you let go. Hold an app at the top or bottom edge to reach more rows.
 - ⬜ **Mouse wheel in the settings and map layers:** with the cursor on, the highlight jumped back and forth. Now the page moves, and what is under the cursor stays highlighted.
+- ⬜ **Diary chime:** it played for every finished objective even when you had no PDA with you. Now you need to carry one with a charged battery.
 - ✅ **Cut-off text:** the note on the empty Diary page was wider than the page in the Field interface. Such notes now go on in the next line.
 
 **Changed**
 
+- ⬜ **UI Fixes:** its unload key (`U`) now takes the battery out of the PDA in your inventory
 - ✅ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
 - ✅ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
 - ✅ **Mouse on the PDA:** its switch is now at the top of the Settings app
