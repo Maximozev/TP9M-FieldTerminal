@@ -129,19 +129,14 @@ def pack_face(front):
         s.text("3.7 V", 11.2, 14.9, 4.0, wide=12.6, **black); s.text("5200 mAh", 25.6, 14.9, 4.0, wide=25.0, **black); s.text("RECHARGEABLE BATTERY PACK   19.2 Wh", 11.2, 19.1, 1.5, **black)
         for i, line in enumerate(("ЗАРЯЖАТЬ ТОЛЬКО ШТАТНЫМ УСТРОЙСТВОМ. НЕ ВСКРЫВАТЬ,", "НЕ НАГРЕВАТЬ ВЫШЕ 60 °C. CHARGE 4.2 V MAX.")): s.text(line, 11.2, 21.9 + i*1.55, 1.05, style="SemiBold", wide=41.0, **grey)
         s.text("S/N 0451-7730-26", 11.2, 25.7, 1.2, style="SemiBold", **black); s.bars(54.2, 13.0, 15.4, 6.0, 11, **black); s.text("0 4517730 26", 61.9, 20.2, 1.1, "mm", style="SemiBold", **black); s.bin(57.6, 24.0, 3.6, **black); s.cycle(64.2, 24.0, 3.9, **black)
-        # the contacts
-        s.box(77.6, 5.4, 89.2, 25.6, 1.0, colour=(20, 20, 21), shine=.1, smooth=.3, high=-.28)
-        for i, name in enumerate(("+", "T", "D", "−")):
-            y = 7.9 + i*5.07; s.box(78.8, y - 1.7, 86.0, y + 1.7, .5, colour=(186, 132, 72), shine=.62, smooth=.72, high=-.10); s.box(79.4, y - .12, 85.4, y + .12, colour=(150, 100, 52), high=-.13)
-            if name in "+−": s.sign(87.6, y, 1.4, name == "+", colour=(170, 168, 160))
-            else: s.text(name, 87.6, y, 1.7, "mm", colour=(170, 168, 160))
-        s.poly([(74.6, 13.6), (74.6, 17.4), (76.6, 15.5)], colour=(170, 168, 160), shine=.16, smooth=.4)
+        # No contacts on this side: it looks out of the PDA, and the contacts are at the two ends, as those of the compartment are. Only which end is which.
+        pale = dict(colour=(196, 194, 186), shine=.16, smooth=.4); s.sign(82.0, 15.5, 7.0, True, **pale); s.sign(4.7, 15.5, 5.0, False, **pale)
     else:
         label(30.0, 6.0, 71.0, 25.0, dict(colour=(212, 156, 48), shine=.2, smooth=.5)); s.poly([(33.2, 21.4), (45.0, 21.4), (39.1, 10.6)], **black); s.poly([(35.2, 20.3), (43.0, 20.3), (39.1, 13.0)], colour=(212, 156, 48)); s.bolt(39.1, 17.4, 5.0, **black)
         s.text("ВНИМАНИЕ", 47.4, 10.4, 3.0, wide=21.6, **black)
         for i, line in enumerate(("НЕ ЗАМЫКАТЬ КОНТАКТЫ", "НЕ ПРОТЫКАТЬ", "НЕ БРОСАТЬ В ОГОНЬ")): s.text(line, 47.4, 14.2 + i*2.5, 1.45, style="SemiBold", wide=21.6, **black)
-    for i in range(6):                      # ribs for the fingers at both ends
-        for x in (2.6 + i*.95,) + ((92.6 + i*.95,) if front else (93.0 + i*.95,)): s.box(x, 5.0, x + .45, PH - 5.0, .2, high=.16, colour=(52, 55, 60), smooth=.46)
+    for i in range(6):                      # ribs for the fingers at the ends, not where the minus is
+        for x in (92.6 + i*.95,) if front else (2.6 + i*.95, 93.0 + i*.95): s.box(x, 5.0, x + .45, PH - 5.0, .2, high=.16, colour=(52, 55, 60), smooth=.46)
     return s
 def pack_side():
     s = Sheet(PL, PD, PACK); s.box(0, 0, PL, PD, high=0, **SHELL); s.box(0, PD/2 - .16, PL, PD/2 + .16, colour=(24, 25, 27), high=-.14)
@@ -150,7 +145,7 @@ def pack_side():
 def pack_end(plus):
     s = Sheet(PD, PH, PACK); s.box(0, 0, PD, PH, high=0, **SHELL); s.box(PD/2 - .16, 0, PD/2 + .16, PH, colour=(24, 25, 27), high=-.14)
     for y in (PH/2 - 6.5, PH/2 + 6.5): s.box(PD/2 - 3.4, y - 4.6, PD/2 + 3.4, y + 4.6, .7, colour=(20, 20, 21), shine=.1, smooth=.3, high=-.22); s.box(PD/2 - 2.7, y - 3.9, PD/2 + 2.7, y + 3.9, .5, colour=(186, 132, 72), shine=.62, smooth=.72, high=-.08)
-    if plus: s.sign(PD/2, PH/2, 1.8, True, colour=(170, 168, 160))
+    s.sign(PD/2, PH/2, 1.8, plus, colour=(170, 168, 160))
     return s
 
 # ------------------------------------------------------------ one picture of all

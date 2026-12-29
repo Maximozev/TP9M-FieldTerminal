@@ -17,7 +17,7 @@ F = -D / 2
 SX, SZ, SW, SH = -.0045, .0012, .1680, .1108          # the glass: middle and size
 GLASS = F - .0008                                    # the display stands a little higher than the case
 POWER, PAD = (-.1040, .0080), (.0995, .0100)         # under the left and the right thumb
-LENS, TORCH = (-.1057, .04725), (-.0895, .04725)        # the camera and the lamp on the back: where no finger lies, beside the sticker
+LENS, TORCH, LENS_SIZE = (-.0070, .0619), (.0079, .0619), .92   # the camera and the lamp on the back: in the middle, in the gap between the forefingers, and above where the battery cover slides to (z .028)
 
 # ---------------------------------------------------------------- where the case was used: pictures of the front and the back in case coordinates
 KEYS = [(.0928, .0330), (.1053, .0310), (.0928, -.0130), (.1053, -.0110)]
@@ -58,7 +58,7 @@ def wear_maps():
             hugs += [(rect(x, z, .0128, .0150, .003), .0007, .8) for x, z in KEYS] + [(rect(-.1035, -.0400 - .0040*i, .0100, .0015, .0007), .0008, .9) for i in range(4)]
         else:
             rub = np.maximum.reduce([spot(-.050, .010, .030, .040) * .55, spot(.050, .010, .030, .040) * .55, spot(-.118, -.01, .010, .045) * .9, spot(.118, -.01, .010, .045) * .9, corner * .9]); press = spot(0, -.0125, .0075, .0018)
-            grease = np.maximum(spot(-.045, .005, .030, .030), spot(.045, .005, .030, .030)) * (.15 + .5*mid); hugs = [(rect(0, -.0300, .118, .040, .004), .0012, 1.), (rect(0, -.0125, .018, .005, .0015), .0008, .9), (rect(-.0982, .04725, .0310, .0155, .0040), .0011, 1.)]
+            grease = np.maximum(spot(-.045, .005, .030, .030), spot(.045, .005, .030, .030)) * (.15 + .5*mid); hugs = [(rect(0, -.0300, .118, .040, .004), .0012, 1.), (rect(0, -.0125, .018, .005, .0015), .0008, .9), (rect(-.0002, .0619, .0286, .0143, .0037), .0011, 1.)]
         screws = SCREWS if front else SCREWS_BACK; hugs += [(np.hypot(X - x, Z - z) - .0033, .0008, 1.) for x, z, _ in screws]
         hugs.append((np.maximum(H/2 - .0040 - np.abs(Z), (np.abs(X) - .0700)), .0013, .9))                                                     # along the rubber
         grime = zero()
@@ -90,7 +90,7 @@ def wear_maps():
         rust = np.maximum(rust, step(chips, .1, .9) * step(mid*.6 + small*.4, .64, .80) * .35)
         worn = np.clip(step(small*.6 + mid*.4, .60, .74) * .85 + fine*.7 + deep + step(small, .52, .72) * np.clip(press*1.1, 0, 1) * .55, 0, 1)
         if front: keep = np.maximum(spot(POWER[0], POWER[1] - .0121, .008, .004), spot(-.075, -.0655, .016, .005)); worn *= 1 - .65*np.clip(keep*1.5, 0, 1); worn *= np.where(X > .084, .75, 1); chips *= 1 - .8*np.clip(keep*1.4, 0, 1); grime *= 1 - .5*keep; grease *= (1 - .75*np.clip(keep*1.4, 0, 1)) * (1 - .8*(np.hypot(X - POWER[0], Z - POWER[1]) < .0062))
-        else: worn *= 1 - .8*np.clip(spot(.012, .031, .075, .012)*1.6, 0, 1); dx, dz = X - (-.076 - .0143), Z - (.036 - .0112); worn = np.maximum(worn, step(-(dx*.6 + dz*.8) + .0035*(mid - .5), -.0085, -.0080) * (rect(-.076, .036, .036, .036, .001) < 0)) # a corner of the sticker is torn off
+        else: worn *= 1 - .8*np.clip(spot(.001, .033, .075, .012)*1.6, 0, 1); dx, dz = X - (-.076 - .0143), Z - (.036 - .0112); worn = np.maximum(worn, step(-(dx*.6 + dz*.8) + .0035*(mid - .5), -.0085, -.0080) * (rect(-.076, .036, .036, .036, .001) < 0)) # a corner of the sticker is torn off
         for name, ch in dict(marks=(fine, deep, chips), use=(np.maximum(rub*.75, press), grime, dust), more=(worn, grease, rust)).items():
             im = bpy.data.images.new(f"wear_{side}_{name}", MW, MH, alpha=False); im.colorspace_settings.name = "Non-Color"; a = np.ones((MH, MW, 4), np.float32)
             for i, v in enumerate(ch): a[..., i] = np.clip(v, 0, 1)
@@ -237,7 +237,7 @@ def decals():
     x, z = KEYS[3]; arc(x, z, .0014, .0021, 0, 360, "dark")
     draw("front")
     # back: name, warning, radiation sign on a yellow sticker, and a count somebody kept
-    text("ПДА-7М", -.012, .047, .0135, ink="dark"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", -.012, .0345, .0040); text("ИЗГОТОВЛЕНО В СССР   3,6 В", -.012, .0275, .0036)
+    text("ПДА-7М", -.001, .0445, .0125, ink="dark"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", -.001, .0330, .0040); text("ИЗГОТОВЛЕНО В СССР   3,6 В", -.001, .0265, .0036)
     x, z = .076, .036; shape([(x + .0165*math.cos(math.radians(90 + 120*i)), z - .003 + .0165*math.sin(math.radians(90 + 120*i))) for i in range(3)], "black", -.002)
     shape([(x + .0140*math.cos(math.radians(90 + 120*i)), z - .003 + .0140*math.sin(math.radians(90 + 120*i))) for i in range(3)], "yellow", -.001)
     arc(x, z - .003, 0, .0011, 0, 360, "black"); [arc(x, z - .003, .0017, .0056, 60 + 120*i, 120 + 120*i, "black", 10) for i in range(3)]
@@ -370,7 +370,7 @@ now = "Pad"; solid("Pad", [(qx + .0122, qz + .0147), (qx - .0122, qz + .0147), (
 now = "Ok"; block("Ok", qx, qz, .0090, .0130, .0027, F + .0005, F - .0026, .0007, KEY, 5)
 now = "LedRed"; block("LedRed", -.1055, .0560, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 now = "LedGreen"; block("LedGreen", -.1055, .0495, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
-more, told = rear_camera(globals(), LENS, TORCH, D/2)
+more, told = rear_camera(globals(), LENS, TORCH, D/2, LENS_SIZE)
 PIVOT = dict(**more, Cover=(0, 0, 0), Power=(px, pz, F), Pad=(qx, qz, F), Ok=(qx, qz, F), LedRed=(-.1055, .0560, F), LedGreen=(-.1055, .0495, F), Body=(0, 0, 0))
 
 # ---------------------------------------------------------------- one mesh, normals, UVs
