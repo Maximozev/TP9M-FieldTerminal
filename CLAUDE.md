@@ -6,7 +6,14 @@ Two people make this mod, each with their own Claude. Claude does the git work a
 
 1. **All new work goes into `dev`.** Something big or risky gets its own branch, made from `dev` and merged back into `dev`.
 2. **Get the latest before you start. Push to `dev` when you stop**, and only if it builds and the tests pass.
-3. **Nobody changes `main` or `spt-4.1` until release day.** `main` is the released version for SPT 5.0, `spt-4.1` the released version for SPT 4.1.
+3. **Nobody changes `main` or `spt-4.1` until release day.** Those two are what players have.
+
+| | Being worked on | Released |
+|---|---|---|
+| **SPT 5.0** | `dev` | `main` |
+| **SPT 4.1** | `dev-4.1` | `spt-4.1` |
+
+You both work in `dev`. Claude copies finished changes from there to `dev-4.1`, so that SPT 4.1 can be tried as well.
 
 Tell each other what you are working on, so you are not both changing the same thing.
 
@@ -27,8 +34,8 @@ This holds for both people. Check the branch and `git fetch` before the first ch
 **Stop before doing it, and ask, when someone is about to:**
 
 - commit, merge or push to `main` or `spt-4.1` outside a release
-- merge `main` or `dev` into `spt-4.1`, or `spt-4.1` into either. Never do this: the two versions have different code. Copy single commits with `git cherry-pick -x`.
-- force-push, or delete or rewrite anything already pushed on `main`, `dev` or `spt-4.1`
+- merge a 5.0 branch (`dev`, `main`) into a 4.1 branch (`dev-4.1`, `spt-4.1`), or the other way round. Never do this: the two versions have different code. Copy single commits with `git cherry-pick -x`.
+- force-push, or delete or rewrite anything already pushed on any of the four branches
 - push something that does not build, or fails its tests
 - push without having the other person's latest work
 - settle a conflict by throwing away the other person's change. Show both sides and ask which one to keep, or how to join them.
@@ -42,14 +49,14 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 
 ## Release steps
 
-1. Both people agree that `dev` is ready.
+1. Both people agree that `dev` and `dev-4.1` are ready.
 2. Merge `dev` into `main` with a normal merge, not a squash.
-3. Make a branch from `spt-4.1`, copy the new commits over with `git cherry-pick -x`, and adapt what is different there. Merge it into `spt-4.1` once it works.
+3. Check that `dev-4.1` has every change that belongs in SPT 4.1. Copy what is missing with `git cherry-pick -x` and adapt what is different there. Then merge `dev-4.1` into `spt-4.1`, also with a normal merge.
 4. Same version number on both. Build the 5.0 zip from `main` and the 4.1 zip from `spt-4.1`.
 5. Try both in the game.
 6. Publish one release on this repo, tagged on `main`, with both zips and one set of notes. Publish only when a person says so.
 
-A bug that only SPT 4.1 has is fixed on a branch from `spt-4.1`, and goes in with the next release.
+A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next release.
 
 ---
 
