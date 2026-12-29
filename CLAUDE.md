@@ -72,15 +72,14 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 **Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Nobody has played it. The four steps under "To test in dev11" in `docs/notes-1.1.1.md` (on `dev`) are open. Tick a box only when a person says it worked in a raid.
 
-**Being made, not in any build:**
+**Not in any build:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is on the branch `v2-tablet`, made from `dev` at build 6 and for 5.0 only. That branch is **only on Joel's PC** (`H:\SPTMods\TP9M-FieldTerminal-v2`) and has never been run in the game. Its own CLAUDE.md has the details.
-   - Next: run it in the game, bring `dev` into it, merge it into `dev`, then make it for `dev-4.1`. Conflicts to expect: this file, `PdaController`, `CarriedPda`, `Settings`, `ItemSetup`, README, the test list and the csproj.
-   - What came after build 6 knows only the first PDA. Check with the v2: the unload key of UI Fixes, the diary chime, rain and snow, the camera in steps.
+   - It is in `dev` since 2026-12-29, for 5.0 only and in no build yet. **Nobody has run it in the game.** The CLAUDE.md on `dev` has the details.
+   - Next: a dev build 12 for 5.0, a raid with it, and then the same here. It needs its own item bundle for 4.1 (`make_item_bundle.py --device rugged`) and every place that knows the first PDA's ID.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
-   - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). Joel still has to say which ones stay.
+   - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough, Joel does not want it made again. Joel still has to say which kinds stay.
 3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
 
 **Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
