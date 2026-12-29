@@ -56,6 +56,7 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 - If it failed, or was changed again after its tick, the box is empty again. After every report, update the notes file and the text of the newest dev build's post together. Ticks carry over to the next dev build.
 - Only the newest dev build is listed. Once the new one is up and its downloads work, delete the post and the tag of the dev build before it, never those of a real release. Keep its zips on your own computer.
 - `docs/notes-<version>.md` on `dev` holds the patch notes for both versions. Whoever changes something that players notice adds it there in the same go. Compare with the last release, not with the last dev build, and say so when it is for one SPT version only.
+- The notes are split by the day a change was made, newest day first, and inside a day by Smoother, Fixed and Changed. A line that is changed again moves to that day. For the release the days are joined into one list again.
 
 ## Release steps
 
