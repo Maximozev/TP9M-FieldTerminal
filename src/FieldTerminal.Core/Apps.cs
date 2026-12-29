@@ -8,7 +8,7 @@ namespace FieldTerminal.Core;
 public enum AppPlace { Home, List, Section }
 
 /// <summary>How large the apps are, and with that how many there are beside and below each other.</summary>
-public enum PdaAppSize { Large, Normal, Small }
+public enum PdaAppSize { Automatic, Large, Normal, Small }
 
 /// <summary>The names of what can be an app: the settings themselves, one section of them, or a single line.</summary>
 public static class AppNames
@@ -75,6 +75,14 @@ public sealed class AppBoard
 /// <summary>Going through things that lie beside and below each other.</summary>
 public static class AppGrid
 {
+    /// <summary>What "automatic" means for so many apps: small ones as soon as the others would not all fit on the page.</summary>
+    public static PdaAppSize Fitting(PdaAppSize size, int count)
+    {
+        if (size != PdaAppSize.Automatic) return size;
+        (int columns, int rows) = Of(PdaAppSize.Normal);
+        return count > columns * rows ? PdaAppSize.Small : PdaAppSize.Normal;
+    }
+
     public static (int Columns, int Rows) Of(PdaAppSize size) => size switch { PdaAppSize.Large => (4, 2), PdaAppSize.Small => (6, 3), _ => (5, 2) };
 
     /// <summary>The next one in that direction, or the same at an end. Null: to the left, out of the first column.</summary>

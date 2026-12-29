@@ -78,6 +78,13 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **1.1.1, dev build 9** (2026-12-29, not released, 4.1 and 5.0 alike): the picked line of the settings and of the map's layers follows the pointer, the apps page glides, sizes itself and has a ring that fades, rain and snow are back on 5.0. 312 tests, 291 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - Weather: in 5.0 `RainController` is an empty shell, its static values never change, so nothing ever fell on the PDA. `Compat/Falling.cs` has the live source of each version: `PrecipitationController` (rain and snow are two numbers there) and a ray upwards in 5.0, `RainController` in 4.1. The log now says "snow falls, 40%, but the PDA is under a roof".
+  - `AppsView`: `_first` is the row the page goes to, `_seen` where it is now. An app keeps its cell while the page glides (place modulo the number of cells), and `Dress` only writes what `Look` says is different. Only `To` brings the picked app into view, not the pointer, or the page would run away from the wheel.
+  - The ring fades (`RingFades`). Some drivers have Smooth Motion or frame generation, which draws pictures between the game's own and takes a jump for a movement. A recording of the game does not show those.
+  - Compact settings no longer make the page anew (33 ms on 5.0): `SettingsView.Arrange` gives the same ten rows other heights.
+  - The size of the apps has a new name in the file ("Size of the apps"), so that "Automatic" also reaches those who had the old default written down.
+  - `SettingsView` does it with `ScreenButton.Points`, as the apps do, but not while a bar is pulled (`_pulled`): the pointer may leave its line then. The tasks stay as they were on purpose, because the picked task is also the one above the map.
 - **1.1.1, dev build 8** (2026-12-29, not released, 4.1 and 5.0 alike): notes on empty pages wrap, apps slide out of the way. 311 tests, 287 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - `PdaScreen.Note` is for sentences in the middle of a page: it goes on in the next line. `Text` never wraps, and the game's letters are wider than those of the preview, so a long line that fits there can be cut off in the game.
   - `AppsView._drawn` holds where each app is drawn, by its ID, since a cell shows another app after a move. Apps slide only while they are moved; an opened or scrolled page is just there.

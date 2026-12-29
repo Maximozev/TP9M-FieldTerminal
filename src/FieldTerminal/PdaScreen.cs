@@ -34,7 +34,6 @@ internal sealed class PdaScreen
     private readonly GameObject?[] _panels = new GameObject?[PdaPages.Count]; // the map has none
     private readonly Tab?[] _tabs = new Tab?[PdaPages.Count]; // null: that page is switched off
     private int _tabsShown;
-    private bool _compact;
     private RectTransform? _under, _over; // what lies behind the map and in front of it
     private Image? _unread;
     private TextMeshProUGUI _placeName = null!, _raid = null!, _clock = null!, _raidName = null!, _notice = null!;
@@ -250,7 +249,7 @@ internal sealed class PdaScreen
     private void Build()
     {
         (RectTransform? under, RectTransform? over, TaskListView? tasks, NoticeListView? notices, StatsView? stats, SettingsView? options) = (_under, _over, Tasks, Notices, Stats, Options);
-        (_hasSign, _tabsShown, _compact) = (NeedsBattery, Plugin.Settings.ShownPages, Plugin.Settings.CompactSettings.Value);
+        (_hasSign, _tabsShown) = (NeedsBattery, Plugin.Settings.ShownPages);
         Skin = Skin.Of(Plugin.Settings.Interface.Value, _hasSign);
         _colours = Plugin.Settings.Colours;
         Palette.Use(_colours);
@@ -684,7 +683,7 @@ internal sealed class PdaScreen
             else { Build(); built = true; }
             return true;
         }
-        if ((_hasSign != NeedsBattery || _tabsShown != settings.ShownPages || _compact != settings.CompactSettings.Value) && !_boot.IsOn) { Build(); return built = true; }
+        if ((_hasSign != NeedsBattery || _tabsShown != settings.ShownPages) && !_boot.IsOn) { Build(); return built = true; }
         // The old page closes in its own colours.
         if (_colours == settings.Colours || settings.Interface.Value != Skin.Kind) return changed;
         _colours = settings.Colours;

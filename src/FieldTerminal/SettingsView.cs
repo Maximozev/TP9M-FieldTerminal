@@ -12,8 +12,9 @@ internal sealed class SettingsView
     private const float TabHeight = 15.5f, NameLeft = 12f;
     private float NameSize => _low ? 12.5f : 14f;
     private const float PinWide = 22f; // the column for the pins
-    private readonly bool _low = Plugin.Settings.CompactSettings.Value;
-    private int Most => _low ? 10 : 6; // lines on the page. With groups above them it is one less on most interfaces
+    private bool _low = Plugin.Settings.CompactSettings.Value;
+    private const int Rows = 10;
+    private int Most => _low ? Rows : 6; // lines on the page. With groups above them it is one less on most interfaces
 
     private sealed class Row
     {
@@ -21,7 +22,7 @@ internal sealed class SettingsView
         public required Image Back, Mark, Track, Fill, Grip, Frame, Knob, Button;
         public required RawImage? Less, More, Pin;
         public required TextMeshProUGUI Name, Value, Note;
-        public readonly List<(ScreenButton Button, float Below)> Buttons = [];
+        public readonly List<ScreenButton> Buttons = [];
         public int Index = -1;
         public int Over; // 1: less, 2: more, 3: the rest, 4: the pin
         public PdaOption? Option;
@@ -41,6 +42,7 @@ internal sealed class SettingsView
     private float RowGap => _low ? Math.Min(2f, _skin.LineGap) : _skin.LineGap;
     private readonly Action _changed;
     private string _state = "";
+    private float _pulled; // so long a bar is held: the pointer may leave its line without picking another one
 
     public OptionCursor Cursor => _cursor;
 
@@ -52,18 +54,19 @@ internal sealed class SettingsView
         (_screen, _options, _changed, _width, _skin, _top, _high) = (screen, options, changed, width - 2f * Side, screen.Skin, top, height);
         _board = board;
         _cursor = before?._cursor ?? new OptionCursor(options) { KeepsSection = true };
-        float gap = RowGap, inset = _low ? 2.5f : 5f, thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
+        float thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
         float right = _right = _width - 4f - PinWide;
-        for (int i = 0; i < Most; i++)
+        // All of them, however high they are: Arrange gives them their places and heights, so compact ones need no new page.
+        for (int i = 0; i < Rows; i++)
         {
-            float below = i * (RowHeight + gap), middle = RowHeight / 2f;
-            RectTransform root = PdaScreen.Place(panel, Side, below, _width, RowHeight);
+            const float middle = 0f;
+            RectTransform root = PdaScreen.Place(panel, Side, 0f, _width, RowHeight);
             Row row = null!;
             row = new Row
             {
                 Root = root, Back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, Palette.Raised), Mark = PdaScreen.Box(root, 0f, 0f, 2.5f, RowHeight, Palette.Accent),
                 Name = screen.Text(root, NameLeft, 0f, 200f, RowHeight, NameSize, Palette.Text, TextAlignmentOptions.Left), Note = screen.Text(root, NameLeft, 0f, 10f, RowHeight, 11f, Palette.Ash, TextAlignmentOptions.Left),
-                Button = PdaScreen.Box(root, right - ChoiceWidth, inset, ChoiceWidth, RowHeight - 2f * inset, Palette.Line),
+                Button = PdaScreen.Box(root, right - ChoiceWidth, 0f, ChoiceWidth, RowHeight, Palette.Line),
                 Track = PdaScreen.Box(root, right - Arrow - BarWidth, middle - thick / 2f, BarWidth, thick, _skin.IsHandheld ? Palette.Panel : _skin.IsZone ? Palette.Edge : Palette.Line),
                 Fill = PdaScreen.Box(root, right - Arrow - BarWidth, middle - thick / 2f, 0f, thick, Palette.Accent),
                 Grip = _skin.IsHandheld ? PdaScreen.Box(root, 0f, middle - 8f, 8f, 16f, Palette.Raised) : PdaScreen.Box(root, 0f, middle - 6f, 4f, 12f, Palette.Text),
@@ -86,9 +89,9 @@ internal sealed class SettingsView
             bool Steps() => Has() && row.Option!.IsOn() == null && !row.Option.IsButton;
             void Part(float x, float wide, int over, Func<bool> here, Action press, Action<float, float, float>? hold = null)
             {
-                var button = new ScreenButton(() => $"setting {row.Option?.Name}{(over == 1 ? ", back" : over == 2 ? ", forward" : over == 4 ? ", pin" : hold != null ? ", slider" : "")}", left + Side + x, top + below, wide, RowHeight + (over == 3 ? gap : 0f), here, press) { Does = hold != null ? Deed.Click : Deed.Choose, Hold = hold, Hover = on => { row.Over = on ? over : 0; _state = ""; } };
+                var button = new ScreenButton(() => $"setting {row.Option?.Name}{(over == 1 ? ", back" : over == 2 ? ", forward" : over == 4 ? ", pin" : hold != null ? ", slider" : "")}", left + Side + x, top, wide, RowHeight, here, press) { Does = hold != null ? Deed.Click : Deed.Choose, Hold = hold, Hover = on => { row.Over = on ? over : 0; _state = ""; }, Points = () => { if (Time.time > _pulled) _cursor.Pick(row.Index); } };
                 screen.Buttons.Add(button);
-                row.Buttons.Add((button, below));
+                row.Buttons.Add(button);
             }
             // The whole line picks it. A switch or a button also does its work, wherever it is clicked.
             Part(0f, _width, 3, Has, () => { _cursor.Pick(row.Index); if (!Steps()) Step(1, true); });
@@ -96,7 +99,7 @@ internal sealed class SettingsView
             Part(right - Arrow, Arrow + 4f, 2, Steps, () => { _cursor.Pick(row.Index); Step(1, false); });
             Part(right - 2f * Arrow - ChoiceWidth, Arrow, 1, () => Steps() && row.Option!.Part() == null, () => { _cursor.Pick(row.Index); Step(-1, false); });
             Part(right - 2f * Arrow - BarWidth, Arrow, 1, () => Steps() && row.Option!.Part() != null, () => { _cursor.Pick(row.Index); Step(-1, false); });
-            Part(right - Arrow - BarWidth, BarWidth, 3, () => Steps() && row.Option!.Part() != null, () => _cursor.Pick(row.Index), (x, _, _) => { if (row.Option!.To(x)) _changed(); });
+            Part(right - Arrow - BarWidth, BarWidth, 3, () => Steps() && row.Option!.Part() != null, () => _cursor.Pick(row.Index), (x, _, _) => { _pulled = Time.time + 0.1f; if (row.Option!.To(x)) _changed(); });
         }
         // The bar places its buttons on the page, and this puts its pictures at the same place.
         _groups = new SegmentBar(screen, PdaScreen.Place(panel, -left, -top, PdaScreen.PageWidth, PdaScreen.PageHeight), left + Side, top + Top, TabHeight, _width, shown);
@@ -136,7 +139,7 @@ internal sealed class SettingsView
     public bool Update()
     {
         IReadOnlyList<int> shown = _cursor.Shown;
-        string state = $"{_cursor.Index}{Plugin.Settings.AppLayout.Value}" + string.Concat(shown.Select(i => $"|{_options[i].Value()}{_options[i].Note()}"));
+        string state = $"{_cursor.Index}{Plugin.Settings.CompactSettings.Value}{Plugin.Settings.AppLayout.Value}" + string.Concat(shown.Select(i => $"|{_options[i].Value()}{_options[i].Note()}"));
         if (state == _state) return false;
         Fill();
         _state = state;
@@ -149,13 +152,37 @@ internal sealed class SettingsView
         IReadOnlyList<string> groups = _cursor.Groups;
         _groups.Show("groups", groups.Select(g => new SegmentBar.Item(g, null, g == _cursor.Group, () => _cursor.OpenGroup(g))).ToArray());
         float under = Top + (groups.Count > 0 ? TabHeight + 4f : 0f);
-        if (under == _under) return;
-        _under = under;
+        bool low = Plugin.Settings.CompactSettings.Value;
+        if (under == _under && low == _low) return;
+        (_under, _low) = (under, low);
         _cursor.Lines = Math.Min(Most, (int)((_high - under) / (RowHeight + RowGap)));
-        foreach (Row row in _rows)
+        float high = RowHeight, middle = high / 2f, inset = _low ? 2.5f : 5f;
+        static void Lay(Graphic? part, float y, float? high = null)
         {
-            row.Root.anchoredPosition = new Vector2(Side, -(under + row.Buttons[0].Below));
-            foreach ((ScreenButton button, float below) in row.Buttons) button.Y = _top + under + below;
+            if (part == null) return;
+            RectTransform at = part.rectTransform;
+            at.anchoredPosition = new Vector2(at.anchoredPosition.x, -y);
+            if (high is { } h) at.sizeDelta = new Vector2(at.sizeDelta.x, h);
+        }
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            Row row = _rows[i];
+            float below = under + i * (high + RowGap);
+            row.Root.anchoredPosition = new Vector2(Side, -below);
+            row.Root.sizeDelta = new Vector2(_width, high);
+            // The whole line has the gap below it, too, so that the pointer is never between two.
+            for (int b = 0; b < row.Buttons.Count; b++) (row.Buttons[b].Y, row.Buttons[b].Height) = (_top + below, high + (b == 0 || b == row.Buttons.Count - 1 ? RowGap : 0f));
+            foreach (Graphic part in new Graphic[] { row.Back, row.Mark, row.Name, row.Note, row.Value }) Lay(part, 0f, high);
+            row.Value.fontSize = (_low ? 12f : 13f) * _skin.LetterSize;
+            Lay(row.Button, inset, high - 2f * inset);
+            Lay(row.Track, middle - _track / 2f);
+            Lay(row.Fill, middle - _track / 2f);
+            Lay(row.Grip, middle - (_skin.IsHandheld ? 8f : 6f));
+            Lay(row.Frame, middle - (_skin.IsHandheld ? 7f : 6.5f));
+            Lay(row.Knob, middle - (_skin.IsHandheld ? 4f : 4.5f));
+            Lay(row.Less, middle - 6f);
+            Lay(row.More, middle - 6f);
+            Lay(row.Pin, middle - 7f);
         }
     }
 

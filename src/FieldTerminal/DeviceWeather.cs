@@ -28,7 +28,7 @@ internal sealed class DeviceWeather
     private Texture? _colour; // of the case, seen through the drops on it
     private Vector3 _way = new(0f, -1f, 0f);
     private System.Numerics.Vector2 _tail = System.Numerics.Vector2.UnitY;
-    private bool _snow, _failed, _told;
+    private bool _snow, _failed, _told, _near;
     // A thin film of water has no colour of its own, or it looks like paint. Against the glass, which is 1.
     private const float SmearShine = 2.2f, StreakShine = 1.8f;
     private int _glass = -1;
@@ -102,7 +102,7 @@ internal sealed class DeviceWeather
         try
         {
             bool on = Plugin.Settings.Weather.Value;
-            if (Time.time >= _next) { _next = Time.time + 0.25f; Read(on); }
+            if (Time.time >= _next) { _next = Time.time + 0.25f; Read(on, position); }
             if (!on) { if (!_weather.IsClear) Clear(); return; }
             System.Numerics.Vector3 pull = _shake.Update(new(position.x, position.y, position.z), seconds);
             if (_falls <= 0f && _weather.IsClear) return;
@@ -119,18 +119,18 @@ internal sealed class DeviceWeather
         }
     }
 
-    private void Read(bool on)
+    private void Read(bool on, UnityEngine.Vector3 place)
     {
-        float hard = on && RainController.IsCameraUnderRain ? Mathf.Clamp01(RainController.Intensity) : 0f;
-        // In a winter storm the game names summer as the season, and only the status tells that it snows.
-        _snow = Seasons.Controller is { } seasons && seasons.Status is ESeasonStatus.Winter or ESeasonStatus.Storm;
+        float comes = on ? Mathf.Clamp01(Compat.Falling.Hard) : 0f, hard = comes > 0.02f && Compat.Falling.Reaches(place) ? comes : 0f;
+        // In a winter storm the game names summer as the season, and only the status tells that it snows. A mod may let it snow in any season.
+        _snow = Compat.Falling.IsSnow || Seasons.Controller is { } seasons && seasons.Status is ESeasonStatus.Winter or ESeasonStatus.Storm;
         // Even a light rain can be seen on it.
         _falls = hard > 0.02f ? 0.18f + 0.82f * hard : 0f;
         // With the wind.
-        if (_falls > 0f && RainController.FallingVectorV3 is { sqrMagnitude: > 0.0001f } way) _way = ((Vector3)way).normalized;
-        if (_falls > 0f == _told) return;
-        _told = _falls > 0f;
-        ActionLog.Did(_told ? $"{(_snow ? "snow" : "rain")} falls on the PDA, {hard:P0}" : $"nothing falls on the PDA any more, {Cover:P0} covered{(_drops.IsSeen ? ", drops" : "")}{(_flakes.IsSeen ? ", flakes" : "")}{(_layer.IsSeen ? ", snow layer" : "")}");
+        if (_falls > 0f && Compat.Falling.Way is { sqrMagnitude: > 0.0001f } way) _way = ((Vector3)way).normalized;
+        if ((comes > 0.02f, _falls > 0f) == (_near, _told)) return;
+        (_near, _told) = (comes > 0.02f, _falls > 0f);
+        ActionLog.Did(_near && !_told ? $"{(_snow ? "snow" : "rain")} falls, {comes:P0}, but the PDA is under a roof" : _told ? $"{(_snow ? "snow" : "rain")} falls on the PDA, {hard:P0}" : $"nothing falls on the PDA any more, {Cover:P0} covered{(_drops.IsSeen ? ", drops" : "")}{(_flakes.IsSeen ? ", flakes" : "")}{(_layer.IsSeen ? ", snow layer" : "")}");
     }
 
     /// <param name="glove">In metres from the middle of the PDA.</param>

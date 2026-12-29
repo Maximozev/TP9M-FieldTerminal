@@ -54,6 +54,16 @@ internal static class AppTests
                 Same((count - 1) / columns, row / columns);
             }
         });
+        test("automatic size: normal while all of them fit on the page, small from then on, and a chosen size stays", () =>
+        {
+            for (int count = 0; count < 40; count++)
+            {
+                PdaAppSize size = AppGrid.Fitting(PdaAppSize.Automatic, count);
+                (int columns, int rows) = AppGrid.Of(size);
+                True(size == PdaAppSize.Small ? count > 10 : size == PdaAppSize.Normal && count <= columns * rows, $"{count}: {size}");
+                foreach (PdaAppSize own in new[] { PdaAppSize.Large, PdaAppSize.Normal, PdaAppSize.Small }) Same(own, AppGrid.Fitting(own, count));
+            }
+        });
         test("a key pressed shortly and one that is held are two things, each happens once", () =>
         {
             string Hold(float seconds, float frame = 1f / 60f)
