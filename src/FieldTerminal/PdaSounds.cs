@@ -51,17 +51,36 @@ internal sealed partial class PdaSounds
     /// <summary>Looking it over: the case creaks when it is tilted, and the glove moves when it is turned around.</summary>
     public void Inspect(InspectMotion way)
     {
-        if (way.Way == InspectWay.Edges)
+        List<(float At, Action Play)> all = [(0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f))];
+        void Add(float at, string what, EInventorySoundType how, float loud) => all.Add((at, () => Item(what, how, loud)));
+        switch (way.Way)
         {
-            Start(true, (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)), (1.80f, () => Item(Cloth, EInventorySoundType.drop, 0.40f)), (3.20f, () => Item(Cloth, EInventorySoundType.pickup, 0.40f)));
-            return;
+            case InspectWay.Edges:
+                Add(1.80f, Cloth, EInventorySoundType.drop, 0.40f);
+                Add(3.20f, Cloth, EInventorySoundType.pickup, 0.40f);
+                break;
+            case InspectWay.Toss:
+                foreach ((float up, float down) in InspectMotion.Flights)
+                {
+                    Add(up - 0.08f, Cloth, EInventorySoundType.pickup, 0.45f);
+                    Add(down, Plastic, EInventorySoundType.drop, down - up > 0.2f ? 0.75f : 0.5f);
+                }
+                break;
+            case InspectWay.Smack:
+                foreach (float at in InspectMotion.Claps)
+                {
+                    Add(at - 0.30f, Cloth, EInventorySoundType.pickup, 0.30f);
+                    Add(at, Plastic, EInventorySoundType.drop, 0.90f);
+                }
+                break;
+            default:
+                Add(Math.Max(0.15f, way.LetsGo - 0.15f), Plastic, EInventorySoundType.pickup, 0.30f);
+                Add(way.TurnsOver, Cloth, EInventorySoundType.drop, 0.55f);
+                Add(way.TurnsBack, Cloth, EInventorySoundType.pickup, 0.45f);
+                Add(way.TakesHold + 0.50f, Plastic, EInventorySoundType.pickup, 0.45f);
+                break;
         }
-        Start(true,
-            (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)),
-            (Math.Max(0.15f, way.LetsGo - 0.15f), () => Item(Plastic, EInventorySoundType.pickup, 0.30f)),
-            (way.TurnsOver, () => Item(Cloth, EInventorySoundType.drop, 0.55f)),
-            (way.TurnsBack, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
-            (way.TakesHold + 0.50f, () => Item(Plastic, EInventorySoundType.pickup, 0.45f)));
+        Start(true, all.OrderBy(c => c.At).Select(c => (c.At / way.Tempo, c.Play)).ToArray());
     }
 
     /// <summary>The glove goes over the glass.</summary>
