@@ -122,8 +122,7 @@ def around(x, y):
 
 
 names, p, corners = read_model(model / MESH)
-spot = None
-if options.device == "pda": p, corners, spot = dark_glass(p, corners)  # the v2 has a pane of dark glass of its own over the display
+p, corners, spot = dark_glass(p, corners)
 if len(p) > 65535: sys.exit("Too many points for one part")
 low, high = p[:, :3].min(0).astype(float), p[:, :3].max(0).astype(float)
 xyz = lambda v: dict(zip("xyz", map(float, v)))
@@ -193,8 +192,8 @@ changes = {
 }
 for use, name in pictures.items():
     width, height, kind, pixels = picture(name)
-    if use == "colour" and spot: pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
-    if use == "gloss" and spot: pixels = fill(pixels, width, kind, spot, (150, 150, 150))
+    if use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
+    if use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
     changes[use] = {"m_Name": name, "m_IsAlphaChannelOptional": False, "m_Width": width, "m_Height": height, "m_CompleteImageSize": len(pixels), "m_TextureFormat": kind,
                     "m_MipCount": int(math.log2(max(width, height))) + 1, "m_IsReadable": False, "m_StreamingMipmaps": False, "m_ImageCount": 1, "m_TextureDimension": 2,
                     "m_TextureSettings": dict(m_FilterMode=1, m_Aniso=4, m_MipBias=0., m_WrapU=0, m_WrapV=0, m_WrapW=0), "m_LightmapFormat": 3 if use == "normal" else 0,

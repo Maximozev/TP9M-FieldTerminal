@@ -4,8 +4,7 @@
 import argparse, hashlib, math, pathlib, struct, sys, zlib
 arguments = argparse.ArgumentParser(); arguments.add_argument("bundle"); arguments.add_argument("--game", required=True); arguments.add_argument("--unitypy"); arguments.add_argument("--picture"); arguments.add_argument("--device", choices=("pda", "rugged"), default="pda"); arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 options = arguments.parse_args()
-# speck: the first PDA's item has dark glass written over its display's place in the picture, the v2 has a pane of its own.
-MESH, PICTURES, BUILD, SPECK = {"pda": ("pda.mesh", "T_PDA_", "build", True), "rugged": ("rugged.mesh", "T_Rugged_", "build_rugged", False)}[options.device]
+MESH, PICTURES, BUILD = {"pda": ("pda.mesh", "T_PDA_", "build"), "rugged": ("rugged.mesh", "T_Rugged_", "build_rugged")}[options.device]
 if options.unitypy: sys.path.insert(0, options.unitypy)
 import numpy as np
 import UnityPy
@@ -78,7 +77,7 @@ expect(np.allclose((ours[:, :3].min(0) + ours[:, :3].max(0)) / 2, middle, atol=1
        and np.allclose([kinds["MonoBehaviour"][0][1]["pivotPosition"][a] for a in "xyz"], middle, atol=1e-6), "collider and pivot fit the case")
 for name in (PICTURES + "DiffuseSpec", PICTURES + "NormalPacked", PICTURES + "Gloss"):
     packed = (model / f"{name}.tex").read_bytes(); own = zlib.decompress(packed[16:], -15); inside = next(x["image data"] for _, x in kinds["Texture2D"] if x["m_Name"] == name)
-    step = 8 if name.endswith("Gloss") else 16; dark = max(1, struct.unpack_from("<i", packed)[0] // 1024) ** 2 if SPECK and not name.endswith("NormalPacked") else 0; changed = [k for k in range(0, len(own), step) if own[k:k + step] != bytes(inside[k:k + step])]
+    step = 8 if name.endswith("Gloss") else 16; dark = max(1, struct.unpack_from("<i", packed)[0] // 1024) ** 2 if not name.endswith("NormalPacked") else 0; changed = [k for k in range(0, len(own), step) if own[k:k + step] != bytes(inside[k:k + step])]
     expect(len(own) == len(inside) and len(changed) <= dark, f"{name} is ours: sha1 {hashlib.sha1(own).hexdigest()[:12]}, in the bundle {hashlib.sha1(bytes(inside)).hexdigest()[:12]}, {len(changed)} of {len(own) // step} blocks differ (dark display)")
 preview = kinds["MonoBehaviour"][0][1]; icon = preview["Icon"]
 
