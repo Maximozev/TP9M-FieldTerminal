@@ -12,6 +12,7 @@ namespace FieldTerminal;
 [BepInDependency(DynamicMapsId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(SatelliteId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(MagazineLoading.Id, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(OtherPlayers.FikaId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(Compat.StanceOverhaul.Id, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed partial class Plugin : BaseUnityPlugin
 {
@@ -53,6 +54,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        OtherPlayers.Patch(harmony);
         Compat.StanceOverhaul.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
         Logger.LogInfo($"Loaded. Dynamic Maps found: {Chainloader.PluginInfos.ContainsKey(DynamicMapsId)}, Satellite found: {Chainloader.PluginInfos.ContainsKey(SatelliteId)}");

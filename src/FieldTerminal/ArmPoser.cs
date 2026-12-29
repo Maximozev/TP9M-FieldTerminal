@@ -41,22 +41,35 @@ internal sealed class ArmPoser
         public static ThumbPose Of(ThumbAt at) => new(new Quaternion(at.Root.X, at.Root.Y, at.Root.Z, at.Root.W).normalized, at.Curl1, at.Curl2);
     }
 
-    private static ThumbSet _thumbs = new(DeviceUnit.Pda.Thumbs, DeviceUnit.Pda.Keys);
-    private static DeviceUnit _unit = DeviceUnit.Pda;
-    private static float[,] _closed = Closed;
-    private static Shape? _low;
-    private static float[] _closedAll = [.. Closed.Cast<float>()];
+    /// <summary>How the hands are around one device.</summary>
+    private sealed class Fit
+    {
+        public readonly DeviceUnit Unit;
+        public readonly ThumbSet Thumbs;
+        public readonly float[,] Closed = ArmPoser.Closed;
+        public readonly float[] ClosedAll;
+        public Shape? Low;
 
-    /// <summary>From here on both hands are made for this device.</summary>
+        public Fit(DeviceUnit unit)
+        {
+            (Unit, Thumbs) = (unit, new ThumbSet(unit.Thumbs, unit.Keys));
+            if (unit.Grip is { } grip)
+            {
+                Closed = new float[4, 3];
+                for (int f = 0; f < 4; f++) for (int j = 0; j < 3; j++) Closed[f, j] = grip.Closed[f][j];
+            }
+            ClosedAll = [.. Closed.Cast<float>()];
+        }
+    }
+
+    private static Fit _now = new(DeviceUnit.Pda); // the player's own hands
+    private readonly Fit? _own; // those of somebody else, who may hold another device
+    private Fit On => _own ?? _now;
+
+    /// <summary>From here on both of the player's hands are made for this device.</summary>
     public static void Use(DeviceUnit unit)
     {
-        if (_unit == unit) return;
-        (_unit, _thumbs, _closed, _low) = (unit, new ThumbSet(unit.Thumbs, unit.Keys), Closed, null);
-        _closedAll = [.. Closed.Cast<float>()];
-        if (unit.Grip is not { } grip) return;
-        _closed = new float[4, 3];
-        for (int f = 0; f < 4; f++) for (int j = 0; j < 3; j++) _closed[f, j] = grip.Closed[f][j];
-        _closedAll = [.. _closed.Cast<float>()];
+        if (_now.Unit != unit) _now = new Fit(unit);
     }
 
     /// <summary>A whole hand, written for the left one: the wrist, its turn, the bend of three joints for each finger, and the thumb.</summary>
@@ -102,6 +115,7 @@ internal sealed class ArmPoser
     private readonly Transform[] _all;
     private readonly Quaternion[] _game, _before;
     private readonly float _upperLength, _foreLength;
+    private Quaternion _upperSet, _palmSet;
     private Vector3 _shoulderRest, _shoulderSet, _shift;
 
     // A calm copy of the game's shoulder, as seen from the head: see Steady.
@@ -110,8 +124,10 @@ internal sealed class ArmPoser
     private float _calm, _calmBlend;
     private bool _calmKnown;
 
-    public ArmPoser(Player player, bool left)
+    /// <param name="own">What is in these hands, when they are not the player's own.</param>
+    public ArmPoser(Player player, bool left, DeviceUnit? own = null)
     {
+        _own = own == null ? null : new Fit(own);
         _side = left ? 1f : -1f;
         string s = left ? "L" : "R";
         _upper = player.PlayerBones.Upperarms[left ? 0 : 1];
@@ -156,6 +172,8 @@ internal sealed class ArmPoser
     public Vector3 PalmAt => _palm.position;
     public Vector3 ElbowAt => _fore1.position;
     public Vector3 ShoulderAt => _upper.position;
+    /// <summary>The same without what it was moved by for the hand to reach the PDA.</summary>
+    public Vector3 ShoulderAtRest => (Vector3)_upper.localPosition is var at && at == _shoulderSet ? _upper.parent.TransformPoint(_shoulderRest) : _upper.position;
     public (float Upper, float Fore) Lengths => (_upperLength, _foreLength);
 
     /// <summary>How far the whole arm had to be moved for the hand to reach the PDA, in metres.</summary>
@@ -203,14 +221,14 @@ internal sealed class ArmPoser
     /// <param name="low">1: all the way there.</param>
     public void HoldLow(Transform device, float low, Vector3 at, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose pose)
     {
-        if (_unit.LowGrip is not { Hand: var h } to) return;
-        _low ??= new(new(to.X, to.Y, to.Z), new Quaternion(h.X, h.Y, h.Z, h.W).normalized, [.. to.Closed.SelectMany(f => f)], ThumbSet.Of(_unit.LowThumb));
-        Shape shape = Shape.Blend(new(WristFromDevice(), HandInDevice(), _closedAll, pose), _low.Value, low);
+        if (On.Unit.LowGrip is not { Hand: var h } to) return;
+        On.Low ??= new(new(to.X, to.Y, to.Z), new Quaternion(h.X, h.Y, h.Z, h.W).normalized, [.. to.Closed.SelectMany(f => f)], ThumbSet.Of(On.Unit.LowThumb));
+        Shape shape = Shape.Blend(new(WristFromDevice(), HandInDevice(), On.ClosedAll, pose), On.Low.Value, low);
         // The fingers come off the case a little and land again one after the other, the index finger first.
         for (int f = 0; low < 1f && f < 4; f++)
         {
             float own = Mathf.Clamp01(low * 1.36f - 0.12f * f), lift = 4f * own * (1f - own);
-            for (int j = 0; j < 3; j++) shape.Fingers[f * 3 + j] = Mathf.Lerp(_closedAll[f * 3 + j], _low.Value.Fingers[f * 3 + j], own) - lift * (j == 0 ? 5f : 2f);
+            for (int j = 0; j < 3; j++) shape.Fingers[f * 3 + j] = Mathf.Lerp(On.ClosedAll[f * 3 + j], On.Low.Value.Fingers[f * 3 + j], own) - lift * (j == 0 ? 5f : 2f);
         }
         Move(at + Sized(rotation * shape.Wrist), rotation * shape.Hand, grip, weight, frame, elbowHint, shape.Thumb, shape.Fingers);
         Quaternion toHand = Quaternion.Inverse(shape.Hand);
@@ -274,7 +292,7 @@ internal sealed class ArmPoser
     /// <returns>What it takes to draw what the hand holds.</returns>
     public Carry Work(Transform device, in ChangeState now, Vector3 arm, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose thumb, Place next)
     {
-        Shape holds = new(WristFromDevice(), HandInDevice(), _closedAll, thumb), works = Shape.Blend(Shape.Blend(Thin, Wide, now.Gap), OnCover, now.Flat);
+        Shape holds = new(WristFromDevice(), HandInDevice(), On.ClosedAll, thumb), works = Shape.Blend(Shape.Blend(Thin, Wide, now.Gap), OnCover, now.Flat);
         // The hand turns around where its fingertips meet, so what they hold or touch stays there.
         Quaternion toHands = TurnedOver(now.Turn), lies = (Quaternion)device.rotation * toHands, space = (Quaternion)device.rotation * TurnedOver(1f), turned = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll) * AtWork, hand = turned * Mirrored(works.Hand);
         Vector3 wrist = new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-works.Wrist.x, works.Wrist.y, works.Wrist.z);
@@ -366,9 +384,10 @@ internal sealed class ArmPoser
         for (int f = 1; f < 5; f++)
             for (int j = 0; j < 3; j++)
             {
-                Quaternion curl = Quaternion.AngleAxis(Mathf.Lerp(Open[j], fingers != null ? fingers[(f - 1) * 3 + j] : _closed[f - 1, j], grip) * curled, Vector3.forward);
-                Set(5 + f * 3 + j, f == 1 && j == 0 && _unit.Grip is { } held ? Quaternion.AngleAxis(_side * held.Aside * Mathf.Max(0f, grip), Vector3.up) * curl : curl);
+                Quaternion curl = Quaternion.AngleAxis(Mathf.Lerp(Open[j], fingers != null ? fingers[(f - 1) * 3 + j] : On.Closed[f - 1, j], grip) * curled, Vector3.forward);
+                Set(5 + f * 3 + j, f == 1 && j == 0 && On.Unit.Grip is { } held ? Quaternion.AngleAxis(_side * held.Aside * Mathf.Max(0f, grip), Vector3.up) * curl : curl);
             }
+        (_upperSet, _palmSet) = (_upper.localRotation, _palm.localRotation);
     }
 
     /// <summary>The PDA is a child of the left palm, so it cannot drift away from the hand, whatever the game scales later.</summary>
@@ -388,20 +407,20 @@ internal sealed class ArmPoser
     public static float Slides(PadThumb thumb)
     {
         float slide = 0f;
-        for (int i = 0; i < _unit.Keys.Count; i++) slide += thumb.At(i) * _unit.Keys[i].Slide;
+        for (int i = 0; i < _now.Unit.Keys.Count; i++) slide += thumb.At(i) * _now.Unit.Keys[i].Slide;
         return slide * thumb.Lift;
     }
 
     /// <summary>The left thumb, on its rest, on the power button or on the keys on its side.</summary>
     /// <param name="taps">0 to 1: idle, it is lifted off its rest to tap there.</param>
     public static ThumbPose LeftThumb(ButtonPress thumb, PadThumb keys, float taps = 0f) =>
-        Pressing(ThumbPose.Blend(ThumbPose.Blend(_thumbs.LeftRest, _thumbs.LeftHover, Mathf.Max(thumb.Hover, 0.55f * taps)), _thumbs.OnPower, thumb.Press), keys, _thumbs.LeftHover, _thumbs.LeftHover);
+        Pressing(ThumbPose.Blend(ThumbPose.Blend(_now.Thumbs.LeftRest, _now.Thumbs.LeftHover, Mathf.Max(thumb.Hover, 0.55f * taps)), _now.Thumbs.OnPower, thumb.Press), keys, _now.Thumbs.LeftHover, _now.Thumbs.LeftHover);
 
     /// <summary>The right thumb, on its rest, anywhere on the pad or on the keys on its side.</summary>
     public static ThumbPose RightThumb(PadThumb thumb)
     {
-        ThumbPose over = Between(thumb, _thumbs.OverOk, _thumbs.OverUp, _thumbs.OverDown, _thumbs.OverLeft, _thumbs.OverRight), on = Between(thumb, _thumbs.OnOk, _thumbs.OnUp, _thumbs.OnDown, _thumbs.OnLeft, _thumbs.OnRight);
-        return Pressing(_thumbs.RightRest, thumb, over, on);
+        ThumbPose over = Between(thumb, _now.Thumbs.OverOk, _now.Thumbs.OverUp, _now.Thumbs.OverDown, _now.Thumbs.OverLeft, _now.Thumbs.OverRight), on = Between(thumb, _now.Thumbs.OnOk, _now.Thumbs.OnUp, _now.Thumbs.OnDown, _now.Thumbs.OnLeft, _now.Thumbs.OnRight);
+        return Pressing(_now.Thumbs.RightRest, thumb, over, on);
     }
 
     private static ThumbPose Between(PadThumb thumb, ThumbPose middle, ThumbPose up, ThumbPose down, ThumbPose left, ThumbPose right) =>
@@ -412,17 +431,23 @@ internal sealed class ArmPoser
     {
         if (thumb.Lift <= 0f) return rest;
         float sum = thumb.AtPad;
-        for (int i = 0; i < _thumbs.OverKeys.Length; i++)
+        for (int i = 0; i < _now.Thumbs.OverKeys.Length; i++)
         {
             float at = thumb.At(i);
             if (at < 0.0001f) continue;
             sum += at;
-            (ThumbPose[] above, ThumbPose[] down) = (_thumbs.OverKeys[i], _thumbs.OnKeys[i]);
+            (ThumbPose[] above, ThumbPose[] down) = (_now.Thumbs.OverKeys[i], _now.Thumbs.OnKeys[i]);
             over = ThumbPose.Blend(over, above.Length == 1 ? above[0] : Between(thumb, above[0], above[1], above[2], above[3], above[4]), at / sum);
             on = ThumbPose.Blend(on, down.Length == 1 ? down[0] : Between(thumb, down[0], down[1], down[2], down[3], down[4]), at / sum);
         }
         return ThumbPose.Blend(ThumbPose.Blend(rest, over, thumb.Lift), on, thumb.Push);
     }
+
+    /// <summary>This hand's thumb where it rests.</summary>
+    public ThumbPose Resting => _side > 0f ? On.Thumbs.LeftRest : On.Thumbs.RightRest;
+
+    /// <summary>What was set is still there: the game has not moved the arm since.</summary>
+    public bool IsUntouched => _upperSet == (Quaternion)_upper.localRotation && _palmSet == (Quaternion)_palm.localRotation;
 
     /// <summary>The right thumb on its way (0) to lying beside the fingers, when the hand is flat (1).</summary>
     public static ThumbPose FlatThumb(ThumbPose from, float flat) => ThumbPose.Blend(from, Flat, flat);
@@ -430,18 +455,18 @@ internal sealed class ArmPoser
     private Vector3 Fingers() => Fingers(_side);
     private static Vector3 Fingers(float side) => new(side * Mathf.Sin(FingerAngle), Mathf.Cos(FingerAngle), 0f);
 
-    private Vector3 WristFromDevice() => Wrist(_unit, _side);
+    private Vector3 WristFromDevice() => Wrist(On.Unit, _side);
     private static Vector3 Wrist(DeviceUnit unit, float side) => unit.Grip is { } grip ? new Vector3(side * grip.X, grip.Y, grip.Z) :
         new Vector3(-side * PalmToSide, -PalmBelow, unit.Depth / 2f + PalmGap) - Fingers(side) * WristToPalmCentre;
 
     /// <summary>The device that the hands are made for now.</summary>
-    public static DeviceUnit Unit => _unit;
+    public static DeviceUnit Unit => _now.Unit;
     /// <summary>From this device's left wrist to where the PDA's would be.</summary>
-    public static Vector3 WristMoved => _unit.Grip == null ? Vector3.zero : Wrist(DeviceUnit.Pda, 1f) - Wrist(_unit, 1f);
+    public static Vector3 WristMoved => _now.Unit.Grip == null ? Vector3.zero : Wrist(DeviceUnit.Pda, 1f) - Wrist(_now.Unit, 1f);
 
     private Quaternion HandInDevice()
     {
-        if (_unit.Grip is not { Hand: var h }) return HandAroundPda();
+        if (On.Unit.Grip is not { Hand: var h }) return HandAroundPda();
         // The right hand is the left one in a mirror, and its bones are mirrored too.
         return (_side > 0f ? new Quaternion(h.X, h.Y, h.Z, h.W) : new Quaternion(h.X, -h.Y, -h.Z, h.W) * new Quaternion(0f, 1f, 0f, 0f)).normalized;
     }

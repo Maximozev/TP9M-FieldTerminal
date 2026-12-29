@@ -140,7 +140,7 @@ internal sealed class MapMarks
         {
             if (!onPda) { GiveBack(); return true; }
             float small = _shrink.Value ? NameShrink.Of(zoom, _small) : 1f;
-            if (small != _small) (_small, _changed) = (small, true);
+            if (small != _small) (_small, _changed, _tells) = (small, true, true);
             if (_changed)
             {
                 _plain = _shows.All(e => e is not { Value: false }) && _placeNames.Value && _markerNames.Value && _floorMarkers.Value && _otherFloors.Value && _iconSize.Value == 1f && _nameSize.Value == 1f && _placeSize.Value == 1f && _small == 1f;
@@ -167,6 +167,7 @@ internal sealed class MapMarks
             }
             int first = _next;
             while (_next < _look.Count && (_next == first || _watch.Elapsed.TotalMilliseconds < Budget)) changed |= Next();
+            if (_tells && _look.Count > 0 && _next >= _look.Count) Tell(zoom);
             return changed;
         }
         catch (Exception e)
@@ -176,6 +177,17 @@ internal sealed class MapMarks
             Plugin.Logger.LogWarning($"Choosing what the map of Dynamic Maps shows on the PDA does not work with this version, so it shows everything: {e}");
             return true;
         }
+    }
+
+    private bool _tells;
+
+    /// <summary>For the log: the size of the names, and what became of one that can be seen.</summary>
+    private void Tell(float? zoom)
+    {
+        _tells = false;
+        Mark? place = _marks.Values.FirstOrDefault(m => m.IsPlaceName && m.Label != null), marker = _marks.Values.FirstOrDefault(m => !m.IsPlaceName && m.Label != null && m.Label.gameObject.activeInHierarchy);
+        string Now(Mark? mark) => mark == null ? "none" : mark.IsPlaceName ? $"{mark.Label!.text} font {mark.OwnFont:F1} to {mark.Label.fontSize:F1}" : $"{mark.Label!.text} scale {mark.OwnLabel.x:F2} to {mark.Label.rectTransform.localScale.x:F2}";
+        ActionLog.Did($"names on the map at {_small:P0}, zoom {zoom?.ToString("P0") ?? "unknown"}, place: {Now(place)}, marker: {Now(marker)}");
     }
 
     /// <summary>Everything is as Dynamic Maps made it. At once, because the player's own map may be open already.</summary>

@@ -46,6 +46,7 @@ public sealed partial class PdaController
         _lens.Destroy();
         _lamp.Destroy();
         PdaMap.Release();
+        OtherPlayers.Stop();
         _sounds.Close();
         _nextModel?.Destroy();
         _model?.Destroy();

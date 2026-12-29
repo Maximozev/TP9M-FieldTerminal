@@ -256,6 +256,7 @@ public sealed partial class PdaController : MonoBehaviour
     private void OnApplicationQuit()
     {
         ActionLog.Did("game closes");
+        OtherPlayers.Stop();
         _lens.Finish();
         Plugin.Settings.Save(true);
     }
@@ -278,6 +279,8 @@ public sealed partial class PdaController : MonoBehaviour
         _work.Note("sounds");
         LoadModels();
         _work.Note("model");
+        OtherPlayers.Update();
+        _work.Note("other players");
         UpdateMap();
         _work.Note("map");
         // Nothing has moved the camera yet, so this is how far off the last picture was.
@@ -1992,6 +1995,7 @@ public sealed partial class PdaController : MonoBehaviour
     /// </summary>
     internal void AfterCameraMoved()
     {
+        OtherPlayers.AfterCamera();
         if (_device == null) return;
         using var _ = _work.Measure();
         _cameraFrame = Time.frameCount;

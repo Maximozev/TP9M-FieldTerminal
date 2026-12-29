@@ -1,0 +1,277 @@
+#if NETFRAMEWORK
+using BepInEx.Bootstrap;
+#else
+using BepInEx.Unity.IL2CPP;
+#endif
+using Comfort.Common;
+using EFT;
+using FieldTerminal.Core;
+using HarmonyLib;
+using UnityEngine;
+using Quaternion = FieldTerminal.Plain.Quaternion; // see PlainMath
+using Vector3 = FieldTerminal.Plain.Vector3;
+
+namespace FieldTerminal;
+
+/// <summary>
+/// Shows the PDA in the hands of the other players of a FIKA raid. Without this they stand there as if they held a knife that is not
+/// there: that is how the game shows empty hands. See OtherHands for how it is known who has it out. Only what is seen here, on this
+/// computer; nothing is sent. Without FIKA nothing of this runs.
+/// </summary>
+internal sealed class OtherPlayers
+{
+    public const string FikaId = "com.fika.core";
+    private const string Group = "Fika"; // FIKA puts every human player into this one, and no bot
+
+    private static OtherPlayers? _instance;
+
+    private readonly List<Person> _people = [];
+    private readonly HashSet<IntPtr> _failed = [];
+    private readonly Dictionary<PdaUnit, DeviceModel> _models = [];
+    private IntPtr? _world;
+    private float _nextLook;
+
+    /// <summary>One of the others.</summary>
+    private sealed class Person(Player player)
+    {
+        public readonly Player Player = player;
+        public readonly IntPtr Key = player.Pointer; // still known when the player has left
+        public readonly OtherHands Hands = new();
+        public ArmPoser? Left, Right;
+        public GameObject? Device;
+        public PdaUnit? Has, Holds;
+        public Vector3 Middle; // between the shoulders, seen from the feet
+        public float Off, Prone, NextLook;
+        public int Frame; // when the arms were set last
+        public bool Known, Told;
+
+        /// <param name="fallen">A dead body moves its arms itself.</param>
+        public void Let(bool fallen = false)
+        {
+            if (Device != null) UnityEngine.Object.Destroy(Device);
+            Device = null;
+            if (!fallen && Player != null && Left is { IsAlive: true } && Right is { IsAlive: true }) { Left.Restore(); Right.Restore(); }
+            (Left, Right, Holds, Known) = (null, null, null, false);
+        }
+    }
+
+    public static void Patch(Harmony harmony)
+    {
+        if (!IsThere || Application.isBatchMode) return; // a headless host shows nobody
+        _instance = new OtherPlayers();
+#if NETFRAMEWORK
+        // Its players have a class of their own, which bends their arms in here.
+        Try(harmony, AccessTools.TypeByName("Fika.Core.Main.Players.ObservedPlayer"), "LateUpdate", nameof(AfterFika));
+#else
+        // The game bends all arms together, after the last player has been moved. The PDA comes after that.
+        Try(harmony, typeof(Player), nameof(Player.ExecuteLocalSceneIkBatch), nameof(AfterAll));
+        Try(harmony, typeof(Player), nameof(Player.EndLocalSceneIkLateUpdate), nameof(AfterOne));
+#endif
+        Plugin.Logger.LogInfo("FIKA found: the PDA is shown in the hands of the other players");
+    }
+
+#if NETFRAMEWORK
+    private static bool IsThere => Chainloader.PluginInfos.ContainsKey(FikaId);
+
+    private static void AfterFika(Player __instance) => AfterOne(__instance);
+#else
+    private static bool IsThere => IL2CPPChainloader.Instance.Plugins.ContainsKey(FikaId);
+
+    private static void AfterAll() => _instance?.Pose();
+#endif
+
+    private static void Try(Harmony harmony, Type? type, string method, string after)
+    {
+        try { harmony.Patch((type == null ? null : AccessTools.DeclaredMethod(type, method)) ?? throw new MissingMethodException(type?.Name ?? "FIKA's player", method), postfix: new HarmonyMethod(typeof(OtherPlayers), after)); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The PDA of other players is shown without {method}: {e.Message}"); }
+    }
+
+    private static void AfterOne(Player player)
+    {
+        if (_instance is not { } all || all._people.Count == 0 || player == null) return;
+        foreach (Person p in all._people)
+            if (Equals(p.Key, player.Pointer)) { all.Pose(p); return; }
+    }
+
+    /// <summary>Once more when the camera has moved. Whoever has their arms set already is left alone.</summary>
+    public static void AfterCamera() => _instance?.Pose();
+
+    /// <summary>Every frame, before anyone is moved.</summary>
+    public static void Update() => _instance?.Step(Time.deltaTime);
+
+    /// <summary>The game closes, or the mod is taken out.</summary>
+    public static void Stop()
+    {
+        _instance?.Leave();
+        _instance = null;
+    }
+
+    private void Step(float seconds)
+    {
+        GameWorld? world = Singleton<GameWorld>.Instance;
+        if (world == null || !Plugin.Settings.Others.Value)
+        {
+            if (_world != null) Leave();
+            return;
+        }
+        if (!Equals(_world, world.Pointer)) { Leave(); _world = world.Pointer; }
+        if (Time.time >= _nextLook) { _nextLook = Time.time + 1f; Look(world); }
+        for (int i = _people.Count - 1; i >= 0; i--)
+        {
+            Person p = _people[i];
+            try
+            {
+                if (!_failed.Contains(p.Key) && p.Player != null && p.Player.HealthController is { IsAlive: true }) { Step(p, seconds); if (!_failed.Contains(p.Key)) continue; }
+                p.Let(true);
+            }
+            catch (Exception e) { Fail(p, e); }
+            _people.RemoveAt(i);
+        }
+        foreach (DeviceModel model in _models.Values) model.Step();
+    }
+
+    /// <summary>Who else is in the raid.</summary>
+    private void Look(GameWorld world)
+    {
+        if (world.AllAlivePlayersList is not { } all) return;
+        for (int i = 0; i < all.Count; i++)
+        {
+            Player player = all[i];
+            if (player == null || player.IsYourPlayer || player.Profile?.Info?.GroupId != Group || _failed.Contains(player.Pointer)) continue;
+            if (_people.Exists(p => Equals(p.Key, player.Pointer))) continue;
+            _people.Add(new Person(player));
+            ActionLog.Did($"another player is in the raid, {_people.Count} in all");
+        }
+    }
+
+    private void Step(Person p, float seconds)
+    {
+        bool empty = p.Player.HandsController is { } hands && hands.TryCast<Player.EmptyHandsController>() != null;
+        // Looking through the bags takes time, so only while it matters.
+        if (empty && Time.time >= p.NextLook) { p.NextLook = Time.time + 1f; p.Has = CarriedPda.Of(p.Player); }
+        bool near = Camera.main is { } camera && camera != null && Vector3.Distance(camera.transform.position, p.Player.Position) < OtherHands.Far;
+        p.Hands.Step(seconds, empty && near, p.Has);
+        p.Prone = Mathf.MoveTowards(p.Prone, p.Player.IsInPronePose ? 1f : 0f, seconds * 2f);
+        if (p.Hands.Unit is not { } unit) { if (p.Holds != null) p.Let(); return; }
+        if (!_models.TryGetValue(unit, out DeviceModel? model)) _models[unit] = model = new DeviceModel(DeviceUnit.Of(unit));
+        if (p.Holds != unit)
+        {
+            p.Let();
+            (p.Left, p.Right, p.Holds) = (new ArmPoser(p.Player, true, model.Unit), new ArmPoser(p.Player, false, model.Unit), unit);
+            if (!p.Told) Plugin.Logger.LogInfo($"Another player takes out the {model.Unit.Name}");
+            p.Told = true;
+        }
+        if (p.Device == null && model.IsReady) p.Device = Make(model, p.Left!);
+        if (p.Device != null && p.Device.activeSelf != p.Hands.IsSeen) p.Device.SetActive(p.Hands.IsSeen);
+    }
+
+    private static GameObject? Make(DeviceModel model, ArmPoser left)
+    {
+        var device = new GameObject("FieldTerminal of another player");
+        device.SetActive(false);
+        if (model.AddTo(device.transform) == null) { UnityEngine.Object.Destroy(device); return null; }
+        OtherScreen.AddTo(device.transform, model.Unit);
+        left.PutInHand(device.transform);
+        return device;
+    }
+
+    private void Pose()
+    {
+        for (int i = 0; i < _people.Count; i++) Pose(_people[i]);
+    }
+
+    private void Pose(Person p)
+    {
+        if (p.Holds == null || p.Left is not { IsAlive: true } left || p.Right is not { IsAlive: true } right) return;
+        bool again = p.Frame == Time.frameCount;
+        if (again && left.IsUntouched && right.IsUntouched) return;
+        try
+        {
+            if (!p.Player.IsVisible) return; // the game does not move these arms either
+            Vector3 l = left.ShoulderAtRest, r = right.ShoulderAtRest, feet = p.Player.Position, across = r - l;
+            float chest = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg, eyes = p.Player.Rotation.x, off = OtherHands.Facing(chest, eyes) - eyes;
+            off -= 360f * MathF.Round(off / 360f);
+            // The game's knife stance sways. Hands that hold something keep it calm, and still turn with the player at once.
+            float follow = again ? 0f : 1f - Mathf.Exp(-10f * Time.deltaTime);
+            if (!p.Known) (p.Known, follow) = (true, 1f);
+            p.Off += (off - p.Off) * follow;
+            Quaternion frame = Quaternion.Euler(0f, eyes + p.Off, 0f);
+            p.Middle = Vector3.Lerp(p.Middle, Quaternion.Inverse(frame) * ((l + r) * 0.5f - feet), follow);
+            (float y, float z, float pitch) = OtherHands.Place(p.Hands.Up, p.Prone);
+            Vector3 at = feet + frame * (p.Middle + new Vector3(0f, y, z));
+            Quaternion lies = frame * Quaternion.Euler(pitch, 0f, 0f);
+            float weight = p.Hands.Weight;
+            left.Hold(at, lies, 1f, weight, frame, Elbow, left.Resting);
+            right.Hold(at, lies, 1f, weight, frame, Elbow, right.Resting);
+            p.Frame = Time.frameCount;
+        }
+        catch (Exception e) { Fail(p, e); }
+    }
+
+    private static readonly Vector3 Elbow = new(-0.8f, -1f, -0.3f);
+
+    /// <summary>For the rest of the raid this one is shown as the game does it.</summary>
+    private void Fail(Person p, Exception e)
+    {
+        Plugin.Logger.LogWarning($"The PDA of another player cannot be shown: {e}");
+        _failed.Add(p.Key);
+        try { p.Let(); } catch (Exception) { /* the player is gone, and the PDA with him */ }
+        (p.Left, p.Right, p.Holds) = (null, null, null);
+    }
+
+    private void Leave()
+    {
+        foreach (Person p in _people)
+            try { p.Let(); } catch (Exception) { /* the raid is over */ }
+        _people.Clear();
+        _failed.Clear();
+        foreach (DeviceModel model in _models.Values) model.Destroy();
+        _models.Clear();
+        OtherScreen.Destroy();
+        (_world, _nextLook) = (null, 0f);
+    }
+}
+
+/// <summary>A page seen from outside: what is on it is not known, so it is only its glow and the lines of a list.</summary>
+internal static class OtherScreen
+{
+    private const int Wide = 64, High = 40;
+    private static Material? _material;
+
+    public static void AddTo(Transform device, DeviceUnit unit)
+    {
+        if (_material == null) _material = Made();
+        if (_material == null) return;
+        var glass = new GameObject("Glass");
+        glass.transform.SetParent(device, false);
+        glass.transform.localPosition = new Vector3(unit.Screen.X, unit.Screen.Y, -unit.Front);
+        glass.AddComponent<MeshFilter>().sharedMesh = Glass.Pane(unit.Screen.Width, unit.Screen.Height);
+        MeshRenderer renderer = glass.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = _material;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+
+    private static Material? Made()
+    {
+        Shader? shader = Shader.Find("Unlit/Texture") ?? Shader.Find("UI/Default"); // as the status lights, see Lamp
+        if (shader == null) return null;
+        var page = new Texture2D(Wide, High, TextureFormat.RGBA32, false) { hideFlags = HideFlags.DontUnloadUnusedAsset, wrapMode = TextureWrapMode.Clamp };
+        Color ground = new(0.030f, 0.042f, 0.038f), bar = new(0.075f, 0.105f, 0.092f), line = new(0.19f, 0.27f, 0.23f);
+        for (int y = 0; y < High; y++)
+            for (int x = 0; x < Wide; x++)
+            {
+                bool top = y >= High - 6, text = !top && y % 6 is 2 or 3 && x >= 4 && x < 24 + y * 7 % 31;
+                page.SetPixel(x, y, top ? bar : text && !top ? line : ground);
+            }
+        page.Apply();
+        return new Material(shader) { hideFlags = HideFlags.DontUnloadUnusedAsset, mainTexture = page };
+    }
+
+    public static void Destroy()
+    {
+        if (_material == null) return;
+        UnityEngine.Object.Destroy(_material.mainTexture);
+        UnityEngine.Object.Destroy(_material);
+        _material = null;
+    }
+}

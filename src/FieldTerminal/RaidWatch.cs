@@ -71,7 +71,11 @@ internal sealed class RaidWatch(Player player)
         {
             if (!Notices.IsNews(part.Key, quest.IsConditionDone(part.Condition))) continue;
             string text = TaskPage.Plain(GameTasks.Known(part.Condition.FormattedDescription, part.Id));
-            if (text.Length == 0) continue; // no text in any language: not meant to be seen
+            if (text.Length == 0) // no text in any language: not meant to be seen
+            {
+                Plugin.Logger.LogInfo($"Finished, but it has no text, so it is not in the diary: {part.Key}");
+                continue;
+            }
             string title = task.Name.Length > 0 ? task.Name : _chapters.GetValueOrDefault(task.Id, "Task");
             Add(new Notice(NoticeKind.Subtask, part.Id, TaskPage.Plain(title), text, quest.Template?.TraderId ?? "", Seconds));
         }
