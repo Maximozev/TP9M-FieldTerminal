@@ -92,6 +92,9 @@ public sealed class BatteryChange
     /// <summary>There is no battery in the PDA right now.</summary>
     public bool IsOut => IsOn && _time > _grab && _time < _swapAt;
 
+    /// <summary>False: it is lost, see Start.</summary>
+    public bool HasCover { get; private set; } = true;
+
     public BatteryShape? Old => _old;
     public BatteryShape? New => _new;
     public float Seconds => _end;
@@ -102,10 +105,13 @@ public sealed class BatteryChange
     public ChangeState Now => IsOn ? At(_time) : default;
 
     /// <param name="old">Null: nothing was inside.</param>
-    public void Start(BatteryShape? old, BatteryShape fresh)
+    /// <param name="cover">False: it is lost. The hand goes straight to the battery, and there is nothing to close.</param>
+    public void Start(BatteryShape? old, BatteryShape fresh, bool cover = true)
     {
         Clear();
-        (_old, _new) = (old, fresh);
+        (_old, _new, HasCover) = (old, fresh, cover);
+        // Nothing to open and nothing to take out: the right hand goes for the new battery at once.
+        bool comes = cover || old != null;
 
         // Down out of view with both hands, turned over there, and up again in the left one. The right one comes after it, to the cover.
         Cue(0.22f, ChangeCue.Turn);
@@ -113,50 +119,70 @@ public sealed class BatteryChange
         _over.To(0.64f, 0f).To(0.84f, 1f);
         _turn.To(0.70f, 0f).To(1.46f, 1f);
         _work.To(0.64f, 0f).To(0.84f, 1f);
-        _free.To(1.00f, 1f).To(1.80f, 0f);
-        _armX.To(0.88f, 0.29f).By(1.35f, 0.32f).To(1.78f, 0.28f);
-        _armY.To(0.86f, -0.45f).To(1.78f, -0.12f);
-        _armZ.To(0.88f, 0.15f).To(1.78f, 0.21f);
-        _armTurn.To(0.88f, 20f).To(1.78f, -20f);
-        _armBend.To(0.88f, 0f).To(1.78f, 0f);
+        _free.To(1.00f, 1f);
+        _armX.To(0.88f, 0.29f);
+        _armY.To(0.86f, -0.45f);
+        _armZ.To(0.88f, 0.15f);
+        _armTurn.To(0.88f, 20f);
+        _armBend.To(0.88f, 0f);
+        if (comes)
+        {
+            _free.To(1.80f, 0f);
+            _armX.By(1.35f, 0.32f).To(1.78f, 0.28f);
+            _armY.To(1.78f, -0.12f);
+            _armZ.To(1.78f, 0.21f);
+            _armTurn.To(1.78f, -20f);
+            _armBend.To(1.78f, 0f);
+        }
         _x.To(1.08f, 0.075f);
-        _y.To(1.08f, 0.030f).By(1.66f, 0.012f);
-        _z.To(1.08f, -0.075f).By(1.70f, -0.026f);
+        _y.To(1.08f, 0.030f);
+        _z.To(1.08f, -0.075f);
         _pitch.To(1.08f, 8f);
         _yaw.To(1.08f, -5f);
         _roll.To(1.08f, -5f);
-        _loose.To(0.64f, 0f).By(1.00f, 0.30f).To(1.76f, 0f);
-        _flat.To(0f, 1f);
+        _loose.To(0.64f, 0f).By(1.00f, 0.30f);
+        _flat.To(0f, cover ? 1f : 0f);
         _gap.To(0f, 0f);
 
         // One swipe down: it touches the cover on its way, takes it along, and runs on when the cover has reached its end.
-        _opens = 1.84f;
-        _opened = 2.12f;
-        _x.To(_opens, CoverHold);
-        _y.By(_opens, 0f).By(_opened, -CoverSlide).By(_opened + 0.09f, -CoverSlide - 0.007f);
-        _z.To(_opens - 0.01f, 0f).To(_opened - 0.02f, 0f);
-        _pitch.By(_opens, 2f).By(_opened, -7f);
-        _yaw.To(_opens, 0f);
-        _roll.To(_opens, 0f);
-        Cue(_opens + 0.02f, ChangeCue.Cover);
-        Bump(_opened - 0.02f, 0.35f);
-
+        (_opens, _opened) = cover ? (1.84f, 2.12f) : (1.62f, 1.62f);
         float t = _opened;
-        _flat.To(t + 0.02f, 1f);
+        if (cover)
+        {
+            _loose.To(1.76f, 0f);
+            _y.By(1.66f, 0.012f);
+            _z.By(1.70f, -0.026f);
+            _x.To(_opens, CoverHold);
+            _y.By(_opens, 0f).By(_opened, -CoverSlide).By(_opened + 0.09f, -CoverSlide - 0.007f);
+            _z.To(_opens - 0.01f, 0f).To(_opened - 0.02f, 0f);
+            _pitch.By(_opens, 2f).By(_opened, -7f);
+            _yaw.To(_opens, 0f);
+            _roll.To(_opens, 0f);
+            Cue(_opens + 0.02f, ChangeCue.Cover);
+            Bump(_opened - 0.02f, 0.35f);
+            _flat.To(t + 0.02f, 1f);
+        }
         if (old is { } inside)
         {
             // It curls on up to the battery, open, and closes on it just as it arrives.
             _grab = t + 0.50f;
             bool two = IsPair(inside);
             float hold = HoldAt(inside), lever = Lever(inside), first = two ? CellApart + hold : hold;
-            _flat.To(_grab - 0.10f, 0f);
+            if (cover)
+            {
+                _flat.To(_grab - 0.10f, 0f);
+                _loose.Wait(t + 0.02f);
+                _x.Wait(t);
+                _yaw.Wait(t + 0.05f);
+            }
+            else _roll.To(_grab - 0.02f, 0f);
             _gap.Wait(t).By(t + 0.30f, Width(inside) + 0.40f).To(_grab, Width(inside));
-            _loose.Wait(t + 0.02f).By(t + 0.28f, 0.16f).To(_grab, 0f);
-            _x.Wait(t).To(_grab - 0.04f, first);
-            _y.By(t + 0.30f, -0.012f).To(_grab - 0.04f, 0f);
-            _z.By(t + 0.14f, -0.020f).By(t + 0.32f, -0.017f).To(_grab - 0.03f, 0f);
+            _loose.By(t + 0.28f, 0.16f).To(_grab, 0f);
+            _x.To(_grab - 0.04f, first);
+            _y.By(t + 0.30f, cover ? -0.012f : 0.004f).To(_grab - 0.04f, 0f);
+            _z.By(t + 0.14f, cover ? -0.020f : -0.034f).By(t + 0.32f, -0.017f).To(_grab - 0.03f, 0f);
             _pitch.By(t + 0.26f, 5f).To(_grab - 0.02f, 0f);
-            _yaw.Wait(t + 0.05f).By(t + 0.28f, -5f).To(_grab - 0.02f, 0f);
+            _yaw.By(t + 0.28f, -5f).To(_grab - 0.02f, 0f);
             // The near end comes up first, around the other one. Then all of it leaves, down to the side.
             const float Tilt = 11f;
             Cue(_grab + 0.03f, ChangeCue.Out);
@@ -181,7 +207,7 @@ public sealed class BatteryChange
             _y.Wait(last + 0.16f).By(last + 0.36f, -0.026f);
             t = last + 0.36f;
         }
-        else
+        else if (cover)
         {
             _grab = t;
             _flat.To(t + 0.45f, 0f);
@@ -192,18 +218,29 @@ public sealed class BatteryChange
         }
 
         // Out of view it swings through its lowest place, and is on its way up again with the new one.
-        float deep = t + 0.62f;
+        float deep = comes ? t + 0.62f : 1.34f;
+        if (!comes) _grab = deep;
         _gone = _arrives = deep;
         if (old != null) Cue(deep - 0.08f, ChangeCue.Stow);
         Cue(deep + 0.12f, ChangeCue.Take);
         // The arm sinks from where the hand let go, turns over at the pocket, and comes up on another way than it went down.
-        _free.Wait(t - 0.14f).To(deep - 0.10f, 1f).Wait(deep + 0.12f).To(deep + 0.78f, 0f);
-        _armX.To(t - 0.14f, 0.25f).By(deep, 0.275f).To(deep + 0.78f, 0.27f);
-        _armY.To(t - 0.14f, -0.13f).To(deep + 0.02f, -0.45f).To(deep + 0.78f, -0.12f);
-        _armZ.To(t - 0.14f, 0.22f).To(deep, 0.13f).To(deep + 0.78f, 0.21f);
-        _armTurn.To(t - 0.14f, -20f).To(deep, 5f).To(deep + 0.78f, -30f);
-        _armBend.To(t - 0.14f, -5f).To(deep, -14f).To(deep + 0.78f, 0f);
-        _loose.Wait(deep - 0.12f).By(deep + 0.02f, 0.35f).To(deep + 0.16f, 0f);
+        if (comes)
+        {
+            _free.Wait(t - 0.14f).To(deep - 0.10f, 1f);
+            _armX.To(t - 0.14f, 0.25f);
+            _armY.To(t - 0.14f, -0.13f);
+            _armZ.To(t - 0.14f, 0.22f);
+            _armTurn.To(t - 0.14f, -20f);
+            _armBend.To(t - 0.14f, -5f);
+            _loose.Wait(deep - 0.12f);
+        }
+        _free.Wait(deep + 0.12f).To(deep + 0.78f, 0f);
+        _armX.By(deep, 0.275f).To(deep + 0.78f, 0.27f);
+        _armY.To(deep + 0.02f, -0.45f).To(deep + 0.78f, -0.12f);
+        _armZ.To(deep, 0.13f).To(deep + 0.78f, 0.21f);
+        _armTurn.To(deep, 5f).To(deep + 0.78f, -30f);
+        _armBend.To(deep, -14f).To(deep + 0.78f, 0f);
+        _loose.By(deep + 0.02f, 0.35f).To(deep + 0.16f, 0f);
         _gap.Wait(deep - 0.14f).To(deep + 0.14f, Width(fresh));
 
         // Up in an arc from the side, and the far end goes in first.
@@ -213,7 +250,8 @@ public sealed class BatteryChange
         // While the arm is down, the places at the battery wait where the hand will come in: above it, and a little to the right.
         _x.To(deep, toX + 0.052f).By(near - 0.10f, toX + 0.013f).To(near + 0.12f, toX);
         _y.To(deep, toY - 0.030f).By(near - 0.08f, toY - 0.004f).To(near + 0.10f, toY);
-        _z.By(t + 0.22f, -0.105f).To(deep, Tilted(arm, tilt) - 0.095f).By(near - 0.06f, Tilted(arm, tilt) - 0.024f).By(near + 0.12f, Tilted(arm, tilt) - 0.001f);
+        if (comes) _z.By(t + 0.22f, -0.105f);
+        _z.To(deep, Tilted(arm, tilt) - 0.095f).By(near - 0.06f, Tilted(arm, tilt) - 0.024f).By(near + 0.12f, Tilted(arm, tilt) - 0.001f);
         _yaw.To(deep, tilt + 3f).By(near + 0.12f, tilt);
         _pitch.To(deep, 7f).To(near + 0.12f, 0f);
         _roll.To(deep, -6f).To(near + 0.10f, 0f);
@@ -244,22 +282,11 @@ public sealed class BatteryChange
         Cue(_swapAt, ChangeCue.Swap);
         Bump(_swapAt - 0.05f, 1f);
 
-        // The fingers stay on it for the press, open, and fall onto the open cover. That goes home with one push.
         t = _swapAt + 0.09f;
-        _closes = t + 0.44f;
-        _closed = _closes + 0.27f;
         _gap.Wait(t).By(t + 0.14f, Width(fresh) + 0.35f).To(t + 0.38f, 0f);
-        _loose.Wait(t).By(t + 0.16f, 0.18f).To(_closes, 0f);
-        _flat.Wait(t + 0.02f).To(_closes - 0.04f, 1f);
-        _x.Wait(t + 0.02f).To(_closes, CoverHold);
-        _z.Wait(t).By(t + 0.18f, -0.022f).By(t + 0.32f, -0.017f).To(_closes, 0f).To(_closed + 0.01f, 0f);
-        _y.Wait(t + 0.02f).By(t + 0.28f, -CoverSlide - 0.002f).By(t + 0.38f, -CoverSlide - 0.004f).By(_closes, -CoverSlide).By(_closed, 0f).By(_closed + 0.10f, 0.009f);
-        _pitch.Wait(t).By(t + 0.24f, -8f).By(_closes, -5f).By(_closed, 4f);
-        _yaw.Wait(t).By(t + 0.22f, -5f).To(_closes, 0f);
-        _roll.Wait(_closed - 0.06f);
-        Cue(_closes + 0.01f, ChangeCue.Shut);
-        Cue(_closed - 0.03f, ChangeCue.Close);
-        Bump(_closed - 0.03f, 0.4f);
+        if (cover) Shut(t);
+        // Without a cover the fingers open and are on their way at once.
+        else _closes = _closed = t;
 
         // The follow-through leads away to the side and down. The PDA follows, is turned over out of view, and comes up in both hands.
         t = _closed;
@@ -285,10 +312,44 @@ public sealed class BatteryChange
 
         // What the left hand does all the time.
         float back = near + 0.05f;
-        _lean.To(0.9f, 0f).To(_opens - 0.02f, 0.8f).By(_opened + 0.05f, -0.9f).By(_grab + 0.10f, 0.35f).By(_gone, -0.6f).By(back, 1f).By(_swapAt + 0.05f, -0.5f).By(_closes, 0.3f).By(_closed + 0.02f, 0.9f).To(_closed + 0.7f, 0f);
-        _sink.To(0.9f, 0f).By(_grab + 0.30f, 0.15f).By(_gone + 0.05f, 1f).By(back, 0.1f).To(_swapAt + 0.4f, 0f);
-        _tip.To(0.8f, 0f).By(_opened, 0.5f).By(_grab + 0.24f, -0.8f).By(_gone + 0.1f, 0.6f).By(back, -0.6f).By(_swapAt + 0.08f, 0.7f).To(_closed, 0f);
+        _lean.To(0.9f, 0f);
+        _sink.To(0.9f, 0f);
+        _tip.To(0.8f, 0f);
+        if (cover)
+        {
+            _lean.To(_opens - 0.02f, 0.8f).By(_opened + 0.05f, -0.9f);
+            _tip.By(_opened, 0.5f);
+        }
+        if (comes)
+        {
+            _lean.By(_grab + 0.10f, 0.35f);
+            _sink.By(_grab + 0.30f, 0.15f);
+            _tip.By(_grab + 0.24f, -0.8f);
+        }
+        _lean.By(_gone, -0.6f).By(back, 1f).By(_swapAt + 0.05f, -0.5f);
+        if (cover) _lean.By(_closes, 0.3f).By(_closed + 0.02f, 0.9f);
+        _lean.To(_closed + 0.7f, 0f);
+        _sink.By(_gone + 0.05f, comes ? 1f : 0.4f).By(back, 0.1f).To(_swapAt + 0.4f, 0f);
+        _tip.By(_gone + 0.1f, 0.6f).By(back, -0.6f).By(_swapAt + 0.08f, 0.7f).To(cover ? _closed : _closed + 0.5f, 0f);
         _cues.Sort((a, b) => a.At.CompareTo(b.At));
+    }
+
+    /// <summary>The fingers stay on the battery for the press, open, and fall onto the open cover. That goes home with one push.</summary>
+    private void Shut(float t)
+    {
+        _closes = t + 0.44f;
+        _closed = _closes + 0.27f;
+        _loose.Wait(t).By(t + 0.16f, 0.18f).To(_closes, 0f);
+        _flat.Wait(t + 0.02f).To(_closes - 0.04f, 1f);
+        _x.Wait(t + 0.02f).To(_closes, CoverHold);
+        _z.Wait(t).By(t + 0.18f, -0.022f).By(t + 0.32f, -0.017f).To(_closes, 0f).To(_closed + 0.01f, 0f);
+        _y.Wait(t + 0.02f).By(t + 0.28f, -CoverSlide - 0.002f).By(t + 0.38f, -CoverSlide - 0.004f).By(_closes, -CoverSlide).By(_closed, 0f).By(_closed + 0.10f, 0.009f);
+        _pitch.Wait(t).By(t + 0.24f, -8f).By(_closes, -5f).By(_closed, 4f);
+        _yaw.Wait(t).By(t + 0.22f, -5f).To(_closes, 0f);
+        _roll.Wait(_closed - 0.06f);
+        Cue(_closes + 0.01f, ChangeCue.Shut);
+        Cue(_closed - 0.03f, ChangeCue.Close);
+        Bump(_closed - 0.03f, 0.4f);
     }
 
     /// <summary>
@@ -384,7 +445,7 @@ public sealed class BatteryChange
             Pitch = look.Pitch + 2.2f * tip, Yaw = look.Yaw + 2.6f * lean, Roll = look.Roll + 1.6f * lean - 2.4f * sink,
         };
         // The cover is where the fingertips are, for as long as they lie on it.
-        float cover = time < _opens || time > _closed ? 0f : time > _opened && time < _closes ? 1f : Math.Clamp(-y / CoverSlide, 0f, 1f);
+        float cover = !HasCover || time < _opens || time > _closed ? 0f : time > _opened && time < _closes ? 1f : Math.Clamp(-y / CoverSlide, 0f, 1f);
         return new(look, _work.At(time), _free.At(time), new(_armX.At(time), _armY.At(time), _armZ.At(time), _armTurn.At(time), _armBend.At(time), 0f), x, y, z, pitch, yaw, roll, _loose.At(time), _gap.At(time), _flat.At(time), cover, Push(time), old1, old2, new1, new2, down);
     }
 

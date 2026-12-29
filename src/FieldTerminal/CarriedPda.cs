@@ -58,6 +58,8 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
 
     /// <summary>The other kind, when one of each is carried. Null: not, or it was not seen yet.</summary>
     public PdaUnit? Spare { get; private set; }
+    public string SpareId { get; private set; } = "";
+    public float SpareWear { get; private set; }
 
     /// <summary>The device that the player used last, also before the game was started.</summary>
     public static PdaUnit? LastUnit => Plugin.Settings.IsRealItem ? PdaItem.UnitOf(Plugin.Settings.LastPda.Value.Split(' ')[0]) : null;
@@ -108,7 +110,11 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         }
         PdaId = _pda?.Id;
         Wear = PdaCondition.Wear(PdaWear.Of(_pda) ?? PdaCondition.New);
-        if (known == null) Spare = best < 0 ? null : carried.Where(one => one.Unit != carried[best].Unit).Select(one => (PdaUnit?)one.Unit).FirstOrDefault();
+        if (known == null)
+        {
+            int spare = best < 0 ? -1 : carried.FindIndex(one => one.Unit != carried[best].Unit);
+            (Spare, SpareId, SpareWear) = spare < 0 ? ((PdaUnit?)null, "", 0f) : (carried[spare].Unit, carried[spare].Id, PdaCondition.Wear(PdaWear.Of(found[spare].Item) ?? PdaCondition.New));
+        }
         // Done once it is out, and forgotten when it is not carried any more.
         if (_asked is { } asked && (inHands == asked.Unit || carried.All(one => one.Id != asked.Id))) _asked = null;
         string state = _pda == null ? "not carried" : $"{(Unit == PdaUnit.RuggedTablet ? "v2 " : "")}carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
@@ -343,9 +349,13 @@ internal static class PdaInInventory
         Try(harmony, typeof(EFT.UI.DragAndDrop.TradingItemView), nameof(EFT.UI.DragAndDrop.TradingItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepLit)));
         Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkSpecial)));
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateItemName), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
         Try(harmony, typeof(EFT.UI.ItemSpecificationPanel), nameof(EFT.UI.ItemSpecificationPanel.RecreateAttributeBars), null, new HarmonyMethod(typeof(PdaInInventory), nameof(TellUpdates)));
         Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.ItemView), nameof(EFT.UI.DragAndDrop.ItemView.ProcessItem), new HarmonyMethod(typeof(PdaInInventory), nameof(PlugIn)), null);
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridView), nameof(EFT.UI.DragAndDrop.GridView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInGrid)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.SlotView), nameof(EFT.UI.DragAndDrop.SlotView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInSlot)));
     }
 
     internal static void Try(Harmony harmony, Type type, string method, HarmonyMethod? before, HarmonyMethod? after)
@@ -423,6 +433,49 @@ internal static class PdaInInventory
     {
         try { if (DriveUpdates.Of(template) is { } update) PdaController.Instance?.AskToInstall(update); }
         catch (Exception e) { Tell("The update cannot be installed from the inventory", e); }
+    }
+
+    /// <summary>A USB drive of the player's own over a PDA of the player's own.</summary>
+    private static DriveUpdate? DriveOver(ItemContext? drive, ItemContext? pda) =>
+        CarriedPda.IsNeeded && drive?.Item is { } held && DriveUpdates.Of(held.StringTemplateId) is { } update && pda?.Item is { } under && PdaItem.Is(under.StringTemplateId)
+            && IsInInventory(pda) && OwnerOf(held) != null && OwnerOf(under) != null ? update : null;
+
+    /// <summary>A USB drive that is dropped on a PDA is plugged into it, by the player's hands. The game itself would only put it back.</summary>
+    private static bool PlugIn(DragItemContext dragItemContext, UnityEngine.EventSystems.PointerEventData eventData)
+    {
+        try
+        {
+            if (dragItemContext?.Item is not { } drive || DriveUpdates.Of(drive.StringTemplateId) == null) return true;
+            UnityEngine.GameObject? under = eventData?.pointerEnter;
+            EFT.UI.DragAndDrop.ItemView? view = under == null ? null : under.GetComponentInParent<EFT.UI.DragAndDrop.ItemView>();
+            ItemContext? at = view == null ? null : view.ItemContext;
+            if (DriveOver(dragItemContext, at) is not { } update || PdaController.Instance is not { } pda) return true;
+            dragItemContext.DragCancelled();
+            pda.AskToInstall(update, at!.Item);
+            return false;
+        }
+        catch (Exception e)
+        {
+            Tell("A USB drive cannot be dropped on a PDA", e);
+            return true;
+        }
+    }
+
+    /// <summary>The place under the drive is green over a PDA, not red.</summary>
+    private static void GreenInGrid(EFT.UI.DragAndDrop.GridView __instance, DragItemContext itemContext, ItemContext targetItemContext)
+    {
+        try { if (DriveOver(itemContext, targetItemContext) != null && __instance._highlightPanel is { } panel && panel != null) panel.color = new UnityEngine.Color(0.06f, 0.38f, 0.06f, 0.57f); }
+        catch (Exception e) { Tell("The place under a USB drive stays red", e); }
+    }
+
+    private static void GreenInSlot(EFT.UI.DragAndDrop.SlotView __instance, DragItemContext itemContext, ItemContext targetItemContext)
+    {
+        try
+        {
+            if (DriveOver(itemContext, targetItemContext) == null) return;
+            foreach (UnityEngine.UI.Graphic? edge in new UnityEngine.UI.Graphic?[] { __instance._emptyBorder, __instance.FullBorder, __instance._selectedBorder }) if (edge != null) edge.color = UnityEngine.Color.green;
+        }
+        catch (Exception e) { Tell("The place under a USB drive stays red", e); }
     }
 
     private static bool IsInInventory(ItemContext at) => at.ViewType is EItemViewType.Inventory or EItemViewType.InventoryWithoutDiscard or EItemViewType.InventoryDuringMatching;
@@ -597,27 +650,32 @@ internal static class PdaInInventory
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
     }
 
-    // The game uses its icons again for other items, so each one whose name was coloured is remembered, with the colour it had.
-    private static readonly Dictionary<int, UnityEngine.Color> Coloured = [];
     // Between nothing and all of it, as on a charger: amber with one update, green with both.
-    private static readonly UnityEngine.Color OneUpdate = new(0.93f, 0.74f, 0.30f), AllUpdates = new(0.50f, 0.86f, 0.42f);
+    private const string OneUpdate = "<color=#f0bd4d>", AllUpdates = "<color=#7fdc6b>";
 
-    private static int UpdatesIn(Item item) => CarriedPda.IsNeeded && PdaItem.Is(item.StringTemplateId) ? new InstalledUpdates(Plugin.Settings.Updates.Value).Count(item.Id) : 0;
+    private static InstalledUpdates Updates => new(Plugin.Settings.Updates.Value);
 
-    /// <summary>The name on the icon of a PDA with an update has a colour.</summary>
+    /// <summary>
+    /// The name on the icon of a PDA with an update has a colour, and its version stands below. It is written into the text: a colour of the label itself was
+    /// not to be seen in the game. The game writes both anew for every item, so nothing has to be put back.
+    /// </summary>
     private static void MarkUpdated(EFT.UI.DragAndDrop.GridItemView __instance)
     {
         try
         {
-            int count = __instance.Item is { } item && __instance.Examined ? UpdatesIn(item) : 0;
-            if (count == 0 && Coloured.Count == 0) return;
-            int id = __instance.GetInstanceID();
-            bool had = Coloured.TryGetValue(id, out UnityEngine.Color own);
-            if (count == 0 && !had || __instance.Caption is not { } name || name == null) return;
-            if (!had) Coloured[id] = own = name.color;
-            name.color = count == 0 ? own : count == 1 ? OneUpdate : AllUpdates;
-            if (count == 0) Coloured.Remove(id);
-            else if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's name on its icon shows its updates: {count}");
+            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.IsNeeded || !__instance.Examined) return;
+            InstalledUpdates updates = Updates;
+            int count = updates.Count(item.Id);
+            if (count == 0 || __instance.Caption is not { } name || name == null) return;
+            string colour = count == 1 ? OneUpdate : AllUpdates, text = name.text ?? "";
+            if (text.Length > 0 && !text.StartsWith("<color", StringComparison.Ordinal))
+            {
+                name.richText = true;
+                name.text = $"{colour}{text}</color>";
+            }
+            __instance.SetInscription($"{colour}1.{count}</color>");
+            __instance.SetInscriptionVisibility(true);
+            if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's icon shows its updates: {count}, \"{name.text}\"");
         }
         catch (Exception e) { Tell("The PDA's icon does not show its updates", e); }
     }

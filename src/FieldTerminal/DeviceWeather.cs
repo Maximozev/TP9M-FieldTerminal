@@ -77,6 +77,7 @@ internal sealed class DeviceWeather
         material.SetColor("_Color", Color.white);
         material.SetFloat("_Glossness", smooth);
         material.SetFloat("_Specularness", 1f);
+        material.SetTexture("_Cube", DeviceFinish.Dark);
         material.SetColor("_ReflectColor", Color.black);
         material.SetVector("_SpecVals", new Vector4(1f, 1f, 0f, 0f));
         material.SetFloat("_StencilType", 2f);

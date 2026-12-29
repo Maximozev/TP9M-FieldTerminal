@@ -112,7 +112,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 - **Taking one out:** right-click the PDA in your inventory and pick **Unload battery**.
 - **How much is left:** the sign at the top of the screen changes colour as it drains, with a percentage if you like. The PDA's icon in your inventory shows the charge too.
 - **Warnings:** at 20% and at 5%. When the battery is empty or missing, a red battery blinks on the dark screen with "Insert batteries".
-- **Wear:** a PDA wears by about 3 points for each hour you carry it in raids, down to 10, and its screen gets scratches, cracks and dead lines. It never stops working. Inspect it to read its condition. Only Mechanic repairs it.
+- **Wear:** a PDA wears by about 3 points for each hour you carry it in raids, down to 10, its screen gets scratches, cracks and dead lines, and its case wears too. From 45 down it has lost its battery cover. It never stops working. Inspect it to read its condition. Only Mechanic repairs it.
 - **Starting up:** the PDA shows its start-up screen the first time you use it in a raid and after every battery change.
 
 ### No item, no batteries?
@@ -210,6 +210,8 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 | **Needs batteries** | Off: the item works without a battery |
 | **Hours until worn out** | How many hours in raids it takes until a PDA is as worn as it gets. 0: PDAs do not wear. |
 | **Screen damage** | Off: the screen of a worn PDA stays whole |
+| **Case damage** | Off: the case of a worn PDA stays whole and keeps its battery cover |
+| **Show wear** | Shows the PDA in any state, from new to broken. It only changes its look, not its condition. |
 | **Battery life** | Makes all batteries last from a quarter to ten times as long |
 | **AA**, **Rechargeable**, **GreenBat** | For each one: whether the PDA runs on it, and for how many minutes |
 | **Start-up screen** | Off: the PDA is on at once |

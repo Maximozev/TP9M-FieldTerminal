@@ -11,3 +11,4 @@ __pycache__/
 .work/
 # Sounds to choose from: made by tools/sounds/make_candidates.py, or by others
 /assets/sounds/candidates/
+assets/damage/sheets/

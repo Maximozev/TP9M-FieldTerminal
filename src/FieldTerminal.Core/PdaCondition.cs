@@ -22,5 +22,20 @@ public static class PdaCondition
     /// <summary>0 is new, 1 as worn as it gets. The damage pictures say at which of these each mark appears.</summary>
     public static float Wear(float now) => Math.Clamp((New - now) / (New - Least), 0f, 1f);
 
+    /// <param name="wear">0 to 1, see Wear.</param>
+    public static bool HasLostCover(float wear) => wear >= Wear(CoverLost) - 0.0001f;
+
+    public const string Real = "Real wear";
+    private static readonly (string Name, float Condition)[] Looks = [("New, 100", 100f), ("Used, 80", 80f), ("Worn, 60", 60f), ("Damaged, 45", 45f), ("Damaged, 30", 30f), ("Broken, 10", 10f)];
+    /// <summary>To look at in the settings.</summary>
+    public static string[] Previews => [Real, .. Looks.Select(l => l.Name)];
+
+    /// <summary>The wear of one of these, 0 to 1. Null: the real one.</summary>
+    public static float? Preview(string name)
+    {
+        foreach ((string look, float condition) in Looks) if (look == name) return Wear(condition);
+        return null;
+    }
+
     public static string Words(float now) => $"{Stage(now)}, {(int)Math.Ceiling(now)} of 100";
 }
