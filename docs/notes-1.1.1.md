@@ -4,11 +4,13 @@
 
 ### To test in dev7
 
-- ⬜ **Walk and run** with the PDA up. It should move gently with your steps, without bouncing or gliding.
-- ⬜ **Open and close the camera** a few times. There should be no freeze, and the cursor should start in the middle of the picture.
-- ⬜ **Drag an app** to another place without pressing Edit, then hold one still to take apps away. The white ring should follow your cursor.
-- ⬜ **Turn on Compact settings** in the Settings app, under Screen. More lines should fit on the page, and all of them should still be easy to read.
-- ⬜ **Look through the settings.** "Camera on the back", "Photo or video", "Mouse on the PDA" and the Mouse button in the corner should be gone. The Camera app and the mouse switch at the top of the Settings app should still work.
+The ticked steps were tried on SPT 4.1. They still need a raid on SPT 5.0.
+
+- ✅ **Walk and run** with the PDA up. It should move gently with your steps, without bouncing or gliding.
+- ✅ **Open and close the camera** a few times. There should be no freeze, and the cursor should start in the middle of the picture.
+- ✅ **Drag an app** to another place without pressing Edit, then hold one still to take apps away. The white ring should follow your cursor.
+- ✅ **Turn on Compact settings** in the Settings app, under Screen. More lines should fit on the page, and all of them should still be easy to read.
+- ✅ **Look through the settings.** "Camera on the back", "Photo or video", "Mouse on the PDA" and the Mouse button in the corner should be gone. The Camera app and the mouse switch at the top of the Settings app should still work.
 - ⬜ **Open the camera in rain or snow.** Your character should wipe the screen in photo mode, but not while a video is being filmed.
 
 ### 29 December 2026
@@ -16,23 +18,25 @@
 **Smoother**
 
 - ✅ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
-- ⬜ **Walking and running:** the PDA moves gently in time with your steps instead of gliding along
-- ⬜ **Opening and closing the camera:** less stutter
+- ✅ **Walking and running (tried on SPT 4.1):** the PDA moves gently in time with your steps instead of gliding along
+- ✅ **Opening and closing the camera (tried on SPT 4.1):** less stutter
 
 **Fixed**
 
 - ⬜ Your character did not wipe rain and snow off the screen while the camera was open. Now they do, but not while a video is being filmed.
 - ✅ The light started a little in front of the PDA. It now comes out of its lamp.
+- ⬜ **Dragging apps quickly:** the app and its name were drawn over the others. Now the others slide out of the way, and the name comes back when you let go. Hold an app at the top or bottom edge to reach more rows.
+- ⬜ **Cut-off text:** the note on the empty Diary page was wider than the page in the Field interface. Such notes now go on in the next line.
 
 **Changed**
 
 - ✅ **Apps instead of Settings:** the last page is now a screen of round app icons. The Camera app opens the camera at once, and the Settings app has all the settings.
 - ✅ **Your own app screen:** pin any setting or group of settings to it, move the icons around, take them off again, and choose their size. The icons have their own colors, or shades of your color theme.
 - ✅ **Mouse on the PDA:** its switch is now at the top of the Settings app
-- ⬜ **Moving apps:** drag an app with the mouse to move it. You no longer have to press Edit first. Hold it still to take apps away. The white ring follows your cursor.
-- ⬜ **Compact settings:** a new switch in the Settings app, under Screen, that fits more settings on the page
-- ⬜ **Camera:** the cursor starts in the middle of the picture when the camera opens
-- ⬜ **Fewer lines in the settings:** "Camera on the back", "Photo or video" and "Mouse on the PDA" are gone from the pages, and so is the Mouse button in the corner. The camera has its app, and the mouse its switch at the top of the Settings app.
+- ✅ **Moving apps (tried on SPT 4.1):** drag an app with the mouse to move it. You no longer have to press Edit first. Hold it still to take apps away. The white ring follows your cursor.
+- ✅ **Compact settings (tried on SPT 4.1):** a new switch in the Settings app, under Screen, that fits more settings on the page
+- ✅ **Camera (tried on SPT 4.1):** the cursor starts in the middle of the picture when the camera opens
+- ✅ **Fewer lines in the settings (tried on SPT 4.1):** "Camera on the back", "Photo or video" and "Mouse on the PDA" are gone from the pages, and so is the Mouse button in the corner. The camera has its app, and the mouse its switch at the top of the Settings app.
 - ✅ **Looking the PDA over (`L`, tried on SPT 4.1):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
 
 ### 28 December 2026
