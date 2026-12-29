@@ -153,7 +153,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
     public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));
     public readonly ConfigEntry<bool> CompactSettings = c.Bind("Apps", "Compact settings", false, Inside("Lower lines on the settings pages, so that more of them fit."));
-    public readonly ConfigEntry<bool> Others = c.Bind("Screen", "PDAs of other players", true, "Only with FIKA. On: you see the PDA in the hands of the other players while they have it out. Off: they stand there as if they held a knife.");
+    public readonly ConfigEntry<bool> Others = c.Bind("Screen", "PDAs of other players", true, "Only with FIKA. On: you see the PDA in the hands of the other players while they have it out, and its light. Off: they stand there as if they held a knife.");
     public bool Shows(PdaPage page) => page switch { PdaPage.Tasks => ShowTasks.Value, PdaPage.Notices => ShowDiary.Value, PdaPage.Stats => ShowStats.Value, PdaPage.Settings => ShowSettings.Value, _ => true };
     /// <summary>Changes when a page is switched on or off.</summary>
     public int ShownPages => (ShowTasks.Value ? 1 : 0) | (ShowDiary.Value ? 2 : 0) | (ShowStats.Value ? 4 : 0) | (ShowSettings.Value ? 8 : 0);
@@ -209,6 +209,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<float> TorchSoft = c.Bind("Light", "Light edge", 0.7f, Tuning("How softly the light ends. 0 is a sharp edge.", new AcceptableValueRange<float>(0f, 1f)));
     public readonly ConfigEntry<PdaTorch> TorchColour = c.Bind("Light", "Light colour", PdaTorch.White, "The colour of the light.");
     public readonly ConfigEntry<bool> TorchShadows = c.Bind("Light", "Light shadows", true, Tuning("What stands in the light throws a shadow. Off is a little faster."));
+    public TorchLook TorchLook => new(TorchColour.Value, TorchPower.Value, TorchRange.Value, TorchAngle.Value, TorchSoft.Value);
     public readonly ConfigEntry<KeyCode> CameraKey = c.Bind("Keys", "PDA camera", KeyCode.RightBracket, "Opens and closes the camera on the back of the tablets. Needs both hands on the PDA. The mouse aims it, the left button or the OK key takes the photo or the video, and the wheel zooms.");
     public readonly ConfigEntry<bool> HasCamera = c.Bind("Camera", "Camera on the back", true, "Off: the key for the camera does nothing.");
     public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, "Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game.");
@@ -221,7 +222,7 @@ internal sealed class Settings(ConfigFile c)
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
     public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Puts the fullest battery from your pockets, rig or backpack into the PDA. The old one goes where the new one was. Needs both hands on the PDA.");
-    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, "Plugs in a USB drive with an update, which you buy from Mechanic and carry in your gear, and pulls it out again when pressed once more. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with an update, which you buy from Mechanic and carry in your gear, and pulls it out again when pressed once more. Needs both hands on the PDA.") : Inside("Only in dev builds."));
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));
     public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));

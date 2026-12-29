@@ -3,8 +3,8 @@ using System;
 namespace FieldTerminal.Core;
 
 /// <summary>
-/// The PDA in the hands of another player. FIKA only tells that the hands are empty, so it is taken from that: whoever puts
-/// everything away and carries a PDA is looking at it. Nothing is sent, so it does not matter who else has this mod.
+/// The PDA in the hands of another player. Whoever has this build tells it, see PdaNews. Of the others FIKA only tells that the hands are
+/// empty, so it is taken from that: whoever puts everything away and carries a PDA is looking at it.
 /// </summary>
 public sealed class OtherHands
 {
@@ -15,7 +15,10 @@ public sealed class OtherHands
     /// <summary>Further away than this the game's own arms are left alone, in metres.</summary>
     public const float Far = 70f;
 
-    private float _empty, _up;
+    /// <summary>From both hands to the left one beside the pistol, and back.</summary>
+    public const float Joins = 0.45f;
+
+    private float _empty, _up, _side;
 
     /// <summary>What is in the hands, also while it goes down. Null: nothing of ours.</summary>
     public PdaUnit? Unit { get; private set; }
@@ -26,15 +29,26 @@ public sealed class OtherHands
     /// <summary>How much of the arms is ours. They have it before it is halfway up.</summary>
     public float Weight { get { float t = Math.Min(1f, _up * 2.5f); return t * t * (3f - 2f * t); } }
 
+    /// <summary>0: in both hands, 1: in the left one, beside the pistol.</summary>
+    public float Side => _side * _side * (3f - 2f * _side);
+
+    /// <summary>The right arm belongs to the pistol then.</summary>
+    public float RightWeight => Weight * (1f - Side);
+
     /// <summary>It is drawn once the hands are around it.</summary>
     public bool IsSeen => Unit != null && Weight > 0.6f;
 
     /// <param name="empty">Nothing is in the hands.</param>
     /// <param name="has">The PDA this player would take out, or null.</param>
-    public void Step(float seconds, bool empty, PdaUnit? has)
+    /// <param name="told">What this player says about it. Null: nothing.</param>
+    public void Step(float seconds, bool empty, PdaUnit? has, HeldHow? told = null)
     {
         _empty = empty ? _empty + seconds : 0f;
-        bool holds = _empty >= Waits && has != null && (Unit == null || Unit == has);
+        bool now = told switch { null => _empty >= Waits, HeldHow.Both => empty, HeldHow.Beside => true, _ => false }, holds = now && has != null && (Unit == null || Unit == has);
+        float side = told == HeldHow.Beside ? 1f : 0f;
+        // It goes down where it is.
+        if (_up <= 0f) _side = side;
+        else if (holds) _side = Math.Clamp(_side + (side > _side ? seconds : -seconds) / Joins, Math.Min(side, _side), Math.Max(side, _side));
         if (holds) Unit = has;
         _up = Math.Clamp(_up + (holds ? seconds / Comes : -seconds / Goes), 0f, 1f);
         if (!holds && _up <= 0f) Unit = null;
@@ -57,6 +71,19 @@ public sealed class OtherHands
         static float Mix(float a, float b, float t) => a + (b - a) * t;
         float y = Mix(-0.12f, -0.02f, prone), pitch = Mix(30f, 10f, prone);
         return (Mix(Mix(-0.26f, -0.08f, prone), y, up), Mix(0.28f, 0.30f, up), Mix(Mix(50f, 20f, prone), pitch, up));
+    }
+
+    /// <summary>
+    /// The same beside the pistol, in the left hand: left of the middle, turned to the eyes and out of the pistol's way. Measured as above, for the left arm:
+    /// at least 13 degrees left.
+    /// </summary>
+    /// <param name="side">0: in both hands, 1: beside the pistol.</param>
+    public static (float X, float Y, float Z, float Pitch, float Yaw, float Roll) Place(float up, float prone, float side)
+    {
+        static float Mix(float a, float b, float t) => a + (b - a) * t;
+        (float y, float z, float pitch) = Place(up, prone);
+        float low = (1f - up) * 0.14f;
+        return (-0.15f * side, Mix(y, Mix(-0.14f, -0.06f, prone) - low, side), Mix(z, 0.34f - low * 0.4f, side), Mix(pitch, Mix(28f, 20f, prone), side), -32f * side, -10f * side);
     }
 
     /// <summary>Which way it is held: between where the chest and where the eyes point, in degrees.</summary>

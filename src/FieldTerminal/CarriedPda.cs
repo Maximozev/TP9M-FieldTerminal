@@ -667,11 +667,11 @@ internal static class PdaInInventory
             InstalledUpdates updates = Updates;
             int count = updates.Count(item.Id);
             if (count == 0 || __instance.Caption is not { } name || name == null) return;
-            string colour = count == 1 ? OneUpdate : AllUpdates, text = name.text ?? "";
-            if (text.Length > 0 && !text.StartsWith("<color", StringComparison.Ordinal))
+            string colour = count == 1 ? OneUpdate : AllUpdates, text = name.text ?? "", mine = InstalledUpdates.Coloured(text, colour);
+            if (mine != text)
             {
                 name.richText = true;
-                name.text = $"{colour}{text}</color>";
+                name.text = mine;
             }
             __instance.SetInscription($"{colour}1.{count}</color>");
             __instance.SetInscriptionVisibility(true);
@@ -691,7 +691,7 @@ internal static class PdaInInventory
             if (__instance._itemLabels is not { } labels || labels == null || labels._description is not { } about || about == null) return;
             string text = about.text ?? "";
             int from = text.IndexOf(UpdatesFrom, StringComparison.Ordinal); // the game comes here more than once
-            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + (PdaWear.Of(item) is { } now ? UpdatesFrom + PdaCondition.Words(now) : UpdatesFrom + "Unknown") + SystemFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id));
+            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + (PdaWear.Of(item) is { } now ? UpdatesFrom + PdaCondition.Words(now) : UpdatesFrom + "Unknown") + (DriveUpdates.AreIn ? SystemFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id) : ""));
         }
         catch (Exception e) { Tell("The PDA's window does not say which updates it has", e); }
     }

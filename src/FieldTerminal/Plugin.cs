@@ -57,6 +57,9 @@ public sealed partial class Plugin : BaseUnityPlugin
         OtherPlayers.Patch(harmony);
         Compat.StanceOverhaul.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
+#if USB_DRIVES
+        Logger.LogInfo("Dev build, with the USB drives");
+#endif
         Logger.LogInfo($"Loaded. Dynamic Maps found: {Chainloader.PluginInfos.ContainsKey(DynamicMapsId)}, Satellite found: {Chainloader.PluginInfos.ContainsKey(SatelliteId)}");
     }
 }
