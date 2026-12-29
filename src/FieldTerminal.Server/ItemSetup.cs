@@ -11,7 +11,7 @@ using SPTarkov.Server.Core.Services.Modding.Custom;
 namespace FieldTerminal.Server;
 
 /// <summary>
-/// Makes the PDA an item with room for one battery, lets it into the special slots, and puts it on sale at Mechanic. The batteries are at Prapor.
+/// Makes the PDA an item with room for one battery, lets it into the special slots, and puts it on sale at Mechanic, with batteries.
 /// Runs at Preload, because the server refuses new items once the profiles are loaded.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Preload + 1)]
@@ -92,8 +92,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             charged++;
         }
 
-        bool sold = traders.GetTrader(Traders.MECHANIC) is { } mechanic && Sell(mechanic, PdaOffer, Pda, Price, Cells), powered = traders.GetTrader(Traders.PRAPOR) is { } prapor && Sell(prapor, BatteryOffer, Cells, CellsPrice);
-        logger.Success($"[FieldTerminal] PDA item ready: own model {modelled}, {slots} special slots, {charged} batteries with a charge, sold by Mechanic {sold}, batteries by Prapor {powered}");
+        bool sold = traders.GetTrader(Traders.MECHANIC) is { } mechanic && Sell(mechanic, PdaOffer, Pda, Price, Cells) && Sell(mechanic, BatteryOffer, Cells, CellsPrice);
+        logger.Success($"[FieldTerminal] PDA item ready: own model {modelled}, {slots} special slots, {charged} batteries with a charge, sold by Mechanic {sold}");
         return Task.CompletedTask;
     }
 
