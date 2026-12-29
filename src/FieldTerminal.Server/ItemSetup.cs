@@ -35,6 +35,19 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     /// <param name="Model">One of the game's own flash drives.</param>
     public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description);
 
+    /// <summary>
+    /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
+    /// that has an item it does not know.
+    /// </summary>
+    private static readonly bool AreSold =
+#if USB_DRIVES
+        true;
+    private const string Kind = "dev build, with the USB drives; ";
+#else
+        false;
+    private const string Kind = "";
+#endif
+
     // The same goes for these IDs. The client part knows the first one of each, see DriveUpdates.
     public static readonly Drive[] Drives =
     [
@@ -76,7 +89,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         string[] drives = [.. Drives.Select(drive => Safe(drive.Name, () => Make(drive, mechanic)))];
         bool sold = false;
         Safe("battery offer", () => (sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice)).ToString());
-        string told = $"[FieldTerminal] {string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
+        string told = $"[FieldTerminal] {Kind}{string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
     }
@@ -169,11 +182,12 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.Prefab = new Prefab { Path = drive.Model, Rcid = "" };
         look.BackgroundColor = "orange";
         look.CanSellOnRagfair = false;
-        look.ExaminedByDefault = true;
+        look.ExaminedByDefault = AreSold;
         look.DiscardLimit = -1;
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);
         loot.LootableItemBlacklist.Add(drive.Id);
+        if (!AreSold) return $"{drive.ShortName} not sold";
         return $"{drive.ShortName} sold by Mechanic {mechanic != null && Sell(mechanic, drive.Offer, drive.Id, drive.Price)}";
     }
 

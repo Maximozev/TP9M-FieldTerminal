@@ -15,8 +15,8 @@ namespace FieldTerminal;
 
 /// <summary>
 /// Shows the PDA in the hands of the other players of a FIKA raid. Without this they stand there as if they held a knife that is not
-/// there: that is how the game shows empty hands. See OtherHands for how it is known who has it out. Only what is seen here, on this
-/// computer; nothing is sent. Without FIKA nothing of this runs.
+/// there: that is how the game shows empty hands. See OtherHands for how it is known who has it out. Beside the pistol, and for the light,
+/// the other player has to tell it, see FikaLink. Without FIKA nothing of this runs.
 /// </summary>
 internal sealed class OtherPlayers
 {
@@ -28,6 +28,8 @@ internal sealed class OtherPlayers
     private readonly List<Person> _people = [];
     private readonly HashSet<IntPtr> _failed = [];
     private readonly Dictionary<PdaUnit, DeviceModel> _models = [];
+    private readonly NewsHeard _heard = new();
+    private readonly NewsToTell _tells = new();
     private IntPtr? _world;
     private float _nextLook;
 
@@ -39,6 +41,10 @@ internal sealed class OtherPlayers
         public readonly OtherHands Hands = new();
         public ArmPoser? Left, Right;
         public GameObject? Device;
+        public DeviceBody? Body;
+        public BackLight? Lamp;
+        public PdaNews? News;
+        public TorchLook Light; // also while it goes out
         public PdaUnit? Has, Holds;
         public Vector3 Middle; // between the shoulders, seen from the feet
         public float Off, Prone, NextLook;
@@ -49,15 +55,24 @@ internal sealed class OtherPlayers
         public void Let(bool fallen = false)
         {
             if (Device != null) UnityEngine.Object.Destroy(Device);
-            Device = null;
+            Lamp?.Destroy();
+            (Device, Body, Lamp) = (null, null, null);
             if (!fallen && Player != null && Left is { IsAlive: true } && Right is { IsAlive: true }) { Left.Restore(); Right.Restore(); }
             (Left, Right, Holds, Known) = (null, null, null, false);
         }
     }
 
+    public static bool IsOn => _instance != null;
+
+    /// <summary>To the others, as often as they need it.</summary>
+    public static void Tell(in PdaNews news)
+    {
+        if (_instance is { } all && all._tells.IsDue(news, Time.time)) FikaLink.Tell(news);
+    }
+
     public static void Patch(Harmony harmony)
     {
-        if (!IsThere || Application.isBatchMode) return; // a headless host shows nobody
+        if (!IsThere || Application.isBatchMode) return; // a headless host shows nobody, and passes on what the players say without this mod
         _instance = new OtherPlayers();
 #if NETFRAMEWORK
         // Its players have a class of their own, which bends their arms in here.
@@ -67,6 +82,7 @@ internal sealed class OtherPlayers
         Try(harmony, typeof(Player), nameof(Player.ExecuteLocalSceneIkBatch), nameof(AfterAll));
         Try(harmony, typeof(Player), nameof(Player.EndLocalSceneIkLateUpdate), nameof(AfterOne));
 #endif
+        FikaLink.Patch(harmony, news => _instance?._heard.Hear(news, Time.time));
         Plugin.Logger.LogInfo("FIKA found: the PDA is shown in the hands of the other players");
     }
 
@@ -147,10 +163,12 @@ internal sealed class OtherPlayers
     private void Step(Person p, float seconds)
     {
         bool empty = p.Player.HandsController is { } hands && hands.TryCast<Player.EmptyHandsController>() != null;
+        p.News = _heard.Of(p.Player.ProfileId, Time.time);
+        if (p.News is { Hands: not HeldHow.Away } news) p.Has = news.Unit;
         // Looking through the bags takes time, so only while it matters.
-        if (empty && Time.time >= p.NextLook) { p.NextLook = Time.time + 1f; p.Has = CarriedPda.Of(p.Player); }
+        else if (p.News == null && empty && Time.time >= p.NextLook) { p.NextLook = Time.time + 1f; p.Has = CarriedPda.Of(p.Player); }
         bool near = Camera.main is { } camera && camera != null && Vector3.Distance(camera.transform.position, p.Player.Position) < OtherHands.Far;
-        p.Hands.Step(seconds, empty && near, p.Has);
+        p.Hands.Step(seconds, empty && near, p.Has, near ? p.News?.Hands : HeldHow.Away);
         p.Prone = Mathf.MoveTowards(p.Prone, p.Player.IsInPronePose ? 1f : 0f, seconds * 2f);
         if (p.Hands.Unit is not { } unit) { if (p.Holds != null) p.Let(); return; }
         if (!_models.TryGetValue(unit, out DeviceModel? model)) _models[unit] = model = new DeviceModel(DeviceUnit.Of(unit));
@@ -161,18 +179,18 @@ internal sealed class OtherPlayers
             if (!p.Told) Plugin.Logger.LogInfo($"Another player takes out the {model.Unit.Name}");
             p.Told = true;
         }
-        if (p.Device == null && model.IsReady) p.Device = Make(model, p.Left!);
+        if (p.Device == null && model.IsReady) (p.Device, p.Body) = Make(model, p.Left!);
         if (p.Device != null && p.Device.activeSelf != p.Hands.IsSeen) p.Device.SetActive(p.Hands.IsSeen);
     }
 
-    private static GameObject? Make(DeviceModel model, ArmPoser left)
+    private static (GameObject?, DeviceBody?) Make(DeviceModel model, ArmPoser left)
     {
         var device = new GameObject("FieldTerminal of another player");
         device.SetActive(false);
-        if (model.AddTo(device.transform) == null) { UnityEngine.Object.Destroy(device); return null; }
+        if (model.AddTo(device.transform) is not { } body) { UnityEngine.Object.Destroy(device); return (null, null); }
         OtherScreen.AddTo(device.transform, model.Unit);
         left.PutInHand(device.transform);
-        return device;
+        return (device, body);
     }
 
     private void Pose()
@@ -183,29 +201,55 @@ internal sealed class OtherPlayers
     private void Pose(Person p)
     {
         if (p.Holds == null || p.Left is not { IsAlive: true } left || p.Right is not { IsAlive: true } right) return;
-        bool again = p.Frame == Time.frameCount;
-        if (again && left.IsUntouched && right.IsUntouched) return;
+        bool again = p.Frame == Time.frameCount, alone = p.Hands.RightWeight <= 0f;
+        if (again && left.IsUntouched && (alone || right.IsUntouched)) return;
         try
         {
-            if (!p.Player.IsVisible) return; // the game does not move these arms either
-            Vector3 l = left.ShoulderAtRest, r = right.ShoulderAtRest, feet = p.Player.Position, across = r - l;
-            float chest = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg, eyes = p.Player.Rotation.x, off = OtherHands.Facing(chest, eyes) - eyes;
-            off -= 360f * MathF.Round(off / 360f);
-            // The game's knife stance sways. Hands that hold something keep it calm, and still turn with the player at once.
-            float follow = again ? 0f : 1f - Mathf.Exp(-10f * Time.deltaTime);
-            if (!p.Known) (p.Known, follow) = (true, 1f);
-            p.Off += (off - p.Off) * follow;
+            bool seen = p.Player.IsVisible; // else the game does not move these arms either, but the light may still be seen
+            if (!seen && p.News?.Light == null && p.Lamp == null) return;
+            Vector3 feet = p.Player.Position;
+            float eyes = p.Player.Rotation.x;
+            if (seen)
+            {
+                Vector3 l = left.ShoulderAtRest, r = right.ShoulderAtRest, across = r - l;
+                float chest = Mathf.Atan2(-across.z, across.x) * Mathf.Rad2Deg, off = OtherHands.Facing(chest, eyes) - eyes;
+                off -= 360f * MathF.Round(off / 360f);
+                // The game's knife stance sways. Hands that hold something keep it calm, and still turn with the player at once.
+                float follow = again ? 0f : 1f - Mathf.Exp(-10f * Time.deltaTime);
+                if (!p.Known) (p.Known, follow) = (true, 1f);
+                p.Off += (off - p.Off) * follow;
+                p.Middle = Vector3.Lerp(p.Middle, Quaternion.Inverse(Quaternion.Euler(0f, eyes + p.Off, 0f)) * ((l + r) * 0.5f - feet), follow);
+            }
+            else if (!p.Known) (p.Known, p.Middle) = (true, new Vector3(0f, Shoulders, 0f));
             Quaternion frame = Quaternion.Euler(0f, eyes + p.Off, 0f);
-            p.Middle = Vector3.Lerp(p.Middle, Quaternion.Inverse(frame) * ((l + r) * 0.5f - feet), follow);
-            (float y, float z, float pitch) = OtherHands.Place(p.Hands.Up, p.Prone);
-            Vector3 at = feet + frame * (p.Middle + new Vector3(0f, y, z));
-            Quaternion lies = frame * Quaternion.Euler(pitch, 0f, 0f);
-            float weight = p.Hands.Weight;
-            left.Hold(at, lies, 1f, weight, frame, Elbow, left.Resting);
-            right.Hold(at, lies, 1f, weight, frame, Elbow, right.Resting);
+            (float x, float y, float z, float pitch, float yaw, float roll) = OtherHands.Place(p.Hands.Up, p.Prone, p.Hands.Side);
+            Vector3 at = feet + frame * (p.Middle + new Vector3(x, y, z));
+            Quaternion lies = frame * Quaternion.Euler(pitch, yaw, roll);
+            if (seen)
+            {
+                left.Hold(at, lies, 1f, p.Hands.Weight, frame, Elbow, left.Resting);
+                if (alone) right.Release();
+                else right.Hold(at, lies, 1f, p.Hands.RightWeight, frame, Elbow, right.Resting);
+            }
+            Shine(p, at, lies, again ? 0f : Time.deltaTime);
             p.Frame = Time.frameCount;
         }
         catch (Exception e) { Fail(p, e); }
+    }
+
+    private const float Shoulders = 1.35f; // above the feet, of somebody who has not been seen yet
+
+    /// <summary>The light on the back. It shines where the player looks, a little lower.</summary>
+    private static void Shine(Person p, Vector3 at, Quaternion lies, float seconds)
+    {
+        TorchLook? light = p.Hands.IsSeen && p.Hands.Up > 0.6f ? p.News?.Light : null;
+        p.Body?.Flash(light != null);
+        if (light is { } look) p.Light = look;
+        else if (p.Lamp == null) return;
+        if (DeviceUnit.Of(p.Holds!.Value).Lamp is not { } lamp) return;
+        p.Lamp ??= new BackLight("FieldTerminal light of another player");
+        UnityEngine.Vector2 eyes = p.Player.Rotation;
+        p.Lamp.Update(light != null, at + lies * new Vector3(lamp.X, lamp.Y, lamp.Z), Quaternion.Euler(eyes.y + 5f, eyes.x - 3f, 0f), p.Light, seconds);
     }
 
     private static readonly Vector3 Elbow = new(-0.8f, -1f, -0.3f);
@@ -224,6 +268,8 @@ internal sealed class OtherPlayers
         foreach (Person p in _people)
             try { p.Let(); } catch (Exception) { /* the raid is over */ }
         _people.Clear();
+        if (_world != null) _heard.Forget(); // else it was said while this raid was still loading
+        _tells.Forget();
         _failed.Clear();
         foreach (DeviceModel model in _models.Values) model.Destroy();
         _models.Clear();

@@ -20,6 +20,19 @@ static class UpdateTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("a release knows no USB drives, and keeps what a dev build has noted down", () =>
+        {
+            bool dev = DriveUpdates.AreIn;
+            try
+            {
+                DriveUpdate one = DriveUpdates.All[0]; DriveUpdates.AreIn = true; var saved = new InstalledUpdates($"pda={one.Id}"); string text = saved.Text;
+                if (DriveUpdates.Of(one.Template) != one || !saved.Has("pda", one) || saved.Version("pda") != "System 1.1") throw new Exception("a dev build has none");
+                DriveUpdates.AreIn = false;
+                if (DriveUpdates.Of(one.Template) != null || saved.Has("pda", one) || saved.Count("pda") != 0 || saved.Version("pda") != "") throw new Exception("a release has them");
+                if (saved.Text != text) throw new Exception("forgotten");
+            }
+            finally { DriveUpdates.AreIn = dev; }
+        });
         test("an update asks, loads, restarts once and is there", () =>
         {
             UpdateFlow f = Asked();
@@ -71,6 +84,17 @@ static class UpdateTests
         {
             UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");
             f.Plugged(One, true); True(f.Stage == UpdateStage.Known && f.Yes, "known"); f.Press(); True(f.Stage == UpdateStage.None, "closed");
+        });
+        test("the name on the icon gets the colour, not the one the game wrote around it", () =>
+        {
+            const string amber = "<color=#f0bd4d>", green = "<color=#7fdc6b>";
+            string one = InstalledUpdates.Coloured("<color=#b6c1c7> PDA </color>", amber);
+            True(one == amber + " PDA </color>", one);
+            True(InstalledUpdates.Coloured(one, amber) == one, "the same again");
+            True(InstalledUpdates.Coloured(one, green) == green + " PDA </color>", "the second update");
+            True(InstalledUpdates.Coloured("PDA", amber) == amber + "PDA</color>", "a bare name");
+            foreach (string odd in new[] { "", " ", "<color=#b6c1c7></color>" }) True(InstalledUpdates.Coloured(odd, amber) == odd, "nothing to colour");
+            foreach (string odd in new[] { "<color=", "<color=</color>", "<color=#fff>PDA" }) _ = InstalledUpdates.Coloured(odd, amber);
         });
         test("updates belong to one PDA and are read again as they were written", () =>
         {

@@ -2,25 +2,26 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev24
+### To test in dev25
 
-**New in dev24 (SPT 4.1 and 5.0)**
+**New in dev25: FIKA (SPT 4.1 and 5.0)**
 
-- ⬜ **See every state at once:** press F12 and pick one under "Show wear": New, Used, Worn, Damaged or Broken. It only changes how the PDA looks, not its condition. "Real wear" goes back.
-- ⬜ **The case wears too:** worn edges, scratches, dents and rust, then cracks. Metal cases get dull and dented instead. Every PDA wears in its own way. Look it over with `L`, on both PDAs and with different cases. The switch is "Case damage" in the F12 menu.
-- ⬜ **The battery cover gets lost** at a condition of 45 and below, on both PDAs. You see the batteries in the back, and your character changes them without sliding a cover. A repair brings it back.
-- ⬜ **Drag a USB drive onto a PDA** in your inventory during a raid: the inventory closes, the PDA comes out and the drive goes in. With two PDAs it goes into the one you dropped it on.
-- ⬜ **Is my PDA updated?** Its icon says 1.1 with one update and 1.2 with both, and its name is amber or green. In dev23 nothing could be seen.
-- ⬜ **The black and blue USB drive** flashes blue while it is plugged in, faster during the download.
+You and your friend both need dev25 for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
+
+- ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean.
+- ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away.
+- ⬜ **Both PDAs with you:** friends should see the one you have out.
+
+**Also changed in dev25:** the colour of the name on an updated PDA, and the message for USB drives in the hideout. Both are in the list below.
+
+**From dev24 (SPT 4.1 and 5.0)**
+
+- ⬜ **Is my PDA updated?** Its name on the icon is amber with one update and green with both, and the icon says 1.1 or 1.2. In dev24 the name kept its grey colour.
 - ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
 
 **Still to test from before (SPT 4.1 and 5.0)**
 
-- ⬜ **Condition:** a PDA you carry in raids slowly wears, about 3 points an hour. Inspect it in your inventory to read its condition. It never stops working. **To see it sooner,** press F12 and turn down "Hours until worn out" (30; 0 turns it off).
-- ⬜ **The screen shows it:** first scratches and dead pixels, then cracks, dead lines and dark patches. Every PDA breaks in its own way. Take a worn PDA out and look at each page, in the dark too. The switch is "Screen damage" in the F12 menu.
-- ⬜ **It stays worn:** after the raid, and after you restart the game and the server.
-- ⬜ **Repair:** only Mechanic repairs it. It is back at 100 and the screen is whole again. If you cannot trade with Mechanic yet, a message says so.
-- ⬜ **USB drives in the hideout:** the PDA says that they only work in a raid. What you installed there was lost.
+- ⬜ **USB drives in the hideout:** press F3 there, or pick "Install update" or drag the drive onto the PDA. A message says that it only works during a raid. In dev24 F3 said nothing there unless the PDA was out.
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.
@@ -30,7 +31,19 @@
 **Everyone in the group needs dev23 or newer.** Since then PDAs have a condition, and a player with an older build can get errors when somebody has a PDA with them.
 
 - ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
-- ⬜ **Not in yet:** a friend who has the PDA beside their pistol is still seen with only the pistol, and their PDA light cannot be seen.
+- ⬜ **The PDA beside a pistol, and the PDA light:** new in dev25, see the top of this list.
+
+### Tested in dev24 on SPT 4.1
+
+- ✅ **See every state at once:** press F12 and pick one under "Show wear": New, Used, Worn, Damaged or Broken. It only changes how the PDA looks, not its condition. "Real wear" goes back.
+- ✅ **The case wears too:** worn edges, scratches, dents and rust, then cracks. Metal cases get dull and dented instead. Every PDA wears in its own way. Look it over with `L`, on both PDAs and with different cases. The switch is "Case damage" in the F12 menu.
+- ✅ **The battery cover gets lost** at a condition of 45 and below, on both PDAs. You see the batteries in the back, and your character changes them without sliding a cover. A repair brings it back.
+- ✅ **Drag a USB drive onto a PDA** in your inventory during a raid: the inventory closes, the PDA comes out and the drive goes in. With two PDAs it goes into the one you dropped it on.
+- ✅ **The black and blue USB drive** flashes blue while it is plugged in, faster during the download.
+- ✅ **Condition:** a PDA you carry in raids slowly wears, about 3 points an hour. Inspect it in your inventory to read its condition. It never stops working. **To see it sooner,** press F12 and turn down "Hours until worn out" (30; 0 turns it off).
+- ✅ **The screen shows it:** first scratches and dead pixels, then cracks, dead lines and dark patches. Every PDA breaks in its own way. Take a worn PDA out and look at each page, in the dark too. The switch is "Screen damage" in the F12 menu.
+- ✅ **It stays worn:** after the raid, and after you restart the game and the server.
+- ✅ **Repair:** only Mechanic repairs it. It is back at 100 and the screen is whole again. If you cannot trade with Mechanic yet, a message says so.
 
 ### Tested in dev23
 

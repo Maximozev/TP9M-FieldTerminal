@@ -2,6 +2,9 @@
   <!-- The built files name the sources by neutral paths, not by where they lie on the disk. -->
   <PropertyGroup>
     <Version>1.1.1</Version>
+    <!-- The USB drives with updates are in dev builds only. A release is built with -p:UsbDrives=false; tools/package.py checks it. -->
+    <UsbDrives Condition="'$(UsbDrives)' == ''">true</UsbDrives>
+    <DefineConstants Condition="'$(UsbDrives)' == 'true'">$(DefineConstants);USB_DRIVES</DefineConstants>
     <EnableSourceLink>false</EnableSourceLink>
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildThisFileDirectory)=/FieldTerminal/</PathMap>

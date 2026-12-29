@@ -7,7 +7,7 @@ You need the .NET 10 SDK and an SPT folder where the game was started once with 
 ```
 dotnet run --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="C:\SPT"
-python tools/package.py
+python tools/package.py dev1
 ```
 
 The build is in `src/FieldTerminal/bin/Release/TP9M-FieldTerminal`, the zip in `dist`.

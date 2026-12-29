@@ -133,6 +133,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private float _side; // 1: goes down on its own side of the gun
     private readonly BackCamera _lens = new(); // and the light, both on the back of the tablets
     private readonly BackLight _lamp = new();
+    private bool _shines;
     private bool _filmLight;
     private bool _torch; // switched on. It shines only while the PDA is up beside the pistol
     private float _cameraHintUntil;
@@ -284,6 +285,15 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Plugin.Settings.Save(true);
     }
 
+    /// <summary>With FIKA: how this player has the PDA now. While the left hand lets go of it beside the pistol, for a reload or a door, it is away.</summary>
+    private void TellOthers()
+    {
+        if (!OtherPlayers.IsOn || _player is not { } player || player == null || player.ProfileId is not { Length: > 0 } who) return;
+        bool isOut = _device != null && IsUp && _poses.DeviceVisible && player.HealthController is { IsAlive: true };
+        HeldHow hands = !isOut ? HeldHow.Away : _rules.Mode != PdaMode.OneHanded ? HeldHow.Both : _lowered < OutOfView && _vault <= 0f ? HeldHow.Beside : HeldHow.Away;
+        OtherPlayers.Tell(new PdaNews(who, hands, _model.Unit.Kind, hands != HeldHow.Away && _shines ? Plugin.Settings.TorchLook : null));
+    }
+
     private void LateUpdate()
     {
         PdaInInventory.ReadKey();
@@ -303,6 +313,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         LoadModels();
         _work.Note("model");
         OtherPlayers.Update();
+        TellOthers();
         _work.Note("other players");
         UpdateMap();
         _work.Note("map");
@@ -469,6 +480,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             Plugin.Logger.LogWarning("The PDA is gone together with the hand that held it");
             Fail();
         }
+        TellHideout();
         if (IsIdle) { _reach.Reset(); return; }
         PlayerContext now = _hands!.Read();
         if (CarriedPda.IsNeeded)
@@ -1249,8 +1261,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool on = _torch && Plugin.Settings.HasTorch.Value && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && IsUp && _poses.DeviceVisible && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && HasPower;
         bool films = _lens.Shines && _poses.DeviceVisible;
         if (films != _filmLight) ActionLog.Did($"light for videos {((_filmLight = films) ? "on" : "off")}");
-        if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? Forward(eye) : Beam(), dt);
-        _body?.Flash(on || films);
+        if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? Forward(eye) : Beam(), Plugin.Settings.TorchLook, dt);
+        _body?.Flash(_shines = on || films);
     }
 
     private static UnityEngine.Vector3 At(System.Numerics.Vector3 place) => new(place.X, place.Y, place.Z);
@@ -1745,7 +1757,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void ReadStick(PlayerContext now)
     {
         Settings keys = Plugin.Settings;
-        if (keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
+        if (DriveUpdates.AreIn && keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
         {
             ForgetLostStick();
             string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? "You have no USB drive with an update" : null;
@@ -1788,6 +1800,16 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _stickSince = Time.time;
         _stick.Start(goesIn, drive.Value, Time.time % 6.28f);
         ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Seconds:F1} s");
+    }
+
+    /// <summary>The key for the USB stick in the hideout, where the PDA is often not in the gear at all: says why nothing happens. With the PDA out, <see cref="ReadStick"/> does.</summary>
+    private void TellHideout()
+    {
+        KeyCode key = Plugin.Settings.StickKey.Value;
+        if (!DriveUpdates.AreIn || key == KeyCode.None || !Input.GetKeyDown(key) || IsOut || !InHideout || _player!.IsInventoryOpened) return;
+        ActionLog.Did("USB stick key, not possible in the hideout");
+        _sounds.Refused();
+        Warn("Plug it into your PDA during a raid");
     }
 
     /// <summary>"Install update" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>

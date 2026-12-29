@@ -63,7 +63,7 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 1. Both people agree that `dev` and `dev-4.1` are ready.
 2. Merge `dev` into `main` with a normal merge, not a squash.
 3. Check that `dev-4.1` has every change that belongs in SPT 4.1. Copy what is missing with `git cherry-pick -x` and adapt what is different there. Then merge `dev-4.1` into `spt-4.1`, also with a normal merge.
-4. Same version number on both. Build the 5.0 zip from `main` and the 4.1 zip from `spt-4.1`.
+4. Same version number on both. Build the 5.0 zip from `main` and the 4.1 zip from `spt-4.1`, client and server with `-p:UsbDrives=false`, then `python tools/package.py release`. It refuses a build with the USB drives. Leave them out of the notes and the README too, until Joel wants them in a release.
 5. Try both in the game.
 6. Say which boxes in the notes are still empty, and ask before going on. Then take the boxes and the line about them out of the notes for the release.
 7. Publish one release on this repo, tagged on `main`, with both zips and one set of notes. Publish only when a person says so.
@@ -95,7 +95,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 21 | 4.1, 5.0 | the v2 is the Field PDA-7M v2, Russian lettering and stickers on it; left hand's hold for the USB drive; download goes on while lowered; weapon back with the inventory open; arrows on the icon; 2K pictures | pushed (`bcd2fb2`, 4.1 `e4a456e`); its post is gone since build 22 is up | no |
 | 22 | 4.1, 5.0 | review: five bugs around the USB drive, the PDA key and meds; server part for every 5.0; less work while the PDA is away; clean-up | pushed (`c748428`, 4.1 `65cecfa`); its post is gone since build 23 is up | on 5.0: all good but what 23 fixes |
 | 23 | 4.1, 5.0 | condition and screen damage, repaired by Mechanic only; weapon always comes back; no snow on a dropped PDA, and its drive is seen; solid metals; coloured name for the updates | pushed (`002cdcb`, 4.1 `feb2a0b`); its post is gone since build 24 is up | empty hands, dropped PDA, metal cases and "PDA-7M" are good; what was not, see 24 |
-| 24 | 4.1, 5.0 | damage on the case, lost battery cover, "Show wear" to look at each state, a USB drive dragged onto a PDA, version on the icon, blue light, no rainbow snow | **posted**, `v1.1.1-dev24`, the only dev post; pushed | no |
+| 24 | 4.1, 5.0 | damage on the case, lost battery cover, "Show wear" to look at each state, a USB drive dragged onto a PDA, version on the icon, blue light, no rainbow snow | pushed (`cf5d5b4`, 4.1 `faa0779`); its post is gone since build 25 is up | on 4.1: all good but the updates on the icon and the hideout, see 25; snow not tried |
+| 25 | 4.1, 5.0 | FIKA: the PDA beside the pistol and its light are seen by friends; a switch that leaves the USB drives out of a release; coloured name of an updated PDA; F3 in the hideout says why not | **posted**, `v1.1.1-dev25`, the only dev post; pushed | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -108,18 +109,18 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev24" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev25" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
    - **USB ports** on the top edge of both (`assets/model/usb.py`, "usb" in layout.json), and updates on flash drives, see build 19 under "State". What the updates do is for Joel to decide.
-   - Next: a raid with dev build 24 on each version.
+   - Next: a raid with dev build 24 or 25 on each version.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`.
-   - All of it is built: condition, repair and screen damage in build 23, case damage and the lost battery cover in build 24. It needs a raid on each version, and a restart to see that the condition is kept.
+   - All of it is built: condition, repair and screen damage in build 23, case damage and the lost battery cover in build 24. Joel ticked all of it on 4.1, with a restart too; on 5.0 it still needs a raid.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough: Joel does not want it made again.
 3. **4K pictures**: decided, both PDAs have 2K (Joel, 2026-12-29). The 4K trial of the first one stays in `.work/pda4k` on his PC.
-4. **USB drives stay in dev builds only** until Joel says otherwise: a release needs a switch that leaves them out. Not built yet.
+4. **USB drives stay in dev builds only** until Joel says otherwise: a release is built with `-p:UsbDrives=false`, which leaves them out (build 25).
 
-**FIKA, half done:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29, on SPT 5.0.1 with a build before 17: with both hands it works, but beside the pistol neither the PDA nor its light is seen. **Next:** the PDA beside the pistol, and its light, for others. Both need a message between the players, which must not trouble those without this build. The entry in "State" says how it works.
+**FIKA, built but not tried:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29, on SPT 5.0.1 with a build before 17: with both hands it works, but beside the pistol neither the PDA nor its light is seen. Build 25 shows both, with a message between the players. **Next:** two players with build 25 have to try it. The entries of builds 14 and 25 under "State" say how it works.
 
 **Joel still has to say:** what each of the two USB updates does (nothing is made up without a word from Joel), and whether their price (50,000) and their names ("System update 1" and "2") stay. In a raid with build 20: whether the PDA comes up too close to a rifle that is still going down, and with which one.
 
@@ -129,7 +130,13 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, dev build 24** (2026-12-29, 4.1 and 5.0 alike; zips `-dev24-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev24`, the only dev post; not run in a raid): the second half of the durability, and what Joel found while playing build 23. 368 tests, 480 runs in each simulation (`Main44.cs` has the new ones) and all checks pass. The server part and the item bundles are those of build 23.
+- **1.1.1, dev build 25** (2026-12-29, 4.1 and 5.0 alike; zips `-dev25-` in `dist`; pushed, posted as `v1.1.1-dev25`, the only dev post; not run in a raid, and **never with FIKA in the game**): the PDA beside the pistol and its light for FIKA friends, and the switch for the USB drives. 374 tests, 493 runs in each simulation (`Main45.cs` has the new ones) and all checks pass. Our message also went over FIKA's own network library on this PC, for FIKA 2.4.7 and 3.0.0.
+  - **The message** (`PdaNews` in Core): who, how the PDA is held (away, both hands, beside the pistol), which PDA, and the light. `NewsToTell` sends on a change and every 3 s while the PDA is out, `NewsHeard` forgets after 10 s without news.
+  - **`FikaLink`** finds FIKA by name and sends through its `NetManager` as a packet kind FIKA does not know (0xD7). FIKA passes such a kind by without an error, so players, hosts and headless hosts without this build are not disturbed. The host still passes it on to the others. Whoever does not tell is guessed as in build 14.
+  - **Beside the pistol** `OtherPlayers` moves only the left arm. The light is a `BackLight` for each friend.
+  - **From playing build 24 on 4.1:** the name on the icon of an updated PDA stayed grey, because the game writes a colour of its own around every name on an icon (`GridItemView.GetItemName`); `InstalledUpdates.Coloured` takes that away first. And F3 in the hideout said nothing with the PDA away (`PdaController.TellHideout`). Joel had crossed that line out without a word why, so ask if it is right now.
+  - **USB switch:** `-p:UsbDrives=false` (`Directory.Build.props`, `DriveUpdates.AreIn`). A release then has no F3 key, no menu line and nothing at Mechanic, but the server still makes the items, so that testers' profiles load. The start-up lines of the client and the server say "dev build, with the USB drives". `tools/package.py` refuses a build that does not fit its name.
+- **1.1.1, dev build 24** (2026-12-29, 4.1 and 5.0 alike; zips `-dev24-` in `dist`, installed for Joel; pushed, its post is gone since build 25 is up; Joel played it on 4.1): the second half of the durability, and what Joel found while playing build 23. 368 tests, 480 runs in each simulation (`Main44.cs` has the new ones) and all checks pass. The server part and the item bundles are those of build 23.
   - **Case damage:** `tools/damage/make_case_damage.py` finds the edges, corners and rubber of both models and packs five kinds of marks, each with the wear at which it comes, into `assets/damage/case_*.bin` (it also writes pictures to look at to `assets/damage/sheets`, not in the repo). `CaseDamage` puts them into the compressed pictures away from the game's thread, about 0.3 s for each of 30 steps, and `DeviceFinish` shows them. The PDA's ID decides which marks it has. **Whoever changes a model or its pictures has to run that tool again.**
   - **Lost cover:** `PdaCondition.HasLostCover`, from 45 down. `BatteryBay.Rest` shows the open slot with what is inside, and `BatteryChange.Start(..., cover: false)` is a movement without the cover. It is lost with "Case damage" on only.
   - **"Show wear"** in the F12 menu (`Settings.ShowWear`, `PdaCondition.Preview`) changes only the look, also without the real item.
@@ -160,7 +167,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - **The weapon comes back with the inventory open** (`Hands.MayRestore`), but not while climbing or loading a magazine.
   - **Updated or not:** a green arrow for each update on the icon (a coloured name since build 23) and a text in the Inspect window (`TellUpdates`). The white drive's light flashes (`DriveLight`, `pda_usb_key_light.mesh` from `make_usb_light.py`).
   - **2K pictures on both PDAs** (Joel). The v2 had 4K.
-  - USB drives stay in dev builds only until Joel says otherwise. The switch for a release without them is not built yet.
+  - USB drives stay in dev builds only until Joel says otherwise. The switch for it came with build 25.
 - **1.1.1, dev build 20, second version** (2026-12-29, 4.1 and 5.0 alike; zips `-dev20-` in `dist`, installed in Joel's three installs, pushed, posted in place of the first version under the same name `v1.1.1-dev20` (Joel's wish), its post is gone since build 21 is up; Joel played it on 4.1 and ticked all but "The next raid" and "Both PDAs, both drives"): all of the first version, and two wishes of Joel's. 352 tests, 368 runs in each simulation and all checks pass.
   - **USB movement** (`StickMotion.cs`): the port edge tilts towards the eyes, the tablet never stands quite still, and the drive finds the port and goes in without a stop. In 4.6 s, out 4.2 s. The left hand's hold for it is `Cradle`, `CradleThumb` and `CradleElbow` in `Units.cs`.
   - **"Install update"** in the right-click menu of a USB drive (`CarriedPda.OfferInstall`, `PdaController.AskToInstall` and `UpdateInstall`): closes the inventory, takes the PDA out in both hands, plugs that drive in. While it waits, the weapon is not given back, or the PDA would go away again. It gives up after 8 s.
@@ -193,7 +200,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - The v2 has its own three themes (`PdaSystem`: Command, Slate, Console), and the first PDA keeps its own.
   - USB ports on the top edge of both models (`assets/model/usb.py`). Nothing uses them yet. Both models, their pictures and both item bundles are new; each version's bundles are made from its own game.
 - **The PDA of other players, FIKA** (2026-12-29, dev build 14, 5.0 and 4.1): `OtherPlayers` (hands, model, hooks) and `OtherHands` in Core (the rules, tested). **Never run with FIKA**, only in the simulation (`.work/run23/Main36.cs`).
-  - Nothing is sent. FIKA tells the others only that the hands are empty, so each computer works it out: a human player (`GroupId` is "Fika") with empty hands for 0.35 s who carries a PDA item. A message of our own would throw an error for every player who does not have this build, and on headless hosts.
+  - Up to build 24 nothing was sent (since build 25 there is a message, see there; this is still how players who do not send it are shown). FIKA tells the others only that the hands are empty, so each computer works it out: a human player (`GroupId` is "Fika") with empty hands for 0.35 s who carries a PDA item. A message made as one of FIKA's own packets would throw an error for every player who does not have this build, and on headless hosts.
   - What cannot be known: the page, whether the screen is on, and with both PDAs carried which one is out (`PdaItem.Choose` decides without "last used"). A friend with the PDA type "Original" is only seen with it by those who play as "Original" too.
   - The arms are set after the game's: on 5.0 after `Player.ExecuteLocalSceneIkBatch` and `EndLocalSceneIkLateUpdate`, on 4.1 after `LateUpdate` of FIKA's own `ObservedPlayer`, found by name. After the camera once more, but only when the game has moved them since. `ArmPoser` takes the device as a third argument for hands that are not the player's own.
   - The hold is measured with `tools/hand_preview`: 30 cm in front of the shoulders, 12 cm below, tilted 30 degrees.
@@ -405,7 +412,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py
+python tools/package.py dev25
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

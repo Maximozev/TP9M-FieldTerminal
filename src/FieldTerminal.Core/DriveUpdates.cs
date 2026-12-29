@@ -25,8 +25,19 @@ public static class DriveUpdates
         new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, OnePda),
     ];
 
+    /// <summary>
+    /// Whether this build has the USB drives: only dev builds do, see Directory.Build.props. A release knows no drive and no update, and whoever
+    /// installed one in a dev build keeps it noted down. The server part still knows the items then, or a profile with one in it would be broken.
+    /// </summary>
+    public static bool AreIn { get; set; } =
+#if USB_DRIVES
+        true;
+#else
+        false;
+#endif
+
     public static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
-    public static DriveUpdate? Of(string? template) => All.FirstOrDefault(u => u.Template == template);
+    public static DriveUpdate? Of(string? template) => AreIn ? All.FirstOrDefault(u => u.Template == template) : null;
 
     /// <summary>Which of the drives the player has with them goes in: the first one with something new, or else any.</summary>
     /// <returns>Its number, or -1.</returns>
@@ -59,8 +70,19 @@ public sealed class InstalledUpdates(string? saved)
         return all;
     }
 
-    public bool Has(string pda, DriveUpdate update) => _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
-    public int Count(string pda) => _all.Where(a => a.Pda == pda).Sum(a => a.Updates.Count);
+    public bool Has(string pda, DriveUpdate update) => DriveUpdates.AreIn && _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
+    public int Count(string pda) => !DriveUpdates.AreIn ? 0 : _all.Where(a => a.Pda == pda).Sum(a => a.Updates.Count);
+
+    /// <summary>A name in this colour. The game writes one of its own around every name on an icon, and the inner colour would win, so that one goes.</summary>
+    /// <param name="colour">The whole tag, as "&lt;color=#ffffff&gt;".</param>
+    public static string Coloured(string name, string colour)
+    {
+        const string From = "<color=", To = "</color>";
+        string bare = name;
+        while (bare.StartsWith(From, StringComparison.OrdinalIgnoreCase) && bare.EndsWith(To, StringComparison.OrdinalIgnoreCase) && bare.IndexOf('>') is > 0 and var end && end < bare.Length - To.Length)
+            bare = bare.Substring(end + 1, bare.Length - To.Length - end - 1);
+        return bare.Trim().Length == 0 ? name : colour + bare + To;
+    }
 
     /// <summary>What the start-up screen says. Empty: it is as it came.</summary>
     public string Version(string pda) => Count(pda) is > 0 and var count ? $"System 1.{count}" : "";

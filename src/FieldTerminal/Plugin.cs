@@ -57,6 +57,9 @@ public sealed class Plugin : BasePlugin
         PdaWear.Patch(harmony);
         OtherPlayers.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
+#if USB_DRIVES
+        Logger.LogInfo("Dev build, with the USB drives");
+#endif
         Logger.LogInfo($"Loaded. Dynamic Maps found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(DynamicMapsId)}, Satellite found: {IL2CPPChainloader.Instance.Plugins.ContainsKey(SatelliteId)}");
     }
 }
