@@ -1,6 +1,6 @@
 # READ FIRST: how we work together
 
-Two people make this mod, each with their own Claude. One of them is new to GitHub, so Claude does the git work and explains it in plain words.
+Two people make this mod, each with their own Claude. Claude does the git work and explains it in plain words.
 
 ## The three rules
 
