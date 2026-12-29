@@ -52,6 +52,8 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 - The version number stays the same until the release. Only the build number in the zip's name goes up: `1.1.1-dev1`, `1.1.1-dev2`.
 - Every dev build is made for both SPT versions.
 - Every dev build that is made is posted, so no number is skipped, when a person says so. It is a pre-release on this repo with both zips, never "Latest". Its title is only the build, such as `1.1.1-dev4`, its tag `v1.1.1-dev4`, and the warning that it is a test build stays at the top of its text.
+- Every line in the notes has a checkbox, empty at first (`- [ ]`). Tick it (`- [x]`) only when a person reports that it worked in a raid, never because the tests pass. It has to work on both SPT versions; until then the box stays empty and the line ends with what is done, such as "(works in 4.1)". A line for one SPT version only needs that one.
+- If it failed, or was changed again after its tick, the box is empty again. After every report, update the notes file and the text of the newest dev build's post together. Ticks carry over to the next dev build.
 - Only the newest dev build is listed. Once the new one is up and its downloads work, delete the post and the tag of the dev build before it, never those of a real release. Keep its zips on your own computer.
 - `docs/notes-<version>.md` on `dev` holds the patch notes for both versions. Whoever changes something that players notice adds it there in the same go. Compare with the last release, not with the last dev build, and say so when it is for one SPT version only.
 
@@ -62,7 +64,8 @@ If a rule was already broken, say so and suggest a repair. Do not repair it by r
 3. Check that `dev-4.1` has every change that belongs in SPT 4.1. Copy what is missing with `git cherry-pick -x` and adapt what is different there. Then merge `dev-4.1` into `spt-4.1`, also with a normal merge.
 4. Same version number on both. Build the 5.0 zip from `main` and the 4.1 zip from `spt-4.1`.
 5. Try both in the game.
-6. Publish one release on this repo, tagged on `main`, with both zips and one set of notes. Publish only when a person says so.
+6. Say which boxes in the notes are still empty, and ask before going on. Then take the boxes and the line about them out of the notes for the release.
+7. Publish one release on this repo, tagged on `main`, with both zips and one set of notes. Publish only when a person says so.
 
 A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next release.
 
