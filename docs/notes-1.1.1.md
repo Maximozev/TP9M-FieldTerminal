@@ -7,7 +7,7 @@
 **Smoother**
 
 - ⬜ **Start-up screen:** the progress bar fills smoothly in every interface instead of skipping ahead
-- ⬜ **Walking and running:** the PDA moves in time with your steps, with a little more weight in each one, instead of gliding along
+- ⬜ **Walking and running:** the PDA moves gently in time with your steps instead of gliding along
 - ⬜ **Opening and closing the camera:** no more short stutter
 
 **Fixed**

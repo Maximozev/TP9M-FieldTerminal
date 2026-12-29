@@ -9,7 +9,7 @@ namespace FieldTerminal.Core;
 /// </summary>
 public sealed class StrideSway
 {
-    public const float Side = 0.0130f, Height = 0.0135f; // metres at a full sprint
+    public const float Side = 0.0110f, Height = 0.0068f; // metres at a full sprint
     const float Tau = MathF.PI * 2f, SprintBeat = 1.40f, WalkBeat = 0.85f; // two steps per beat, in beats a second. Only until the legs have shown theirs
     const float LeastStride = 0.025f; // legs that are apart by less, in metres, do not walk
 
@@ -60,11 +60,11 @@ public sealed class StrideSway
         _time += seconds;
         float size = _amount * (1f + 0.14f * MathF.Sin(1.3f * _time) + 0.08f * MathF.Sin(2.9f * _time));
         X = MathF.Sin(_phase) * Side * size;
-        // It drops quickly when a foot lands and floats longer at the top.
-        Y = -(MathF.Cos(2f * _phase) + 0.25f * MathF.Cos(4f * _phase)) / 1.25f * Height * size;
-        Pitch = MathF.Cos(2f * _phase - 0.9f) * 1.8f * size;
-        Yaw = MathF.Sin(_phase - 0.5f) * 2.0f * size;
-        Roll = -MathF.Sin(_phase - 0.35f) * 2.6f * size;
+        // It drops a little quicker when a foot lands and floats longer at the top. Only a little: legs go up to three steps a second, and any more of it bounces.
+        Y = -(MathF.Cos(2f * _phase) + 0.08f * MathF.Cos(4f * _phase)) / 1.08f * Height * size;
+        Pitch = MathF.Cos(2f * _phase - 0.9f) * 0.9f * size;
+        Yaw = MathF.Sin(_phase - 0.5f) * 1.7f * size;
+        Roll = -MathF.Sin(_phase - 0.35f) * 2.2f * size;
     }
 
     public void Reset() => (_time, _phase, _amount, _before, _widest, _since, _beat, _nudge, X, Y, Pitch, Yaw, Roll, Off) = (0f, 0f, 0f, 0f, 0f, 10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
