@@ -81,7 +81,7 @@ internal sealed class LayersView
     {
         RectTransform root = PdaScreen.Place(_root, _x + 1f, _y, Wide - 2f, Least);
         Row row = null!;
-        var button = new ScreenButton(() => $"layer {row.Option?.Name}", _x, _y, Wide - 7f, Least, () => IsOpen && row.Option != null, () => { _atEnd = false; _cursor!.Pick(row.Index); Step(); }) { Hover = over => { row.Over = over; _state = ""; Fill(); } };
+        var button = new ScreenButton(() => $"layer {row.Option?.Name}", _x, _y, Wide - 7f, Least, () => IsOpen && row.Option != null, () => { _atEnd = false; _cursor!.Pick(row.Index); Step(); }) { Hover = over => { row.Over = over; _state = ""; Fill(); }, Points = () => { if (_atEnd | _cursor!.Pick(row.Index)) { _atEnd = false; Fill(); } } };
         bool check = _skin.IsHandheld;
         row = new Row
         {

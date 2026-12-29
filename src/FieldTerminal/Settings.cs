@@ -119,7 +119,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Off: the PDA has neither. To get it back, switch this on here.");
     /// <summary>The apps and their order, see AppBoard.</summary>
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
-    public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "App size", PdaAppSize.Normal, Inside("How large the apps are."));
+    public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));
     public readonly ConfigEntry<bool> CompactSettings = c.Bind("Apps", "Compact settings", false, Inside("Lower lines on the settings pages, so that more of them fit."));
     public bool Shows(PdaPage page) => page switch { PdaPage.Tasks => ShowTasks.Value, PdaPage.Notices => ShowDiary.Value, PdaPage.Stats => ShowStats.Value, PdaPage.Settings => ShowSettings.Value, _ => true };
     /// <summary>Changes when a page is switched on or off.</summary>
