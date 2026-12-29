@@ -2,14 +2,14 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev9
+### To test in dev10
 
 - ⬜ **On SPT 5.0:** take the PDA out in rain or snowfall. Drops or flakes should gather on it, and your character should wipe the screen, also in photo mode.
 - ⬜ **Move the cursor quickly from app to app.** The ring should fade over, and the icons should not run into each other.
 - ⬜ **Pin more than 10 apps.** The icons should get smaller by themselves.
 - ⬜ **Turn the mouse wheel on the Apps page** with the cursor on and more than 18 apps. The page should glide.
 - ⬜ **Switch Compact settings on and off.** There should be no stutter.
-- ⬜ **Open Mechanic's shop.** The PDA should be there, and no longer at Prapor.
+- ⬜ **Open Mechanic's shop.** The PDA and the AA batteries should be there, and no longer at Prapor.
 - ⬜ **Move the cursor over the settings and the map layers.** The line under it should be highlighted.
 
 ### 29 December 2026
@@ -40,7 +40,7 @@
 - ✅ **Compact settings:** a new switch in the Settings app, under Screen, that fits more settings on the page
 - ✅ **Camera (tried on SPT 4.1):** the cursor starts in the middle of the picture when the camera opens
 - ✅ **Fewer lines in the settings (tried on SPT 4.1):** "Camera on the back", "Photo or video" and "Mouse on the PDA" are gone from the pages, and so is the Mouse button in the corner. The camera has its app, and the mouse its switch at the top of the Settings app.
-- ⬜ **Mechanic sells the PDA** instead of Prapor, for the same price. Prapor still has the AA batteries.
+- ⬜ **Mechanic sells the PDA and its AA batteries** instead of Prapor, for the same prices.
 - ⬜ **Size of the apps:** the new "Automatic" makes the icons smaller when you pin more than 10. You can still pick a size yourself.
 - ⬜ **Settings and map layers:** the highlighted line follows your cursor
 - ✅ **Looking the PDA over (`L`, tried on SPT 4.1):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
