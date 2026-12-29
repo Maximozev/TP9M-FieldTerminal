@@ -88,7 +88,7 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | pushed (`4a7ccd0`, 4.1 `ce3d1eb`); its post is gone since build 15 is up | no |
 | 15 | 4.1, 5.0 | the TP-9M v2 on 4.1 too, so both versions hold the same; 5.0 is as in 14 | pushed (`f1b5078`, 4.1 `a02d817`); its post is gone since build 16 is up | the v2 on 4.1: all good but carrying both, see 16 |
 | 16 | 4.1, 5.0 | the v2's own themes, USB ports on both models, the empty PDA keeps its place while it is loaded, no flash of the mini map, markers shrink on both maps | pushed (`8f703dd`, 4.1 `d88ac6a`); its post is gone since build 17 is up | on 5.0: battery, mini map, USB ports and zooming out are good; the case was shared and the v2 had too little under Look, see 17 |
-| 17 | 4.1, 5.0 | a case for each PDA; colours, accent and background for the v2 | pushed (`8e3335b`, 4.1 `c216128`); its post is gone since build 19 is up | a FIKA group: the PDA in both hands is seen by others, the one beside the pistol and its light are not |
+| 17 | 4.1, 5.0 | a case for each PDA; colours, accent and background for the v2 | pushed (`8e3335b`, 4.1 `c216128`); its post is gone since build 19 is up | no; the FIKA tester (SPT 5.0.1) has not had this one |
 | 18 | 4.1, 5.0 | the USB stick's first movement | never pushed or posted | the right hand went across the screen, see 19 |
 | 19 | 4.1, 5.0 | the movement made anew, the game's two flash drives | **posted**, `v1.1.1-dev19`, the only dev post; pushed | no |
 
@@ -113,7 +113,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`), made before the v2 had its name and without its lost cover. It is good enough: Joel does not want it made again. Joel still has to say which kinds stay.
 3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
 
-**FIKA, half done:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29: with both hands it works. **Next after the USB stick:** the PDA beside the pistol, and its light, for others. Both need a message between the players, which must not trouble those without this build. The entry in "State" says how it works.
+**FIKA, half done:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29, on SPT 5.0.1 with a build before 17: with both hands it works, but beside the pistol neither the PDA nor its light is seen. **Next after the USB stick:** the PDA beside the pistol, and its light, for others. Both need a message between the players, which must not trouble those without this build. The entry in "State" says how it works.
 
 **Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
 
