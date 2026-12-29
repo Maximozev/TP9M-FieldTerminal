@@ -2,16 +2,14 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev7
+### To test in dev8
 
-The ticked steps were tried on SPT 4.1. They still need a raid on SPT 5.0.
-
-- ✅ **Walk and run** with the PDA up. It should move gently with your steps, without bouncing or gliding.
-- ✅ **Open and close the camera** a few times. There should be no freeze, and the cursor should start in the middle of the picture.
-- ✅ **Drag an app** to another place without pressing Edit, then hold one still to take apps away. The white ring should follow your cursor.
-- ✅ **Turn on Compact settings** in the Settings app, under Screen. More lines should fit on the page, and all of them should still be easy to read.
-- ✅ **Look through the settings.** "Camera on the back", "Photo or video", "Mouse on the PDA" and the Mouse button in the corner should be gone. The Camera app and the mouse switch at the top of the Settings app should still work.
+- ⬜ **Drag apps around quickly.** The others should slide out of the way, and the name of the app you hold should be hidden until you let go.
+- ⬜ **Pin more apps than fit on the screen,** then hold one at the top or bottom edge. The page should scroll, so you can put it in another row.
+- ⬜ **Open the Diary before you finish anything** in the Field interface. The text on the empty page should not be cut off.
 - ⬜ **Open the camera in rain or snow.** Your character should wipe the screen in photo mode, but not while a video is being filmed.
+- ⬜ **On SPT 5.0:** open and close the camera a few times. The big freeze was there, and so far this was only tried on SPT 4.1.
+- ⬜ **On SPT 5.0:** walk and run with the PDA up, and turn on Compact settings. Both work on SPT 4.1.
 
 ### 29 December 2026
 
