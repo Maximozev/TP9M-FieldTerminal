@@ -87,8 +87,10 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 13 | 5.0 | new hold, larger screen, arrows and touch pad of the v2, names on the map | pushed (`027ebeb`), not posted | no |
 | 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | pushed (`4a7ccd0`, 4.1 `ce3d1eb`); its post is gone since build 15 is up | no |
 | 15 | 4.1, 5.0 | the TP-9M v2 on 4.1 too, so both versions hold the same; 5.0 is as in 14 | pushed (`f1b5078`, 4.1 `a02d817`); its post is gone since build 16 is up | the v2 on 4.1: all good but carrying both, see 16 |
-| 16 | 4.1, 5.0 | the v2's own themes, USB ports on both models, the empty PDA keeps its place while it is loaded, no flash of the mini map, markers shrink on both maps | **posted**, `v1.1.1-dev16`, the only dev post; pushed (`8f703dd`, 4.1 `d88ac6a`) | on 5.0: battery, mini map, USB ports and zooming out are good; the case was shared and the v2 had too little under Look, see 17 |
-| 17 | 4.1, 5.0 | a case for each PDA; colours, accent and background for the v2 | pushed, not posted; in Joel's three installs | no |
+| 16 | 4.1, 5.0 | the v2's own themes, USB ports on both models, the empty PDA keeps its place while it is loaded, no flash of the mini map, markers shrink on both maps | pushed (`8f703dd`, 4.1 `d88ac6a`); its post is gone since build 17 is up | on 5.0: battery, mini map, USB ports and zooming out are good; the case was shared and the v2 had too little under Look, see 17 |
+| 17 | 4.1, 5.0 | a case for each PDA; colours, accent and background for the v2 | pushed (`8e3335b`, 4.1 `c216128`); its post is gone since build 19 is up | a FIKA group: the PDA in both hands is seen by others, the one beside the pistol and its light are not |
+| 18 | 4.1, 5.0 | the USB stick's first movement | never pushed or posted | the right hand went across the screen, see 19 |
+| 19 | 4.1, 5.0 | the movement made anew, the game's two flash drives | **posted**, `v1.1.1-dev19`, the only dev post; pushed | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -101,22 +103,29 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev17" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev19" and "dev17" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
-   - **USB ports**, only on the models so far (`assets/model/usb.py`, "usb" in layout.json): on the top edge of both. Joel's idea for later, not to be built before he asks: software updates on flash drives sold by Mechanic, put in during a raid. The upgrade belongs to the tablet, and what the updates do is not decided.
-   - Next: a raid with dev build 17 on each version.
+   - **USB ports** and the movement of a stick, see build 19 under "State" (`assets/model/usb.py`, "usb" in layout.json): on the top edge of both. The rest is Joel's idea for later, not to be built before he asks: software updates on flash drives sold by Mechanic, put in during a raid. The upgrade belongs to the tablet, and what the updates do is not decided.
+   - Next: a raid with dev build 19 on each version.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
    - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`), made before the v2 had its name and without its lost cover. It is good enough: Joel does not want it made again. Joel still has to say which kinds stay.
 3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
 
-**FIKA, made and not tried:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. The entry in "State" says how it works.
+**FIKA, half done:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29: with both hands it works. **Next after the USB stick:** the PDA beside the pistol, and its light, for others. Both need a message between the players, which must not trouble those without this build. The entry in "State" says how it works.
 
 **Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
 
 ## State
 
+- **1.1.1, dev build 19** (2026-12-29, not released, 4.1 and 5.0 alike): 341 tests, 335 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
+  - **The USB stick's movement, made anew** (Joel's wishes; build 18 had the right hand across the screen). Both hands turn the tablet, the left one goes around to its lower edge with the thumb on the front and has it alone, and the right one comes from the side. There is no update and no item yet. The key "USB stick (test)" (`Settings.StickKey`, none at first) plugs it in and pulls it out; take that key out before a release.
+  - **Two drives, `UsbDrive` Key and Slider,** the only ones for the upgrades: the game's Secure Flash drive and Sliderkey, made larger and sharper. For testing, `PdaController` takes the other one with each insertion.
+  - `StickMotion` is the movement, `ArmPoser.HoldCradle` the left hand (`DeviceUnit.Cradle`), `ArmPoser.Plug` the right one (`Sticks`, one hold for each drive), `UsbStick` (in `DeviceModel.cs`) what is drawn, `DeviceUnit.Usb` the port. `_stickIn` in `PdaController` is the tablet it is in, for this raid only. `HandsWork` is true during this and a battery change.
+  - Whatever starts an update later: `_stick.Start(true, drive)`, and `_stick.Start(false, _stick.Drive)` when it is done. With the stick in, the battery cannot be changed, because the stick would be in the hand's way.
+  - Models: `tools/model/make_usb_key.py` and `make_usb_slider.py` (with `usb_parts.py`, `slider_shape.py`), then `pack_textures.py`, all on `dev`. They start from the game's own picture `flash_card_d` and, for the Slider, the game's mesh, neither of which is in this repo. Measured with `.work/stick/meas.sh`, drawn with `film2.sh`: nothing of the right hand is before the page, the left one is at most 5 mm in the case, and the joints are inside their limits but for the right wrist's short ends out of view. Friends in FIKA do not see the stick.
+- **1.1.1, dev build 18** (2026-12-29): the first movement of the USB stick, with a stick drawn by us. Installed in Joel's three installs, never posted or committed, replaced by 19.
 - **1.1.1, dev build 17** (2026-12-29, not released, 4.1 and 5.0 alike): 332 tests, 326 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
   - Each PDA has a case of its own (`Settings.CaseOf`): "Case paint" is the first one's, "Case paint, TP-9M v2" the other's. Before, a metal on one was on both.
   - The v2 has Colours, Accent and Background under Look as well (`PdaShade`, `Settings.Shade`, one choice for each theme). Its sets are only on the v2.

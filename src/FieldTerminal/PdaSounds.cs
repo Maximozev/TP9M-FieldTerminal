@@ -95,6 +95,24 @@ internal sealed class PdaSounds
         catch (Exception e) { ReportOnce("change", $"A battery sound failed: {e.Message}"); }
     }
 
+    /// <summary>One moment of plugging the USB stick in or pulling it out, from the movement itself as well.</summary>
+    public void Stick(StickCue cue)
+    {
+        try
+        {
+            switch (cue)
+            {
+                case StickCue.Leave: Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
+                case StickCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
+                case StickCue.In: Item(Plastic, EInventorySoundType.drop, 0.8f); Own("pda_click2"); break;
+                case StickCue.Out: Item(Plastic, EInventorySoundType.pickup, 0.8f); Own("pda_click3"); break;
+                case StickCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
+                case StickCue.Hold: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
+            }
+        }
+        catch (Exception e) { ReportOnce("stick", $"A sound of the USB stick failed: {e.Message}"); }
+    }
+
     /// <summary>Reads our own sounds, so that the first press does not have to.</summary>
     public void Prepare()
     {

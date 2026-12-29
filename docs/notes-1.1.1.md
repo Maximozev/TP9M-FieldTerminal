@@ -2,6 +2,17 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
+### To test in dev19
+
+**USB stick, only the movement so far (SPT 4.1 and 5.0)**
+
+- ⬜ **Plug it in:** in the F12 menu, set a key for "USB stick (test)", take a tablet out with both hands and press it. You hand the tablet to your left hand, which holds it by its lower edge, and your right hand plugs the stick in from the side. It should never cross the screen.
+- ⬜ **Both sticks:** there are two, the Secure Flash drive and the Sliderkey. Each time you plug one in, it is the other one. Look at them close up.
+- ⬜ **Both tablets:** your left thumb should lie firmly on the front of each.
+- ⬜ **Leave it in:** use the tablet, look it over and put it away. The stick should stay in.
+- ⬜ **Pull it out:** press the key again.
+- ⬜ **Get interrupted:** open a door or put the tablet away in the middle of it. The stick should end up either in the port or back in the pocket.
+
 ### To test in dev17
 
 **TP-9M v2 (SPT 4.1 and 5.0)**
