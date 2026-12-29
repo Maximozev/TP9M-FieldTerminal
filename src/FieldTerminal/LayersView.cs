@@ -166,6 +166,16 @@ internal sealed class LayersView
         return moved || past;
     }
 
+    /// <summary>The wheel. With the pointer the list goes on under it, and else the picked line does.</summary>
+    public bool Roll(int direction)
+    {
+        if (!Plugin.Settings.UsesPointer.Value) return Move(direction);
+        if (_cursor == null || !_cursor.Scroll(direction)) return false;
+        Fill();
+        _screen.PointAgain();
+        return true;
+    }
+
     /// <summary>The OK key: switches the picked line, or goes to the settings.</summary>
     public void Press() { if (_atEnd) _settings(); else Step(); }
 

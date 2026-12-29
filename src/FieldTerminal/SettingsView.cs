@@ -13,8 +13,8 @@ internal sealed class SettingsView
     private float NameSize => _low ? 12.5f : 14f;
     private const float PinWide = 22f; // the column for the pins
     private bool _low = Plugin.Settings.CompactSettings.Value;
-    private const int Rows = 10;
-    private int Most => _low ? Rows : 6; // lines on the page. With groups above them it is one less on most interfaces
+    private const int Rows = 11; // while they glide, a part of one more is seen
+    private int Most => _low ? Rows - 1 : 6; // lines on the page. With groups above them it is one less on most interfaces
 
     private sealed class Row
     {
@@ -23,7 +23,8 @@ internal sealed class SettingsView
         public required RawImage? Less, More, Pin;
         public required TextMeshProUGUI Name, Value, Note;
         public readonly List<ScreenButton> Buttons = [];
-        public int Index = -1;
+        public int Index = -1, Line; // in the whole list, and in the shown group
+        public bool Stays; // it does not glide out of the page
         public int Over; // 1: less, 2: more, 3: the rest, 4: the pin
         public PdaOption? Option;
     }
@@ -35,6 +36,9 @@ internal sealed class SettingsView
     private float _under = -1f; // where the first line is
     private readonly OptionCursor _cursor;
     private readonly List<Row> _rows = [];
+    private readonly RectTransform _list; // the lines end at its edges
+    private float _glide; // so many lines the page is still away from its place
+    private (int Group, int First, int Lines) _seen = (-1, 0, 0);
     private readonly float _width, _track, _right;
     private readonly AppBoard _board;
     private readonly Skin _skin;
@@ -56,11 +60,13 @@ internal sealed class SettingsView
         _cursor = before?._cursor ?? new OptionCursor(options) { KeepsSection = true };
         float thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
         float right = _right = _width - 4f - PinWide;
+        _list = PdaScreen.Place(panel, 0f, 0f, width, height);
+        _list.gameObject.AddComponent<RectMask2D>();
         // All of them, however high they are: Arrange gives them their places and heights, so compact ones need no new page.
         for (int i = 0; i < Rows; i++)
         {
             const float middle = 0f;
-            RectTransform root = PdaScreen.Place(panel, Side, 0f, _width, RowHeight);
+            RectTransform root = PdaScreen.Place(_list, Side, 0f, _width, RowHeight);
             Row row = null!;
             row = new Row
             {
@@ -85,7 +91,7 @@ internal sealed class SettingsView
                 _skin.Edge(row.Grip);
                 _skin.Edge(row.Frame, true);
             }
-            bool Has() => shown() && row.Option != null;
+            bool Has() => shown() && row.Option != null && row.Stays;
             bool Steps() => Has() && row.Option!.IsOn() == null && !row.Option.IsButton;
             void Part(float x, float wide, int over, Func<bool> here, Action press, Action<float, float, float>? hold = null)
             {
@@ -117,9 +123,21 @@ internal sealed class SettingsView
         return pinned;
     }
 
+    /// <summary>The wheel. With the pointer the page goes on under it, and else the picked line does.</summary>
+    public bool Roll(int direction)
+    {
+        if (!Plugin.Settings.UsesPointer.Value) return _cursor.Move(direction);
+        if (!_cursor.Scroll(direction)) return false;
+        Fill();
+        _screen.PointAgain();
+        PdaScreen.Touched = true;
+        return true;
+    }
+
     /// <summary>Another list of lines.</summary>
     public void Use(IReadOnlyList<PdaOption> options)
     {
+        _seen = (-1, 0, 0);
         _options = options;
         _cursor.Use(options);
         _state = "";
@@ -138,9 +156,16 @@ internal sealed class SettingsView
     /// <summary>Every frame while the page is shown. Returns true when something changed.</summary>
     public bool Update()
     {
+        bool glides = _glide != 0f;
+        if (glides)
+        {
+            _glide *= Mathf.Exp(-14f * Math.Min(Time.deltaTime, 0.05f));
+            if (Math.Abs(_glide) < 0.01f) _glide = 0f;
+            Lay();
+        }
         IReadOnlyList<int> shown = _cursor.Shown;
-        string state = $"{_cursor.Index}{Plugin.Settings.CompactSettings.Value}{Plugin.Settings.AppLayout.Value}" + string.Concat(shown.Select(i => $"|{_options[i].Value()}{_options[i].Note()}"));
-        if (state == _state) return false;
+        string state = $"{_cursor.Index}/{_cursor.First}{Plugin.Settings.CompactSettings.Value}{Plugin.Settings.AppLayout.Value}" + string.Concat(shown.Select(i => $"|{_options[i].Value()}{_options[i].Note()}"));
+        if (state == _state) return glides;
         Fill();
         _state = state;
         return true;
@@ -156,6 +181,8 @@ internal sealed class SettingsView
         if (under == _under && low == _low) return;
         (_under, _low) = (under, low);
         _cursor.Lines = Math.Min(Most, (int)((_high - under) / (RowHeight + RowGap)));
+        _list.anchoredPosition = new Vector2(0f, -under);
+        _list.sizeDelta = new Vector2(_list.sizeDelta.x, _high - under);
         float high = RowHeight, middle = high / 2f, inset = _low ? 2.5f : 5f;
         static void Lay(Graphic? part, float y, float? high = null)
         {
@@ -167,11 +194,9 @@ internal sealed class SettingsView
         for (int i = 0; i < _rows.Count; i++)
         {
             Row row = _rows[i];
-            float below = under + i * (high + RowGap);
-            row.Root.anchoredPosition = new Vector2(Side, -below);
             row.Root.sizeDelta = new Vector2(_width, high);
             // The whole line has the gap below it, too, so that the pointer is never between two.
-            for (int b = 0; b < row.Buttons.Count; b++) (row.Buttons[b].Y, row.Buttons[b].Height) = (_top + below, high + (b == 0 || b == row.Buttons.Count - 1 ? RowGap : 0f));
+            for (int b = 0; b < row.Buttons.Count; b++) row.Buttons[b].Height = high + (b == 0 || b == row.Buttons.Count - 1 ? RowGap : 0f);
             foreach (Graphic part in new Graphic[] { row.Back, row.Mark, row.Name, row.Note, row.Value }) Lay(part, 0f, high);
             row.Value.fontSize = (_low ? 12f : 13f) * _skin.LetterSize;
             Lay(row.Button, inset, high - 2f * inset);
@@ -186,18 +211,37 @@ internal sealed class SettingsView
         }
     }
 
+    /// <summary>Puts the lines in their places. They can be clicked where they will be, even while they still glide there.</summary>
+    private void Lay()
+    {
+        float step = RowHeight + RowGap;
+        foreach (Row row in _rows)
+        {
+            if (row.Option == null) continue;
+            float at = row.Line - _cursor.First;
+            row.Stays = at >= 0f && at < _cursor.Lines;
+            Skin.Show(row.Root, row.Stays || _glide != 0f);
+            row.Root.anchoredPosition = new Vector2(Side, -(at + _glide) * step);
+            foreach (ScreenButton button in row.Buttons) button.Y = _top + _under + at * step;
+        }
+    }
+
     private void Fill()
     {
         Arrange();
-        IReadOnlyList<int> shown = _cursor.Shown;
+        (int Group, int First, int Lines) now = (_cursor.At(0), _cursor.First, _cursor.Lines);
+        _glide = now.Group == _seen.Group && now.Lines == _seen.Lines ? Math.Clamp(_glide + now.First - _seen.First, -1f, 1f) : 0f;
+        _seen = now;
+        // The one that glides out is still drawn. Each line keeps its row, so a step changes the texts of one row only.
+        int from = _glide > 0f ? now.First - 1 : now.First, to = Math.Min(_cursor.Count, now.First + now.Lines + (_glide < 0f ? 1 : 0));
+        foreach (Row row in _rows) row.Option = null;
+        for (int line = from; line < to; line++) (_rows[line % Rows].Line, _rows[line % Rows].Option) = (line, _options[_cursor.At(line)]);
+        Lay();
         float right = _right;
-        for (int i = 0; i < _rows.Count; i++)
+        foreach (Row row in _rows)
         {
-            Row row = _rows[i];
-            row.Option = i < shown.Count ? _options[shown[i]] : null;
-            row.Root.gameObject.SetActive(row.Option != null);
-            if (row.Option is not { } option) continue;
-            row.Index = shown[i];
+            if (row.Option is not { } option) { Skin.Show(row.Root, false); continue; }
+            row.Index = _cursor.At(row.Line);
             bool picked = row.Index == _cursor.Index, button = option.IsButton, steps = !button && option.IsOn() == null;
             float? part = option.Part();
             bool handheld = _skin.IsHandheld;

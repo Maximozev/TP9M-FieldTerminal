@@ -589,6 +589,8 @@ internal sealed class PdaScreen
     private PagePointer? _pointerLook;
     private Color _pointerPage;
     private float _pointedX = float.NaN, _pointedY; // where it was the last time
+    private float _pickedX, _pickedY; // where it was when it last picked something
+    private const float Trembles = 3f; // so far a hand on the wheel or the keys moves the mouse without wanting to
 
     /// <summary>Shows the pointer there, and lights up what is under it. Returns true when something changed.</summary>
     public bool Point(bool visible, float x, float y)
@@ -610,7 +612,8 @@ internal sealed class PdaScreen
         var place = new Vector2(x - look.TipX, -(y - look.TipY));
         if (_pointerPlace != null && visible && _pointerPlace.anchoredPosition != place) { _pointerPlace.anchoredPosition = place; changed = true; }
         ScreenButton? under = visible ? ButtonAt(x, y) : null;
-        if (under != _hovered)
+        bool other = under != _hovered;
+        if (other)
         {
             _hovered?.Hover?.Invoke(false);
             _hovered = under;
@@ -619,11 +622,23 @@ internal sealed class PdaScreen
         }
         if (visible && (x != _pointedX || y != _pointedY))
         {
-            if (!float.IsNaN(_pointedX)) under?.Points?.Invoke();
+            if (!float.IsNaN(_pointedX) && (other || Math.Abs(x - _pickedX) + Math.Abs(y - _pickedY) > Trembles))
+            {
+                (_pickedX, _pickedY) = (x, y);
+                under?.Points?.Invoke();
+            }
             (_pointedX, _pointedY) = (x, y);
         }
         Tasks.Pointed = visible && under == null && _page == PdaPage.Tasks && InWindow(x, y) ? Tasks.At(WindowY(y)) : -1;
         return changed;
+    }
+
+    /// <summary>The page went on under the pointer: what lies there now is picked.</summary>
+    public void PointAgain()
+    {
+        if (_pointer is not { enabled: true } || float.IsNaN(_pointedX)) return;
+        (_pickedX, _pickedY) = (_pointedX, _pointedY);
+        ButtonAt(_pointedX, _pointedY)?.Points?.Invoke();
     }
 
     public ScreenButton? ButtonAt(float x, float y)

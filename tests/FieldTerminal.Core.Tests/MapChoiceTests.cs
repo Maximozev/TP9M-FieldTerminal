@@ -68,6 +68,8 @@ internal static class MapChoiceTests
             Same("5 6 7 8 9", string.Join(" ", c.Shown)); Same(7, c.Index);
             True(c.ScrollTo(1f), "to the end"); Same("9 10 11 12 13", string.Join(" ", c.Shown)); Same(9, c.Index); Same(1f, c.Place);
             True(!c.ScrollTo(1f), "nothing more"); True(c.ScrollTo(0f), "to the top"); Same(8, c.Index);
+            c.Pick(6); True(c.Scroll(1), "the wheel moves the page"); Same("5 6 7 8 9", string.Join(" ", c.Shown)); Same(6, c.Index); Same(1, c.First); Same(5, c.At(c.First));
+            c.Scroll(1); c.Scroll(1); Same("7 8 9 10 11", string.Join(" ", c.Shown)); Same(7, c.Index); True(c.Scroll(9), "to the end"); True(!c.Scroll(1), "and no further"); Same("Loot", c.Group); Same(10, c.Count); c.Scroll(-20); Same(0, c.First);
             c.Pick(13); c.Move(1); Same("Reset", c.Section); Same("14", string.Join(" ", c.Shown)); Same(1f, c.Size);
             c.Move(-1); Same("9 10 11 12 13", string.Join(" ", c.Shown));
         });
