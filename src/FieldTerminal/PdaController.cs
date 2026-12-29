@@ -1863,6 +1863,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _inRightHand = false;
             _gun.Reset();
             if (_rules.Mode == PdaMode.OneHanded) _oneHand = 1f; // straight from below to the side, not past the gun
+            if (!_rules.Visible) _lowered = 1f; // the left hand is still at the gun: it waits below until that is done
             _followedView = null;
             _trail.Reset();
             _nextMapTry = _nextStatus = _nextBars = 0f;
