@@ -66,6 +66,11 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **1.1.1, dev build 2** (2026-12-28, not released): performance. 285 tests, 278 runs in each simulation and all checks pass. **Not run in a raid yet**, so what it gains in the game is not measured.
+  - Before, from raid logs of 1.1.0 (the PDA's own work, worst frame): first time out 23 ms on 4.1 and 4.6 ms on 5.0, opening a page 8 to 57 ms on 4.1 and 10 ms on 5.0, just holding it 2 ms on 4.1 and 0.8 ms on 5.0.
+  - 4.1: `FirstRuns` left out every class with static setup at the start (Mono would run that too early). Those were 96 classes with 971 methods, `PdaController`, `ArmPoser` and `PdaScreen` among them, all compiled in the frame in which the PDA first came out. `Wake` now does them while the raid loads. On the game's own Mono outside the game: 104 ms over 31 frames, the longest 5.5 ms.
+  - Both: while the raid loads the map of Dynamic Maps was looked for in every other frame, each time through all of its classes and everything that is loaded. Now twice a second, and the classes only once.
+  - Both: the report in the log also has the usual work in a frame, and "Getting ready" says how many looks the map took and how long the camera takes to join (98 to 123 ms, cause not known yet: look at the next log).
 - **1.1.1, dev build 1** (2026-12-28, not released). Branches `dev` (5.0) and `dev-4.1` (4.1, made from `spt-4.1`). 285 tests, 277 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - `J` during a pistol reload, inspection or magazine check took the left arm off the gun for 0.4 s. The PDA now starts below (`TakeOut`: `_lowered` 1 while `_rules.Visible` is false) and comes up when the hand is free. In both versions.
   - "Start-up time" goes from 0 to 2 s in 5.0 too, it was 0 to 10. A higher value a player saved becomes 2.
