@@ -28,6 +28,8 @@ public sealed class SatelliteView
     public float Most { get; private set; } = 9f;
     public float Wanted => _wanted;
     public bool IsZooming => MathF.Abs(Scale / _wanted - 1f) > 0.002f;
+    /// <summary>Like Level, but where the zoom is on its way there.</summary>
+    public float LevelNow => Scale <= 0f ? Level : Math.Clamp(MathF.Log(Scale / Least) / MathF.Log(Most / Least), 0f, 1f);
     public float Level => Math.Clamp(MathF.Log(_wanted / Least) / MathF.Log(Most / Least), 0f, 1f);
 
     public void Resize(float wide, float high)

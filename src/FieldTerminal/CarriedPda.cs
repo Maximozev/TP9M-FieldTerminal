@@ -10,7 +10,8 @@ namespace FieldTerminal;
 /// The PDA as a real item, with the battery in it, as Maximozev made it. There are two, and the one that
 /// is carried decides which device comes out. Only when that is chosen in the settings and the server part is installed. Otherwise everyone has a PDA that never runs out.
 /// </summary>
-internal sealed class CarriedPda(Player player)
+/// <param name="held">The device that is out, or null. Asked for with every look: one without it took the other one of two for the one to use, because only that had a battery.</param>
+internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
 {
     // Where a battery may come from, in this order. The PDA itself works from anywhere, so also from the secure container.
     private static readonly EquipmentSlot[] ForBatteries = [EquipmentSlot.Pockets, EquipmentSlot.TacticalVest, EquipmentSlot.Backpack], Anywhere = [.. ForBatteries, EquipmentSlot.SecuredContainer];
@@ -69,10 +70,10 @@ internal sealed class CarriedPda(Player player)
     public int? Percent => _charge == null || Source < PowerSource.Empty ? null : PdaItem.Percent(_charge.Value, _charge.MaxResource);
 
     /// <summary>Looks through everything the player carries, with the bags and cases in it.</summary>
-    /// <param name="inHands">The device that is out.</param>
-    public void Look(bool now = false, PdaUnit? inHands = null)
+    public void Look(bool now = false)
     {
         if (!now && UnityEngine.Time.time < _nextLook) return;
+        PdaUnit? inHands = held();
         _nextLook = UnityEngine.Time.time + 0.5f;
         // Looking through a full backpack twice a second is not needed while the one in use works and is still there.
         Item? known = !now && Source == PowerSource.Charged && _asked == null && (inHands == null || Unit == inHands) && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;

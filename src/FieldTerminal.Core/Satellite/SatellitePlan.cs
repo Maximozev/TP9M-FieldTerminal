@@ -18,7 +18,7 @@ public sealed class SatellitePlan
     private SatelliteChoice _choice = new();
     private SatelliteBuilding? _building;
     private int _floor;
-    private float _halfW, _halfH, _size, _letters;
+    private float _halfW, _halfH, _size, _letters, _apart, _shrink = 1f;
 
     /// <summary>Kept free at the lower right for the buttons of the map, in units of the page.</summary>
     public float Corner = 53f, CornerHigh = 70f;
@@ -32,8 +32,10 @@ public sealed class SatellitePlan
         (_to, _view, _choice, _building, _floor) = (to, view, choice, floor > 0 ? building : null, floor);
         (_halfW, _halfH) = (view.Wide / 2f, view.High / 2f);
         // Signs grow a little with the map: small ones when a whole region is on the page.
-        _size = 13f * choice.MarkSize * Math.Clamp(0.62f + 0.24f * MathF.Log(1f + view.Scale * 1.2f), 0.7f, 1.1f);
-        _letters = 9.5f * choice.NameSize;
+        _apart = 13f * choice.MarkSize * Math.Clamp(0.62f + 0.24f * MathF.Log(1f + view.Scale * 1.2f), 0.7f, 1.1f);
+        _shrink = choice.Shrinks ? NameShrink.Of(view.LevelNow, _shrink) : 1f;
+        _size = choice.Shrinks ? 14.3f * choice.MarkSize * _shrink : _apart;
+        _letters = (choice.Shrinks ? 10.5f * _shrink : 9.5f) * choice.NameSize;
         to.Clear();
         _names.Clear(); _taken.Clear(); _far.Clear();
         _taken.Add((-_halfW, -_halfH, -_halfW + 138f, 11f - _halfH)); // whose pictures these are
@@ -53,7 +55,7 @@ public sealed class SatellitePlan
         if (scene.Me is { } me && choice[SatelliteKind.Me])
         {
             (float x, float y) = view.At(me.East, me.North);
-            float size = 15f * choice.MarkSize;
+            float size = (choice.Shrinks ? 16.5f * _shrink : 15f) * choice.MarkSize;
             if (Sees(x, y, -2f)) { to.Sign(MarkShape.Arrow, x, y, size, MarkInk.Me, 1f, me.Facing - view.Turn); Take(x, y, size, size); }
         }
         if (choice[MapExtra.KillFeed])
@@ -152,7 +154,7 @@ public sealed class SatellitePlan
     {
         _heaps.Clear();
         // Things closer together than a sign become one. The squares lie on the ground and only change with the zoom, so nothing jumps while the map moves.
-        float metres = MathF.Pow(2f, MathF.Ceiling(MathF.Log(_size * (_view.Scale < 0.85f ? 1.9f : 1.25f) / _view.Scale) / 0.6931472f * 2f) / 2f);
+        float metres = MathF.Pow(2f, MathF.Ceiling(MathF.Log(_apart * (_view.Scale < 0.85f ? 1.9f : 1.25f) / _view.Scale) / 0.6931472f * 2f) / 2f);
         bool far = _view.Scale < 0.85f;
         foreach (MapSpot spot in scene.Spots)
         {

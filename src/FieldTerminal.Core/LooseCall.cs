@@ -40,6 +40,9 @@ public static class LooseCall
         throw new MissingMemberException(target.GetType().Name, name);
     }
 
+    /// <summary>Like Get, but null when there is no such thing in this version.</summary>
+    public static object? Find(object target, string name) => Member(target.GetType(), name) == null ? null : Get(target, name);
+
     /// <summary>The first of these names there is: another version may call the same part something else.</summary>
     public static object? GetAny(object target, params string[] names) =>
         Get(target, names.FirstOrDefault(n => Member(target.GetType(), n) != null) ?? names[0]);

@@ -2,22 +2,40 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. ⬜ has not been tried at all.
 
-### To test in dev15
+### To test in dev16
 
 **TP-9M v2 (SPT 4.1 and 5.0)**
 
-- ⬜ **Buy it from Mechanic** for 200,000 roubles and look at it in your inventory. Its name should be on the case.
-- ⬜ **Take it out in a raid without the first PDA on you**, go through the pages and open the camera. It does all that the first one does, and the same battery lasts 50% longer.
-- ⬜ **Holding it:** no fingers should stick out above the tablet. Look it over with `L` a few times: your forefinger should not cross the next one.
-- ⬜ **Larger screen:** it goes almost to the keys on the right.
-- ⬜ **Keys:** the four keys have plain arrows and lean to their side when you press them.
-- ⬜ **Touch pad above the keys:** with the mouse on, your thumb should glide over it, tap it for clicks, go along while you drag the map, and swipe for scrolling, zooming and going back.
-- ⬜ **Change its battery** in the raid, and take the battery out in your stash with "Unload battery" in its menu.
-- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key.
+- ⬜ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the v2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
+- ⬜ **Switch between the two PDAs:** each should keep its own theme.
+
+**Both PDAs (SPT 4.1 and 5.0)**
+
+- ⬜ **Battery with both PDAs on you:** take out the one without a battery and load one. The other PDA should stay away.
+- ⬜ **Your mini map (Dynamic Maps):** turn it off and switch between the PDAs. It should not show up for a moment any more. Also hide and show it with its key while a PDA is out.
+- ⬜ **USB port:** both have one on the top edge. It does nothing yet.
 
 **Map (SPT 4.1 and 5.0)**
 
-- ⬜ **Smaller names while zoomed out:** switch it on in the map settings and zoom out. The names should start to shrink soon, and get smaller than before.
+- ⬜ **Zoom out in Dynamic Maps and in Satellite:** icons and names should both get smaller, the further out the smaller. The switch is "Smaller when zoomed out" in the map settings.
+
+### Tested in dev15
+
+
+**TP-9M v2 (SPT 4.1 and 5.0, ticked on 4.1)**
+
+- ✅ **Buy it from Mechanic** for 200,000 roubles and look at it in your inventory. Its name should be on the case.
+- ✅ **Take it out in a raid without the first PDA on you**, go through the pages and open the camera. It does all that the first one does, and the same battery lasts 50% longer.
+- ✅ **Holding it:** no fingers should stick out above the tablet. Look it over with `L` a few times: your forefinger should not cross the next one.
+- ✅ **Larger screen:** it goes almost to the keys on the right.
+- ✅ **Keys:** the four keys have plain arrows and lean to their side when you press them.
+- ✅ **Touch pad above the keys:** with the mouse on, your thumb should glide over it, tap it for clicks, go along while you drag the map, and swipe for scrolling, zooming and going back.
+- ✅ **Change its battery** in the raid, and take the battery out in your stash with "Unload battery" in its menu.
+- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key.
+
+**Map (SPT 4.1 and 5.0, ticked on 4.1)**
+
+- ✅ **Smaller names while zoomed out:** switch it on in the map settings and zoom out. The names should start to shrink soon, and get smaller than before.
 
 **FIKA (SPT 4.1 and 5.0)**
 
@@ -25,10 +43,10 @@
 
 ### Still to test on SPT 4.1
 
-These work on SPT 5.0:
+These work on SPT 5.0. A tick means that they work on 4.1 too:
 
-- ⬜ **The mouse wheel in the Settings app**, with the cursor on a setting
-- ⬜ **UI Fixes' unload key (`U`)** on a PDA with a battery in it
+- ✅ **The mouse wheel in the Settings app**, with the cursor on a setting
+- ✅ **UI Fixes' unload key (`U`)** on a PDA with a battery in it
 - ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery
 
 ### Tested in dev11 on SPT 5.0

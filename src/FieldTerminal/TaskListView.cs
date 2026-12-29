@@ -293,15 +293,16 @@ internal sealed class TaskListView
         float size = _skin.Face, inset = (RowHeight - size) / 2f, left = size > 0f ? size + 2f * inset + (_skin.IsHandheld ? 5f : 10f) : 16f, beside = _skin.Bare ? 96f : 0f, name = _width - left - 6f - beside;
         Image back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, _skin.Ground), face = PdaScreen.Box(root, inset, inset, size, size, Palette.Ink);
         // With the trader under it on the field interface, and at the end of the line where the list is plain.
-        TextMeshProUGUI title = _screen.Text(root, left, _skin.IsField ? 3f : 0f, name, _skin.IsField ? 21f : RowHeight, _skin.TitleSize, Palette.Text, TextAlignmentOptions.Left);
+        TextMeshProUGUI title = _screen.Text(root, left, _skin.TwoLines ? 3f : 0f, name, _skin.TwoLines ? 21f : RowHeight, _skin.TitleSize, Palette.Text, TextAlignmentOptions.Left);
         title.overflowMode = TextOverflowModes.Ellipsis;
         Image mark = PdaScreen.Box(root, _skin.IsField ? 0f : _width - 3f, 0f, 3f, RowHeight, Palette.Line);
-        mark.enabled = !_skin.Bare;
+        mark.enabled = !_skin.Bare && !_skin.IsSlate;
+        _skin.Round(back);
         return new Row
         {
             Root = root, Back = back, Face = face, Title = title, Mark = mark,
             Initial = size > 0f ? _screen.Text(root, inset, inset, size, size, 16f * size / 34f, Palette.Ash, TextAlignmentOptions.Center) : _screen.Text(root, 4f, 0f, 12f, RowHeight, _skin.TitleSize, Palette.Ink, TextAlignmentOptions.Left),
-            Trader = _skin.IsField ? _screen.Text(root, left, 21f, name, 15f, 12f, Palette.Ash, TextAlignmentOptions.Left) : _skin.Bare ? _screen.Text(root, _width - beside - 4f, 0f, beside, RowHeight, 12f, Palette.Ash, TextAlignmentOptions.Right) : null,
+            Trader = _skin.TwoLines ? _screen.Text(root, left, 21f, name, 15f, 12f, Palette.Ash, TextAlignmentOptions.Left) : _skin.Bare ? _screen.Text(root, _width - beside - 4f, 0f, beside, RowHeight, 12f, Palette.Ash, TextAlignmentOptions.Right) : null,
         };
     }
 }

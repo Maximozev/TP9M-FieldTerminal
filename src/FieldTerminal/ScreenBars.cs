@@ -195,13 +195,13 @@ internal sealed class FootBar
     private readonly RectTransform _root;
     private readonly TextMeshProUGUI _message;
     private readonly List<Hint> _hints = [];
-    private readonly float _height;
+    private readonly float _height, _width;
     private (string, string, int, PdaPage, PdaUnit, int)? _shown;
 
     public FootBar(PdaScreen screen, Transform canvas, Spot at)
     {
         (float x, float y, float width, float height) = at;
-        (_screen, _skin, _height) = (screen, screen.Skin, height);
+        (_screen, _skin, _height, _width) = (screen, screen.Skin, height, width);
         _root = PdaScreen.Place(canvas, x, y, width, height);
         _message = screen.Text(_root, 3f, 0f, width - 4f, height, 12.5f, Palette.Text, TextAlignmentOptions.Left);
     }
@@ -219,7 +219,8 @@ internal sealed class FootBar
         PdaScreen.Touched = true;
 
         bool refused = now.Message.Length > 0, alone = refused || now.Note.Length > 0;
-        PdaScreen.Set(_message, refused ? now.Message : now.Note);
+        string text = refused ? now.Message : now.Note;
+        if (_skin.IsSlate) _screen.Fit(_message, text, 12.5f, _width - 4f); else PdaScreen.Set(_message, text);
         _message.color = refused ? Palette.Rust : Palette.Text;
 
         Settings keys = Plugin.Settings;
@@ -262,6 +263,8 @@ internal sealed class FootBar
             PdaScreen.Set(hint.Key, key);
             PdaScreen.Set(hint.What, what);
             float cap = Wide(hint.Key) + 9f;
+            // Beside the dock there is only so much room. The last ones matter least.
+            if (_skin.IsSlate && x + cap + 4f + Wide(hint.What) > _width) { hint.Root.gameObject.SetActive(false); hints.RemoveRange(i, hints.Count - i); continue; }
             hint.Root.anchoredPosition = new Vector2(x, 0f);
             hint.Edge.rectTransform.sizeDelta = new Vector2(cap, _height - 3f);
             hint.Face.rectTransform.sizeDelta = new Vector2(cap - 1.4f, _height - 4.4f);

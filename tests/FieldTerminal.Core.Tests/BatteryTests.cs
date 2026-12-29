@@ -214,17 +214,17 @@ static class BatteryTests
         });
         test("the battery on the screen changes its colour, and its number can be read in every theme", () =>
         {
-            foreach (PdaInterface ui in Enum.GetValues<PdaInterface>()) foreach (PdaTheme theme in Enum.GetValues<PdaTheme>()) foreach (PdaAccent accent in Enum.GetValues<PdaAccent>())
+            foreach (PdaStyle ui in Enum.GetValues<PdaStyle>()) foreach (PdaTheme theme in Enum.GetValues<PdaTheme>()) foreach (PdaAccent accent in Enum.GetValues<PdaAccent>())
             {
                 PageColours page = Themes.Page(ui, theme, accent, PdaTone.Charcoal);
                 foreach (PdaBatteryColours colours in Enum.GetValues<PdaBatteryColours>()) for (int left = 0; left <= 100; left++)
                 {
-                    (int kept, int used, int number) = BatteryLook.Solid(left, colours, ui == PdaInterface.Handheld ? page with { Accent = page.Ink } : page);
+                    (int kept, int used, int number) = BatteryLook.Solid(left, colours, ui == PdaStyle.Handheld ? page with { Accent = page.Ink } : page);
                     float Away(int ground) => Math.Abs(PageColours.Shine(ground) - PageColours.Shine(number));
                     True(Away(used) > 0.24f, $"{ui} {theme} {accent} {colours} {left}: number on the grey {Away(used)}");
                     if (left > 30) True(Away(kept) > 0.20f, $"{ui} {theme} {accent} {colours} {left}: number on the charge {Away(kept)}");
                     float bar = Math.Abs(PageColours.Shine(BatteryLook.OnTitle(left, colours, page)) - PageColours.Shine(page.Accent));
-                    if (ui == PdaInterface.Handheld) True(bar >= 0.12f, $"{theme} {accent} {colours} {left}: the charge on the title {bar}");
+                    if (ui == PdaStyle.Handheld) True(bar >= 0.12f, $"{theme} {accent} {colours} {left}: the charge on the title {bar}");
                 }
                 True(BatteryLook.Colour(100, PdaBatteryColours.Theme, page) == page.Accent && BatteryLook.Colour(5, PdaBatteryColours.Theme, page) == page.Rust, "theme");
             }

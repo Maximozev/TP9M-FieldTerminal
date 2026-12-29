@@ -170,6 +170,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void Use(DeviceModel model)
     {
         _model = model;
+        Plugin.Settings.Unit = model.Unit.Kind;
         _swap.Made(model.Unit.Kind);
         ArmPoser.Use(model.Unit);
         _thumb.Use(model.Unit.Keys.Count, model.Unit.Steers, model.Unit.Swipes);
@@ -302,7 +303,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _hands = new Hands(player);
             _watch = new RaidWatch(player);
             _stats = new GameStats(player);
-            _item = new CarriedPda(player);
+            _item = new CarriedPda(player, () => InHands);
             if (CarriedPda.IsNeeded) _item.Look(); // so the right one of two is made ready
             _tasks = new GameTasks();
             _known = 0;
@@ -432,7 +433,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         PlayerContext now = _hands!.Read();
         if (CarriedPda.IsNeeded)
         {
-            _item!.Look(inHands: InHands);
+            _item!.Look();
             if (!_item.IsCarried && _rules.Mode != PdaMode.Hidden)
             {
                 ActionLog.Did("the PDA is not carried any more");
@@ -1795,7 +1796,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         BootStage stage = _screen.BootStage;
         if (stage != _bootStage)
         {
-            if (stage == BootStage.Closing) { _sounds.SwitchOff(); ActionLog.Did($"PDA restarts as {Plugin.Settings.Interface.Value}, page {_page}"); }
+            if (stage == BootStage.Closing) { _sounds.SwitchOff(); ActionLog.Did($"PDA restarts as {Plugin.Settings.Style}, page {_page}"); }
             else if (stage == BootStage.Loading) _sounds.SwitchOn();
             else if (stage == BootStage.None) ActionLog.Did($"PDA is ready again, page {_page}");
             _bootStage = stage;
@@ -2300,7 +2301,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _lamp.Off();
         _body?.Flash(false);
         _poses.Cancel();
-        if (_mapShown) PdaMap.Rest();
+        if (_mapShown) PdaMap.Rest(_swap.IsOn);
         _mapShown = false;
         _left?.Restore();
         _right?.Restore();
@@ -2462,7 +2463,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (_warm == 0) return;
         _warm = 0;
-        if (_warmMap) PdaMap.Rest();
+        if (_warmMap) PdaMap.Rest(false);
         _warmMap = false;
         if (_kept is not { } kept || kept.Device == null) return;
         kept.Weather.Warm(false);

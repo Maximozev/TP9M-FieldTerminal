@@ -7,7 +7,7 @@ Parts that move (battery cover, power button, pad, its middle) and the two light
 import bpy, json, math, os, sys, struct
 import numpy as np
 from mathutils import Vector as V, Matrix
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from camera import rear_camera
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from camera import rear_camera; from usb import usb_port
 out = sys.argv[sys.argv.index("--") + 1]; SIZE = int((sys.argv[sys.argv.index("--") + 2:] or [2048])[0])
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -316,6 +316,7 @@ for s in (1, -1):
     m = None if s > 0 else Matrix.Scale(-1, 4, (0, 0, 1)); n0 = len(parts)
     solid(f"Grip{s}", [(.0600, T_ + .0045), (-.0600, T_ + .0045), (-.0700, T_ - .0040), (.0700, T_ - .0040)], [.0068, .0068, .0024, .0024], D/2 + .0012, F - .0013, .0019, RUBBER, 6, m)
     for k in range(5):
+        if (s, k) == (1, 3): continue                                             # the USB port is there
         x = (k - 2) * .0246; low = .0063 - (.0005 if (s, k) in ((1, 1), (-1, 3)) else 0); solid(f"Lug{s}{k}", [(x + .0066, T_ + low), (x - .0066, T_ + low), (x - .0098, T_ + .0022), (x + .0098, T_ + .0022)], [.0028, .0028, .0017, .0017], D/2 + .0002, F - .0003, .0016, RUBBER, 5, m)
     if s < 0:
         for o in parts[n0:]: o.data.flip_normals()
@@ -358,6 +359,8 @@ rot = lambda a, x, z: Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.radia
 TM = rot(-3, .0755, .0690); solid("Tape", [(.0840, .0736), (.0670, .0736), (.0670, .0644), (.0803, .0644), (.0840, .0676)], .0004, D/2 + .00035, F - .00045, .0003, TAPE, 2, TM)
 hinge = V((.0803, F - .00025, .0644)); axis = V((.0037, 0, .0032)).normalized()                # one corner has come loose
 solid("TapeLoose", [(.0842, .0673), (.0840, .0676), (.0803, .0644), (.0806, .0641), (.0834, .0643)][::-1], .00012, F - .00005, F - .00035, .0001, TAPE, 2, TM @ Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(24), 4, axis) @ Matrix.Translation(-hinge))
+# the USB port, on the top edge in place of a lug: the left hand holds the left side, and the right one is free to plug something in
+USB = usb_port(globals(), .0246, T_ + .0045, ("Case", "Grip1"), BRIGHT, (.30, .29, .25))
 # parts that move. Everything above is one body.
 # The battery cover slides up with its latch and the tape on it, nearly flat because the fingers lie there: a plate over the batteries, with a rim that
 # only stands in the case where the hole is not. It is out of the case when the mod has lifted it by 1.3 mm.
@@ -371,6 +374,7 @@ now = "Ok"; block("Ok", qx, qz, .0090, .0130, .0027, F + .0005, F - .0026, .0007
 now = "LedRed"; block("LedRed", -.1055, .0560, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 now = "LedGreen"; block("LedGreen", -.1055, .0495, .0084, .0024, .0008, F + .0005, F - .0009, .0003, LAMP, 4)
 more, told = rear_camera(globals(), LENS, TORCH, D/2, LENS_SIZE)
+told["usb"] = USB
 PIVOT = dict(**more, Cover=(0, 0, 0), Power=(px, pz, F), Pad=(qx, qz, F), Ok=(qx, qz, F), LedRed=(-.1055, .0560, F), LedGreen=(-.1055, .0495, F), Body=(0, 0, 0))
 
 # ---------------------------------------------------------------- one mesh, normals, UVs

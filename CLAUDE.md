@@ -86,7 +86,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 12 | 5.0 | the TP-9M v2 | pushed, not posted | taken out and looked over; its hold was wrong, see 13 |
 | 13 | 5.0 | new hold, larger screen, arrows and touch pad of the v2, names on the map | pushed (`027ebeb`), not posted | no |
 | 14 | 4.1, 5.0 | the PDA of other players with FIKA; on 4.1 also the names on the map | pushed (`4a7ccd0`, 4.1 `ce3d1eb`); its post is gone since build 15 is up | no |
-| 15 | 4.1, 5.0 | the TP-9M v2 on 4.1 too, so both versions hold the same; 5.0 is as in 14 | **posted**, `v1.1.1-dev15`, the only dev post; pushed; in Joel's three installs | no |
+| 15 | 4.1, 5.0 | the TP-9M v2 on 4.1 too, so both versions hold the same; 5.0 is as in 14 | pushed (`f1b5078`, 4.1 `a02d817`); its post is gone since build 16 is up | the v2 on 4.1: all good but carrying both, see 16 |
+| 16 | 4.1, 5.0 | the v2's own themes, USB ports on both models, the empty PDA keeps its place while it is loaded, no flash of the mini map, markers shrink on both maps | **posted**, `v1.1.1-dev16`, the only dev post; pushed; in Joel's three installs | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -99,8 +100,10 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev15" in `docs/notes-1.1.1.md` what to try.
-   - Next: a raid with dev build 15 on each version.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev16" in `docs/notes-1.1.1.md` what to try.
+   - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with fixed colours. The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
+   - **USB ports**, only on the models so far (`assets/model/usb.py`, "usb" in layout.json): on the top edge of both. Joel's idea for later, not to be built before he asks: software updates on flash drives sold by Mechanic, put in during a raid. The upgrade belongs to the tablet, and what the updates do is not decided.
+   - Next: a raid with dev build 16 on each version.
    - Look at these with the v2 in the game: taking it out and holding it, the change of the battery, looking it over, rain and snow, the camera, and both PDAs carried at once.
 2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`. Nothing of it is in the mod.
    - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
@@ -113,6 +116,12 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
+- **1.1.1, dev build 16** (2026-12-29, not released, 4.1 and 5.0 alike): 331 tests, 325 runs in each simulation and all checks pass. Installed in Joel's three installs. **Not run in a raid yet.**
+  - Battery: `CarriedPda` asks which PDA is in the hands each time it looks (`held`). Before, loading an empty one looked without knowing that, and the charged one came out instead.
+  - Mini map: `IMapSource.Rest(comesBack)`. While the PDAs are changed the map stays ours for up to 4 s, and Dynamic Maps' own mini map only comes back if the player had it on (its End key counts too).
+  - Zooming out: icons shrink with the names on both maps (`NameShrink`), switch "Smaller when zoomed out".
+  - The v2 has its own three themes (`PdaSystem`: Command, Slate, Console), and the first PDA keeps its own.
+  - USB ports on the top edge of both models (`assets/model/usb.py`). Nothing uses them yet. Both models, their pictures and both item bundles are new; each version's bundles are made from its own game.
 - **The PDA of other players, FIKA** (2026-12-29, dev build 14, 5.0 and 4.1): `OtherPlayers` (hands, model, hooks) and `OtherHands` in Core (the rules, tested). **Never run with FIKA**, only in the simulation (`.work/run23/Main36.cs`).
   - Nothing is sent. FIKA tells the others only that the hands are empty, so each computer works it out: a human player (`GroupId` is "Fika") with empty hands for 0.35 s who carries a PDA item. A message of our own would throw an error for every player who does not have this build, and on headless hosts.
   - What cannot be known: the page, whether the screen is on, and with both PDAs carried which one is out (`PdaItem.Choose` decides without "last used"). A friend with the PDA type "Original" is only seen with it by those who play as "Original" too.

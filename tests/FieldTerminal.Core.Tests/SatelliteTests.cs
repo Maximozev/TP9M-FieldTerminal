@@ -160,6 +160,28 @@ internal static class SatelliteTests
             foreach (SatelliteKind kind in Enum.GetValues<SatelliteKind>()) True(SatelliteChoice.Has(SatellitePreset.Everything, kind), kind.ToString());
         });
 
+        test("Satellite: signs and names get smaller zoomed out, all of them, and stay as they are when that is switched off", () =>
+        {
+            (float Sign, float Letters) At(float zoom, bool shrinks)
+            {
+                var scene = new SatelliteScene();
+                SatelliteView view = View();
+                view.ZoomTo(zoom);
+                string place = (10f + 60f / view.Wanted).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                scene.Take(Raid(10f, "{\"id\":10,\"c\":\"Friendly Player\",\"t\":\"pal\",\"p\":[" + place + ",20,3],\"r\":0,\"dyn\":1}"));
+                for (int i = 0; i < 100; i++) view.Step(0.1f, scene.Me, 0f);
+                Near(zoom, view.LevelNow, 0.01f, "zoom");
+                var choice = new SatelliteChoice { Shrinks = shrinks };
+                choice[SatelliteKind.Friend] = choice[SatelliteKind.Me] = choice[MapExtra.PlayerNames] = true;
+                var sketch = new Sketch();
+                new SatellitePlan().Draw(scene, view, choice, null, 0, sketch);
+                return (Enumerable.Range(0, sketch.Count).Max(i => sketch.Corners[i * 8 + 4] - sketch.Corners[i * 8]), sketch.Labels.First(l => l.Text.StartsWith("pal")).Size);
+            }
+            (float Sign, float Letters) near = At(1f, true), half = At(0.45f, true), far = At(0f, true), same = At(0f, false);
+            True(half.Sign < near.Sign * 0.8f && far.Sign < half.Sign * 0.75f, $"signs {near.Sign}, {half.Sign}, {far.Sign}");
+            True(half.Letters < near.Letters * 0.8f && far.Letters < half.Letters * 0.75f, $"names {near.Letters}, {half.Letters}, {far.Letters}");
+            Near(At(1f, false).Letters, same.Letters, 0.001f, "switched off");
+        });
         test("Satellite: what is switched off is not drawn, and no name lies under the buttons of the map", () =>
         {
             var scene = new SatelliteScene();

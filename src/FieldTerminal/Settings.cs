@@ -49,7 +49,13 @@ internal sealed class Settings(ConfigFile c)
     }
 
     /// <summary>The colours of the screen now.</summary>
-    public PageColours Colours => Themes.Page(Interface.Value, Theme.Value, Accent.Value, Tone.Value);
+    public PageColours Colours => Themes.Page(Style, Theme.Value, Accent.Value, Tone.Value);
+
+    /// <summary>The device that is out, or lies ready. The two have different themes.</summary>
+    public PdaUnit Unit = PdaUnit.FieldPda;
+    public PdaStyle Style => Themes.Style(Unit, Interface.Value, SecondLook.Value);
+    /// <summary>The apps have a colour each. Else they have those of the theme.</summary>
+    public bool ColoursApps => Themes.IsV2(Style) ? Style == PdaStyle.Slate : Theme.Value is PdaTheme.Own or PdaTheme.Original;
 
     /// <summary>The colours chosen for the interface that is on: each one keeps its own.</summary>
     public ConfigEntry<PdaTheme> Theme => Interface.Value switch { PdaInterface.Handheld => HandheldColours, PdaInterface.Field => FieldColours, _ => ZoneColours };
@@ -143,7 +149,8 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>The PDA that the player carries decides which device comes out. The console is shelved, see AllDevices in the project file.</summary>
     public readonly (PdaUnit Value, bool IsFixed) Device = (PdaUnit.FieldPda, true);
 #endif
-    public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, "How the whole screen looks and is laid out. The PDA restarts when you change it, and comes back to where you were.");
+    public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, "How the whole screen of the first PDA looks and is laid out. The PDA restarts when you change it, and comes back to where you were.");
+    public readonly ConfigEntry<PdaSystem> SecondLook = c.Bind("Look", "Interface, TP-9M v2", PdaSystem.Command, "How the whole screen of the TP-9M v2 looks and is laid out. It has its own themes, with their own colours. It restarts when you change it, and comes back to where you were.");
     public readonly ConfigEntry<PdaTheme> ZoneColours = c.Bind("Look", "Theme", PdaTheme.Own, "The colours of the Zone interface. Own: the accent and the background below. Original: as it was made."),
         HandheldColours = c.Bind("Look", "Colours, Handheld", PdaTheme.Original, Tuning("The colours of the Handheld interface.")),
         FieldColours = c.Bind("Look", "Colours, Field", PdaTheme.Original, Tuning("The colours of the Field interface."));
@@ -224,7 +231,9 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Choice(look, "Device", Device, d => d switch { PdaUnit.RuggedTablet => "Rugged tablet", PdaUnit.HandheldConsole => "Handheld console", _ => "Field PDA" }),
 #endif
-            Choice(look, "Theme", Interface), PdaOption.Choice(look, "Colours", () => Theme.Value, v => Theme.Value = v, Themes.Name), Choice(look, "Accent", Accent), Choice(look, "Background", Tone), Choice(look, "Case", Case, p => Themes.Words(p.ToString())), Switch(look, "Screen lines", Lines),
+            .. (PdaOption[])(Themes.IsV2(Style) ? [Choice(look, "Theme", SecondLook)]
+                : [Choice(look, "Theme", Interface), PdaOption.Choice(look, "Colours", () => Theme.Value, v => Theme.Value = v, Themes.Name), Choice(look, "Accent", Accent), Choice(look, "Background", Tone)]),
+            Choice(look, "Case", Case, p => Themes.Words(p.ToString())), Switch(look, "Screen lines", Lines),
             Number(screen, "Brightness", Brightness, ScreenLight.Least, ScreenLight.Most, 0.1f), Switch(screen, "Automatic brightness", AutoBrightness), Number(screen, "Reflections", Reflections, 0f, 2f, 0.1f), Number(screen, "Glass wear", Wear, 0f, 2f, 0.1f),
             Choice(screen, "Open on", OpenOn, p => p == PdaStart.LastPage ? "Last page" : p.ToString()), Switch(screen, "24 hour clock", LongClock), Switch(screen, "Key hints", Hints), Choice(screen, "App size", AppSize), Switch(screen, "Compact settings", CompactSettings), Switch(screen, "Tasks tab", ShowTasks), Switch(screen, "Diary tab", ShowDiary), Switch(screen, "Stats tab", ShowStats),
             Switch(screen, "Battery percentage", BatteryNumber), Choice(screen, "Battery colours", BatteryColours, b => Themes.Words(b.ToString())),
@@ -253,7 +262,7 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Device,
 #endif
-            Accent, Tone, Interface, ZoneColours, HandheldColours, FieldColours, MapColours, Case, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
+            Accent, Tone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, MapColours, Case, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
             HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady,
             TasksHere, TasksAny, TasksOther, DiaryObjectives, DiaryAchievements, AppLayout, AppSize, CompactSettings,
         }) e.BoxedValue = e.DefaultValue;

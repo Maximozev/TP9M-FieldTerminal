@@ -76,7 +76,7 @@ internal sealed class MapMarks
     private readonly Stopwatch _watch = new();
     private int _count, _next, _names;
     private float _nextLook;
-    private float _small = 1f; // the size of all names at this zoom
+    private float _small = 1f; // the size of all markers and names at this zoom
     private bool _changed, _plain, _failed;
 
     /// <summary>Something on the map is hidden or has another size.</summary>
@@ -121,7 +121,7 @@ internal sealed class MapMarks
         _placeSize = Size("Place name size", "How large the names of places are on the PDA. 1 is normal.");
         _floorMarkers = Switch("Markers on other floors", "Shows markers that are above or below you, which are fainter. You are always shown.");
         _otherFloors = Switch("Other floors", "Shows the floors around and below the one you are on. Off: only your own floor.");
-        _shrink = Switch("Smaller names when zoomed out", "The names on the PDA's map get smaller the further it is zoomed out, so that they do not cover each other.");
+        _shrink = Switch("Smaller when zoomed out", "Markers and names on the PDA's map get smaller the further it is zoomed out, so that they do not cover each other.");
         Options = options;
 
         void Changed(object? sender, EventArgs e) => _changed = true;
@@ -181,13 +181,13 @@ internal sealed class MapMarks
 
     private bool _tells;
 
-    /// <summary>For the log: the size of the names, and what became of one that can be seen.</summary>
+    /// <summary>For the log: the size of markers and names, and what became of one that can be seen.</summary>
     private void Tell(float? zoom)
     {
         _tells = false;
         Mark? place = _marks.Values.FirstOrDefault(m => m.IsPlaceName && m.Label != null), marker = _marks.Values.FirstOrDefault(m => !m.IsPlaceName && m.Label != null && m.Label.gameObject.activeInHierarchy);
         string Now(Mark? mark) => mark == null ? "none" : mark.IsPlaceName ? $"{mark.Label!.text} font {mark.OwnFont:F1} to {mark.Label.fontSize:F1}" : $"{mark.Label!.text} scale {mark.OwnLabel.x:F2} to {mark.Label.rectTransform.localScale.x:F2}";
-        ActionLog.Did($"names on the map at {_small:P0}, zoom {zoom?.ToString("P0") ?? "unknown"}, place: {Now(place)}, marker: {Now(marker)}");
+        ActionLog.Did($"markers and names on the map at {_small:P0}, zoom {zoom?.ToString("P0") ?? "unknown"}, place: {Now(place)}, marker: {Now(marker)}");
     }
 
     /// <summary>Everything is as Dynamic Maps made it. At once, because the player's own map may be open already.</summary>
@@ -267,7 +267,7 @@ internal sealed class MapMarks
         bool elsewhere = mark.Kind != MapKind.You && mark.Image is { } image && image != null && image.color.a < 0.99f;
         bool changed = mark.All.Set(mark.There.gameObject, _shows[(int)mark.Kind] is { Value: false } || elsewhere && !_floorMarkers.Value);
         if (mark.Label != null) changed |= mark.Name.Set(mark.Label.gameObject, !_markerNames.Value);
-        return Size(mark, _iconSize.Value, _nameSize.Value * _small) || changed;
+        return Size(mark, _iconSize.Value * _small, _nameSize.Value * _small) || changed;
     }
 
     private bool ShowPlace(Mark mark) => mark.All.Set(mark.There.gameObject, !_placeNames.Value) | Size(mark, 1f, _placeSize.Value * _small);

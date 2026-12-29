@@ -6,6 +6,10 @@ public enum PdaTone { Charcoal, Olive, Slate, Black, Navy, Umber, Pine }
 public enum PdaCase { Grey, Olive, Tan, Black, Pine, Navy, Oxide, Orange, White, Gunmetal, Gold, Silver, RoseGold, Copper, BlackChrome, Cobalt, Crimson, Jade, Violet, OilSlick }
 /// <summary>How the whole screen is built: where everything is, its shapes and its letters. Changing it restarts the PDA.</summary>
 public enum PdaInterface { Zone, Handheld, Field }
+/// <summary>The themes of the TP-9M v2. It has a system of its own: none of these are on the first PDA, and none of the first one's here. New ones go to the end.</summary>
+public enum PdaSystem { Command, Slate, Console }
+/// <summary>Those of both devices: first the ones of the first PDA, then the ones of the v2, each in its own order.</summary>
+public enum PdaStyle { Zone, Handheld, Field, Command, Slate, Console }
 /// <summary>All colours in one go. Own: the accent and the background that the player picked. Original: those the interface was made with.</summary>
 public enum PdaTheme { Own, Zone, Phosphor, AmberTube, Hazard, Arctic, NightRed, Desert, Paper, Original, BlackGold, Platinum, Neon }
 
@@ -33,6 +37,21 @@ public readonly record struct PageColours(int Ink, int Case, int Panel, int Rais
 
 public static class Themes
 {
+    /// <summary>What the screen of this device looks like, from what is chosen for each of the two.</summary>
+    public static PdaStyle Style(PdaUnit unit, PdaInterface first, PdaSystem second) => unit == PdaUnit.RuggedTablet ? PdaStyle.Command + (int)second : PdaStyle.Zone + (int)first;
+    public static bool IsV2(PdaStyle style) => style >= PdaStyle.Command;
+
+    /// <summary>Those of the v2 have one set of colours each, made for them.</summary>
+    public static PageColours Page(PdaStyle style, PdaTheme theme, PdaAccent accent, PdaTone tone) => style switch
+    {
+        // Olive cloth and a printed map sheet.
+        PdaStyle.Command => new(0x12140E, 0x1B1E15, 0x20241A, 0x2B3022, 0x474D38, 0x7D8466, 0xDCCB7A, 0xE8E6D3, 0xB9B9A1, 0x93947C, 0x9BBE62, 0xD9583A),
+        // The frame looks the same as the page: everything lies on one pane of dark glass.
+        PdaStyle.Slate => new(0x10131A, 0x10131B, 0x1A1F2B, 0x232938, 0x38415A, 0x5E6A8C, 0x8F9BFF, 0xECEFF7, 0xB4BCCF, 0x8690A8, 0x62C28E, 0xF0705E),
+        PdaStyle.Console => new(0x030506, 0x050809, 0x0B1114, 0x131C20, 0x24343A, 0x46636C, 0x4CCBE0, 0xD6E6E8, 0x9DB4B8, 0x748B90, 0x6FCB7A, 0xEE6A4A),
+        _ => Page((PdaInterface)style, theme, accent, tone),
+    };
+
     public static PageColours Page(PdaInterface look, PdaTheme theme, PdaAccent accent, PdaTone tone) => theme != PdaTheme.Original ? Page(theme, accent, tone) : look switch
     {
         // Grey plastic, a pale page and a dark blue title, as such things looked when they were new.
