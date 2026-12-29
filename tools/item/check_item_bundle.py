@@ -36,6 +36,7 @@ expect(not loose, f"everything that is referred to exists {loose}")
 expect([e.path for e in file.externals] == [f"archive:/{shaders.name}/{shaders.name}"], f"needs only the game's shaders: {[e.path for e in file.externals]}")
 material = kinds["Material"][0][1]; shader = shaders.objects[material["m_Shader"]["m_PathID"]].read_typetree()["m_ParsedForm"]
 expect(shader["m_Name"] == "p0/Reflective/Bumped Specular SMap", f"shader {shader['m_Name']}")
+expect(dict(material["m_SavedProperties"]["m_Floats"])["_StencilType"] == 1, "it has the mark of the game's items, so no snow lies on it")
 known = {p["m_Name"] for p in shader["m_PropInfo"]["m_Props"]}
 saved = material["m_SavedProperties"]; used = [k for group in ("m_TexEnvs", "m_Floats", "m_Colors") for k, _ in saved[group]]
 expect(all(k in known for k in ("_MainTex", "_BumpMap", "_SpecMap", "_Color", "_Glossness", "_Specularness", "_SpecVals", "_DefVals", "_ReflectColor", "_StencilType")), f"the shader knows what the model needs; it ignores {[k for k in used if k not in known]}")

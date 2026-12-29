@@ -53,6 +53,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        PdaWear.Patch(harmony);
         OtherPlayers.Patch(harmony);
         Compat.StanceOverhaul.Patch(harmony);
         Compat.EyeLight.Begin(harmony);

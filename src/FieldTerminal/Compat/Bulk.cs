@@ -16,4 +16,14 @@ internal static class Bulk
         MemoryMarshal.Cast<T, U>(from).CopyTo(to.AsSpan());
 #endif
     }
+
+    /// <summary>The other way: all the bytes the game has there.</summary>
+    public static byte[] Read(Il2CppStructArray<byte> from)
+    {
+#if NETFRAMEWORK
+        return from;
+#else
+        return from.AsSpan().ToArray();
+#endif
+    }
 }

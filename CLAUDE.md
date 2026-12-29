@@ -76,10 +76,13 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
    - Here since dev build 15. Joel ran build 15 on 4.1 and all was good but carrying both PDAs, which build 16 repaired. Joel has ticked that on 5.0, not here yet. How it works is under "State" in the CLAUDE.md on `dev`.
-2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
-   - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
-   - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough, Joel does not want it made again. Joel still has to say which kinds stay.
-3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
+2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. The plan with the patches, the numbers and the traps is `docs/durability-plan.md`.
+   - In build 23: the condition, the repair and the damage on the screen. It needs a raid on each version, and a restart to see that the condition is kept.
+   - **Next: damage on the case** (scratches, dents, worn edges), in the pictures of both cases and in the metals (`DeviceFinish`).
+   - **Then the lost battery cover, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
+   - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). It is good enough: Joel does not want it made again.
+3. **4K pictures**: decided, both PDAs have 2K (Joel, 2026-12-29). The 4K trial of the first one stays in `.work/pda4k` on his PC.
+4. **USB drives stay in dev builds only** until Joel says otherwise: a release needs a switch that leaves them out. Not built yet.
 
 **What Joel still has to say**, and what comes next (the PDA beside the pistol and its light for FIKA friends), is in the CLAUDE.md on `dev`.
 
@@ -87,7 +90,16 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 22** (2026-12-29, 4.1 and 5.0 alike; zips `-dev22-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev22`, the only dev post; not run in a raid): build 21 after a review of both versions for bugs, speed and code nobody uses. 354 tests, 397 runs in each simulation (`Main42.cs` has the new ones; build 21 fails 14 of them) and all checks pass. Both servers were started with it.
+- **1.1.1, dev build 23** (2026-12-29, 4.1 and 5.0 alike; zips `-dev23-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev23`, the only dev post; not run in a raid): the first half of the durability, and what Joel found while playing build 22. 363 tests, 454 runs in each simulation (`Main43.cs` has the new ones; build 22 fails 14 of them) and all checks pass. Both servers were started with it.
+  - **Condition:** the PDA has the game's own `RepairableComponent` (`PdaWear`), because its class has none: four patches add it, read it, write it and guard the repair window. `CarriedPda.WearOut` wears every carried PDA in a raid, `PdaCondition` has the numbers, `Settings.WearHours` the 30 hours. The server part lets only Mechanic repair it (`RepairSetup`). **FIKA: everyone needs the same build,** without the first patch an item with a condition throws while it is unpacked.
+  - **Screen damage:** four drawn sets (`tools/damage/make_screen_damage.py` to `assets/damage`), each mirrored and turned over, so 16 looks, picked by the PDA's ID (`DamageLook`). `ScreenDamage` makes the picture over the page and the glass, `ScreenCracks` does that in the background and only when it got worse (90 steps). It lies under the rows of keys and is hidden while the screen is dark; the cracks in the glass stay.
+  - **Empty hands:** the weapon was asked back while the game still changed hands, and the game loses that. The next time the PDA came out nothing was held, so nothing was given back for good. `Hands.Restore` waits for `ProcessStatus`, `Hands.Empty` remembers the last weapon when nothing is held, and `CheckWeapon` asks again, up to five times, until something is in the hands.
+  - **White on the ground:** the game's snow covers everything whose material has `_StencilType` 0. The game's items have 1, so ours do too (`make_item_bundle.py`, checked by `check_item_bundle.py`). Any new item bundle needs it.
+  - **Drive in a dropped PDA:** `DroppedStick` puts one on the thing on the ground and takes it off again: the game uses that object once more for the next PDA.
+  - **Metals:** solid, without the brushed lines (the second channel of the sheen is not read any more), and a new copper.
+  - **Updated or not:** the name on the icon is amber with one update and green with both (`MarkUpdated`, on `GridItemView.UpdateInfo`). Joel found the arrows out of place.
+  - **The wide right-click menu is Flogger 1.2.2,** for every item: it writes buyer and price into its line. "Show where it goes in the menu" in its settings turns that off. Nothing to do here.
+- **1.1.1, dev build 22** (2026-12-29, 4.1 and 5.0 alike; zips `-dev22-` in `dist`, pushed, its post is gone since build 23 is up; played on 5.0 by Joel: all good but what build 23 fixes): build 21 after a review of both versions for bugs, speed and code nobody uses. 354 tests, 397 runs in each simulation (`Main42.cs` has the new ones; build 21 fails 14 of them) and all checks pass. Both servers were started with it.
   - **The drive belongs to one PDA** (`_stickPda`, `StickIsHere`), not to a kind of PDA. When that PDA is gone it is free again (`ForgetLostStick`). Dropped during the download, the update stops (`UpdateFlow.Lost`; `NeedsDrive` is false once it is installed, because the drive is used up then). Not in the hideout: the shooting range works with copies of all items, with other IDs.
   - **A med or weapon asked for just after the PDA key wins** (`MayTake` while the PDA is not out yet).
   - **The PDA key while the weapon comes back waits for it** (`WeaponComes`, `_keyWaits`), or the game brings the weapon up over the PDA.
@@ -99,7 +111,7 @@ Read this first when you pick the work up again, and keep it current: change it 
   - **The left hand's hold while a drive goes in** (`Cradle*` in `Units.cs`, `Tilted`, `InTheAir`): the v2's numbers were made from the first PDA's grip, so the fingers went 13 mm through the front. The wrist now bends 32 degrees at most (it was 53). `StickTests` keeps fingertips behind the case and the thumb on its front. The tools in `.work/stick` read the mod's own numbers now, not a copy.
   - **Lowered, the download goes on** (`UpdateFlow.Step` with `runs`); the restart waits until it is seen. Put away it waits, as Joel ticked.
   - **The weapon comes back with the inventory open** (`Hands.MayRestore`), but not while climbing or loading a magazine.
-  - **Updated or not:** a green arrow for each update on the icon (`PdaInInventory.MarkUpdated`) and a text in the Inspect window (`TellUpdates`). The white drive's light flashes (`DriveLight`, `pda_usb_key_light.mesh` from `make_usb_light.py`).
+  - **Updated or not:** a green arrow for each update on the icon (a coloured name since build 23) and a text in the Inspect window (`TellUpdates`). The white drive's light flashes (`DriveLight`, `pda_usb_key_light.mesh` from `make_usb_light.py`).
   - **2K pictures on both PDAs** (Joel). The v2 had 4K.
   - USB drives stay in dev builds only until Joel says otherwise. The switch for a release without them is not built yet.
 - **1.1.1, dev build 20, second version** (2026-12-29, 4.1 and 5.0 alike; zips `-dev20-` in `dist`, installed in Joel's three installs, pushed, posted in place of the first version under the same name `v1.1.1-dev20` (Joel's wish), its post is gone since build 21 is up; Joel played it on 4.1 and ticked all but "The next raid" and "Both PDAs, both drives"): all of the first version, and two wishes of Joel's. 352 tests, 368 runs in each simulation and all checks pass.

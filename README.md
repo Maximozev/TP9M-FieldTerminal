@@ -112,6 +112,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 - **Taking one out:** right-click the PDA in your inventory and pick **Unload battery**.
 - **How much is left:** the sign at the top of the screen changes colour as it drains, with a percentage if you like. The PDA's icon in your inventory shows the charge too.
 - **Warnings:** at 20% and at 5%. When the battery is empty or missing, a red battery blinks on the dark screen with "Insert batteries".
+- **Wear:** a PDA wears by about 3 points for each hour you carry it in raids, down to 10, and its screen gets scratches, cracks and dead lines. It never stops working. Inspect it to read its condition. Only Mechanic repairs it.
 - **Starting up:** the PDA shows its start-up screen the first time you use it in a raid and after every battery change.
 
 ### No item, no batteries?
@@ -182,7 +183,7 @@ Press `F12` and open **Realism**:
 ![The case as issued, and in olive, tan, black, gunmetal, pine and navy](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/finishes.jpg)
 
 - **Three themes:** a worn Zone PDA, an old handheld computer and a modern field display. Each has its own layout, colours and way to start.
-- **Case:** ten paints, and ten brushed metals that mirror what is around you.
+- **Case:** ten paints, and ten metals that mirror what is around you.
 - **Colours:** ready-made ones for every theme, or your own.
 
 ## Settings
@@ -207,6 +208,8 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 |---|---|
 | **PDA type** | **Real item**: you buy the PDA and carry it. **Original**: no item and no batteries. |
 | **Needs batteries** | Off: the item works without a battery |
+| **Hours until worn out** | How many hours in raids it takes until a PDA is as worn as it gets. 0: PDAs do not wear. |
+| **Screen damage** | Off: the screen of a worn PDA stays whole |
 | **Battery life** | Makes all batteries last from a quarter to ten times as long |
 | **AA**, **Rechargeable**, **GreenBat** | For each one: whether the PDA runs on it, and for how many minutes |
 | **Start-up screen** | Off: the PDA is on at once |
@@ -220,7 +223,7 @@ You need none of these.
 |---|---|
 | [Satellite](https://github.com/mrfums/satellite/releases) 2.0.1 | Photographs from above, with the floors inside buildings. For SPT 5.0 take the zip with `spt5` in its name. The first time, take the full zip: `NoMaps` has no pictures in it. With Satellite alone the map page works too. |
 | [UI Fixes](https://github.com/tyfon7/UIFixes) | Its unload key (`U`) takes the battery out when the cursor is on the PDA in your inventory. The PDA keeps its name on its icon, and a tag you give it is shown as you set it there. |
-| [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too, and is kept short so that the menu stays narrow |
+| [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too. If the right-click menu gets too wide, turn off "Show where it goes in the menu" in Flogger's settings |
 | [Continuous Load Ammo](https://github.com/ozen-m/SPT-ContinuousLoadAmmo) | The PDA makes way when you load a magazine, and your weapon comes back afterwards |
 | [Stance Overhaul](https://github.com/space-commits/spt-stance-overhaul/releases) | The pistol is held beside the PDA and goes back to its stance afterwards. SPT 4.1 only. |
 | [SMOKER](https://github.com/JoelHauser/Smoker) 2.1.1 or newer | Smoke while you use the PDA, and look at the cigarette with `Alt` + `L`. 2.1.1 is not out yet. |

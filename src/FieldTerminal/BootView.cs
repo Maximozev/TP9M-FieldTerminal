@@ -91,7 +91,7 @@ internal sealed class BootView
     /// <summary>A name on worn glass, and a line that fills.</summary>
     private Action<float> Zone(PdaScreen screen)
     {
-        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle - 44f, W, 40f, 34f, Palette.Text, TextAlignmentOptions.Center, "TP-9M"),
+        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle - 44f, W, 40f, 34f, Palette.Text, TextAlignmentOptions.Center, "PDA-7M"),
             what = screen.Text(_page!, 0f, Middle - 6f, W, 18f, 13f, Palette.Ash, TextAlignmentOptions.Center, "Field Terminal"), step = screen.Text(_page!, 0f, Middle + 40f, W, 16f, 12f, Palette.Ash, TextAlignmentOptions.Center);
         const float wide = 170f;
         PdaScreen.Box(_page!, (W - wide) / 2f, Middle + 30f, wide, 2.4f, Palette.Line);
@@ -197,7 +197,7 @@ internal sealed class BootView
         screen.Skin.Edge(small);
         screen.Skin.Edge(PdaScreen.Box(small.transform, 7f, 5f, 28f, 21f, Palette.Accent), true);
         PdaScreen.Box(small.transform, 38f, 11f, 4.5f, 4.5f, Palette.Ink);
-        screen.Text(box.transform, 78f, 31f, wide - 84f, 21f, 18f, Palette.Text, TextAlignmentOptions.Left, "TP-9M Handheld");
+        screen.Text(box.transform, 78f, 31f, wide - 84f, 21f, 18f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M Handheld");
         TextMeshProUGUI step = screen.Text(box.transform, 78f, 52f, wide - 84f, 16f, 12.5f, Palette.Ash, TextAlignmentOptions.Left);
         Image bar = PdaScreen.Box(box.transform, 16f, 86f, wide - 32f, 18f, Palette.Ink);
         screen.Skin.Edge(bar, true);
@@ -225,7 +225,7 @@ internal sealed class BootView
             return corner;
         })];
         const float list = 236f;
-        screen.Text(_page!, list, Middle - 70f, 190f, 26f, 23f, Palette.Text, TextAlignmentOptions.Left, "TP-9M");
+        screen.Text(_page!, list, Middle - 70f, 190f, 26f, 23f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M");
         string[] parts = ["Receiver", "Map", "Tasks", "Diary", "Display"];
         (TextMeshProUGUI Name, TextMeshProUGUI Is)[] rows = [.. parts.Select((p, i) => (screen.Text(_page!, list, Middle - 36f + i * 18f, 110f, 17f, 13.5f, Palette.Ash, TextAlignmentOptions.Left, p),
             screen.Text(_page!, list + 90f, Middle - 36f + i * 18f, 70f, 17f, 13.5f, Palette.Green, TextAlignmentOptions.Right)))];

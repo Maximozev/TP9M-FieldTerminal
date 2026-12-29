@@ -56,6 +56,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     private const double Charge = 100;
     // About what they cost on the flea market. The handbook says 652, and at that price they could be sold on with a large profit.
     private const double CellsPrice = 13_000;
+    // About 275 roubles for each of the 100 points at Mechanic, so 25,000 for a PDA that is completely worn.
+    private const int RepairCost = 100;
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -129,6 +131,11 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
             },
         ];
 
+        // The game's own durability, see PdaWear in the client part. Without these two the server refuses the repair. With zero it does not take anything off the most
+        // that the PDA can have. No durability here: the server would then make up some for PDAs that it hands out.
+        look.MinRepairDegradation = look.MaxRepairDegradation = 0;
+        look.RepairCost = RepairCost;
+
         int slots = 0;
         foreach (TemplateItem pocket in templates.Items.Values) // every kind of pockets that has them, also those of other mods
             foreach (Slot slot in pocket.Properties?.Slots ?? [])
@@ -182,5 +189,28 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         shop.BarterScheme[id] = [[new BarterScheme { Count = price, Template = Money.ROUBLES }]];
         shop.LoyalLevelItems[id] = 1;
         return true;
+    }
+}
+
+/// <summary>Only Mechanic repairs the PDAs. After all other mods, which may have brought traders of their own.</summary>
+[Injectable(TypePriority = OnLoadOrder.PostLoad + 1000)]
+public class RepairSetup(ISptLogger<RepairSetup> logger, TradersTable traders) : IOnLoad
+{
+    public Task OnLoadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            int others = 0;
+            foreach ((MongoId id, Trader trader) in traders)
+            {
+                if (id.Equals(Traders.MECHANIC) || trader.Base?.Repair is not { } repair) continue;
+                repair.ExcludedCategory ??= [];
+                foreach (ItemSetup.Device pda in ItemSetup.Pdas) if (!repair.ExcludedCategory.Contains(pda.Id)) repair.ExcludedCategory.Add(pda.Id);
+                others++;
+            }
+            logger.Info($"[FieldTerminal] Only Mechanic repairs the PDA, {others} other traders do not");
+        }
+        catch (Exception e) { logger.Warning($"[FieldTerminal] Other traders than Mechanic may offer to repair the PDA: {e.Message}"); }
+        return Task.CompletedTask;
     }
 }

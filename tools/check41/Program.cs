@@ -82,6 +82,10 @@ Part("Harmony patches", () =>
     Check(items.Count == 12, $"the PDA as an item has {items.Count} patches now: look whether this check still finds all of them, and change the number");
     foreach (Match call in items)
         Fits(All(eft).First(t => t.FullName == call.Groups[1].Value || t.Name == call.Groups[1].Value), call.Groups[2].Value, Own("PdaInInventory").Methods.First(m => m.Name == call.Groups[3].Value));
+    MatchCollection wear = Regex.Matches(File.ReadAllText(Path.Combine(source, "PdaWear.cs")), @"\bTry\(harmony, typeof\((.+?)\), nameof\((?:\w+\.)*(\w+)\), .*?nameof\((\w+)\)\)");
+    Check(wear.Count == 4, $"the PDA's wear has {wear.Count} patches now: look whether this check still finds all of them, and change the number");
+    foreach (Match call in wear)
+        Fits(All(eft).First(t => t.FullName == call.Groups[1].Value || t.Name == call.Groups[1].Value), call.Groups[2].Value, Own("PdaWear").Methods.First(m => m.Name == call.Groups[3].Value));
 });
 
 Part("Names that are only looked up at run time", () =>
