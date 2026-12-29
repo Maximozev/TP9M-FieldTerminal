@@ -18,6 +18,6 @@ A tick means it was tried in a raid and works. So far that was on SPT 5.0 only; 
 ### Changed
 
 - [x] **Camera:** the lens and its lamp are now in the middle of the back, at the top, where your hands leave them free.
-- [ ] **Looking the PDA over (`L`):** five different movements instead of one, some with a bit of flair, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
+- [ ] **Looking the PDA over (`L`):** three different movements instead of one, picked at random, and never quite the same twice. Your hand holds the field PDA lower, so the camera and the lettering stay free. The other two devices are as before.
 - [x] **Start-up time (SPT 5.0):** goes from 0 to 2 seconds, as in the SPT 4.1 version. If you had it higher, it is now 2.
 - [x] **Night vision:** automatic brightness dims the screen while your goggles are on.

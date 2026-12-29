@@ -2107,8 +2107,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Quaternion upright = Quaternion.Euler(0f, heading, 0f);
         _left.Steady(eyes, upright, 1f - aim, rate, dt);
         _right.Steady(eyes, upright, 1f - one, rate, dt);
-        // While it is in the air the open hands wait below their places on it.
-        float slide = _inRightHand ? 0f : ArmPoser.Slides(_leftThumb) - _inspect.Air, opens = 1f - Mathf.Clamp01(_inspect.Air / 0.02f) * 1.25f;
+        float slide = _inRightHand ? 0f : ArmPoser.Slides(_leftThumb);
         if (change is { } moment && !_inRightHand)
         {
             _left.Hold(position, rotation, pose.Grip, pose.Weight * (1f - freed), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
@@ -2130,7 +2129,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _left.HoldLow(_device!.transform, lower, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
                 (_changed, _slid) = (true, 0f);
             }
-            else _left.Hold(position, rotation, pose.Grip * opens * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
+            else _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
             if (lower <= 0f && slide != _slid) _left.Slid(_device!.transform, _slid = slide);
         }
         _smoker.Pose(_left, eyes + facing * new Vector3(-LowWrist.x, LowWrist.y, LowWrist.z) * scale, facing * LowLeftHand, Mathf.SmoothStep(0f, 1f, _smokeArm), facing * PdaPoses.HangingElbow);
@@ -2158,7 +2157,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             {
                 (float x, float y, float z) = HandJoin.Beside(_rightHand, ArmPoser.Unit.JoinsFrom);
                 (Vector3 at, Quaternion lies) = _right.OnDevice;
-                _right.Touch(held, at + new Vector3(x + _inspect.Beside, y + ArmPoser.Slides(_thumb) - _inspect.Air, z), lies, HandJoin.Grip(_rightHand) * (opens - 0.9f * Mathf.Clamp01(_inspect.Beside / 0.04f)) * (1f - 0.55f * _idle.RightLoose), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(rightElbow, lowElbow, low), ArmPoser.RightThumb(_thumb), sunk);
+                _right.Touch(held, at + new Vector3(x, y + ArmPoser.Slides(_thumb), z), lies, HandJoin.Grip(_rightHand) * (1f - 0.55f * _idle.RightLoose), HandJoin.Reach(_rightHand), frame, Vector3.Lerp(rightElbow, lowElbow, low), ArmPoser.RightThumb(_thumb), sunk);
             }
         }
         else _right.Release();
