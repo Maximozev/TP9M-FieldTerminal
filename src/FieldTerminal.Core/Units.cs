@@ -176,6 +176,11 @@ public sealed class UnitSwap
     /// <summary>A device was made: there is nothing to change about it.</summary>
     public void Made(PdaUnit unit) => Shown = unit;
 
+    /// <summary>The player takes out a device that is not the one lying ready: it comes out as soon as it is there.</summary>
+    public void Call() => (IsOn, IsCalled, _waited) = (true, true, 0f);
+    /// <summary>Asked for while a weapon is in the hands, which goes away for it. After a change of the device they are empty instead.</summary>
+    public bool IsCalled { get; private set; }
+
     /// <summary>The player wants it away, or the hands do something else: nothing comes out by itself. False: nothing was going on.</summary>
     public bool Cancel()
     {
@@ -196,7 +201,7 @@ public sealed class UnitSwap
         if (!away)
         {
             if (IsOn || !held || wanted == Shown || _steady < Settle) return SwapStep.None;
-            (IsOn, _waited) = (true, 0f);
+            (IsOn, IsCalled, _waited) = (true, false, 0f);
             return SwapStep.PutAway;
         }
         if (wanted != Shown)

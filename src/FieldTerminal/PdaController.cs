@@ -156,9 +156,14 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Instance = this;
         PdaScreen.LoadPictures();
         // At the start, so that taking the PDA out does not make the game stutter.
-        Use(new DeviceModel(DeviceUnit.Of(Plugin.Settings.Device.Value)));
+        Use(new DeviceModel(DeviceUnit.Of(Wanted)));
         _model.Begin();
     }
+
+    /// <summary>The device that should be there: the one the player carries, or without items the one of the settings.</summary>
+    private PdaUnit Wanted => Plugin.Settings.Device.Value != PdaUnit.FieldPda ? Plugin.Settings.Device.Value
+        : !CarriedPda.IsNeeded ? _model == null ? CarriedPda.LastUnit ?? PdaUnit.FieldPda : CarriedPda.HasServerPart() == null ? _swap.Shown : PdaUnit.FieldPda
+        : _item?.Wanted ?? _swap.Shown;
 
     /// <summary>From here on this is the device: its model, and how the hands hold and wipe it.</summary>
     private void Use(DeviceModel model)
@@ -176,7 +181,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// <summary>Reads the chosen device a little in every frame, in the menu too. The one before stays until nobody can see it change.</summary>
     private void LoadModels()
     {
-        PdaUnit wanted = Plugin.Settings.Device.Value;
+        PdaUnit wanted = Wanted;
         if (_nextModel != null && _nextModel.Unit.Kind != wanted) { _nextModel.Destroy(); _nextModel = null; }
         if (_nextModel == null && _model.Unit.Kind != wanted) _nextModel = new DeviceModel(DeviceUnit.Of(wanted));
         _model.Step();
@@ -217,8 +222,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void UpdateSwap(PlayerContext now)
     {
         bool hidden = _poses.Phase == PosePhase.Hidden && _device == null, still = !now.LongAction && !now.ShortAction && _waiting == null;
-        SwapStep step = _swap.Step(Plugin.Settings.Device.Value, hidden, held: _rules.Mode != PdaMode.Hidden && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _rules.Mode == _lastMode && still,
-            ready: _nextModel is { IsReady: true } && _warm == 0, free: still && !now.HoldingOtherItem && !_hands!.IsVaulting, Time.deltaTime);
+        SwapStep step = _swap.Step(Wanted, hidden, held: _rules.Mode != PdaMode.Hidden && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _rules.Mode == _lastMode && still,
+            ready: _nextModel is { IsReady: true } && _warm == 0, free: still && (_swap.IsCalled || !now.HoldingOtherItem) && !_hands!.IsVaulting, Time.deltaTime);
         switch (step)
         {
             case SwapStep.PutAway:
@@ -290,6 +295,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _watch = new RaidWatch(player);
             _stats = new GameStats(player);
             _item = new CarriedPda(player);
+            if (CarriedPda.IsNeeded) _item.Look(); // so the right one of two is made ready
             _tasks = new GameTasks();
             _known = 0;
             ActionLog.Did($"raid started on {player.Location}");
@@ -404,7 +410,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     /// <summary>The PDA is away and nobody asks for it, so there is nothing to find out about the player's hands.</summary>
     private bool IsIdle => _device == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey
-        && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Plugin.Settings.Device.Value && !Input.GetKeyDown(Plugin.Settings.Key.Value);
+        && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Wanted && !Input.GetKeyDown(Plugin.Settings.Key.Value);
 
     private void UpdateMode()
     {
@@ -418,7 +424,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         PlayerContext now = _hands!.Read();
         if (CarriedPda.IsNeeded)
         {
-            _item!.Look();
+            _item!.Look(inHands: InHands);
             if (!_item.IsCarried && _rules.Mode != PdaMode.Hidden)
             {
                 ActionLog.Did("the PDA is not carried any more");
@@ -671,6 +677,13 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 ActionLog.Did("PDA key, the player carries no PDA");
                 _sounds.Refused();
                 Warn("You have no Field PDA with you");
+            }
+            else if (_item.Wanted != _swap.Shown && !_swap.IsOn && !now.LongAction)
+            {
+                // Another one than last time, and its model is not ready yet.
+                pressed = false;
+                ActionLog.Did("PDA key, the other PDA comes out");
+                _swap.Call();
             }
         }
         if (pressed && _swap.IsOn) KeepAway("PDA key");
@@ -1508,10 +1521,16 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     /// <summary>The PDA lies on a number key of the game, and that was pressed.</summary>
-    internal void AskByNumberKey(Player player)
+    internal void AskByNumberKey(Player player, Item pda)
     {
-        if (_player != null && player.Pointer == _player.Pointer) _numberKey = true;
+        if (_player == null || player.Pointer != _player.Pointer) return;
+        bool other = InHands is { } unit && PdaItem.UnitOf(pda.StringTemplateId) != unit;
+        if (other || _rules.Mode == PdaMode.Hidden) _item?.Ask(pda);
+        if (!other) _numberKey = true; // the other one takes its place by itself, see UpdateSwap
     }
+
+    /// <summary>The device that is out and stays out.</summary>
+    private PdaUnit? InHands => _rules.Mode == PdaMode.Hidden || _swap.IsOn ? null : _model.Unit.Kind;
 
     private static void Warn(string text) => EFT.Communications.NotificationManager.DisplayWarningNotification(text, EFT.Communications.ENotificationDurationType.Default);
 

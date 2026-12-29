@@ -28,13 +28,13 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private Task<(Shape[] Shapes, Picture[] Pictures, Relief Relief, Shape[] Batteries)>? _files;
     private int _step;
 
-    // The batteries that can be put into it. Only the Field PDA has a place for them.
+    // The batteries that can be put into it. The console has no place for them.
     private static readonly (BatteryShape Shape, string Mesh)[] Batteries = [(BatteryShape.Cells, "pda_battery_aa.mesh"), (BatteryShape.Green, "pda_battery_green.mesh"), (BatteryShape.Pack, "pda_battery_pack.mesh")];
     private static readonly string[] Maps = ["_DiffuseSpec", "_NormalPacked", "_Gloss"];
     private readonly Dictionary<BatteryShape, Mesh> _batteries = [];
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
-    private bool HasBatteries => unit.Kind == PdaUnit.FieldPda;
+    private bool HasBatteries => unit.Kind != PdaUnit.HandheldConsole;
 
     public DeviceUnit Unit => unit;
     /// <summary>Nothing more is to come. If it failed there is a plain box instead.</summary>

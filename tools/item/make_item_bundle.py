@@ -1,6 +1,6 @@
-"""Makes the bundle with the PDA's inventory model, without the Unity editor.
+"""Makes the bundle with the inventory model of a PDA, without the Unity editor.
 
-    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>]
+    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged]
 
 A bundle has to be written the way the game's own version of Unity reads it. So a small item of the installed game is opened for
 its layout, everything in it is replaced by our model, pictures and names, and nothing of its content is kept.
@@ -9,8 +9,9 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
+arguments.add_argument("--device", choices=("pda", "rugged"), default="pda", help="the first PDA, or the v2")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
-arguments.add_argument("--model", help="folder with pda.mesh and the packed pictures")
+arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")
 options = arguments.parse_args()
 if options.unitypy: sys.path.insert(0, options.unitypy)
@@ -19,10 +20,11 @@ import UnityPy
 from UnityPy.enums import ArchiveFlags
 
 root = pathlib.Path(__file__).resolve().parents[2]
-model = pathlib.Path(options.model) if options.model else root / "assets/model/build"
-KEY = "assets/content/items/fieldterminal/item_fieldterminal.bundle"
+model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(pda="build", rugged="build_rugged")[options.device]
+MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"))[options.device]
+KEY = f"assets/content/items/fieldterminal/{NAME}.bundle"
 out = pathlib.Path(options.out) if options.out else root / "src/FieldTerminal.Server/bundles" / KEY
-NAME, ASSET = "item_fieldterminal", "Assets/FieldTerminal/item_fieldterminal.prefab"
+ASSET = f"Assets/FieldTerminal/{NAME}.prefab"
 SHADER = "p0/Reflective/Bumped Specular SMap"
 windows = pathlib.Path(options.game) / "EscapeFromTarkov_Data/StreamingAssets/Windows"
 LAYOUT = windows / "assets/content/items/barter/item_barter_electr_lcd/item_barter_electr_lcd_clean.bundle"
@@ -118,8 +120,9 @@ def around(x, y):
     return dict(x=math.sin(x) * math.cos(y), y=math.cos(x) * math.sin(y), z=math.sin(x) * math.sin(y), w=math.cos(x) * math.cos(y))
 
 
-names, p, corners = read_model(model / "pda.mesh")
-p, corners, spot = dark_glass(p, corners)
+names, p, corners = read_model(model / MESH)
+spot = None
+if options.device == "pda": p, corners, spot = dark_glass(p, corners)  # the v2 has a pane of dark glass of its own over the display
 if len(p) > 65535: sys.exit("Too many points for one part")
 low, high = p[:, :3].min(0).astype(float), p[:, :3].max(0).astype(float)
 xyz = lambda v: dict(zip("xyz", map(float, v)))
@@ -155,7 +158,7 @@ colour = lambda r, g, b, a: dict(r=float(r), g=float(g), b=float(b), a=float(a))
 texture = lambda use: dict(m_Texture=here(use) if use else nothing, m_Scale=dict(x=1., y=1.), m_Offset=dict(x=0., y=0.))
 channel = lambda offset, count: dict(stream=0, offset=offset, format=0, dimension=count)
 
-pictures = dict(colour="T_PDA_DiffuseSpec", normal="T_PDA_NormalPacked", gloss="T_PDA_Gloss")
+pictures = dict(colour=PICTURES + "_DiffuseSpec", normal=PICTURES + "_NormalPacked", gloss=PICTURES + "_Gloss")
 changes = {
     "root": dict(m_Component=parts("root place", "preview"), m_Layer=0, m_Name=NAME, m_Tag=0, m_IsActive=True),
     "part": dict(m_Component=parts("part place", "filter", "renderer", "collider"), m_Layer=0, m_Name="PDA", m_Tag=0, m_IsActive=True),
@@ -189,8 +192,8 @@ changes = {
 }
 for use, name in pictures.items():
     width, height, kind, pixels = picture(name)
-    if use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
-    if use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
+    if use == "colour" and spot: pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
+    if use == "gloss" and spot: pixels = fill(pixels, width, kind, spot, (150, 150, 150))
     changes[use] = {"m_Name": name, "m_IsAlphaChannelOptional": False, "m_Width": width, "m_Height": height, "m_CompleteImageSize": len(pixels), "m_TextureFormat": kind,
                     "m_MipCount": int(math.log2(max(width, height))) + 1, "m_IsReadable": False, "m_StreamingMipmaps": False, "m_ImageCount": 1, "m_TextureDimension": 2,
                     "m_TextureSettings": dict(m_FilterMode=1, m_Aniso=4, m_MipBias=0., m_WrapU=0, m_WrapV=0, m_WrapW=0), "m_LightmapFormat": 3 if use == "normal" else 0,
