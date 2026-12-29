@@ -2308,7 +2308,9 @@ public sealed partial class PdaController : MonoBehaviour
     // The first time costs: the game prepares its shaders, the map mod opens its map, and the list of tasks is written. All of that
     // happens at the start of the raid, spread over many frames, with the PDA as small as a grain of dust in front of the player.
     private int _warm; // 0: done, else the step
-    private float _warmUntil;
+    private float _warmUntil, _nextWarmMap;
+    private int _warmLooks;
+    private double _warmLooking;
     private bool _warmMap, _warmTold;
     private readonly Queue<string> _faces = new(); // traders whose pictures the tasks page will want
 
@@ -2325,7 +2327,7 @@ public sealed partial class PdaController : MonoBehaviour
             string? did = null;
             switch (_warm++)
             {
-                case 1: _warmTold = false; _faces.Clear(); MakeArms(); did = "arms"; _warmUntil = Time.time + 25f; break;
+                case 1: (_warmTold, _nextWarmMap, _warmLooks, _warmLooking) = (false, 0f, 0, 0); _faces.Clear(); MakeArms(); did = "arms"; _warmUntil = Time.time + 25f; break;
                 case 2: _sounds.Prepare(); did = "sounds"; break;
                 case 3: _tasks.Refresh(); break;
                 case 4:
@@ -2350,9 +2352,14 @@ public sealed partial class PdaController : MonoBehaviour
                     if (_faces.TryDequeue(out string? face)) Traders.Picture(face);
                     if (PdaMap.Now != null && !_warmMap && _warm % 20 == 2)
                     {
+                        // Looking for it goes through everything that is loaded, so not in every other frame.
+                        if (Time.time < _nextWarmMap) { _warm = 401; break; }
+                        _nextWarmMap = Time.time + 0.5f;
+                        double before = watch.Elapsed.TotalMilliseconds;
                         _warmMap = PdaMap.TryShow(kept.Screen.Host);
+                        (_warmLooks, _warmLooking) = (_warmLooks + 1, _warmLooking + watch.Elapsed.TotalMilliseconds - before);
                         // Tried up to a few hundred times, so only the first and the one that worked are worth a line.
-                        if (_warmMap || !_warmTold) did = _warmMap ? "map" : "map, not there yet";
+                        if (_warmMap || !_warmTold) did = _warmMap ? $"map, found at look {_warmLooks}, all of them {_warmLooking:F1} ms" : "map, not there yet";
                         _warmTold = true;
                         // Not made by the game yet: once more a little later, but not for ever.
                         _warm = _warmMap || Time.time > _warmUntil ? 430 : 400;

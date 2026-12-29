@@ -69,12 +69,21 @@ internal sealed partial class DynamicMapsBridge : IMapSource
     /// <summary>Null as long as the game has not made the map screen yet.</summary>
     private object? FindScreen()
     {
+        _find ??= Finder();
+        object? screen = _find.Invoke(null, null) is IEnumerable found ? found.Cast<object?>().FirstOrDefault(s => s is UnityEngine.Object there && there != null) : null;
+        return screen == null || LooseCall.Has(screen, "TryRegisterExternalMap") ? screen : Compat.BorrowedMap.Of((Component)screen, GiveBack); // 4.1: no release has that function yet
+    }
+
+    // Going through all of the mod's classes takes tens of milliseconds, and the search is repeated until the game has made the screen.
+    private MethodInfo? _find;
+
+    private static MethodInfo Finder()
+    {
         Assembly mod = Mod;
         Type type = mod.GetTypes().FirstOrDefault(t => t.Name == "ModdedMapScreen")
             ?? mod.GetTypes().FirstOrDefault(t => t.GetMethod("TryRegisterExternalMap") is { IsStatic: false }) ?? throw new TypeLoadException("no map screen for other mods");
         MethodInfo find = typeof(Resources).GetMethods().First(m => m.Name == "FindObjectsOfTypeAll" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
-        object? screen = find.MakeGenericMethod(type).Invoke(null, null) is IEnumerable found ? found.Cast<object?>().FirstOrDefault(s => s is UnityEngine.Object there && there != null) : null;
-        return screen == null || LooseCall.Has(screen, "TryRegisterExternalMap") ? screen : Compat.BorrowedMap.Of((Component)screen, GiveBack); // 4.1: no release has that function yet
+        return find.MakeGenericMethod(type);
     }
 
     public bool IsVisible
