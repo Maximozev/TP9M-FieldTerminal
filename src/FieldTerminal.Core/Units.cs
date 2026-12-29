@@ -103,7 +103,7 @@ public sealed partial record DeviceUnit
     {
         Kind = PdaUnit.FieldPda, Name = "field PDA", Mesh = "pda.mesh", Pictures = "T_PDA",
         Width = 0.235f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0045f, 0.0012f, 0.168f, 0.1108f),
-        Lens = new(-0.1057f, 0.04725f, 0.0124f), Lamp = new(-0.0895f, 0.04725f, 0.0131f),
+        Lens = new(-0.007f, 0.0619f, 0.0122880f), Lamp = new(0.0079f, 0.0619f, 0.0129320f),
         Busy = [new(0.141f, 0.01f, 0.118f, 0.064f), new(-0.104f, 0.008f, 0.018f, 0.024f)],
         Thumbs = new(
             LeftRest: new(new(0.934f, 0.3456f, -0.089f, 0.0185f), 8.6f, 41.1f),

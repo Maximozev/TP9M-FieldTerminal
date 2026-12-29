@@ -8,11 +8,13 @@
 
 ### Fixed
 
+- The rechargeable battery looked as if it was put in the wrong way round, with its contacts facing out. They are at its ends now, where the PDA's contacts are.
 - Pressing `J` while you reload, inspect or check the magazine of a pistol took your left arm off the gun. The PDA now waits until your hand is free.
 - Automatic brightness made the screen as dark as at night under some roofs in daylight.
 - With a high screen brightness, automatic brightness looked the same in full sun and on a grey day.
 
 ### Changed
 
+- **Camera:** the lens and its lamp are now in the middle of the back, at the top, where your hands leave them free.
 - **Start-up time (SPT 5.0):** goes from 0 to 2 seconds, as in the SPT 4.1 version. If you had it higher, it is now 2.
 - **Night vision:** automatic brightness dims the screen while your goggles are on.

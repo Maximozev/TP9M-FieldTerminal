@@ -72,6 +72,10 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 ## State
 
+- **1.1.1, dev build 4** (2026-12-28, not released, 4.1 and 5.0 alike): the camera in the middle of the back, contacts of the rechargeable pack. **Not run in a raid yet.**
+  - The camera and its lamp sit in the middle, at the top edge (`LENS`, `TORCH`, `LENS_SIZE` in `build_pda.py`, `Lens`/`Lamp` in `Units.cs`). Lower is not free: the middle fingers of both hands meet at x 0, y 0.047, and the battery cover slides up to y 0.028. Between the forefingers there are 37 mm at that height. The module is 8% smaller to fit under the rubber.
+  - The pack had contacts beside its label, so with the label up they looked out of the PDA ("installed the wrong way", a player). They are only at its ends now, where the compartment has its own; the label side shows + and -. Shape and size are the same, so the hands are too.
+  - After a change to the case: `build_pda.py` three times (nothing, `finish`, `metal`; the output folder has to be a full path), then `split_keys.py`, `pack_textures.py`, `pack_mask.py`, `pack_metal.py`, and `make_item_bundle.py` for each version of the game.
 - **1.1.1, dev build 3** (2026-12-28, not released, 4.1 and 5.0 alike): automatic brightness. 289 tests, 279 runs in each simulation and all checks pass. **Not run in a raid yet.**
   - The glass carries it now (`Glass.Shine`, `_EmissionPower` times `RoomLight.Now`), as it did up to 351df75, so the page is not drawn again: from sun to dark 39 frames of drawing became none. The picked brightness stays on the page. With reflections off the glass has no light of its own, there the page still follows, in even steps (`ScreenGlow.Stepped`). Drops and mist show the page too and go along (`Glass.Light`).
   - Under a roof that the game takes for outside it was as dark as at night (50%), now about 85% by day (`Surroundings.Sides`). Night vision halves the screen (`ScreenGlow`, `NightFocus.Night`), a guess that has to be seen in a raid. With a high picked brightness, sun and a grey day were cut off at the same level, now they are pressed together (`ScreenGlow.Fit`).
