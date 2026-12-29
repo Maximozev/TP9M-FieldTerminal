@@ -913,7 +913,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (!uses)
         {
             _dragging = _pointing = false;
-            _held = null;
+            LetGo(false);
             _pointer.Rest();
             _thumb.Steer(0f, 0f);
             if (_screen.Point(!now.LongAction && HasMouse && !_lens.IsOpen, _pointer.X, _pointer.Y)) _contentMoves = 3;
@@ -940,7 +940,8 @@ public sealed partial class PdaController : MonoBehaviour
             ScreenButton? button = _screen.ButtonAt(_pointer.X, _pointer.Y);
             string? task = button == null && _page == PdaPage.Tasks && inWindow ? _screen.Tasks.IdAt(_screen.WindowY(_pointer.Y)) : null;
             _dragging = button == null && _page == PdaPage.Map && inWindow;
-            _held = button?.Hold != null ? button : null;
+            LetGo(false);
+            _held = button?.Hold != null || button?.Carry != null ? button : null;
             (float x, float y) = (_pointer.X, _pointer.Y);
             string at = button != null ? button.Name : task != null ? "a task" : _dragging ? "the map" : "an empty place";
             _pressed = $"click on {at} at {x:F0}, {y:F0}";
@@ -956,7 +957,7 @@ public sealed partial class PdaController : MonoBehaviour
             _contentMoves = 3;
             ActionLog.Goes("map dragged", null, false);
         }
-        if (_held != null && !(Input.GetMouseButton(0) && _held.Shown)) _held = null;
+        if (_held != null && !(Input.GetMouseButton(0) && _held.Shown)) LetGo(_whenPressed == null && _held.Shown);
         if (_held != null && _presses.IsDown && _whenPressed == null)
         {
             _held.HoldAt(_pointer.X, _pointer.Y, Time.deltaTime);
@@ -964,6 +965,16 @@ public sealed partial class PdaController : MonoBehaviour
             _contentMoves = 3;
         }
         if (_screen.Point(true, _pointer.X, _pointer.Y)) _contentMoves = 3;
+    }
+
+    /// <param name="done">Else it was not pressed yet, or something came in between.</param>
+    private void LetGo(bool done)
+    {
+        ScreenButton? held = _held;
+        _held = null;
+        if (held?.Release == null) return;
+        held.Release(done);
+        _contentMoves = 3;
     }
 
     /// <summary>What the buttons on the screen do.</summary>
@@ -1095,6 +1106,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (!button.Shown) return;
             button.Press();
             if (!button.HoldsInside) button.HoldAt(x, y, 0f); // a bar: a short click counts too
+            if (_held != button) button.Release?.Invoke(true); // the mouse was quicker than the thumb
             _contentMoves = 3;
         }
         else if (task != null && _page == PdaPage.Tasks && _screen.Tasks.Click(task)) TellTask();
@@ -1191,7 +1203,7 @@ public sealed partial class PdaController : MonoBehaviour
     {
         if (_screen == null || !IsOut) return;
         if (_model.Unit.Lens == null) return; // the console has none
-        if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is switched off");
+        if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is off in the F12 menu");
         else if (_rules.Mode != PdaMode.TwoHanded) Refuse("The camera needs both hands");
         else if (CanUse && _poses.Phase == PosePhase.Holding) Press(Deed.Camera, why, OpenCamera);
         else ActionLog.Did($"{why}, not possible now ({_rules.Mode}, {_poses.Phase})");
@@ -1211,8 +1223,10 @@ public sealed partial class PdaController : MonoBehaviour
             return;
         }
         _inspect.End();
-        (_dragging, _held) = (false, null);
+        LetGo(false);
+        _dragging = false;
         _screen.Viewfinder.Open(_lens.View!, _lens.Last);
+        _pointer.Put(_screen.Viewfinder.MiddleX, _screen.Viewfinder.MiddleY);
         _cameraHintUntil = Time.time + 8f;
         _contentMoves = 3;
         ActionLog.Did("camera opened");
@@ -1283,6 +1297,7 @@ public sealed partial class PdaController : MonoBehaviour
                     : _power.State != ScreenState.On || _screen!.IsBooting ? "the screen is off" : _lowered >= OutOfView ? "the PDA is down" : null;
                 if (why != null) CloseCamera(why);
             }
+            if (_rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding) _lens.GiveBack();
             if (_lens.Update(eye.position, _device!.transform.TransformPoint(At(lens)), Forward(eye), dt)) _contentMoves = 3;
             if (!_lens.IsOpen) return;
             CameraView view = _screen!.Viewfinder;

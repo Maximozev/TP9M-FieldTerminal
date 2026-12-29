@@ -52,11 +52,14 @@ internal sealed class AppsView
     private readonly List<Entry> _entries = [];
     private readonly TextMeshProUGUI _hint, _mouseValue;
     private readonly Image _frame, _knob;
-    private readonly ScreenButton _grid;
     private IReadOnlyList<PdaOption> _options;
     private List<App> _apps = [];
     private int _app, _entry, _first; // the picked app, the picked line of the list (0: the mouse), the first row of apps that is seen
-    private int _drags = -1;
+    // What the pointer does with an app. It is taken along once the pointer has moved, and before that a click opens it.
+    private const float Slack = 5f, HoldsStill = 0.6f;
+    private int _holds = -1;
+    private bool _drags;
+    private float _fromX, _fromY, _heldFor, _liftX, _liftY, _grabX, _grabY;
     private bool _fromHome; // the section was opened by an app of its own
     private string _state = "";
 
@@ -80,18 +83,12 @@ internal sealed class AppsView
     {
         (_screen, _skin, _lines, _board, _options, _changed) = (screen, screen.Skin, lines, board, options, changed);
         if (before != null) (Place, _app, _entry, _first, _fromHome) = (before.Place, before._app, before._entry, before._first, before._fromHome);
-        float wide = _skin.Wide, high = _skin.High, left = _skin.Left, top = _skin.Top;
+        float wide = _skin.Wide, high = _skin.High;
 
         _home = PdaScreen.Place(panel, 0f, 0f, wide, high);
         _hint = screen.Text(_home, 0f, high - 34f, wide, 18f, 12f, Palette.Ash, TextAlignmentOptions.Center);
         (int columns, int rows) = AppGrid.Of(PdaAppSize.Small); // the most there can be
         for (int i = 0; i < columns * rows; i++) _cells.Add(NewCell(shown));
-        // Over all of them: while they are arranged, the pointer takes them along.
-        _grid = new ScreenButton(() => $"arranging {(_drags >= 0 && _drags < _apps.Count ? _apps[_drags].Name : "apps")}", left, top, wide, high, () => shown() && Place == AppPlace.Home && IsArranging, () => _drags = -1)
-        {
-            Does = Deed.Click, Hold = Drag,
-        };
-        screen.Buttons.Add(_grid);
 
         _list = PdaScreen.Place(panel, 0f, 0f, wide, high);
         float line = (high - 2f * Edge - 5f * Gap) / 6f, half = (wide - 2f * Edge - Gap) / 2f;
@@ -115,9 +112,12 @@ internal sealed class AppsView
     {
         RectTransform root = PdaScreen.Place(_home, 0f, 0f, 10f, 10f);
         Cell cell = null!;
-        var button = new ScreenButton(() => $"app {(cell.Index < _apps.Count ? _apps[cell.Index].Name : "")}", 0f, 0f, 10f, 10f, () => shown() && Place == AppPlace.Home && root.gameObject.activeSelf, () => { _app = cell.Index; Press(); })
+        var button = new ScreenButton(() => $"app {(cell.Index < _apps.Count ? _apps[cell.Index].Name : "")}", 0f, 0f, 10f, 10f, () => shown() && Place == AppPlace.Home && root.gameObject.activeSelf, () => { })
         {
+            Does = Deed.Click, Carry = (x, y, seconds) => Hold(cell.Index, x - _skin.Left, y - _skin.Top, seconds), Release = LetGo,
+            // The ring goes with the pointer. While they are arranged it stays on the one that was picked.
             Hover = over => { cell.Over = over; Fill(); },
+            Points = () => { if (!IsArranging && !_drags && _app != cell.Index) { _app = cell.Index; Fill(); } },
         };
         cell = new Cell
         {
@@ -138,7 +138,7 @@ internal sealed class AppsView
         const float disc = 20f;
         Entry entry = null!;
         var button = new ScreenButton(() => n == 0 ? "mouse on the PDA" : $"settings {_screen.Options.Cursor.Sections.ElementAtOrDefault(n - 1)}", _skin.Left + x, _skin.Top + y, wide, high,
-            () => shown() && Place == AppPlace.List && back.gameObject.activeSelf, () => { _entry = n; Press(); }) { Hover = over => { entry.Over = over; Fill(); } };
+            () => shown() && Place == AppPlace.List && back.gameObject.activeSelf, () => { _entry = n; Press(); }) { Hover = over => { entry.Over = over; Fill(); }, Points = () => Enter(n) };
         entry = new Entry
         {
             Back = back, Button = button, Mark = PdaScreen.Box(on, 0f, 0f, 2.5f, high, Palette.Accent),
@@ -178,6 +178,7 @@ internal sealed class AppsView
     {
         Place = place;
         IsArranging &= place == AppPlace.Home;
+        (_holds, _drags) = (-1, false);
         _home.gameObject.SetActive(place == AppPlace.Home);
         _list.gameObject.SetActive(place == AppPlace.List);
         if (_lines.activeSelf != (place == AppPlace.Section)) _lines.SetActive(place == AppPlace.Section);
@@ -190,7 +191,7 @@ internal sealed class AppsView
     public void Home() { IsArranging = false; if (Place != AppPlace.Home) { ActionLog.Did("back to the apps"); Go(AppPlace.Home); } else Fill(); }
 
     /// <summary>Another page is open now.</summary>
-    public void Rest() => Arrange(false);
+    public void Rest() { (_holds, _drags) = (-1, false); Arrange(false); }
 
     /// <summary>Straight to one section.</summary>
     public void Open(string section, bool fromHome = false)
@@ -211,7 +212,7 @@ internal sealed class AppsView
     public void Arrange(bool on)
     {
         if (IsArranging == on) return;
-        (IsArranging, _drags) = (on && Place == AppPlace.Home, -1);
+        IsArranging = on && Place == AppPlace.Home;
         ActionLog.Did(IsArranging ? "arranging the apps" : "apps arranged");
         _state = "";
         Fill();
@@ -260,7 +261,7 @@ internal sealed class AppsView
     /// <summary>The picked app is another one, or, while they are arranged, it goes there itself.</summary>
     private bool To(int next)
     {
-        if (IsArranging && _app < _apps.Count && next < _apps.Count && !_board.Move(_apps[_app].Id, _apps[next].Id)) return false;
+        if ((IsArranging || _drags) && _app < _apps.Count && next < _apps.Count && !_board.Move(_apps[_app].Id, _apps[next].Id)) return false;
         _app = next;
         Fill();
         return true;
@@ -285,7 +286,7 @@ internal sealed class AppsView
         else
         {
             // A value has its arrows and its bar there.
-            _screen.Options.Cursor.Pick(_options.ToList().IndexOf(app.Line));
+            _screen.Options.Cursor.Pick(_screen.Options.Cursor.Options.ToList().IndexOf(app.Line));
             Open(app.Line.Section, true);
         }
     }
@@ -352,29 +353,49 @@ internal sealed class AppsView
         Fill();
     }
 
-    // ---- arranging with the pointer
+    // ---- the pointer
 
+    /// <summary>An app is held with the pointer, which is there now, from the corner of the window.</summary>
     /// <param name="seconds">0 for the click itself.</param>
-    private void Drag(float x, float y, float seconds)
+    private void Hold(int app, float x, float y, float seconds)
     {
+        if (Place != AppPlace.Home) return;
         (int columns, int rows) = Grid;
-        float px = x * _skin.Wide, py = y * _skin.High;
-        int at = _first * columns + Math.Clamp((int)(py / _skin.High * rows), 0, rows - 1) * columns + Math.Clamp((int)((px - Side) / (_skin.Wide - 2f * Side) * columns), 0, columns - 1);
         if (seconds <= 0f)
         {
-            _drags = -1;
-            if (at >= _apps.Count) return;
-            Cell cell = _cells[at - _first * columns];
-            Vector2 badge = BadgeAt;
-            float dx = px - cell.Root.anchoredPosition.x - badge.x, dy = py + cell.Root.anchoredPosition.y - badge.y;
-            if (dx * dx + dy * dy < BadgeSize * BadgeSize * 0.6f && _apps[at].Id != AppNames.Settings) { Remove(at); return; }
-            (_app, _drags) = (at, at);
+            (_holds, _drags, _heldFor, _fromX, _fromY) = (-1, false, 0f, x, y);
+            if (app >= _apps.Count) return;
+            Vector2 corner = _cells[app - _first * columns].Root.anchoredPosition, badge = BadgeAt;
+            (_grabX, _grabY) = (x - corner.x, y + corner.y);
+            float dx = _grabX - badge.x, dy = _grabY - badge.y;
+            if (IsArranging && dx * dx + dy * dy < BadgeSize * BadgeSize * 0.6f && _apps[app].Id != AppNames.Settings) { Remove(app); return; }
+            _app = _holds = app;
             Fill();
             return;
         }
-        if (_drags < 0) return;
+        if (_holds < 0) return;
+        _heldFor += seconds;
+        if (!_drags)
+        {
+            // Held still, as on a phone: all of them can be moved and taken away.
+            if (!IsArranging && _heldFor > HoldsStill) Arrange(true);
+            if (Math.Abs(x - _fromX) + Math.Abs(y - _fromY) < Slack) return;
+            _drags = true;
+            ActionLog.Did($"dragging the app {Picked?.Name}");
+        }
+        (_liftX, _liftY) = (Math.Clamp(x, 0f, _skin.Wide), Math.Clamp(y, 0f, _skin.High));
+        int at = _first * columns + Math.Clamp((int)(y / _skin.High * rows), 0, rows - 1) * columns + Math.Clamp((int)((x - Side) / (_skin.Wide - 2f * Side) * columns), 0, columns - 1);
         at = Math.Min(at, _apps.Count - 1);
-        if (at != _drags && To(at)) _drags = at;
+        if (at == _app || !To(at)) Fill();
+    }
+
+    private void LetGo(bool done)
+    {
+        bool opens = done && _holds >= 0 && !_drags && !IsArranging && _heldFor <= HoldsStill;
+        if (_drags) ActionLog.Did($"app {Picked?.Name} put down at place {_app + 1}");
+        (_holds, _drags) = (-1, false);
+        _state = "";
+        if (opens) Press(); else Fill();
     }
 
     // ---- drawing
@@ -445,7 +466,7 @@ internal sealed class AppsView
             _first = AppGrid.Reveal(_first, _app, _apps.Count, Grid.Columns, Grid.Rows);
         }
         string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{set.Theme.Value}{Palette.Accent}{set.AppSize.Value}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
-            + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
+            + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
         if (state == _state) return false;
         _state = state;
         PdaScreen.Touched = true;
@@ -468,7 +489,9 @@ internal sealed class AppsView
             if (!there) continue;
             App app = _apps[n];
             float x = Side + i % columns * a, y = i / columns * b, l = (a - d) / 2f;
-            cell.Root.anchoredPosition = new Vector2(x, -y);
+            bool lifted = _drags && n == _app;
+            cell.Root.anchoredPosition = lifted ? new Vector2(_liftX - _grabX, -(_liftY - _grabY)) : new Vector2(x, -y);
+            if (lifted) cell.Root.SetAsLastSibling(); // over the others
             (cell.Button.X, cell.Button.Y, cell.Button.Width, cell.Button.Height) = (_skin.Left + x, _skin.Top + y, a, b);
             bool picked = n == _app, off = app.Line?.IsOn() == false;
             Lay(cell.Ring, l - d * 0.09f, top - d * 0.09f, d * 1.18f, d * 1.18f);
@@ -477,7 +500,7 @@ internal sealed class AppsView
             Lay(cell.Value, l + 2f, top, d - 4f, d);
             Lay(cell.Name, 0f, top + d + (small ? 3.5f : d * 0.10f + 1f), a, small ? 25f : 30f);
             (Color ground, Color sign) = off ? (Palette.Line, Palette.Ash) : Colour(app.Sign, (n % columns + n / columns) % 4);
-            if (cell.Ring != null) { cell.Ring.enabled = picked || cell.Over; cell.Ring.color = IsArranging && picked ? Palette.Accent : picked ? Palette.Text : Palette.Ash; }
+            if (cell.Ring != null) { cell.Ring.enabled = picked || cell.Over; cell.Ring.color = (IsArranging || _drags) && picked ? Palette.Accent : picked ? Palette.Text : Palette.Ash; }
             if (cell.Disc != null) cell.Disc.color = ground;
             // A number says itself how much it is. All others have the sign of their section.
             string value = app.Line?.Part() != null ? app.Line.Value() : "";
@@ -493,7 +516,7 @@ internal sealed class AppsView
         }
         bool room = _apps.Count <= columns && !IsArranging;
         Skin.Show(_hint, room);
-        if (room) PdaScreen.Set(_hint, $"Hold {FootBar.Name(Plugin.Settings.Select.Value)} on a setting to pin it here");
+        if (room) PdaScreen.Set(_hint, Plugin.Settings.UsesPointer.Value ? "Pin a setting to have it here. Drag the apps to move them." : $"Hold {FootBar.Name(Plugin.Settings.Select.Value)} on a setting to pin it here");
     }
 
     /// <summary>Longer than its place: the words go below each other, about as many letters in each line.</summary>

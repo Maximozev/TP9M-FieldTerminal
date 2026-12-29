@@ -9,9 +9,11 @@ namespace FieldTerminal;
 internal sealed class SettingsView
 {
     private const float Side = 6f, Top = 6f, Arrow = 20f, BarWidth = 104f, ChoiceWidth = 92f, SwitchWidth = 26f;
-    private const float TabHeight = 15.5f, NameLeft = 12f, NameSize = 14f;
+    private const float TabHeight = 15.5f, NameLeft = 12f;
+    private float NameSize => _low ? 12.5f : 14f;
     private const float PinWide = 22f; // the column for the pins
-    private const int Most = 6; // lines on the page. With groups above them it is one less on most interfaces
+    private readonly bool _low = Plugin.Settings.CompactSettings.Value;
+    private int Most => _low ? 10 : 6; // lines on the page. With groups above them it is one less on most interfaces
 
     private sealed class Row
     {
@@ -35,7 +37,8 @@ internal sealed class SettingsView
     private readonly float _width, _track, _right;
     private readonly AppBoard _board;
     private readonly Skin _skin;
-    private float RowHeight => _skin.LineHeight;
+    private float RowHeight => _low ? 21f : _skin.LineHeight;
+    private float RowGap => _low ? Math.Min(2f, _skin.LineGap) : _skin.LineGap;
     private readonly Action _changed;
     private string _state = "";
 
@@ -49,7 +52,7 @@ internal sealed class SettingsView
         (_screen, _options, _changed, _width, _skin, _top, _high) = (screen, options, changed, width - 2f * Side, screen.Skin, top, height);
         _board = board;
         _cursor = before?._cursor ?? new OptionCursor(options) { KeepsSection = true };
-        float gap = _skin.LineGap, thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
+        float gap = RowGap, inset = _low ? 2.5f : 5f, thick = _track = _skin.Kind switch { PdaInterface.Handheld => 4f, PdaInterface.Field => 6f, _ => 3f };
         float right = _right = _width - 4f - PinWide;
         for (int i = 0; i < Most; i++)
         {
@@ -60,7 +63,7 @@ internal sealed class SettingsView
             {
                 Root = root, Back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, Palette.Raised), Mark = PdaScreen.Box(root, 0f, 0f, 2.5f, RowHeight, Palette.Accent),
                 Name = screen.Text(root, NameLeft, 0f, 200f, RowHeight, NameSize, Palette.Text, TextAlignmentOptions.Left), Note = screen.Text(root, NameLeft, 0f, 10f, RowHeight, 11f, Palette.Ash, TextAlignmentOptions.Left),
-                Button = PdaScreen.Box(root, right - ChoiceWidth, 5f, ChoiceWidth, RowHeight - 10f, Palette.Line),
+                Button = PdaScreen.Box(root, right - ChoiceWidth, inset, ChoiceWidth, RowHeight - 2f * inset, Palette.Line),
                 Track = PdaScreen.Box(root, right - Arrow - BarWidth, middle - thick / 2f, BarWidth, thick, _skin.IsHandheld ? Palette.Panel : _skin.IsZone ? Palette.Edge : Palette.Line),
                 Fill = PdaScreen.Box(root, right - Arrow - BarWidth, middle - thick / 2f, 0f, thick, Palette.Accent),
                 Grip = _skin.IsHandheld ? PdaScreen.Box(root, 0f, middle - 8f, 8f, 16f, Palette.Raised) : PdaScreen.Box(root, 0f, middle - 6f, 4f, 12f, Palette.Text),
@@ -68,7 +71,7 @@ internal sealed class SettingsView
                 Knob = _skin.IsHandheld ? PdaScreen.Box(root, 0f, middle - 4f, 8f, 8f, Palette.Accent) : PdaScreen.Box(root, 0f, middle - 4.5f, 10f, 9f, Palette.Text),
                 Less = PdaScreen.Sign(root, Icon.Previous, 0f, middle - 6f, 12f, Palette.Ash), More = PdaScreen.Sign(root, Icon.Next, right - 14f, middle - 6f, 12f, Palette.Ash),
                 Pin = AppsView.Sign(root, AppSign.Pin, _width - PinWide + 3f, middle - 7f, 14f, Palette.Ash),
-                Value = screen.Text(root, 0f, 0f, ChoiceWidth, RowHeight, 13f, Palette.Text, TextAlignmentOptions.Center),
+                Value = screen.Text(root, 0f, 0f, ChoiceWidth, RowHeight, _low ? 12f : 13f, Palette.Text, TextAlignmentOptions.Center),
             };
             _rows.Add(row);
             row.Mark.enabled = false;
@@ -148,7 +151,7 @@ internal sealed class SettingsView
         float under = Top + (groups.Count > 0 ? TabHeight + 4f : 0f);
         if (under == _under) return;
         _under = under;
-        _cursor.Lines = Math.Min(Most, (int)((_high - under) / (RowHeight + _skin.LineGap)));
+        _cursor.Lines = Math.Min(Most, (int)((_high - under) / (RowHeight + RowGap)));
         foreach (Row row in _rows)
         {
             row.Root.anchoredPosition = new Vector2(Side, -(under + row.Buttons[0].Below));

@@ -32,6 +32,8 @@ public sealed class PdaOption
     public bool IsQuick { get; private set; }
     /// <summary>It only does something, and has no value.</summary>
     public bool IsButton { get; private set; }
+    /// <summary>It has a place of its own and can be an app, but is no line on the settings page.</summary>
+    public bool IsApart { get; private set; }
     /// <summary>Why it does nothing at the moment, in a few words. Empty: it works.</summary>
     public Func<string> Note { get; private set; } = () => "";
     public Func<string> Value { get; }
@@ -46,9 +48,11 @@ public sealed class PdaOption
     }
 
     /// <summary>The same option as a part of another section. What was its section becomes its group there.</summary>
-    public PdaOption In(string section, string? group = null) => new(section, Name, Value, Part, IsOn, _step, _to) { Group = group ?? Section, IsQuick = IsQuick, IsButton = IsButton, Note = Note };
+    public PdaOption In(string section, string? group = null) => new(section, Name, Value, Part, IsOn, _step, _to) { Group = group ?? Section, IsQuick = IsQuick, IsButton = IsButton, IsApart = IsApart, Note = Note };
 
     public PdaOption Quick(bool quick = true) { IsQuick = quick; return this; }
+
+    public PdaOption Apart() { IsApart = true; return this; }
 
     public PdaOption Noted(Func<string> note) { Note = note; return this; }
 
