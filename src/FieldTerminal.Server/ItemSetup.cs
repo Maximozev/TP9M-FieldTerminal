@@ -4,6 +4,7 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
+using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Modding.Custom;
@@ -11,11 +12,12 @@ using SPTarkov.Server.Core.Services.Modding.Custom;
 namespace FieldTerminal.Server;
 
 /// <summary>
-/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Mechanic, with batteries.
+/// Makes the two PDAs items with room for one battery, lets them into the special slots, and puts them on sale at Mechanic, with batteries and
+/// with the USB drives that have their updates.
 /// Runs at Preload, because the server refuses new items once the profiles are loaded.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Preload + 1)]
-public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, TradersTable traders, CustomItemService items) : IOnLoad
+public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, TradersTable traders, CustomItemService items, ItemConfig loot) : IOnLoad
 {
     /// <param name="Model">The bundle that it looks like.</param>
     /// <param name="Inside">The battery that a new one comes with.</param>
@@ -29,6 +31,19 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M v2", "TP-9M v2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
             "The second version of the field PDA, in a rugged case. It does all that the first one does, and the same battery lasts 50% longer. It runs on one battery, which goes inside. It works from anywhere in your gear."),
     ];
+
+    /// <param name="Model">One of the game's own flash drives.</param>
+    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description);
+
+    // The same goes for these IDs. The client part knows the first one of each, see DriveUpdates.
+    public static readonly Drive[] Drives =
+    [
+        new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "USB drive with system update 1", "Update 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, DriveText),
+        new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "USB drive with system update 2", "Update 2", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, DriveText),
+    ];
+    private const string DriveText = "A USB drive with an update for the Field PDA-7M and the TP-9M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";
+    private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
+
     private const string BatteryOffer = "6b2fa3d45e81c07b92f4d0a3";
 
     private const string SimpleContainer = "5795f317245977243854e041", Wallet = "5783c43d2459774bbe137486", SpecialEquipment = "5b47574386f77428ca22b345";
@@ -56,8 +71,9 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         Trader? mechanic = traders.GetTrader(Traders.MECHANIC);
         // One that fails takes nothing away from the other.
         string[] ready = [.. Pdas.Select(pda => Make(pda, mechanic))];
+        string[] drives = [.. Drives.Select(drive => Make(drive, mechanic))];
         bool sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice);
-        string told = $"[FieldTerminal] {string.Join("; ", ready)}; {charged} batteries with a charge, sold by Mechanic {sold}";
+        string told = $"[FieldTerminal] {string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
     }
@@ -109,6 +125,34 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 
         bool sold = mechanic != null && Sell(mechanic, device.Offer, device.Id, device.Price, device.Inside);
         return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Mechanic {sold}, ready";
+    }
+
+    private string Make(Drive drive, Trader? mechanic)
+    {
+        CreateItemResult made = items.CreateItemFromClone(new NewItemFromCloneDetails
+        {
+            ItemTplToClone = FlashDrive, ParentId = Information, NewId = drive.Id, NewItemName = drive.ItemName,
+            AddToFleaPriceDb = false,
+            HandbookPriceRoubles = drive.Price, HandbookParentId = InformationItems,
+            Locales = new Dictionary<string, LocaleDetails>
+            {
+                ["en"] = new() { Name = drive.Name, ShortName = drive.ShortName, Description = drive.Description },
+            },
+        }, typeof(ItemSetup).Assembly);
+        if (!made.Success || !templates.Items.TryGetValue(drive.Id, out TemplateItem? item) || item.Properties is not { } look)
+        {
+            logger.Error($"[FieldTerminal] The {drive.Name} could not be made: {string.Join(", ", made.Errors ?? [])}");
+            return $"{drive.ShortName} missing";
+        }
+        look.Prefab = new Prefab { Path = drive.Model, Rcid = "" };
+        look.BackgroundColor = "orange";
+        look.CanSellOnRagfair = false;
+        look.ExaminedByDefault = true;
+        look.DiscardLimit = -1;
+        // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
+        loot.RewardItemBlacklist.Add(drive.Id);
+        loot.LootableItemBlacklist.Add(drive.Id);
+        return $"{drive.ShortName} sold by Mechanic {mechanic != null && Sell(mechanic, drive.Offer, drive.Id, drive.Price)}";
     }
 
     private static bool Sell(Trader trader, string offer, string item, double price, string? inside = null)

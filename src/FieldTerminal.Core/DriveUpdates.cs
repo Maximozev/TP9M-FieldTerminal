@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FieldTerminal.Core;
+
+/// <summary>What is on a USB drive that Mechanic sells.</summary>
+/// <param name="Id">How it is noted down for a PDA. Never change it.</param>
+/// <param name="Template">The item made by the server part. Never change it either: it is in the profiles.</param>
+/// <param name="Megabytes">What the screen counts up to.</param>
+/// <param name="About">One line for the player.</param>
+public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
+
+/// <summary>
+/// The updates there are, one for each kind of drive. What they add to a PDA is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
+/// </summary>
+public static class DriveUpdates
+{
+    public static readonly IReadOnlyList<DriveUpdate> All =
+    [
+        new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, "For the Field PDA-7M and the TP-9M v2."),
+        new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, "For the Field PDA-7M and the TP-9M v2."),
+    ];
+
+    public static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
+    public static DriveUpdate? Of(string? template) => All.FirstOrDefault(u => u.Template == template);
+
+    /// <summary>Which of the drives the player has with them goes in: the first one with something new, or else any.</summary>
+    /// <returns>Its number, or -1.</returns>
+    public static int Choose(IReadOnlyList<DriveUpdate> carried, Func<DriveUpdate, bool> installed)
+    {
+        for (int i = 0; i < carried.Count; i++) if (!installed(carried[i])) return i;
+        return carried.Count > 0 ? 0 : -1;
+    }
+}
+
+/// <summary>Which PDA has which updates. They belong to that one PDA: another one of the same kind does not have them.</summary>
+/// <param name="saved">From <see cref="Text"/>. What cannot be read is left out.</param>
+public sealed class InstalledUpdates(string? saved)
+{
+    /// <summary>The oldest are forgotten: PDAs that were lost or sold would be kept for ever.</summary>
+    public const int Most = 60;
+
+    private readonly List<(string Pda, List<string> Updates)> _all = Read(saved);
+
+    private static List<(string, List<string>)> Read(string? saved)
+    {
+        var all = new List<(string Pda, List<string> Updates)>();
+        foreach (string one in (saved ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] parts = one.Split('=');
+            if (parts.Length != 2 || parts[0].Trim() is not { Length: > 0 } pda || all.Any(a => a.Pda == pda)) continue;
+            List<string> updates = [.. parts[1].Split('+').Select(u => u.Trim()).Where(u => u.Length > 0).Distinct()];
+            if (updates.Count > 0) all.Add((pda, updates));
+        }
+        return all;
+    }
+
+    public bool Has(string pda, DriveUpdate update) => _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
+    public int Count(string pda) => _all.Where(a => a.Pda == pda).Sum(a => a.Updates.Count);
+
+    /// <summary>What the start-up screen says. Empty: it is as it came.</summary>
+    public string Version(string pda) => Count(pda) is > 0 and var count ? $"System 1.{count}" : "";
+
+    public void Add(string pda, DriveUpdate update)
+    {
+        if (Has(pda, update)) return;
+        int at = _all.FindIndex(a => a.Pda == pda);
+        List<string> updates = at < 0 ? [] : _all[at].Updates;
+        if (at >= 0) _all.RemoveAt(at);
+        updates.Add(update.Id);
+        _all.Add((pda, updates));
+        while (_all.Count > Most) _all.RemoveAt(0);
+    }
+
+    public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
+}
+
+/// <summary>None: the page is free. Ask: install it? Known: it is installed already. Loads, then Restarts counts down to the restart. Done, and Stopped before it was.</summary>
+public enum UpdateStage { None, Ask, Known, Loads, Restarts, Done, Stopped }
+
+/// <summary>
+/// An update from a USB drive: the PDA asks, loads it, and restarts with it. The drive has to stay in until it is loaded. It only goes on while
+/// the player has the lit screen in front of them, so nothing of it is missed.
+/// </summary>
+public sealed class UpdateFlow
+{
+    public const float Loading = 12f, Countdown = 3.4f, Reading = 9f;
+
+    private float _time;
+    private bool _in, _restarted;
+
+    public UpdateStage Stage { get; private set; }
+    public DriveUpdate? What { get; private set; }
+    /// <summary>While it asks: Install is picked, and not Later.</summary>
+    public bool Yes { get; set; } = true;
+    /// <summary>Something of it is on the screen, and the page behind it cannot be used. While the PDA restarts there is nothing.</summary>
+    public bool Shows => Stage != UpdateStage.None && !_restarted;
+    /// <summary>For how long this has been shown.</summary>
+    public float Seconds => _time;
+
+    /// <summary>How much is loaded, 0 to 1. Now quicker and now slower, as such a thing is, but it never stops and never goes back.</summary>
+    public float Part => Stage switch { UpdateStage.Loads => Loaded(_time / Loading), UpdateStage.Restarts or UpdateStage.Done => 1f, _ => 0f };
+    /// <summary>Whole seconds until it restarts.</summary>
+    public int Left => Stage == UpdateStage.Restarts ? Math.Max(1, (int)Math.Ceiling(Countdown - 0.4f - _time)) : 0;
+
+    public static float Loaded(float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        const float turn = 2f * MathF.PI;
+        return Math.Clamp(t + 0.022f * MathF.Sin(3f * turn * t) + 0.009f * MathF.Sin(8f * turn * t), 0f, 1f);
+    }
+
+    /// <summary>The drive is in.</summary>
+    public void Plugged(DriveUpdate what, bool known)
+    {
+        (What, _in) = (what, true);
+        Enter(known ? UpdateStage.Known : UpdateStage.Ask);
+    }
+
+    /// <summary>It is out. Loaded once, the PDA does not need it any more.</summary>
+    public void Unplugged()
+    {
+        _in = false;
+        if (Stage == UpdateStage.Loads) Enter(UpdateStage.Stopped);
+        else if (Stage is UpdateStage.Ask or UpdateStage.Known) Enter(UpdateStage.None);
+    }
+
+    /// <summary>The PDA has no power any more: what was not installed by then begins anew.</summary>
+    public void LostPower()
+    {
+        if (Stage is UpdateStage.Loads or UpdateStage.Restarts && !_restarted) Enter(_in ? UpdateStage.Ask : UpdateStage.Stopped);
+    }
+
+    /// <summary>The player has pressed the button that is picked, or the only one there is. Returns true when that did something.</summary>
+    public bool Press()
+    {
+        if (!Shows || Stage is UpdateStage.Loads or UpdateStage.Restarts) return false;
+        Enter(Stage == UpdateStage.Ask && Yes ? UpdateStage.Loads : UpdateStage.None);
+        return true;
+    }
+
+    /// <param name="seen">The screen is on and in front of the player, and the PDA is not restarting.</param>
+    /// <returns>True in the step in which the update is installed and the PDA has to restart.</returns>
+    public bool Step(float seconds, bool seen)
+    {
+        if (Stage == UpdateStage.None || !seen) return false;
+        if (_restarted) { Enter(UpdateStage.Done); return false; }
+        _time += seconds;
+        switch (Stage)
+        {
+            case UpdateStage.Loads when _time >= Loading: Enter(UpdateStage.Restarts); break;
+            case UpdateStage.Restarts when _time >= Countdown: return _restarted = true;
+            case UpdateStage.Known or UpdateStage.Done or UpdateStage.Stopped when _time >= Reading: Enter(UpdateStage.None); break;
+        }
+        return false;
+    }
+
+    public void Reset()
+    {
+        _in = false;
+        Enter(UpdateStage.None);
+    }
+
+    private void Enter(UpdateStage stage)
+    {
+        (Stage, _time, _restarted, Yes) = (stage, 0f, false, true);
+        if (stage == UpdateStage.None) What = null;
+    }
+}

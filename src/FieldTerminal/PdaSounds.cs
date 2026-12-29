@@ -25,9 +25,9 @@ internal sealed partial class PdaSounds
     /// <summary>Times match the keys in PdaPoses.</summary>
     public void Draw() => Start(false,
         (0.02f, () => Item(Cloth, EInventorySoundType.pickup, 0.9f)),
-        (0.20f, () => Game(GameClips.HeavyDraw, 0.75f)),
-        (0.42f, () => Game(GameClips.Draw, 1f)),
-        (1.12f, () => Item(Plastic, EInventorySoundType.pickup, 0.8f)));
+        (0.12f, () => Game(GameClips.HeavyDraw, 0.75f)),
+        (0.30f, () => Game(GameClips.Draw, 1f)),
+        (0.90f, () => Item(Plastic, EInventorySoundType.pickup, 0.8f)));
 
     /// <param name="from">Seconds into the movement at which it starts, when the PDA was not all the way up.</param>
     public void PutAway(float speed, float from) => Start(false, new (float At, Action Play)[]
@@ -102,6 +102,7 @@ internal sealed partial class PdaSounds
         {
             switch (cue)
             {
+                case StickCue.Turn: Item(Plastic, EInventorySoundType.pickup, 0.5f); break;
                 case StickCue.Leave: Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
                 case StickCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
                 case StickCue.In: Item(Plastic, EInventorySoundType.drop, 0.8f); Own("pda_click2"); break;

@@ -6,7 +6,7 @@ namespace FieldTerminal.Core;
 /// <summary>The two USB sticks, after the game's own Secure Flash drive and Sliderkey.</summary>
 public enum UsbDrive { Key, Slider }
 
-public enum StickCue { Leave, Take, In, Grab, Out, Stow, Hold }
+public enum StickCue { Turn, Leave, Take, In, Grab, Out, Stow, Hold }
 
 /// <summary>One moment of plugging the USB stick in or pulling it out. Places are in metres from where it is when it is all the way in, as the PDA lies: x right, y up out of the port, z away from the player.</summary>
 /// <param name="Look">What the left hand adds to the hold, so that the right one reaches the port. Pitch, Yaw and Roll are one turn: the axis, as long as the degrees around it.</param>
@@ -67,13 +67,14 @@ public sealed class StickMotion
     }
 
     /// <summary>From here on the left hand has the case alone.</summary>
-    private const float Alone = 0.66f;
+    private const float Alone = 0.54f;
 
     /// <summary>Both hands turn the case. Meanwhile the left one goes around the corner to its lower edge, and then turns it further alone.</summary>
     private void HandOver()
     {
-        _offer.To(0.02f, 0f).By(Alone, Handed).To(1.80f, 1f);
-        _cradle.To(0.12f, 0f).To(Alone + 0.06f, 1f);
+        Cue(0.02f, StickCue.Turn);
+        _offer.To(0f, 0f).By(Alone, Handed).To(Alone + 1.14f, 1f);
+        _cradle.To(0.04f, 0f).To(Alone + 0.05f, 1f);
     }
 
     /// <summary>And back again.</summary>

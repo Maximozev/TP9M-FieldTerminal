@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using FieldTerminal.Core;
+
+/// <summary>The updates from USB drives.</summary>
+static class UpdateTests
+{
+    private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
+    private static readonly DriveUpdate One = DriveUpdates.All[0], Two = DriveUpdates.All[1];
+
+    private static UpdateFlow Until(UpdateFlow f, UpdateStage stage, float most = 30f)
+    {
+        for (float t = 0f; t < most && f.Stage != stage; t += 0.02f) f.Step(0.02f, true);
+        True(f.Stage == stage, $"{f.Stage}, not {stage}");
+        return f;
+    }
+    private static UpdateFlow Asked() { var f = new UpdateFlow(); f.Plugged(One, false); return f; }
+    private static UpdateFlow Loads() { UpdateFlow f = Asked(); True(f.Press() && f.Stage == UpdateStage.Loads, "loads"); return f; }
+
+    public static void Run(Action<string, Action> test)
+    {
+        test("an update asks, loads, restarts once and is there", () =>
+        {
+            UpdateFlow f = Asked();
+            for (int i = 0; i < 3000; i++) f.Step(0.02f, true);
+            True(f.Stage == UpdateStage.Ask, "it waits for the answer"); f.Press();
+            float before = -1f; int restarts = 0, shown = 9;
+            for (int i = 0; i < 1000 && f.Stage != UpdateStage.Done; i++)
+            {
+                if (f.Step(0.02f, true)) { restarts++; True(!f.Shows && f.Part == 1f, "nothing on the page while it restarts"); }
+                True(f.Part >= before, "never back"); before = f.Part;
+                if (f.Stage == UpdateStage.Restarts) { True(f.Left <= shown && f.Left >= 1, "counts down"); shown = f.Left; }
+            }
+            True(restarts == 1 && f.Stage == UpdateStage.Done && f.Shows && shown == 1, $"{restarts} restarts, {f.Stage}, {shown}");
+            Until(f, UpdateStage.None); True(f.What == null, "nothing left");
+        });
+        test("the download never stops, never goes back, and reaches both ends", () =>
+        {
+            True(UpdateFlow.Loaded(0f) == 0f && UpdateFlow.Loaded(1f) == 1f, "the ends");
+            for (float t = 0.002f; t < 1f; t += 0.002f) True(UpdateFlow.Loaded(t) - UpdateFlow.Loaded(t - 0.002f) > 0.0001f, $"stands at {t}");
+        });
+        test("an update waits while nobody sees the screen", () =>
+        {
+            UpdateFlow f = Loads(); f.Step(3f, true); float at = f.Part;
+            for (int i = 0; i < 100; i++) f.Step(1f, false);
+            True(f.Part == at && f.Stage == UpdateStage.Loads, "stays where it was");
+        });
+        test("pulled out too early nothing is installed, and later it does not matter", () =>
+        {
+            UpdateFlow f = Loads(); f.Step(5f, true); f.Unplugged(); True(f.Stage == UpdateStage.Stopped, "stopped"); True(f.Press() && f.Stage == UpdateStage.None, "OK closes it");
+            f = Asked(); f.Unplugged(); True(f.Stage == UpdateStage.None, "asked only");
+            f = Until(Loads(), UpdateStage.Restarts); f.Unplugged(); bool restarts = false;
+            for (int i = 0; i < 300; i++) restarts |= f.Step(0.02f, true);
+            True(restarts, "goes on without it");
+        });
+        test("without power an update begins anew, but not one that is installed", () =>
+        {
+            UpdateFlow f = Loads(); f.Step(5f, true); f.LostPower(); True(f.Stage == UpdateStage.Ask && f.Part == 0f, "asks again");
+            f = Until(Loads(), UpdateStage.Restarts); f.Unplugged(); f.LostPower(); True(f.Stage == UpdateStage.Stopped, "the stick is out");
+            f = Until(Loads(), UpdateStage.Restarts); while (!f.Step(0.02f, true)) { } f.LostPower(); f.Step(0.02f, true); True(f.Stage == UpdateStage.Done, "installed is installed");
+        });
+        test("Later leaves the PDA as it is, and one that is there is not installed twice", () =>
+        {
+            UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");
+            f.Plugged(One, true); True(f.Stage == UpdateStage.Known && f.Yes, "known"); f.Press(); True(f.Stage == UpdateStage.None, "closed");
+        });
+        test("updates belong to one PDA and are read again as they were written", () =>
+        {
+            var all = new InstalledUpdates(null); True(all.Text == "" && all.Version("a") == "", "as it came");
+            all.Add("a", One); all.Add("a", One); all.Add("b", Two); all.Add("a", Two);
+            var read = new InstalledUpdates(all.Text);
+            True(read.Text == all.Text && read.Has("a", One) && read.Has("a", Two) && read.Has("b", Two) && !read.Has("b", One) && !read.Has("c", One), read.Text);
+            True(read.Version("a") == "System 1.2" && read.Version("b") == "System 1.1", "the version");
+            foreach (string odd in new[] { ";;=", "a", "a=", "=one", "a=b=c", " ; a = one + ;" }) _ = new InstalledUpdates(odd).Text;
+            True(new InstalledUpdates(" a = one + ;x").Has("a", One), "spaces do not matter");
+        });
+        test("updates of lost PDAs are forgotten, the latest are kept", () =>
+        {
+            var all = new InstalledUpdates("");
+            for (int i = 0; i < 100; i++) { all.Add("own", i == 0 ? One : Two); all.Add($"p{i}", One); if (i == 1) True(all.Has("own", One) && all.Has("own", Two), "both"); }
+            True(all.Text.Split(';').Length == InstalledUpdates.Most && all.Has("p99", One) && !all.Has("p0", One), "the oldest go");
+        });
+        test("the drive with something new goes in first", () =>
+        {
+            True(DriveUpdates.Choose([], _ => false) == -1, "none"); True(DriveUpdates.Choose([One, Two], u => u == One) == 1, "the new one");
+            True(DriveUpdates.Choose([Two, One], _ => true) == 0, "any"); True(DriveUpdates.Choose([Two, One], _ => false) == 0, "the first");
+        });
+        test("every drive has its own item, and both kinds are there", () =>
+        {
+            True(DriveUpdates.All.Select(u => u.Template).Distinct().Count() == DriveUpdates.All.Count && DriveUpdates.All.All(u => u.Template.Length == 24), "the items");
+            foreach (UsbDrive drive in Enum.GetValues(typeof(UsbDrive))) True(DriveUpdates.Of(DriveUpdates.For(drive).Template)?.Drive == drive, drive.ToString());
+            True(DriveUpdates.Of(null) == null && DriveUpdates.Of("x") == null && DriveUpdates.All.All(u => u.Id.IndexOfAny([';', '=', '+']) < 0), "others are not");
+        });
+    }
+}

@@ -16,6 +16,10 @@ internal sealed class PdaActions
     public required Action<float, float> Pan;
     public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady;
     public required Action<float> CameraZoom;
+    /// <summary>For an update from a USB drive: its button was clicked, or the pointer came to it. True for Install.</summary>
+    public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
+    /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
+    public Func<string> Version = () => "";
 }
 
 /// <summary>A place on the page that can be clicked. The mouse is over it in units of the page, from the top left.</summary>
@@ -41,7 +45,9 @@ internal sealed class ScreenButton(Func<string> name, float x, float y, float wi
     public string Name => name();
     public bool Shown => shown();
     public void Press() => press();
-    public bool Contains(float px, float py) => px >= X && px < X + Width && py >= Y && py < Y + Height;
+    /// <summary>Only this part of it counts, from its upper left corner. Null: all of it.</summary>
+    public Func<float, float, bool>? Shape;
+    public bool Contains(float px, float py) => px >= X && px < X + Width && py >= Y && py < Y + Height && Shape?.Invoke(px - X, py - Y) != false;
     public void HoldAt(float px, float py, float seconds)
     {
         Carry?.Invoke(px, py, seconds);

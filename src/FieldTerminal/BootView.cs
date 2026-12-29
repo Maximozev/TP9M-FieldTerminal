@@ -83,6 +83,7 @@ internal sealed class BootView
         _page = PdaScreen.Box(_root, 0f, 0f, W, H, screen.Skin.IsHandheld ? Palette.Panel : Palette.Ink).rectTransform;
         _page.gameObject.AddComponent<RectMask2D>();
         _load = screen.Skin.Kind switch { PdaStyle.Handheld => Handheld(screen), PdaStyle.Field => Field(screen), PdaStyle.Command => Command(screen), PdaStyle.Slate => Slate(screen), PdaStyle.Console => Console(screen), _ => Zone(screen) };
+        if (screen.Version is { Length: > 0 } version) screen.Text(_page, 0f, H - 26f, W, 16f, 12f, Palette.Ash, TextAlignmentOptions.Center, version);
     }
 
     private static float Between(float part, float from, float to) => Mathf.Clamp01((part - from) / (to - from));
