@@ -190,7 +190,7 @@ Almost everything is on the PDA's own **Settings** page. It works at once and is
 | **Battery life** | Makes all batteries last from a quarter to ten times as long |
 | **AA**, **Rechargeable**, **GreenBat** | For each one: whether the PDA runs on it, and for how many minutes |
 | **Start-up screen** | Off: the PDA is on at once |
-| **Start-up time** | 2 seconds is normal, 0 is at once, 10 is the most |
+| **Start-up time** | 2 seconds is normal and the most, 0 is at once |
 
 ## Works with
 

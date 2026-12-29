@@ -12,8 +12,8 @@ public sealed class Reboot
 {
     public const float Closing = 0.30f, Dark = 0.35f, Loading = 1.90f, Opening = 0.30f;
 
-    /// <summary>How long a start-up may take, all of it, in seconds. Players can make it quicker than usual, down to none, or slower.</summary>
-    public const float LeastStart = 0f, UsualStart = 2f, MostStart = 10f;
+    /// <summary>How long a start-up may take, all of it, in seconds. Players can make it quicker than usual, down to none, but not slower.</summary>
+    public const float LeastStart = 0f, UsualStart = 2f, MostStart = UsualStart;
 
     private float _time, _loading = Loading, _opening = Opening;
     public BootStage Stage { get; private set; }
