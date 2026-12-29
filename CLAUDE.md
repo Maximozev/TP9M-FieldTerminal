@@ -62,13 +62,37 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 # TP-9M Field Terminal (PDA)
 
-**Branch `spt-4.1`**: the SPT 4.1.x version (BepInEx 5, Mono, net472). See "SPT 4.1" below first; the rest was written for the 5.0 version on the other branch and holds for both unless it says otherwise.
+**Branches `spt-4.1` and `dev-4.1`**: the SPT 4.1.x version (BepInEx 5, Mono, net472). See "SPT 4.1" below first; the rest was written for the 5.0 version on `main` and `dev` and holds for both unless it says otherwise.
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
+## Where we left off (2026-12-29)
+
+Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
+
+**Out now:** dev build 11, on GitHub as `v1.1.1-dev11` with both zips, and in Joel's three installs. Nobody has played it. The four steps under "To test in dev11" in `docs/notes-1.1.1.md` (on `dev`) are open. Tick a box only when a person says it worked in a raid.
+
+**Being made, not in any build:**
+
+1. **TP-9M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It is called **TP-9M v2**, never "PDA-7M v2". The first one stays "Field PDA-7M".
+   - It is on the branch `v2-tablet`, made from `dev` at build 6 and for 5.0 only. That branch is **only on Joel's PC** (`H:\SPTMods\TP9M-FieldTerminal-v2`) and has never been run in the game. Its own CLAUDE.md has the details.
+   - Next: run it in the game, bring `dev` into it, merge it into `dev`, then make it for `dev-4.1`. Conflicts to expect: this file, `PdaController`, `CarriedPda`, `Settings`, `ItemSetup`, README, the test list and the csproj.
+   - What came after build 6 knows only the first PDA. Check with the v2: the unload key of UI Fixes, the diary chime, rain and snow, the camera in steps.
+2. **Durability**, for both tablets: they wear with the raid hours they are carried, and only Mechanic repairs them. Scratches, cracks, dead pixels and more show up bit by bit. The plan with the patches, the numbers and the traps is `docs/durability-plan.md` on `dev`. Nothing of it is in the mod.
+   - **The battery cover can get lost, on both tablets**, from condition 45 down. The change of the battery then has to leave out sliding the cover off and on.
+   - Every kind of damage is in a video on Joel's PC (`.work/damage/PDA-damage.mp4`). Joel still has to say which ones stay.
+3. **4K pictures for the first PDA**: made as a trial on Joel's PC (`.work/pda4k`), not in a build. Sharper close up, hardly different at the usual distance, 35 to 40 MB more video memory. Joel still has to decide. The v2 has 4K pictures.
+
+**Left open on purpose:** support for the mod Batteries Recharged, and automatic brightness for lamps in a room. Do not start on them unless a person asks.
+
 ## State
 
-- **1.1.1, dev build 9** (2026-12-29, not released, 4.1 and 5.0 alike): the picked line of the settings and of the map's layers follows the pointer, the apps page glides, sizes itself and has a ring that fades, rain and snow are back on 5.0. 312 tests, 291 runs in each simulation and all checks pass. **Not run in a raid yet.**
+- **1.1.1, dev build 11** (2026-12-29, not released, 4.1 and 5.0 alike): the wheel in the settings, the unload key of UI Fixes, no chime without a PDA. 312 tests, 292 runs in each simulation and all checks pass. **Not run in a raid yet.**
+  - The wheel moves the page of the settings and of the map's layers, not the picked line (`SettingsView.Roll`, `LayersView.Roll`, `OptionCursor.Scroll`). Before, the wheel moved the line and the pointer took it back at once, so it jumped. While the page glides the pointer picks again what is under it (`PdaScreen.PointAgain`); the trembling of the hands does not count as moving the mouse (`Trembles`).
+  - `Compat/UnloadKey.cs` reads the key of UI Fixes by reflection (`UIFixes.Settings.UnloadKeyBind`), so that mod is not needed. `CarriedPda.MayUnload` decides, `PdaInInventory.ReadKey` does it.
+  - The diary chime played for every finished objective, with or without a PDA (a player's report). `PdaController.CanSignal`: only with a PDA and a charged battery, or when no item is needed.
+- **1.1.1, dev build 10** (2026-12-29, not released, 4.1 and 5.0 alike): Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices. The rest is build 9. Joel played it and all seven steps of the list were good, rain and snow on 5.0 too.
+- **1.1.1, dev build 9** (2026-12-29, not released, 4.1 and 5.0 alike): the picked line of the settings and of the map's layers follows the pointer, the apps page glides, sizes itself and has a ring that fades, rain and snow are back on 5.0. 312 tests, 291 runs in each simulation and all checks pass. Played as build 10.
   - Weather: in 5.0 `RainController` is an empty shell, its static values never change, so nothing ever fell on the PDA. `Compat/Falling.cs` has the live source of each version: `PrecipitationController` (rain and snow are two numbers there) and a ray upwards in 5.0, `RainController` in 4.1. The log now says "snow falls, 40%, but the PDA is under a roof".
   - `AppsView`: `_first` is the row the page goes to, `_seen` where it is now. An app keeps its cell while the page glides (place modulo the number of cells), and `Dress` only writes what `Look` says is different. Only `To` brings the picked app into view, not the pointer, or the page would run away from the wheel.
   - The ring fades (`RingFades`). Some drivers have Smooth Motion or frame generation, which draws pictures between the game's own and takes a jump for a movement. A recording of the game does not show those.
