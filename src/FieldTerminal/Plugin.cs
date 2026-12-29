@@ -43,6 +43,7 @@ public sealed class Plugin : BasePlugin
     {
         Logger = Log;
         CarryOldSettings();
+        Settings.KeepOldNames(Config);
         Settings = new Settings(Config);
         Settings.KeepSaved();
         PdaMap.Begin(Config);

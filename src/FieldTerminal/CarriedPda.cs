@@ -323,6 +323,8 @@ internal static class PdaInInventory
         Try(harmony, typeof(EFT.Trading.Assortment), nameof(EFT.Trading.Assortment.GetSchemeForItem), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepPrice)));
         Try(harmony, typeof(EFT.UI.DragAndDrop.TradingItemView), nameof(EFT.UI.DragAndDrop.TradingItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepLit)));
         Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkSpecial)));
+        Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
+        Try(harmony, typeof(EFT.UI.ItemSpecificationPanel), nameof(EFT.UI.ItemSpecificationPanel.RecreateAttributeBars), null, new HarmonyMethod(typeof(PdaInInventory), nameof(TellUpdates)));
         Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
     }
@@ -574,6 +576,85 @@ internal static class PdaInInventory
             sign.gameObject.SetActive(true);
         }
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
+    }
+
+    // The game uses its icons again for other items, so each one that ever had the sign is remembered.
+    private static readonly Dictionary<int, UnityEngine.UI.Image> Signs = [];
+    private static readonly UnityEngine.Sprite?[] Arrows = new UnityEngine.Sprite?[2];
+
+    private static int UpdatesIn(Item item) => CarriedPda.IsNeeded && PdaItem.Is(item.StringTemplateId) ? new InstalledUpdates(Plugin.Settings.Updates.Value).Count(item.Id) : 0;
+
+    /// <summary>A PDA with an update has a green arrow on its icon, beside SPEC. With both updates it has two.</summary>
+    private static void MarkUpdated(ItemViewStats __instance, Item item, bool examined)
+    {
+        try
+        {
+            int id = __instance.GetInstanceID(), count = item != null && examined ? UpdatesIn(item) : 0;
+            bool had = Signs.TryGetValue(id, out UnityEngine.UI.Image? sign) && sign != null;
+            if (count == 0) { if (had) sign!.gameObject.SetActive(false); return; }
+            if (!had)
+            {
+                if (__instance._specialIcon is not { } special || special == null) return;
+                var made = new UnityEngine.GameObject("FieldTerminalUpdates");
+                var place = made.AddComponent<UnityEngine.RectTransform>();
+                place.SetParent(special.transform.parent, false);
+                place.SetSiblingIndex(special.transform.GetSiblingIndex() + 1);
+                sign = made.AddComponent<UnityEngine.UI.Image>();
+                sign.raycastTarget = false;
+                var room = made.AddComponent<UnityEngine.UI.LayoutElement>();
+                room.minWidth = room.preferredWidth = room.minHeight = room.preferredHeight = ArrowSize;
+                // Without a row that places it, it goes to the right of the sign itself.
+                if (special.transform.parent.GetComponent<UnityEngine.UI.LayoutGroup>() == null)
+                {
+                    UnityEngine.RectTransform beside = special.rectTransform;
+                    (place.anchorMin, place.anchorMax, place.pivot) = (beside.anchorMin, beside.anchorMax, beside.pivot);
+                    place.anchoredPosition = beside.anchoredPosition + new UnityEngine.Vector2(beside.rect.width + 2f, 0f);
+                }
+                place.sizeDelta = new UnityEngine.Vector2(ArrowSize, ArrowSize);
+                if (Signs.Count > 400) foreach (int gone in Signs.Where(s => s.Value == null).Select(s => s.Key).ToArray()) Signs.Remove(gone);
+                Signs[id] = sign;
+            }
+            sign!.sprite = Arrow(Math.Min(count, 2));
+            sign.gameObject.SetActive(true);
+            if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's icon shows its updates: {count}");
+        }
+        catch (Exception e) { Tell("The PDA's icon does not show its updates", e); }
+    }
+
+    private const int ArrowSize = 14;
+
+    /// <summary>One arrow up, or two on top of each other, with a dark edge so that it can be seen on any colour.</summary>
+    private static UnityEngine.Sprite Arrow(int count)
+    {
+        if (Arrows[count - 1] is { } known && known != null) return known;
+        const int fine = 4, size = ArrowSize * fine;
+        var picture = new UnityEngine.Texture2D(size, size, UnityEngine.TextureFormat.RGBA32, false) { hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset, wrapMode = UnityEngine.TextureWrapMode.Clamp };
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float far = UpdateSign.Distance((x + 0.5f) / fine, (y + 0.5f) / fine, ArrowSize, count), inside = Math.Clamp(0.5f - far * fine, 0f, 1f), edge = Math.Clamp(0.5f - (far - 1f) * fine, 0f, 1f);
+                picture.SetPixel(x, y, new UnityEngine.Color(0.05f + 0.42f * inside, 0.07f + 0.80f * inside, 0.05f + 0.30f * inside, edge));
+            }
+        picture.Apply();
+        var made = UnityEngine.Sprite.Create(picture, new UnityEngine.Rect(0f, 0f, size, size), new UnityEngine.Vector2(0.5f, 0.5f), 100f);
+        made.hideFlags = UnityEngine.HideFlags.DontUnloadUnusedAsset;
+        return Arrows[count - 1] = made;
+    }
+
+    private const string UpdatesFrom = "\n\n<color=#8fd16a>System</color>\n";
+
+    /// <summary>The window that Inspect opens says at the end of the description which updates this PDA has.</summary>
+    private static void TellUpdates(EFT.UI.ItemSpecificationPanel __instance)
+    {
+        try
+        {
+            if (__instance._item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.IsNeeded || !__instance.Examined) return;
+            if (__instance._itemLabels is not { } labels || labels == null || labels._description is not { } about || about == null) return;
+            string text = about.text ?? "";
+            int from = text.IndexOf(UpdatesFrom, StringComparison.Ordinal); // the game comes here more than once
+            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + UpdatesFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id));
+        }
+        catch (Exception e) { Tell("The PDA's window does not say which updates it has", e); }
     }
 
     /// <summary>

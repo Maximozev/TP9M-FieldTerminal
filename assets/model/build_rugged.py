@@ -1,4 +1,4 @@
-"""Builds the TP-9M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
+"""Builds the PDA-7M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
@@ -14,15 +14,27 @@ BACK = [(-.088, .050, .2), (.088, .050, .9), (-.088, -.050, .5), (.088, -.050, 1
 KEYS = dict(Up=(PAD[0], PAD[1] + STEP), Down=(PAD[0], PAD[1] - STEP), Left=(PAD[0] - STEP, PAD[1]), Right=(PAD[0] + STEP, PAD[1]))
 keys = list(KEYS.values())
 def front(text, shape, bar, arc):
-    text("TP-9M v2", .1022, -.0598, .0036, ink="pale"); text("PWR", POWER[0] + .0009, POWER[1] - .0118, .0024, ink="pale")
+    text("ПДА-7М v2", .1010, -.0598, .0033, ink="pale"); text("ПИТ", POWER[0] + .0009, POWER[1] - .0118, .0026, ink="pale")
     x, z = READER[:2]                                            # the touch pad: only its corners are marked
     for sx in (-1, 1):
         for sz in (-1, 1): bar(x + sx*.0106, z + sz*.0180, .0030, .0004, "pale"); bar(x + sx*.0119, z + sz*.0167, .0004, .0030, "pale")
     for n, (x, z) in KEYS.items():                               # an arrow on each key
         c, q = dict(Up=(1, 0), Right=(0, -1), Down=(-1, 0), Left=(0, 1))[n]; shape([(x + u*c - v*q, z + u*q + v*c) for u, v in ((-.0025, -.0014), (.0025, -.0014), (0, .0022))], "pale")
 def back(text, shape, bar, arc):
-    text("TP-9M v2", 0, .0374, .0110, ink="pale"); text("FIELD COMPUTER", 0, .0236, .0040, ink="pale"); text("SHOCKPROOF CASE   3.6 V", 0, .0168, .0032, ink="pale")
-    text("BATTERY", 0, -.0300, .0042, ink="pale")                   # on the cover, with the way it slides
+    text("ПДА-7М v2", 0, .0374, .0110, ink="pale"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", 0, .0236, .0036, ink="pale"); text("ИЗГОТОВЛЕНО В СССР   3,6 В", 0, .0168, .0032, ink="pale")
+    # stickers: the radiation sign of the first PDA, a number somebody put on it by hand, and the mark of the last inspection. x runs from the left as the back is seen.
+    x, z = .0800, .0235; three = lambda r: [(x + r*math.cos(math.radians(90 + 120*i)), z + r*math.sin(math.radians(90 + 120*i))) for i in range(3)]
+    shape(three(.0165), "black", -.002); shape(three(.0140), "yellow", -.001); arc(x, z, 0, .0011, 0, 360, "black"); [arc(x, z, .0017, .0056, 60 + 120*i, 120 + 120*i, "black", 10) for i in range(3)]
+    def tag(x, z, w, h, turn, ink, y):
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn)); at = lambda a, b: (x + a*c - b*s, z + a*s + b*c); r = .0012
+        shape([at(sx*(w/2 - r) + r*math.cos(math.radians(q + k*30)), sz*(h/2 - r) + r*math.sin(math.radians(q + k*30))) for sx, sz, q in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for k in range(4)], ink, y); return at
+    at = tag(-.0800, .0245, .0300, .0190, 3, "pale", -.002); shape([at(a, b) for a, b in ((-.0150, .0036), (.0150, .0036), (.0150, .0082), (-.0150, .0082))], "red", -.001)
+    text("ИМУЩЕСТВО НИИ", *at(0, .0059), .0020, ink="pale", turn=3); text("ИНВ. № 0926", *at(0, .0004), .0031, turn=3); text("НЕ ВСКРЫВАТЬ", *at(0, -.0056), .0023, turn=3)
+    at = tag(.0955, -.0270, .0200, .0125, -5, "yellow", -.002)
+    text("ПРОВЕРЕНО", *at(0, .0030), .0018, turn=-5); text("ОТК 4", *at(0, -.0022), .0036, turn=-5)
+    for i in range(4): bar(-.0990 + .0032*i, -.030, .0006, .0085, "pale", 3 - 2*i)
+    bar(-.0940, -.030, .0150, .0006, "pale", 24)
+    text("БАТАРЕЯ", 0, -.0300, .0042, ink="pale")                   # on the cover, with the way it slides
     for s in (-1, 1): x = s*.0260; bar(x, -.0312, .0010, .0050, "pale"); shape([(x - .0024, -.0290), (x + .0024, -.0290), (x, -.0258)], "pale")
 start("Rugged", (W, H, D), (SX, SZ, SW, SH), [(X0, Z0 - .014), (X0 - .014, Z0), (-X0 + .014, Z0), (-X0, Z0 - .014), (-X0, -Z0 + .014), (-X0 + .014, -Z0), (X0 - .014, -Z0), (X0, -Z0 + .014)], front, back,
     dents=[((-.1200, -.011, .0300), .0045, 2.6), ((.1190, -.0105, -.0420), .0045, 2.4), ((.0300, -.0110, .0700), .0045, 2.), ((-.0600, .011, .0400), .0060, 1.6), ((.0700, .011, -.0300), .0050, 2.2), ((-.1230, -.0135, .0740), .0050, 3.4), ((.1240, -.0130, -.0745), .0045, 3.4)],
@@ -31,7 +43,7 @@ start("Rugged", (W, H, D), (SX, SZ, SW, SH), [(X0, Z0 - .014), (X0 - .014, Z0), 
     TOUCHED=dict(front=[(*POWER, 1.)] + [(x, z, p) for (x, z), p in zip(keys, (.30, .25, .20, .30))] + [(*PAD, .9)], back=[]),
     GREASY=dict(front=[(*POWER, .0110, .0130, 1.), (*PAD, .019, .019, .9), (READER[0], READER[1] - .0065, .0115, .0130, .8)], back=[(-.055, .000, .030, .030, .5), (.055, .000, .030, .030, .5)]),
     SEAMS=dict(front=[(READER[0], READER[1], READER[2] + .001, READER[3] + .001, .004, .0008, .9)] + [(x, z, .0120, .0120, .003, .0008, .9) for x, z in keys] + [(*POWER, .0092, .0150, .0046, .0008, 1.)] + [(x, z, .0080, .0040, .0014, .0007, .8) for x, z in LAMPS], back=[(0, -.0270, .150, .060, .006, .0011, 1.), (0, -.0300, .1186, .0406, .004, .0009, 1.), (0, .0565, .0310, .0155, .0040, .0011, 1.)]),
-    SCREWS=dict(front=[], back=BACK), LABELS=dict(front=[(.1022, -.060, .020, .004), (POWER[0], POWER[1] - .012, .009, .005), *[(x, z, .0065, .0065) for x, z in keys], (READER[0], READER[1], .0125, .0190)], back=[(0, .030, .050, .014), (0, -.030, .030, .005)]))
+    SCREWS=dict(front=[], back=BACK), LABELS=dict(front=[(.1022, -.060, .020, .004), (POWER[0], POWER[1] - .012, .009, .005), *[(x, z, .0065, .0065) for x, z in keys], (READER[0], READER[1], .0125, .0190)], back=[(0, .030, .050, .014), (0, -.030, .030, .005), (-.080, .0235, .014, .013), (.080, .0245, .016, .011), (-.0955, -.027, .011, .008)]))
 SHELL = material("Shell", (.040, .042, .043), (.052, .053, .053), edge=(.185, .182, .170), chips=.93, rough=.64, spec=.22, edge_spec=.45, grain=.8, dirt=1., scratches=.9, decal=True, rubbed=(.080, .081, .078), polish=.85, dust=1., primer=(.026, .026, .025))
 PANEL = material("Panel", (.0065, .0068, .0072), (.010, .010, .010), chips=0, rough=.24, spec=.42, grain=0, dirt=.55, scratches=.8, decal=True, rubbed=(.012, .012, .012), polish=.5, dust=.55, dents=0)
 BUTTON = material("Button", (.050, .052, .053), (.064, .065, .064), edge=(.115, .112, .104), chips=.7, rough=.62, spec=.22, edge_spec=.30, grain=.3, scratches=.6, dirt=1., decal=True, rubbed=(.082, .082, .079), polish=.8, dust=.5, dents=0, primer=(.030, .030, .029))

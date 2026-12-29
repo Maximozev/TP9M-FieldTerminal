@@ -18,7 +18,8 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private readonly List<Part> _parts = [];
     private Texture2D? _color, _normal, _gloss;
     private Material? _material;
-    private Lamp? _red, _green, _flash;
+    private Lamp? _red, _green, _flash, _driveLit, _driveDark;
+    private Mesh? _driveLight; // the green light of the white drive, cut out of its mesh by tools/model/make_usb_light.py
     private readonly DeviceFinish _finish = new(unit);
 
     /// <summary>A texture as the graphics card wants it, and a mesh as the file has it: plain numbers.</summary>
@@ -128,6 +129,10 @@ internal sealed class DeviceModel(DeviceUnit unit)
         _red?.Destroy();
         _green?.Destroy();
         _flash?.Destroy();
+        _driveLit?.Destroy();
+        _driveDark?.Destroy();
+        if (_driveLight != null) UnityEngine.Object.Destroy(_driveLight);
+        (_driveLight, _driveLit, _driveDark) = (null, null, null);
         (_color, _normal, _gloss, _material, _red, _green, _flash) = (null, null, null, null, null, null, null);
     }
 
@@ -174,6 +179,12 @@ internal sealed class DeviceModel(DeviceUnit unit)
         if (_batteryMaterial == null && _batteries.Count > 0 && _batteryMaps[0] is { } colour && _batteryMaps[1] is { } bumps && _batteryMaps[2] is { } shine) _batteryMaterial = Made(colour, bumps, shine);
         for (int i = 0; i < Drives.Length; i++)
             if (_stickMaterials[i] == null && _sticks[i] != null && _stickMaps[3 * i] is { } stickColour && _stickMaps[3 * i + 1] is { } stickBumps && _stickMaps[3 * i + 2] is { } stickShine) _stickMaterials[i] = Made(stickColour, stickBumps, stickShine);
+        if (unit.Usb != null && _driveLight == null)
+        {
+            Shape light = ReadShape("pda_usb_key_light.mesh");
+            _driveLight = MakeMesh(light.Name, light.Points, light.Corners);
+            (_driveLit, _driveDark) = (Lamp.Make(new Color(0.20f, 1f, 0.22f)), Lamp.Make(new Color(0.02f, 0.09f, 0.03f)));
+        }
         _red ??= Lamp.Make(new Color(0.62f, 0.05f, 0.03f));
         _green ??= Lamp.Make(new Color(0.07f, 0.52f, 0.10f));
         _flash ??= Lamp.Make(Color.white);
@@ -211,7 +222,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
         return power == null || pad == null || ok == null || red == null || green == null
             ? throw new InvalidDataException("the PDA model has no buttons")
             : new DeviceBody(unit, all, power, pad, ok, keys, others, red, _red, green, _green, flash, _flash, _material, cover == null || _batteryMaterial == null ? null : new BatteryBay(cover, _batteries, _batteryMaterial, all),
-                Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all));
+                Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLight, _driveLit, _driveDark));
     }
 
     /// <summary>With the game's own shader, or a plain one when the game does not have it any more.</summary>
@@ -442,8 +453,11 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
 /// <summary>The USB stick, in the hand or in the port on the upper edge.</summary>
 /// <param name="meshes">In the order of UsbDrive, as the materials.</param>
 /// <param name="all">What goes when another case takes its place.</param>
-internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] materials, DeviceUnit unit, List<GameObject> all)
+/// <param name="light">The light on the white drive, over the one in its picture.</param>
+internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] materials, DeviceUnit unit, List<GameObject> all, Mesh? light, Lamp? lit, Lamp? dark)
 {
+    private MeshRenderer? _light;
+
     private GameObject? _part;
     private MeshFilter? _mesh;
     private MeshRenderer? _renderer;
@@ -472,6 +486,22 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
         Vector3 there = carry.Palm.TransformPoint(toHand * new Vector3(now.X - carry.Wrist.x, now.Y - carry.Wrist.y, now.Z - carry.Wrist.z));
         part.position = Vector3.Lerp(part.position, there, carry.Away);
         part.rotation = Quaternion.Slerp(part.rotation, carry.Palm.rotation * (toHand * turn), carry.Away);
+    }
+
+    /// <param name="on">Null: it is not in a PDA with power, and looks as it is made.</param>
+    public void Light(bool? on)
+    {
+        bool shows = on != null && _drawn == UsbDrive.Key && _part != null && _part.activeSelf;
+        if (_light == null)
+        {
+            if (!shows || light == null || lit == null || dark == null) return;
+            var glow = new GameObject("UsbStickLight");
+            glow.transform.SetParent(_part!.transform, false);
+            glow.AddComponent<MeshFilter>().sharedMesh = light;
+            _light = glow.AddComponent<MeshRenderer>();
+        }
+        if (_light.enabled != shows) _light.enabled = shows;
+        if (shows) _light.sharedMaterial = on == true ? lit!.Lit : dark!.Lit;
     }
 
     private Transform? Part(UsbDrive drive)

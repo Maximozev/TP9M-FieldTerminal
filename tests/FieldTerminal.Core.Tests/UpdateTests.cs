@@ -42,7 +42,7 @@ static class UpdateTests
         });
         test("an update waits while nobody sees the screen", () =>
         {
-            UpdateFlow f = Loads(); f.Step(3f, true); float at = f.Part;
+            UpdateFlow f = Loads(); f.Step(3f, true); float at = f.Part; f.Step(2f, false, true); True(f.Part > at, "lowered it goes on"); at = f.Part;
             for (int i = 0; i < 100; i++) f.Step(1f, false);
             True(f.Part == at && f.Stage == UpdateStage.Loads, "stays where it was");
         });

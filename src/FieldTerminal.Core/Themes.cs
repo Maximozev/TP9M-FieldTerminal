@@ -6,9 +6,9 @@ public enum PdaTone { Charcoal, Olive, Slate, Black, Navy, Umber, Pine }
 public enum PdaCase { Grey, Olive, Tan, Black, Pine, Navy, Oxide, Orange, White, Gunmetal, Gold, Silver, RoseGold, Copper, BlackChrome, Cobalt, Crimson, Jade, Violet, OilSlick }
 /// <summary>How the whole screen is built: where everything is, its shapes and its letters. Changing it restarts the PDA.</summary>
 public enum PdaInterface { Zone, Handheld, Field }
-/// <summary>The themes of the TP-9M v2. It has a system of its own: none of these are on the first PDA, and none of the first one's here. New ones go to the end.</summary>
+/// <summary>The themes of the PDA-7M v2. It has a system of its own: none of these are on the first PDA, and none of the first one's here. New ones go to the end.</summary>
 public enum PdaSystem { Command, Slate, Console }
-/// <summary>The colours of the TP-9M v2, also only there. Original: those its theme was made with. Own: the accent and the background that the player picked for it. New ones go to the end.</summary>
+/// <summary>The colours of the PDA-7M v2, also only there. Original: those its theme was made with. Own: the accent and the background that the player picked for it. New ones go to the end.</summary>
 public enum PdaShade { Original, Own, Ember, Cobalt, Rosewood, Graphite, Brass, Ultraviolet }
 /// <summary>Those of both devices: first the ones of the first PDA, then the ones of the v2, each in its own order.</summary>
 public enum PdaStyle { Zone, Handheld, Field, Command, Slate, Console }

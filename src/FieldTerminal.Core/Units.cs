@@ -125,9 +125,9 @@ public sealed partial record DeviceUnit
             [[8.3f, 0.4f, 7.3f], [13.4f, 2.0f, 8.1f], [14.2f, 4.0f, 7.4f], [14.2f, 11.0f, 4.0f]], 0f),
         LowThumb = new(new(-0.8797f, -0.3670f, 0.2827f, 0.1070f), 5.3f, 59.9f),
         // From .work/stick/cradle2.py.
-        Cradle = new(0.0188f, -0.1700f, 0.0283f, new(0.6651f, -0.4509f, -0.4358f, 0.4055f),
-            [[15.3f, 16.8f, 10.6f], [25.8f, 19.1f, 1.6f], [37.3f, 7.9f, 1.0f], [46.4f, 4.4f, 12.5f]], 0f),
-        CradleThumb = new(new(0.8382f, 0.4471f, -0.0683f, 0.3046f), 27.8f, 39.2f), CradleElbow = (-0.65f, -1.13f, -0.74f),
+        Cradle = new(0.0054f, -0.1617f, 0.0275f, new(0.7381f, -0.4016f, -0.3818f, 0.3850f),
+            [[25.0f, 3.6f, 3.4f], [32.6f, 13.0f, 1.8f], [40.2f, 13.5f, 16.6f], [55.1f, 18.7f, 4.1f]], 0f),
+        CradleThumb = new(new(0.8359f, 0.5034f, 0.0171f, 0.2179f), 35.9f, 36.0f), CradleElbow = (-0.82f, -1.78f, -1.26f),
         Thumbs = new(
             LeftRest: new(new(0.934f, 0.3456f, -0.089f, 0.0185f), 8.6f, 41.1f),
             LeftHover: new(new(0.7495f, 0.407f, 0.1036f, 0.5118f), 18.3f, 40.8f),
@@ -157,9 +157,9 @@ public sealed partial record DeviceUnit
         LowGrip = new(-0.1874f, -0.0976f, 0.0397f, new(0.1541f, -0.6996f, -0.6873f, 0.1203f),
             [[12.0f, 3.2f, 12.6f], [18.8f, 2.5f, 8.8f], [9.9f, 25.1f, 10.8f], [6.0f, 34.7f, 36.0f]], 0f),
         LowThumb = new(new(0.8033f, 0.5380f, -0.2433f, 0.0781f), 31.4f, 54.1f),
-        Cradle = new(0.0314f, -0.1485f, 0.0029f, new(0.7029f, -0.2800f, -0.4360f, 0.4873f),
-            [[36.8f, 0.9f, 17.4f], [39.7f, 20.6f, 0.4f], [44.1f, 19.5f, 4.7f], [46.3f, 29.6f, 9.3f]], 0f),
-        CradleThumb = new(new(0.8709f, 0.4853f, 0.0107f, 0.0767f), 20.9f, 39.4f), CradleElbow = (-0.65f, -1.72f, -0.68f),
+        Cradle = new(0.0391f, -0.1499f, 0.0028f, new(0.7680f, -0.2849f, -0.4487f, 0.3574f),
+            [[37.1f, 10.0f, 10.3f], [56.3f, -5.8f, 0.7f], [52.5f, 17.0f, 6.5f], [58.8f, 31.4f, 1.8f]], 0f),
+        CradleThumb = new(new(0.8326f, 0.5308f, -0.0333f, 0.1550f), 33.8f, 26.7f), CradleElbow = (0.28f, -0.86f, 0.64f),
         Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, KeyTilt = 5f, Keys = RuggedKeys, Steers = 0, Swipes = 0, Aside = 0.008375f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), LookElbow = (-1.03f, -0.66f, -0.68f), ChangeElbow = (-0.6f, -1.2f, 0.2f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
     };
 

@@ -1,13 +1,13 @@
-"""Makes the model of the TP-9M v2 from build_rugged.py to the inventory bundle: three bakes one after the other, pictures, bundle, check.
+"""Makes the model of the PDA-7M v2 from build_rugged.py to the inventory bundle: three bakes one after the other, pictures, bundle, check.
 
-    python -I tools/model/make_v2.py --blender <blender.exe> --game <SPT folder> --unitypy <folder> [--size 4096] [--cpu] [--threads 8] [--work <folder>] [--baked]
+    python -I tools/model/make_v2.py --blender <blender.exe> --game <SPT folder> --unitypy <folder> [--size 2048] [--cpu] [--threads 8] [--work <folder>] [--baked]
 
 --baked: the bakes are in the work folder already. Each bake that is there and whole is kept, so it can go on where it was stopped.
 It does not start beside the game or its server, and stops its own Blender when one of them starts, or when less than 4 GB of memory stays free."""
 import argparse, ctypes, pathlib, shutil, subprocess, sys, time
 from ctypes import wintypes
 
-a = argparse.ArgumentParser(); a.add_argument("--blender"); a.add_argument("--game", required=True); a.add_argument("--unitypy"); a.add_argument("--size", default="4096"); a.add_argument("--cpu", action="store_true")
+a = argparse.ArgumentParser(); a.add_argument("--blender"); a.add_argument("--game", required=True); a.add_argument("--unitypy"); a.add_argument("--size", default="2048"); a.add_argument("--cpu", action="store_true")
 a.add_argument("--threads", default="8"); a.add_argument("--work"); a.add_argument("--baked", action="store_true"); a.add_argument("--model", help="where the model goes, for a trial"); a.add_argument("--bundle", help="where the bundle goes, for a trial"); o = a.parse_args()
 root = pathlib.Path(__file__).resolve().parents[2]; work = (pathlib.Path(o.work) if o.work else root / ".work/bake4k").resolve(); model = pathlib.Path(o.model) if o.model else root / "assets/model/build_rugged"
 NEEDS = dict(main=["DiffuseSpec", "Gloss", "Normal", "NormalPacked"], finish=["Finish"], metal=["MetalRelief", "MetalSheen"])

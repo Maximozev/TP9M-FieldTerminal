@@ -9,7 +9,7 @@ Rerun: `bash runcli.sh`. `low.sh` keeps it on 2 slow cores at low priority.
 
 ## Decided since
 
-- Both tablets wear, the first PDA and the TP-9M v2.
+- Both tablets wear, the first PDA and the Field PDA-7M v2.
 - Only Mechanic repairs them.
 - The battery cover can get lost on both, from condition 45 down. A repair brings it back. Without it the change of the battery leaves out the cover.
 - Still open: raid hours or real time as the measure (see Wear), and which kinds of damage stay.
@@ -37,7 +37,7 @@ Rerun: `bash runcli.sh`. `low.sh` keeps it on 2 slow cores at low priority.
 
 **The template.** `SimpleContainerTemplate` need not implement `IRepairableComponentTemplate`. Use one shared `new KnifeTemplate { Durability = 100, MaxDurability = 100 }`: a game class that implements it, on both versions. On 5.0 pass `.Cast<IRepairableComponentTemplate>()`, so no class injection. Its repair losses stay 0. Keep it in a static field.
 
-Use a set of ids, so that the TP-9M v2 joins by adding its id.
+Use a set of ids, so that the Field PDA-7M v2 joins by adding its id.
 
 ## Server (`ItemSetup`)
 
