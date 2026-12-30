@@ -15,7 +15,7 @@ namespace FieldTerminal.Compat;
 
 /// <summary>
 /// The game draws the sky, the light from all sides, grass, bushes and distant shadows for two cameras only: the player's own and that of a scope. While the PDA's camera
-/// is open the PDA is in both hands, so no scope can be looked through, and the PDA's camera takes the scope's place. Closing it puts everything back as it was.
+/// is open the PDA is in both hands or beside a pistol that has none, so no scope can be looked through, and the PDA's camera takes the scope's place. Closing it puts everything back as it was.
 /// </summary>
 /// <param name="without">What it does without, a place in Steps.</param>
 internal sealed class SecondView(Camera camera, int without)

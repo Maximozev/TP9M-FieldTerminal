@@ -227,7 +227,7 @@ internal sealed class TaskListView
 
             float lit = row.Id == _cursor.Selected ? 1f : i == Pointed ? 0.3f : 0f;
             moving |= row.Lit != lit;
-            row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.09f);
+            row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.045f);
             bool picked = row.Lit > 0.5f;
             row.Back.color = Color.Lerp(_skin.Ground, _skin.PickedGround, row.Lit);
             row.Mark.color = Color.Lerp(Palette.Line, Palette.Accent, row.Lit);
@@ -256,7 +256,7 @@ internal sealed class TaskListView
         IsMoving = moving;
         _rests = !moving && Mathf.Abs(_scroll - _cursor.Scroll) < 0.01f;
 
-        _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-16f * deltaTime));
+        _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-24f * deltaTime));
         _content.anchoredPosition = new Vector2(Side, _scroll);
     }
 

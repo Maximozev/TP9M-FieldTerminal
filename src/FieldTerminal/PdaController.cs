@@ -137,6 +137,8 @@ public sealed partial class PdaController : MonoBehaviour
     private bool _filmLight;
     private bool _torch; // switched on. It shines only while the PDA is up beside the pistol
     private float _cameraHintUntil;
+    private readonly ShakyHand _shaky = new();
+    private UnityEngine.Quaternion _lensWay; // where the lens looks
     private readonly SmokerLink _smoker = new(); // the cigarette in the lips
     private bool _smokes; // the right hand keeps the PDA aside, for the left one to go to the cigarette
     private float _smokeArm; // 0 to 1: the left arm waits out of view for its way to the cigarette
@@ -152,6 +154,7 @@ public sealed partial class PdaController : MonoBehaviour
     private float _changeAsked = -100f, _changeSince, _health, _lowUntil;
     private string _lowText = "";
     private readonly StickMotion _stick = new();
+    private readonly System.Random _chance = new(); // which way the hands do it this time
     private PdaUnit? _stickIn; // the device with the USB stick in its port
     private string _stickPda = ""; // which one of that kind, see PdaId
     private bool _keyWaits; // the PDA key was pressed while the weapon came back
@@ -162,6 +165,7 @@ public sealed partial class PdaController : MonoBehaviour
     private bool _stickWaits; // asked for, and neither begun nor given up yet
     private float _stickAsked = -100f, _stickSince;
     private readonly UpdateFlow _update = new(); // what is on the stick
+    private bool _asks; // its window has not been heard yet
     private string _updateOf = ""; // the PDA that it belongs to
     private DriveUpdate? _spent; // installed, but its drive could not be taken away yet
     private float _afterLips; // until then the PDA comes out as soon as the cigarette is in the lips and the hands are free
@@ -480,7 +484,6 @@ public sealed partial class PdaController : MonoBehaviour
             Plugin.Logger.LogWarning("The PDA is gone together with the hand that held it");
             Fail();
         }
-        TellHideout();
         if (IsIdle) { _reach.Reset(); return; }
         PlayerContext now = _hands!.Read();
         if (CarriedPda.IsNeeded)
@@ -615,7 +618,7 @@ public sealed partial class PdaController : MonoBehaviour
         UpdateButtons(dt);
         _work.Note("buttons");
         UpdateScreen(dt);
-        _work.Note("page");
+        _work.Note("bars");
         if (_poses.DeviceVisible) _weather!.Update(_device.transform.position, _device.transform.rotation, dt);
         _work.Note("rain");
         if (Time.time >= _nextReport)
@@ -883,10 +886,10 @@ public sealed partial class PdaController : MonoBehaviour
         int step = (Input.GetKeyDown(keys.Down.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Up.Value) ? 1 : 0);
         // Still held after the thumb did something else, or since before the screen was on: it goes back to that arrow.
         if (step == 0 && _whenPressed == null && !_presses.IsDown && !_presses.IsOnItsWay) step = (Input.GetKey(keys.Down.Value) ? 1 : 0) - (Input.GetKey(keys.Up.Value) ? 1 : 0);
-        if (step != 0) Press(step > 0 ? Deed.Down : Deed.Up, step > 0 ? "down key" : "up key", () => { _nextStep = Time.time + 0.32f; Go(step); });
+        if (step != 0) Press(step > 0 ? Deed.Down : Deed.Up, step > 0 ? "down key" : "up key", () => { _nextStep = Time.time + 0.28f; Go(step); });
         else if (KeepsDown && !_byClick && _deed is (Deed.Up or Deed.Down) && Time.time >= _nextStep)
         {
-            _nextStep = Time.time + 0.11f; // held down: keeps going
+            _nextStep = Time.time + 0.09f; // held down: keeps going
             if (Go(_deed == Deed.Down ? 1 : -1)) _sounds.Scroll();
         }
         if (_page == PdaPage.Tasks && select)
@@ -1261,7 +1264,7 @@ public sealed partial class PdaController : MonoBehaviour
         bool on = _torch && Plugin.Settings.HasTorch.Value && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && IsUp && _poses.DeviceVisible && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && HasPower;
         bool films = _lens.Shines && _poses.DeviceVisible;
         if (films != _filmLight) ActionLog.Did($"light for videos {((_filmLight = films) ? "on" : "off")}");
-        if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? Forward(eye) : Beam(), Plugin.Settings.TorchLook, dt);
+        if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? _lensWay : Beam(5f, -3f), Plugin.Settings.TorchLook, dt);
         _body?.Flash(_shines = on || films);
     }
 
@@ -1271,16 +1274,60 @@ public sealed partial class PdaController : MonoBehaviour
     /// Where the light shines. It is fixed to the case, so it goes wherever the hand turns and moves that. The lamp sits in the back at an angle, which makes up
     /// for how askew the case is held: with the hand at rest it lights the way ahead, a little to the side and down.
     /// </summary>
-    private UnityEngine.Quaternion Beam()
+    /// <param name="down">So far below straight ahead, in degrees.</param>
+    /// <param name="aside">And to the right.</param>
+    private UnityEngine.Quaternion Beam(float down, float aside)
     {
         static Quaternion Held(Pose pose) => Quaternion.Euler(pose.Pitch, pose.Yaw, pose.Roll);
-        Quaternion ahead = Quaternion.Euler(5f, -3f, 0f);
+        Quaternion ahead = Quaternion.Euler(down, aside, 0f);
         Quaternion lamp = Quaternion.Slerp(Quaternion.Inverse(Held(PdaPoses.OneHand)) * ahead, Quaternion.Inverse(Held(PdaPoses.Aim)) * ahead, Mathf.SmoothStep(0f, 1f, _aim));
         return (Quaternion)_device!.transform.rotation * lamp;
     }
 
     /// <summary>What the back of the PDA looks at. It lies askew in the hand, so mostly it is where the player looks.</summary>
     private UnityEngine.Quaternion Forward(Transform eye) => Quaternion.Slerp(eye.rotation, _device!.transform.rotation, 0.15f);
+
+    /// <summary>
+    /// Where the lens looks now. In both hands that is where the player looks. Beside the pistol it is fixed to the case, and one hand cannot hold that still:
+    /// it swings with every turn, step and shot.
+    /// </summary>
+    private UnityEngine.Quaternion LensWay(Transform eye, float dt)
+    {
+        float beside = Mathf.SmoothStep(0f, 1f, _oneHand);
+        if (beside <= 0f || !_lens.IsOpen) { _shaky.Reset(); return Forward(eye); }
+        Vector3 velocity = _player!.Velocity;
+        System.Numerics.Quaternion held = Plain(Beam(1f, 2f)), shaken = _shaky.Update(held, Mathf.Sqrt(velocity.x * velocity.x + velocity.z * velocity.z), dt);
+        return Quaternion.Slerp(Forward(eye), new Quaternion(shaken.X, shaken.Y, shaken.Z, shaken.W), beside);
+    }
+
+    /// <summary>The player has fired: the left hand feels it too.</summary>
+    internal void Fired(Player who)
+    {
+        if (_lens.IsOpen && _oneHand > 0.5f && _player != null && who.Pointer == _player.Pointer) _shaky.Shot();
+    }
+
+    /// <summary>The PDA is in the left hand and the pistol in the right one.</summary>
+    private bool IsBeside => _rules.Mode == PdaMode.OneHanded;
+
+    /// <summary>The camera can be used: as everything else in both hands, and beside the pistol as well.</summary>
+    private bool CanFilm => IsBeside ? _poses.Phase == PosePhase.Holding && _oneHand >= 1f && _power.State == ScreenState.On && !_screen!.IsBooting : CanUse;
+
+    /// <summary>This pistol has a scope on it that is a camera of its own, and the game has only one place for such a one.</summary>
+    private bool ScopeNeedsIt()
+    {
+        try { return IsBeside && _player!.ProceduralWeaponAnimation is { } sights && sights != null && sights.ScopeAimTransforms is { Count: > 0 } && sights.CurrentScope is { IsOptic: true }; }
+        catch { return false; }
+    }
+
+    /// <summary>In both hands a thumb presses it. The one beside the pistol has no time for that.</summary>
+    private void PressCamera(Deed deed, string name, Action then)
+    {
+        if (!IsBeside) { Press(deed, name, then); return; }
+        ActionLog.Did(name);
+        _lastUse = Time.time;
+        _sounds.Pad();
+        then();
+    }
 
     /// <returns>The camera is open, so all other keys wait.</returns>
     private bool ReadCamera(PlayerContext now, float wheel)
@@ -1289,20 +1336,21 @@ public sealed partial class PdaController : MonoBehaviour
         bool key = (keys.HasCamera.Value || _lens.IsOpen) && keys.CameraKey.Value != KeyCode.None && Input.GetKeyDown(keys.CameraKey.Value);
         if (!_lens.IsOpen)
         {
-            if (key && !now.LongAction) AskCamera("camera key");
+            if (key && (!now.LongAction || IsBeside)) AskCamera("camera key");
             return false;
         }
-        if (now.LongAction || !CanUse) return true;
-        if (key || Input.GetKeyDown(keys.Left.Value)) { Press(key ? Deed.Camera : Deed.Left, key ? "camera key" : "left key", () => CloseCamera("key")); return true; }
+        if (now.LongAction && !IsBeside || !CanFilm) return true;
+        if (key || Input.GetKeyDown(keys.Left.Value)) { PressCamera(key ? Deed.Camera : Deed.Left, key ? "camera key" : "left key", () => CloseCamera("key")); return true; }
         int step = (Input.GetKeyDown(keys.Up.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Down.Value) ? 1 : 0);
-        if (step != 0) Press(step > 0 ? Deed.Up : Deed.Down, step > 0 ? "up key" : "down key", () => ZoomCamera(step));
-        if (wheel != 0f)
+        if (step != 0) PressCamera(step > 0 ? Deed.Up : Deed.Down, step > 0 ? "up key" : "down key", () => ZoomCamera(step));
+        if (Input.GetKeyDown(keys.Right.Value) && !_lens.IsFilming) PressCamera(Deed.Right, "right key", ChangeCameraKind);
+        if (wheel != 0f && !IsBeside) // there it belongs to the game
         {
             ZoomCamera(wheel * (keys.InvertScroll.Value ? -1f : 1f));
             _sounds.Scroll();
         }
         bool ok = OkDown(keys);
-        if (ok || !UsesMouse && HasMouse && Input.GetMouseButtonDown(0)) Press(Deed.Ok, ok ? "OK key" : "left mouse button", TakePhoto);
+        if (ok || !UsesMouse && HasMouse && Input.GetMouseButtonDown(0)) PressCamera(Deed.Ok, ok ? "OK key" : "left mouse button", TakePhoto);
         return true;
     }
 
@@ -1312,8 +1360,8 @@ public sealed partial class PdaController : MonoBehaviour
         if (_model.Unit.Lens == null) return; // the console has none
         if (UpdateShows) Refuse("The update comes first");
         else if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is off in the F12 menu");
-        else if (_rules.Mode != PdaMode.TwoHanded) Refuse("The camera needs both hands");
-        else if (CanUse && _poses.Phase == PosePhase.Holding) Press(Deed.Camera, why, OpenCamera);
+        else if (ScopeNeedsIt()) Refuse("Not with a scope on the pistol");
+        else if (CanFilm && _poses.Phase == PosePhase.Holding) PressCamera(Deed.Camera, why, OpenCamera);
         else ActionLog.Did($"{why}, not possible now ({_rules.Mode}, {_poses.Phase})");
     }
 
@@ -1330,6 +1378,8 @@ public sealed partial class PdaController : MonoBehaviour
             Refuse("The camera does not work");
             return;
         }
+        // With the pistol up it is for videos. The key to the right changes that.
+        if (IsBeside && !_lens.TakesVideos) _lens.ChangeKind();
         _inspect.End();
         LetGo(false);
         _dragging = false;
@@ -1401,18 +1451,19 @@ public sealed partial class PdaController : MonoBehaviour
         {
             if (_lens.IsOpen)
             {
-                string? why = !Plugin.Settings.HasCamera.Value ? "it was switched off in the settings" : _lens.IsTaken ? "its camera is gone" : _rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding ? "the PDA is put away or changes hands"
-                    : _power.State != ScreenState.On || _screen!.IsBooting ? "the screen is off" : _lowered >= OutOfView ? "the PDA is down" : null;
+                string? why = !Plugin.Settings.HasCamera.Value ? "it was switched off in the settings" : _lens.IsTaken ? "its camera is gone" : _rules.Mode == PdaMode.Hidden || _poses.Phase != PosePhase.Holding ? "the PDA is put away"
+                    : ScopeNeedsIt() ? "the scope on the pistol needs its place"
+                    : _power.State != ScreenState.On || _screen!.IsBooting ? "the screen is off" : _lowered >= OutOfView && !IsBeside ? "the PDA is down" : null; // during a reload it hangs in the left hand and films on
                 if (why != null) CloseCamera(why);
             }
             if (_rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding) _lens.GiveBack();
-            if (_lens.Update(eye.position, _device!.transform.TransformPoint(At(lens)), Forward(eye), dt)) _contentMoves = 3;
+            if (_lens.Update(eye.position, _device!.transform.TransformPoint(At(lens)), _lensWay = LensWay(eye, dt), IsBeside, dt)) _contentMoves = 3;
             if (!_lens.IsOpen) return;
             CameraView view = _screen!.Viewfinder;
             if (view.LastShown != _lens.Last) view.Last(_lens.Last);
             Settings keys = Plugin.Settings;
             string note = _lens.Note;
-            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"Left mouse: {(_lens.TakesVideos ? "video" : "photo")}   {FootBar.Name(keys.Look.Value)}: pointer   {FootBar.Name(keys.CameraKey.Value)}: close";
+            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close";
             view.Update($"{_lens.Zoom:F1} x", note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, dt);
         }
         catch (Exception e)
@@ -1540,6 +1591,7 @@ public sealed partial class PdaController : MonoBehaviour
     internal bool MayUseBothHands(Player.FirearmController gun, string why, bool quick, Action start)
     {
         if (_startsNow || !IsOut || !_poses.DeviceVisible || _hands == null || !_hands.IsHolding(gun) || _lowered >= OutOfView) return true;
+        quick |= _lens.IsOpen; // the camera stays on
         if (_waiting != null && _waitsForLowering && (_quick || !quick)) return false; // asked for again while it goes down
         ActionLog.Did($"PDA {(quick ? "goes down at once, with its screen on" : "is switched off and put down")}, for {why}");
         Hands hands = _hands;
@@ -1615,14 +1667,15 @@ public sealed partial class PdaController : MonoBehaviour
         _deed = deed;
         _lastUse = Time.time;
         _byWheel = _byClick = false;
-        if (_wipe.IsOn || _resting) RunPressed(); else Push(deed);
+        if (_wipe.IsOn || _resting) RunPressed(); else Push(deed, true);
     }
 
     /// <summary>The left hand is on the PDA and its thumb has nothing else to do.</summary>
     private bool LeftIsFree => !_inRightHand && !_smoker.Busy && !_smokes && !_reach.IsOn && _power.IsLit && _power.Thumb is { Hover: < 0.05f };
 
     /// <summary>Sends the thumb there that is for that button. The other one goes back to its rest.</summary>
-    private void Push(Deed deed)
+    /// <param name="quick">Something waits for it.</param>
+    private void Push(Deed deed, bool quick = false)
     {
         (int key, ThumbSpot spot) = ArmPoser.Unit.Button(deed);
         PadThumb thumb = _thumb;
@@ -1634,7 +1687,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (_presses != thumb) _presses.Cancel();
         _presses = thumb;
         _deed = deed;
-        if (deed == Deed.Click) thumb.StartHere(); else thumb.Start(spot, key);
+        if (deed == Deed.Click) thumb.StartHere(); else thumb.Start(spot, key, quick);
     }
 
     private void ResetThumbs()
@@ -1753,7 +1806,7 @@ public sealed partial class PdaController : MonoBehaviour
         _fresh = best.Item;
         _health = Health();
         _changeSince = Time.time;
-        _change.Start(_item.ShapeInside, best.Shape, !CoverIsLost);
+        _change.Start(_item.ShapeInside, best.Shape, !CoverIsLost, BatteryChange.Taps((float)_chance.NextDouble()), PdaCondition.CoverHolds(ShownWear));
         ActionLog.Did($"battery change: {_change.Old?.ToString() ?? "nothing"} out, {best.Shape} in, {_change.Seconds:F1} s");
     }
 
@@ -1802,18 +1855,8 @@ public sealed partial class PdaController : MonoBehaviour
         (_held, _dragging, _early) = (null, false, false);
         _health = Health();
         _stickSince = Time.time;
-        _stick.Start(goesIn, drive.Value, Time.time % 6.28f);
-        ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Seconds:F1} s");
-    }
-
-    /// <summary>The key for the USB stick in the hideout, where the PDA is often not in the gear at all: says why nothing happens. With the PDA out, <see cref="ReadStick"/> does.</summary>
-    private void TellHideout()
-    {
-        KeyCode key = Plugin.Settings.StickKey.Value;
-        if (!DriveUpdates.AreIn || key == KeyCode.None || !Input.GetKeyDown(key) || IsOut || !InHideout || _player!.IsInventoryOpened) return;
-        ActionLog.Did("USB stick key, not possible in the hideout");
-        _sounds.Refused();
-        Warn("Plug it into your PDA during a raid");
+        _stick.Start(goesIn, drive.Value, Time.time % 6.28f, StickMotion.Pick((float)_chance.NextDouble(), _stick.Style, goesIn));
+        ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Style}, {_stick.Seconds:F1} s");
     }
 
     /// <summary>"Install update" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>
@@ -1909,6 +1952,7 @@ public sealed partial class PdaController : MonoBehaviour
             {
                 DriveUpdate what = DriveUpdates.For(_stick.Drive);
                 _updateOf = PdaId;
+                _asks = true;
                 _update.Plugged(what, Installed.Has(_updateOf, what));
                 ActionLog.Did($"update: {_update.Stage}, {what.Name}");
             }
@@ -1993,6 +2037,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (yes is { } picked) _update.Yes = picked;
         if (!_update.Press()) return;
         ActionLog.Did($"update: {_update.Stage}");
+        if (_update.Stage == UpdateStage.Loads) _sounds.Update(_update.Stage);
         _contentMoves = 3;
     }
 
@@ -2037,11 +2082,14 @@ public sealed partial class PdaController : MonoBehaviour
         if (_update.Stage != before)
         {
             ActionLog.Did($"update: {_update.Stage}");
-            if (_update.Stage is UpdateStage.Restarts or UpdateStage.Done) _sounds.Entry();
+            if (_update.Stage is UpdateStage.Restarts or UpdateStage.Done) _sounds.Update(_update.Stage);
         }
         // The old page closes with it.
         if (_screen!.BootStage == BootStage.Closing) return;
+        bool open = _screen.Update.IsOpen;
         if (_screen.Update.Show(own ? _update : null)) _contentMoves = 3;
+        // Once for each time it is plugged in, not each time the page comes back.
+        if (_asks && !open && _screen.Update.IsOpen && _update.Stage is (UpdateStage.Ask or UpdateStage.Known)) { _asks = false; _sounds.Update(_update.Stage); }
     }
 
     private float Health() => _player!.HealthController.GetBodyPartHealth(EBodyPart.Common, false).Current;
@@ -2056,7 +2104,7 @@ public sealed partial class PdaController : MonoBehaviour
             _change.End(why[0] == 'h' ? 2.5f : 7f);
         }
         bool swaps = _change.Step(dt);
-        foreach ((float _, ChangeCue cue) in _change.Heard) _sounds.Change(cue);
+        foreach ((float _, ChangeCue cue) in _change.Heard) _sounds.Change(cue, _change.Holds);
         if (swaps)
         {
             bool done = false;
@@ -2137,7 +2185,7 @@ public sealed partial class PdaController : MonoBehaviour
 
         if (CanPress)
         {
-            if (_early && _whenPressed != null) Push(_deed); // the hand has arrived, and presses what was clicked
+            if (_early && _whenPressed != null) Push(_deed, true); // the hand has arrived, and presses what was clicked
             _early = false;
         }
         else
@@ -2219,14 +2267,21 @@ public sealed partial class PdaController : MonoBehaviour
 
     private void UpdateScreen(float dt)
     {
-        KeepPageShown();
-        ShowMap();
+        if (!_screen!.IsBuilding)
+        {
+            KeepPageShown();
+            ShowMap();
+            _work.Note("parts of the map");
+        }
         if (_contentMoves > 0 || _screen!.IsBooting || Time.time >= _nextBars) UpdateRestart(dt);
+        _work.Note("a new page");
+        if (_screen!.IsBuilding) return;
         UpdateUpdate(dt);
         if (_mapShown && _page == PdaPage.Map) PdaMap.Update(dt);
         // While nothing happens on the page, looking ten times a second is enough.
         bool look = _contentMoves > 0 || Time.time >= _nextBars;
         if (_tasks.Step(_player!, _page == PdaPage.Tasks) is { } tasks) _screen!.Tasks.SetTasks(tasks, _player!.Location);
+        _work.Note("tasks");
         bool moving = false;
         switch (_page)
         {
@@ -2244,6 +2299,7 @@ public sealed partial class PdaController : MonoBehaviour
             case PdaPage.Settings: moving = look && _screen!.Apps.Update(); break;
         }
         if (_page != PdaPage.Stats) _screen!.Stats.Pause();
+        _work.Note("page");
         float light = _light ?? Plugin.Settings.Brightness.Value;
         moving |= _screen!.SetLight(light);
         if (moving) _contentMoves = 3;
@@ -2407,6 +2463,7 @@ public sealed partial class PdaController : MonoBehaviour
             _nextLayerPass = Time.time + 0.5f;
             _screen!.ShowNewParts();
         }
+        if (_mapShown) _screen!.GoOnWithParts();
     }
 
     /// <summary>Called right after the game has posed the main player's body.</summary>

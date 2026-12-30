@@ -9,7 +9,7 @@ internal sealed class WorkWatch
     private long _spent;
     private int _open;
     private long _since, _mark;
-    private readonly (string Name, long Spent)[] _parts = new (string, long)[24];
+    private readonly (string Name, long Spent)[] _parts = new (string, long)[32];
     private int _count, _tidied;
     private bool _tidies;
 

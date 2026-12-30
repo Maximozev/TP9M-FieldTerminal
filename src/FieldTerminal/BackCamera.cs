@@ -34,7 +34,7 @@ internal sealed class BackCamera
     private Task<(string? Path, float? Exposure)>? _saves;
     private int _settle;
     // It joins the game's drawing a moment after its page is there, and draws a moment after that: never all of it in one frame. It then stays joined for as long as
-    // both hands are on the PDA, because joining costs the game and other mods a lot, and nobody can look through a scope meanwhile.
+    // both hands are on the PDA, because joining costs the game and other mods a lot, and nobody can look through a scope meanwhile. Beside the pistol only while it is open.
     private const int JoinsAfter = 3, DrawsAfter = 3;
     private int _joinsIn, _drawsIn;
     private bool _joined;
@@ -336,8 +336,9 @@ internal sealed class BackCamera
 
     /// <summary>Every frame after the PDA has been placed, also while it is closed: the last photo may still be on its way.</summary>
     /// <param name="lens">Where the lens is.</param>
+    /// <param name="shakes">One hand alone holds it: no stabilizer can help there.</param>
     /// <returns>There is something new to see.</returns>
-    public bool Update(Vector3 eyes, Vector3 lens, Quaternion way, float dt)
+    public bool Update(Vector3 eyes, Vector3 lens, Quaternion way, bool shakes, float dt)
     {
         bool news = UpdatePhoto() | UpdateFilm();
         if (_again) Repair();
@@ -351,7 +352,7 @@ internal sealed class BackCamera
         Shines = TakesVideos && Darkroom.Shines(flash, _seen, Shines && flash == _shinesFor);
         _shinesFor = flash;
         // In every frame, also when none is drawn: it has to know how the view moves.
-        (System.Numerics.Vector3 calm, System.Numerics.Quaternion calmly) = _steady.Update(TakesVideos ? Plugin.Settings.Steady.Value : PdaSteady.Off, new(eyes.x, eyes.y, eyes.z), new(lens.x, lens.y, lens.z), new(way.x, way.y, way.z, way.w), Zoom, dt);
+        (System.Numerics.Vector3 calm, System.Numerics.Quaternion calmly) = _steady.Update(TakesVideos && !shakes ? Plugin.Settings.Steady.Value : PdaSteady.Off, new(eyes.x, eyes.y, eyes.z), new(lens.x, lens.y, lens.z), new(way.x, way.y, way.z, way.w), Zoom, dt);
         (lens, way) = (new Vector3(calm.X, calm.Y, calm.Z), new Quaternion(calmly.X, calmly.Y, calmly.Z, calmly.W));
         if (_drawn)
         {

@@ -348,8 +348,6 @@ internal static class PdaInInventory
         Try(harmony, typeof(EFT.Trading.Assortment), nameof(EFT.Trading.Assortment.GetSchemeForItem), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepPrice)));
         Try(harmony, typeof(EFT.UI.DragAndDrop.TradingItemView), nameof(EFT.UI.DragAndDrop.TradingItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(KeepLit)));
         Try(harmony, typeof(ItemViewStats), nameof(ItemViewStats.SetStaticInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkSpecial)));
-        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateInfo), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
-        Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateItemName), null, new HarmonyMethod(typeof(PdaInInventory), nameof(MarkUpdated)));
         Try(harmony, typeof(EFT.UI.ItemSpecificationPanel), nameof(EFT.UI.ItemSpecificationPanel.RecreateAttributeBars), null, new HarmonyMethod(typeof(PdaInInventory), nameof(TellUpdates)));
         Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
@@ -648,36 +646,6 @@ internal static class PdaInInventory
             sign.gameObject.SetActive(true);
         }
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
-    }
-
-    // Between nothing and all of it, as on a charger: amber with one update, green with both.
-    private const string OneUpdate = "<color=#f0bd4d>", AllUpdates = "<color=#7fdc6b>";
-
-    private static InstalledUpdates Updates => new(Plugin.Settings.Updates.Value);
-
-    /// <summary>
-    /// The name on the icon of a PDA with an update has a colour, and its version stands below. It is written into the text: a colour of the label itself was
-    /// not to be seen in the game. The game writes both anew for every item, so nothing has to be put back.
-    /// </summary>
-    private static void MarkUpdated(EFT.UI.DragAndDrop.GridItemView __instance)
-    {
-        try
-        {
-            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.IsNeeded || !__instance.Examined) return;
-            InstalledUpdates updates = Updates;
-            int count = updates.Count(item.Id);
-            if (count == 0 || __instance.Caption is not { } name || name == null) return;
-            string colour = count == 1 ? OneUpdate : AllUpdates, text = name.text ?? "", mine = InstalledUpdates.Coloured(text, colour);
-            if (mine != text)
-            {
-                name.richText = true;
-                name.text = mine;
-            }
-            __instance.SetInscription($"{colour}1.{count}</color>");
-            __instance.SetInscriptionVisibility(true);
-            if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's icon shows its updates: {count}, \"{name.text}\"");
-        }
-        catch (Exception e) { Tell("The PDA's icon does not show its updates", e); }
     }
 
     private const string UpdatesFrom = "\n\n<color=#8fd16a>Condition</color>\n", SystemFrom = "\n\n<color=#8fd16a>System</color>\n";

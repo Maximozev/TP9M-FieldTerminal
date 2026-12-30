@@ -6,7 +6,14 @@ namespace FieldTerminal.Core;
 /// <summary>The two USB sticks, after the game's own Secure Flash drive and Sliderkey.</summary>
 public enum UsbDrive { Key, Slider }
 
-public enum StickCue { Turn, Leave, Take, In, Grab, Out, Stow, Hold }
+/// <summary>
+/// How it goes this time. In: straight in; it touches the rim first and finds the port at the second try; the player looks at the drive on the way; it goes in with two pushes.
+/// Out: straight out, for Miss as well; Look: a look at it before it goes away; Stiff: it is worked loose.
+/// </summary>
+public enum StickStyle { Plain, Miss, Look, Stiff }
+
+/// <summary>Rub: it touches the rim, or gives a little, without going all the way.</summary>
+public enum StickCue { Turn, Leave, Take, Rub, Touch, In, Grab, Out, Stow, Hold }
 
 /// <summary>One moment of plugging the USB stick in or pulling it out. Places are in metres from where it is when it is all the way in, as the PDA lies: x right, y up out of the port, z away from the player.</summary>
 /// <param name="Look">What the left hand adds to the hold, so that the right one reaches the port. Pitch, Yaw and Roll are one turn: the axis, as long as the degrees around it.</param>
@@ -45,7 +52,7 @@ public sealed class StickMotion
     private readonly List<(float At, float Most)> _bumps = [];
     private FlowPath _offer = new(), _tilt = new(), _cradle = new(), _work = new(), _off = new(), _sunk = new(), _free = new(), _armX = new(), _armY = new(), _armZ = new(), _armTurn = new(), _armBend = new(),
         _x = new(), _y = new(), _z = new(), _pitch = new(), _yaw = new(), _roll = new(), _grip = new();
-    private float _time, _end, _done, _appears, _goes, _speed, _rate, _phase;
+    private float _time, _end, _done, _grabbed, _appears, _goes, _speed, _rate, _phase;
     private bool _back;
 
     public bool IsOn { get; private set; }
@@ -63,12 +70,24 @@ public sealed class StickMotion
     public StickState Now => IsOn ? At(_time) : default;
 
     /// <param name="vary">Any number: how the hands sway a little while they work, so it is never quite the same twice.</param>
-    public void Start(bool goesIn, UsbDrive drive, float vary = 0f)
+    public void Start(bool goesIn, UsbDrive drive, float vary = 0f, StickStyle style = StickStyle.Plain)
     {
         Clear();
         _phase = vary;
+        Style = style;
+        _speed = 1f + 0.06f * MathF.Sin(vary);
         (GoesIn, Drive) = (goesIn, drive);
-        if (goesIn) PlugIn(); else PullOut();
+        if (goesIn) PlugIn(style); else PullOut(style);
+    }
+
+    public StickStyle Style { get; private set; }
+
+    /// <summary>Any of them, the simple one most often, but nothing special twice in a row.</summary>
+    /// <param name="chance">0 to 1.</param>
+    public static StickStyle Pick(float chance, StickStyle last, bool goesIn)
+    {
+        StickStyle style = chance < 0.34f ? StickStyle.Plain : chance < 0.56f ? StickStyle.Stiff : chance < 0.78f ? StickStyle.Look : goesIn ? StickStyle.Miss : StickStyle.Plain;
+        return style == last ? StickStyle.Plain : style;
     }
 
     /// <summary>From here on the left hand has the case alone.</summary>
@@ -93,7 +112,7 @@ public sealed class StickMotion
         _end = held + 0.78f;
     }
 
-    private void PlugIn()
+    private void PlugIn(StickStyle style)
     {
         HandOver();
         // It comes off the case to the side and sinks out of view, as always when it lets go.
@@ -115,23 +134,68 @@ public sealed class StickMotion
         _armTurn.To(t + 0.86f, 20f).To(t + 1.72f, 0f);
         _armBend.To(t + 0.86f, -8f).To(t + 1.72f, -14f);
         _free.Wait(t + 1.04f).To(t + 1.74f, 0f);
+        // a: how much later it comes to the port, because the player looks at it first. b: then it touches the rim beside the port. d: in with two pushes.
+        float a = style == StickStyle.Look ? 0.80f : 0f, b = style == StickStyle.Miss ? 0.50f : 0f, d = style == StickStyle.Stiff ? 0.34f : 0f;
         // The tablet comes to meet it, and is still leaning in when the stick is there.
-        _tilt.To(0.34f, 0f).By(t + 0.62f, 0.62f).By(t + 1.34f, 0.93f).To(t + 2.10f, 1f);
+        _tilt.To(0.34f, 0f).By(t + 0.62f, 0.62f).By(t + 1.34f, 0.93f).To(t + 2.10f + a, 1f);
         // From the side and above, and still tilted. It comes a little too far, finds the port, and only then goes in: all in one flow.
-        _x.To(t + 1.04f, 0.078f).By(t + 1.62f, 0.012f).By(t + 1.86f, -0.0016f).To(t + 2.06f, 0f);
-        _y.To(t + 1.04f, 0.070f).By(t + 1.62f, 0.032f).By(t + 1.88f, Travel + 0.0062f).By(t + 2.08f, Travel + 0.0016f);
-        _z.To(t + 1.04f, -0.020f).By(t + 1.64f, -0.004f).By(t + 1.88f, 0.0008f).To(t + 2.06f, 0f);
-        _roll.To(t + 1.04f, -16f).By(t + 1.64f, -6f).By(t + 1.88f, 1.6f).To(t + 2.06f, 0f);
-        _pitch.To(t + 1.04f, 9f).By(t + 1.64f, 4f).By(t + 1.88f, -1.0f).To(t + 2.06f, 0f);
+        _x.To(t + 1.04f, 0.078f);
+        _y.To(t + 1.04f, 0.070f);
+        _z.To(t + 1.04f, -0.020f);
+        _roll.To(t + 1.04f, -16f);
+        _pitch.To(t + 1.04f, 9f);
+        _yaw.To(t + 1.04f, 0f);
+        if (a > 0f)
+        {
+            // In front of the eyes, turned a little this way and that.
+            _x.By(t + 1.66f, 0.056f).By(t + 2.10f, 0.050f);
+            _y.By(t + 1.66f, 0.034f).By(t + 2.10f, 0.038f);
+            _z.By(t + 1.66f, -0.014f).By(t + 2.10f, -0.012f);
+            _roll.By(t + 1.66f, -17f).By(t + 2.12f, 3f);
+            _pitch.By(t + 1.66f, 12f).By(t + 2.10f, 3f);
+            _yaw.By(t + 1.70f, -17f).By(t + 2.10f, -4f).To(t + 2.06f + a, 0f);
+        }
+        float u = t + 1.88f + a, over = b > 0f ? 0.0052f : -0.0016f;
+        _x.By(u - 0.26f, 0.012f);
+        _y.By(u - 0.26f, 0.032f);
+        _z.By(u - 0.24f, -0.004f);
+        _roll.By(u - 0.24f, -6f);
+        _pitch.By(u - 0.24f, 4f);
+        if (b > 0f)
+        {
+            // Beside the port and still turned: it stops at the rim, comes up a little, and tries again.
+            _x.To(u + 0.02f, over).To(u + 0.10f, over);
+            _y.To(u + 0.03f, Travel + 0.0008f).By(u + 0.22f, Travel + 0.0095f);
+            _z.By(u + 0.03f, 0.0010f);
+            _roll.To(u + 0.02f, -5f);
+            _pitch.By(u + 0.02f, 2f);
+            Cue(u + 0.02f, StickCue.Rub);
+            Bump(u - 0.02f, 0.45f);
+            u += b;
+            over = -0.0012f;
+        }
+        _x.By(u - 0.02f, over).To(u + 0.18f, 0f);
+        _y.By(u, Travel + 0.0062f).By(u + 0.20f, Travel + 0.0016f);
+        _z.By(u, 0.0008f).To(u + 0.18f, 0f);
+        _roll.By(u, b > 0f ? 2.6f : 1.6f).To(u + 0.18f, 0f);
+        _pitch.By(u, -1.0f).To(u + 0.18f, 0f);
+        _done = u + 0.46f + d;
+        if (d > 0f)
+        {
+            // It is tight: half way with the first push, and home with a second one.
+            _y.To(u + 0.40f, 0.0056f).To(_done - 0.20f, 0.0061f);
+            Cue(u + 0.30f, StickCue.Rub);
+            Bump(u + 0.31f, 0.7f);
+        }
         // In with one push, that the left hand answers.
-        _done = t + 2.34f;
         _y.To(_done, 0f);
+        Cue(_done - 0.23f, StickCue.Touch);
         Cue(_done - 0.03f, StickCue.In);
-        Bump(_done - 0.07f, 1f);
+        Bump(_done - 0.07f, d > 0f ? 1.25f : 1f);
         Back(_done + 0.08f);
     }
 
-    private void PullOut()
+    private void PullOut(StickStyle style)
     {
         // From its end of the case straight up to the stick, and open until it is there.
         HandOver();
@@ -139,33 +203,64 @@ public sealed class StickMotion
         _tilt.To(0.30f, 0f).By(t + 0.40f, 0.62f).By(t + 0.86f, 0.95f).To(t + 1.24f, 1f);
         Cue(t + 0.04f, StickCue.Leave);
         Reach(t + 0.02f);
-        _done = t + 1.22f;
         Cue(t + 0.92f, StickCue.Grab);
-        Cue(t + 1.08f, StickCue.Out);
-        Bump(t + 1.10f, -0.8f);
+        _y.Wait(t + 1.00f);
+        _grabbed = t + 0.96f; // from here on the stick goes where the fingers go
+        // b: how long it is worked loose. a: how long the player looks at it.
+        float b = style == StickStyle.Stiff ? 0.46f : 0f, a = style == StickStyle.Look ? 0.72f : 0f;
+        if (b > 0f)
+        {
+            // It gives a little, goes back half of that, and a little more. The case rocks with it. From there it comes out in one pull.
+            _y.To(t + 1.13f, 0.0030f).To(t + 1.25f, 0.0016f).To(t + 1.41f, 0.0062f).To(t + 1.50f, 0.0054f);
+            Bump(t + 1.02f, -0.6f);
+            Bump(t + 1.27f, -0.7f);
+            Cue(t + 1.06f, StickCue.Rub);
+            Cue(t + 1.32f, StickCue.Rub);
+        }
+        float u = t + b;
+        _done = u + 1.22f;
+        Cue(u + 1.08f, StickCue.Out);
+        Bump(u + 1.10f, b > 0f ? -1.1f : -0.8f);
         // It holds tight for a moment, then comes out all at once.
-        _y.Wait(t + 1.00f).By(_done, Travel + 0.001f).By(t + 1.42f, 0.040f).To(t + 1.80f, 0.060f);
-        _x.Wait(_done + 0.01f).To(t + 1.80f, 0.078f);
-        _z.Wait(_done).To(t + 1.80f, -0.020f);
-        _roll.Wait(_done + 0.01f).To(t + 1.80f, -14f);
-        _pitch.Wait(_done + 0.01f).To(t + 1.80f, 8f);
-        _free.To(t + 1.28f, 0f).To(t + 1.94f, 1f);
-        _armX.To(t + 1.28f, 0.30f).By(t + 1.70f, 0.335f).To(t + 2.12f, 0.29f);
-        _armY.To(t + 1.28f, 0.06f).To(t + 2.12f, -0.45f);
-        _armZ.To(t + 1.28f, 0.24f).To(t + 2.12f, 0.16f);
-        _armTurn.To(t + 1.28f, 0f).To(t + 2.12f, 20f);
-        _armBend.To(t + 1.28f, -14f).To(t + 2.12f, -8f);
-        _goes = t + 2.14f;
-        Cue(t + 2.08f, StickCue.Stow);
-        _grip.Wait(t + 2.06f).To(t + 2.24f, 0f);
-        _sunk.To(t + 1.98f, 0f).To(t + 2.22f, 1f);
+        _y.By(_done, Travel + 0.001f).By(u + 1.42f, 0.040f);
+        _x.Wait(_done + 0.01f);
+        _z.Wait(_done);
+        _roll.Wait(_done + 0.01f);
+        _pitch.Wait(_done + 0.01f);
+        _yaw.To(_done + 0.01f, 0f);
+        if (a > 0f)
+        {
+            _x.By(u + 1.66f, 0.046f).By(u + 2.08f, 0.052f);
+            _y.By(u + 1.66f, 0.040f).By(u + 2.08f, 0.038f);
+            _z.By(u + 1.66f, -0.011f).By(u + 2.08f, -0.014f);
+            _roll.By(u + 1.64f, -15f).By(u + 2.08f, 2f);
+            _pitch.By(u + 1.66f, 11f).By(u + 2.08f, 4f);
+            _yaw.By(u + 1.68f, -16f).By(u + 2.08f, -4f).To(u + 1.80f + a, 0f);
+        }
+        u += a;
+        _y.To(u + 1.80f, 0.060f);
+        _x.To(u + 1.80f, 0.078f);
+        _z.To(u + 1.80f, -0.020f);
+        _roll.To(u + 1.80f, -14f);
+        _pitch.To(u + 1.80f, 8f);
+        _free.To(u + 1.28f, 0f).To(u + 1.94f, 1f);
+        _armX.To(u + 1.28f, 0.30f).By(u + 1.70f, 0.335f).To(u + 2.12f, 0.29f);
+        _armY.To(u + 1.28f, 0.06f).To(u + 2.12f, -0.45f);
+        _armZ.To(u + 1.28f, 0.24f).To(u + 2.12f, 0.16f);
+        _armTurn.To(u + 1.28f, 0f).To(u + 2.12f, 20f);
+        _armBend.To(u + 1.28f, -14f).To(u + 2.12f, -8f);
+        _goes = u + 2.14f;
+        Cue(u + 2.08f, StickCue.Stow);
+        _grip.Wait(u + 2.06f).To(u + 2.24f, 0f);
+        _sunk.To(u + 1.98f, 0f).To(u + 2.22f, 1f);
         // And from there around its end of the case again.
-        _work.Wait(t + 2.20f).To(t + 2.30f, 0f);
-        _sunk.Wait(t + 2.28f).To(t + 2.80f, 0f);
-        _off.Wait(t + 2.54f).To(t + 2.94f, 0f);
-        _grip.Wait(t + 2.66f).To(t + 2.98f, 1f);
-        Cue(t + 2.86f, StickCue.Hold);
-        HandBack(t + 1.40f, t + 2.86f);
+        _work.Wait(u + 2.20f).To(u + 2.30f, 0f);
+        _sunk.Wait(u + 2.28f).To(u + 2.80f, 0f);
+        _off.Wait(u + 2.54f).To(u + 2.94f, 0f);
+        _grip.Wait(u + 2.66f).To(u + 2.98f, 1f);
+        Cue(u + 2.86f, StickCue.Hold);
+        HandBack(u + 1.40f, u + 2.86f);
+        _cues.Sort((x, y) => x.At.CompareTo(y.At));
     }
 
     /// <summary>From the case to the stick in the port.</summary>
@@ -243,7 +338,7 @@ public sealed class StickMotion
         look = look with { X = look.X + 0.0011f * free * MathF.Sin(b), Y = look.Y + 0.0016f * free * MathF.Sin(a), Pitch = look.Pitch + 0.55f * free * MathF.Sin(a + 0.9f), Roll = look.Roll + 0.75f * free * MathF.Sin(b + 0.5f) };
         // Pushed from the right it goes to the left a little and tips, and springs back.
         look = look with { X = look.X - 0.0040f * push, Y = look.Y - 0.0024f * push, Yaw = look.Yaw - 0.8f * push, Roll = look.Roll + 1.2f * push };
-        bool held = GoesIn ? time < _done : time >= _done - 0.14f, seen = GoesIn ? time >= _appears : time < _goes;
+        bool held = GoesIn ? time < _done : time >= _grabbed, seen = GoesIn ? time >= _appears : time < _goes;
         return new(look, offer, Within(_cradle.At(time)), Within(_work.At(time)), Within(_off.At(time)), Within(_sunk.At(time)), Within(_free.At(time)), new(_armX.At(time), _armY.At(time), _armZ.At(time), _armTurn.At(time), _armBend.At(time), 0f),
             _x.At(time), _y.At(time), _z.At(time), _pitch.At(time), _yaw.At(time), _roll.At(time), Within(_grip.At(time)), seen, held, Drive);
     }
@@ -263,9 +358,10 @@ public sealed class StickMotion
         _bumps.Clear();
         _cues.Clear();
         _heard.Clear();
-        _time = _end = _done = _appears = _phase = 0f;
+        _time = _end = _done = _grabbed = _appears = _phase = 0f;
         _goes = float.MaxValue;
         _speed = _rate = 1f;
+        Style = StickStyle.Plain;
         _back = IsEnding = false;
         IsOn = true;
     }

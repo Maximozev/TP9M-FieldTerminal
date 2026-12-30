@@ -81,6 +81,7 @@ internal sealed class PdaScreen
     /// <summary>Other lines for the settings page: the map comes from another mod now.</summary>
     public void SetOptions(IReadOnlyList<PdaOption> options)
     {
+        if (_building != null) _late = Finish();
         _options = options;
         Options.Use(Lines);
         Apps.Use(options);
@@ -236,6 +237,7 @@ internal sealed class PdaScreen
     public void EndBoot()
     {
         if (!_boot.IsOn) return;
+        if (_building != null) _late = Finish();
         _boot.End();
         _bootView.Show(_boot, this);
     }
@@ -257,14 +259,36 @@ internal sealed class PdaScreen
     public bool Restart(float dt)
     {
         if (!_boot.IsOn) return false;
-        bool dark = _boot.Update(dt);
-        if (dark) Build();
+        // All of it at once stopped the game for a tenth of a second. It stays dark until the last part is there.
+        if (_building == null && _boot.Update(dt)) _building = Parts();
+        bool built = _building != null && !_building.MoveNext();
+        if (built) _building = null;
         _bootView.Show(_boot, this);
-        return dark;
+        return built;
     }
 
     /// <summary>Makes the whole page the way the chosen interface has it. What was open, picked and scrolled stays so.</summary>
     private void Build()
+    {
+        Finish();
+        _building = Parts();
+        Finish();
+    }
+
+    private IEnumerator<bool>? _building;
+    /// <summary>Half of the page is new and half is old, and nothing may be asked of it. A few frames, in the dark.</summary>
+    public bool IsBuilding => _building != null;
+    private bool _late; // it was finished when nobody asked for it, see Follow
+
+    private bool Finish()
+    {
+        while (_building?.MoveNext() == true) { }
+        _building = null;
+        return true;
+    }
+
+    /// <summary>The page, a part at a time. The old one stays whole until the last part of the new one is there.</summary>
+    private IEnumerator<bool> Parts()
     {
         (RectTransform? under, RectTransform? over, TaskListView? tasks, NoticeListView? notices, StatsView? stats, SettingsView? options) = (_under, _over, Tasks, Notices, Stats, Options);
         (_hasSign, _tabsShown) = (NeedsBattery, Plugin.Settings.ShownPages);
@@ -295,20 +319,29 @@ internal sealed class PdaScreen
             return panel;
         }
         Tasks = new TaskListView(this, Panel(PdaPage.Tasks), Skin.Wide, Skin.High, tasks);
+        yield return true;
         Notices = new NoticeListView(this, Panel(PdaPage.Notices), Skin.Wide, Skin.High, notices);
+        yield return true;
         Stats = new StatsView(this, Panel(PdaPage.Stats), Skin.Wide, Skin.High, stats);
+        yield return true;
         RectTransform fifth = Panel(PdaPage.Settings), lines = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
         Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, Lines, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
+        yield return true;
         Apps = new AppsView(this, fifth, lines.gameObject, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
+        yield return true;
         MakeFrame(_over);
+        yield return true;
         Layers = new LayersView(this, _over, _changed, () => { Apps.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
+        yield return true;
         MakeTabs(_over);
         // Under the buttons of the map, but over its edge.
         _context = new ContextBar(this, _over, Skin.Context, _actions);
         _sign = _hasSign ? new BatterySign(this, _over, Skin.Battery, Skin.IsHandheld) : null;
         _foot = new FootBar(this, _over, Skin.Foot);
+        yield return true;
         // Over all of it.
         Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, Viewfinder);
+        yield return true;
         Update = new UpdateView(this, _over, _actions.AnswerUpdate, _actions.PickUpdate);
         Show(_page);
 
@@ -638,7 +671,7 @@ internal sealed class PdaScreen
         Stats.Pause();
         Layers.Close("PDA away");
         Point(false, 0f, 0f);
-        _parts = 0;
+        (_parts, _walk) = (0, null);
         _refresh.Reset();
     }
 
@@ -757,7 +790,8 @@ internal sealed class PdaScreen
     /// <param name="built">The page was made anew.</param>
     public bool Follow(Settings settings, bool lit, out bool built)
     {
-        bool changed = built = false;
+        bool changed = built = _late;
+        _late = false;
         if (_mirrors != settings.Reflections.Value > 0f) { MakeGlass(); changed = true; }
         if (_rows != null && _rows.enabled != settings.Lines.Value) { _rows.enabled = settings.Lines.Value; changed = true; }
         Tasks.Filter(settings.TasksHere.Value, settings.TasksAny.Value, settings.TasksOther.Value);
@@ -1031,16 +1065,34 @@ internal sealed class PdaScreen
     public void ShowNewParts()
     {
         // Going through a whole map takes time, so only when something was added, and now and then for what was swapped.
+        if (_walk != null) return;
         int parts = Host.hierarchyCount;
         if (parts == _parts && Time.time < _nextParts) return;
+        _hurries = _parts == 0;
         (_parts, _nextParts) = (parts, Time.time + 3f);
-        foreach (Transform part in Host.GetComponentsInChildren<Transform>(true))
+        (_walk, _walked) = (Host.GetComponentsInChildren<Transform>(true), 0);
+    }
+
+    /// <summary>Every frame: goes on with that, a little at a time. The first time the map waits for it.</summary>
+    public void GoOnWithParts()
+    {
+        if (_walk == null) return;
+        long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * (_hurries ? 30 : 4) / 10000;
+        while (_walked < _walk.Count)
         {
+            Transform part = _walk[_walked++];
+            if (part == null) continue; // removed since
             GameObject thing = part.gameObject;
             if (thing.layer != UiLayer) thing.layer = UiLayer;
+            if (_walked % 16 == 0 && System.Diagnostics.Stopwatch.GetTimestamp() > end) return;
         }
+        _walk = null;
         PdaMap.Dress(Host);
     }
+
+    private IList<Transform>? _walk;
+    private int _walked;
+    private bool _hurries;
 
     private int _parts;
     private float _nextParts;

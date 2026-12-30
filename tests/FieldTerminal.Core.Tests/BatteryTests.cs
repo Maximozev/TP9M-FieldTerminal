@@ -91,7 +91,7 @@ static class BatteryTests
                         else if (x.Seen != y.Seen && !(now.Free >= 1f && Wrist(now).Y < -0.40f)) throw new Exception($"{old} to {fresh}{(cover ? "" : ", no cover")}: a battery came or went in view");
                     last = now;
                 }
-                Eq(1, swaps); Eq(1, heard.Count(h => h == ChangeCue.Swap)); foreach (ChangeCue one in new[] { ChangeCue.Cover, ChangeCue.Shut, ChangeCue.Close }) Eq(cover ? 1 : 0, heard.Count(h => h == one)); if (cover) Eq(true, heard.IndexOf(ChangeCue.Shut) < heard.IndexOf(ChangeCue.Close)); Eq(old == null ? 0 : old == BatteryShape.Pack ? 1 : 2, heard.Count(h => h == ChangeCue.Out)); True(c.Seconds > (cover ? 5.5f : 3.5f) && c.Seconds < 9f, $"{c.Seconds} s");
+                Eq(1, swaps); Eq(1, heard.Count(h => h == ChangeCue.Swap)); foreach (ChangeCue one in new[] { ChangeCue.Cover, ChangeCue.Shut, ChangeCue.Close }) Eq(cover ? 1 : 0, heard.Count(h => h == one)); if (cover) Eq(true, heard.IndexOf(ChangeCue.Shut) < heard.IndexOf(ChangeCue.Close)); Eq(old == null ? 0 : old == BatteryShape.Pack ? 1 : 2, heard.Count(h => h == ChangeCue.Out)); True(c.Seconds > (cover ? 5.5f : 3.5f) && c.Seconds < 10.8f, $"{c.Seconds} s");
                 Near(0f, Math.Abs(last.Turn) + last.Work + last.Cover + Math.Abs(last.Look.X) + Math.Abs(last.Look.Y) + Math.Abs(last.Look.Z) + Math.Abs(last.Look.Pitch) + Math.Abs(last.Look.Yaw), 1e-3f);
                 Eq((true, 0f, 0f, 0f), (last.New1.Seen, last.New1.Y, last.New1.Z, last.New1.Yaw)); Eq(fresh != BatteryShape.Pack, last.New2.Seen); Eq(false, last.Old1.Seen);
             }
@@ -105,7 +105,7 @@ static class BatteryTests
                 for (float t = 1.05f; t < c.Seconds - 0.95f; t += H) // before and after, that hand holds the case
                 {
                     ChangeState a = c.At(t), b = c.At(t + H);
-                    bool rests = (At(t + H) - At(t)).Length() / H < 0.008f && Math.Abs(a.Yaw - b.Yaw) / H < 6f && Math.Abs(a.Gap - b.Gap) / H < 0.3f;
+                    bool rests = (At(t + H) - At(t)).Length() / H < 0.008f && Math.Abs(a.Yaw - b.Yaw) / H < 6f && Math.Abs(a.Gap - b.Gap) / H < 0.3f && Math.Abs(a.Cover - b.Cover) / H < 0.3f && Math.Abs(a.Lift - b.Lift) / H < 0.3f && Math.Abs(a.Loose - b.Loose) / H < 0.3f;
                     still = rests ? still + H : 0f; longest = Math.Max(longest, still);
                     float pull = (At(t + H) - 2f * At(t) + At(t - H)).Length() / H / H; if (pull > 30f) throw new Exception($"{old} to {fresh}{(cover ? "" : ", no cover")}: a jerk at {t:F2} s, {pull:F0} m/s²");
                 }
@@ -184,7 +184,65 @@ static class BatteryTests
                 True(outer > 0f && inner - outer > 0.4f, $"{old}: outer at {outer:F2}, inner at {inner:F2}");
             }
         });
-        test("the cover moves only under the fingertips, and nothing held goes into the case", () =>
+        test("sometimes it ends with a tap or two on the closed cover, and the rest of the change is the same", () =>
+        {
+            Eq("0 0 2 1", string.Join(" ", new[] { 0f, 0.49f, 0.6f, 0.99f }.Select(BatteryChange.Taps)));
+            foreach (int taps in new[] { 1, 2 }) foreach (BatteryShape fresh in Shapes)
+            {
+                var c = new BatteryChange(); c.Start(BatteryShape.Cells, fresh, true, taps); var heard = new List<ChangeCue>(); ChangeState last = c.Now; int swaps = 0;
+                while (c.IsOn)
+                {
+                    if (c.Step(1f / 120f)) swaps++; heard.AddRange(c.Heard.Select(h => h.Cue)); ChangeState now = c.IsOn ? c.Now : c.At(c.Seconds);
+                    if ((Wrist(now) - Wrist(last)).Length() > 0.02f || Math.Abs(now.Pitch - last.Pitch) > 3f) throw new Exception($"{taps}: it jumped");
+                    if (heard.Contains(ChangeCue.Tap) && !heard.Contains(ChangeCue.TurnBack)) True(now.Cover == 0f && now.Edge == 1f && now.Lift is >= 0f and <= 1f, $"{taps}: beside the cover, {now.Edge} {now.Lift}"); last = now;
+                }
+                Eq(1, swaps); Eq(taps, heard.Count(h => h == ChangeCue.Tap)); True(heard.IndexOf(ChangeCue.Close) < heard.IndexOf(ChangeCue.Tap) && c.Seconds < 11.5f, "in order"); Near(0f, last.Work + Math.Abs(last.Turn), 1e-3f);
+                var without = new BatteryChange(); without.Start(BatteryShape.Cells, fresh, false, taps); while (without.IsOn) { without.Step(0.02f); True(without.Heard.All(h => h.Cue != ChangeCue.Tap), "no cover to tap on"); }
+            }
+        });
+        test("cells are picked up one by one: each goes into the palm alone, and comes out of it alone", () =>
+        {
+            foreach (BatteryShape old in new[] { BatteryShape.Cells, BatteryShape.Green })
+            {
+                var c = new BatteryChange(); c.Start(old, BatteryShape.Cells); int palmed = 0, both = 0;
+                for (float t = 0f; t < c.Seconds; t += 1f / 240f)
+                {
+                    ChangeState s = c.At(t); System.Numerics.Vector3 tips = new(s.X, s.Y, s.Z);
+                    // At the fingertips a cell is 10 mm from them, in the palm 60.
+                    bool At(BatteryPart p, bool palm) { float far = (new System.Numerics.Vector3(p.X, p.Y, p.Z) - tips).Length(); return p.Seen && p.Held && (palm ? far > 0.05f : far < 0.03f); }
+                    foreach ((BatteryPart a, BatteryPart b) in new[] { (s.Old1, s.Old2), (s.New1, s.New2) }) { if (At(a, false) && At(b, false)) both++; if (At(a, true) && At(b, true)) palmed++; }
+                }
+                True(both == 0, $"{old}: two at the fingertips"); True(palmed > 100, $"{old}: never both in the palm");
+            }
+        });
+        test("a cell is lifted out between the fingertips, and only then the hand closes around it", () =>
+        {
+            foreach (BatteryShape fresh in new[] { BatteryShape.Cells, BatteryShape.Pack }) foreach (bool cover in new[] { true, false })
+            {
+                var c = new BatteryChange(); c.Start(BatteryShape.Cells, fresh, cover); int fists = 0; bool closed = false; ChangeState last = c.At(0f);
+                for (float t = 0f; t < c.Seconds; t += 1f / 240f)
+                {
+                    ChangeState s = c.At(t); Vector3 tips = new(s.X, s.Y, s.Z);
+                    foreach (BatteryPart p in Parts(s))
+                    {
+                        if (!p.Seen || !p.Held) continue;
+                        float far = (new Vector3(p.X, p.Y, p.Z) - tips).Length(); bool pack = Parts(s).Count(o => o.Seen) == 1 && fresh == BatteryShape.Pack && s.New1.Seen;
+                        if (pack) continue;
+                        if (far > 0.016f) True(s.Fist > 0.05f || s.Keep > 0.95f, $"{t:F2}: a cell floats, {far * 1000f:F0} mm from the open hand");
+                    }
+                    if (s.Free < 0.5f && s.Fist is > 0.3f and < 0.99f) True(s.Z < -0.02f, $"{t:F2}: it closes inside the PDA, at {s.Z * 1000f:F0} mm");
+                    if (s.Fist > 0.98f && !closed && s.Gap < 0.5f) fists++; closed = s.Fist > 0.98f || closed && s.Fist > 0.5f;
+                    True((s.Free >= 1f || Math.Abs(s.Fist - last.Fist) < 0.035f) && s.Keep is >= 0f and <= 1f, $"{t:F2}: the hand snaps shut"); last = s;
+                }
+                Eq(fresh == BatteryShape.Pack ? 2 : 3, fists);
+            }
+            for (int v = 0; v < BatteryGrip.Values; v++) for (float g = 0f; g < 1f; g += 0.01f) True(Math.Abs(BatteryGrip.At(v, g + 0.01f) - BatteryGrip.At(v, g)) < (v is 17 or 22 ? 2f : 3f), $"grip {v} at {g:F2}");
+            foreach ((float p, float w, float r) in new[] { (10f, -20f, 30f), (-40f, 100f, -15f), (0f, 0f, 0f) })
+            {
+                const float rad = MathF.PI / 180f; (float p1, float w1, float r1) = BatteryGrip.Angles(Quaternion.CreateFromYawPitchRoll(w * rad, p * rad, r * rad)); Near(p, p1, 0.01f); Near(w, w1, 0.01f); Near(r, r1, 0.01f);
+            }
+        });
+        test("the cover moves only under the thumb of a hand that is at the edge, and nothing held goes into the case", () =>
         {
             foreach ((BatteryShape? old, BatteryShape fresh, bool cover) in Pairs)
             {
@@ -192,10 +250,79 @@ static class BatteryTests
                 for (float t = 0f; t < c.Seconds; t += 1f / 240f)
                 {
                     ChangeState s = c.At(t);
-                    if (s.Cover != last.Cover) { Near(0f, s.Z, 0.0015f); Near(-BatteryChange.CoverSlide * s.Cover, s.Y, 0.0015f); }
+                    if (s.Cover != last.Cover) True(s.Edge > 0.9999f && s.Lift < 0.02f && s.Loose < 0.02f && s.Free <= 0f && s.Work >= 1f && Math.Abs(s.X) + Math.Abs(s.Y) + Math.Abs(s.Z) < 0.0003f && Math.Abs(s.Yaw) + Math.Abs(s.Pitch) + Math.Abs(s.Roll) < 1.5f, $"{old} to {fresh}: the cover moves alone at {t:F2} s: {s}");
                     foreach (BatteryPart p in Parts(s)) if (p.Seen && p.Held && p.Y > -0.02f && p.Z > 0.0025f) throw new Exception($"{old} to {fresh}{(cover ? "" : ", no cover")}: a battery is {p.Z * 1000f:F1} mm too deep at {t:F2} s");
                     last = s;
                 }
+            }
+        });
+        test("the thumb opens the cover and shuts it in one go, and the last bit pops as hard as the cover still holds", () =>
+        {
+            foreach (BatteryShape fresh in Shapes)
+            {
+                float[] pops = new float[3], jumps = new float[3];
+                for (int k = 0; k < 3; k++)
+                {
+                    var c = new BatteryChange(); c.Start(BatteryShape.Cells, fresh, true, 0, k / 2f); const float H = 1f / 240f; bool open = false; float slow = 0f, end = 0f;
+                    for (float t = 0f; t < c.Seconds; t += H)
+                    {
+                        ChangeState s = c.At(t), next = c.At(t + H); float speed = (next.Cover - s.Cover) / H; if (s.Cover >= 1f) open = true;
+                        if (!open) True(speed >= -0.001f, "it only opens"); else True(speed <= 0.001f, "it only shuts");
+                        if (s.Cover is > 0f and < 1f && next.Cover is > 0f and < 1f && Math.Abs(speed) < 0.6f) slow += H;
+                        if (open && s.Cover is < 0.12f and > 0f) pops[k] = Math.Max(pops[k], -speed);
+                        if (open && s.Cover > 0f && next.Cover <= 0f) end = t + H;
+                    }
+                    True(slow < 0.02f, $"{fresh}, {k}: it hesitates for {slow:F3} s");
+                    for (float t = end; t < end + 0.12f; t += H) jumps[k] = Math.Max(jumps[k], c.At(t).Push);
+                }
+                True(pops[2] > 1.8f * pops[1] * 0.8f && pops[1] > 1.1f * pops[0] && pops[2] > 2.5f * pops[0], $"{fresh}: {string.Join(" ", pops)}"); True(jumps[2] > 1.4f * jumps[1] && jumps[1] > 2f * jumps[0] && jumps[0] > 0.1f, $"{fresh}: {string.Join(" ", jumps)}");
+            }
+            Eq(1f, PdaCondition.CoverHolds(0f)); Eq(0f, PdaCondition.CoverHolds(1f)); float last = 1.1f;
+            for (float wear = 0f; !PdaCondition.HasLostCover(wear); wear += 0.02f) { float now = PdaCondition.CoverHolds(wear); True(now < last && now > -0.001f, $"{wear}: {now}"); last = now; }
+        });
+        test("the last cell is to be seen in front of the hand well before it goes in, and moves there without a jump", () =>
+        {
+            foreach (BatteryShape? old in new BatteryShape?[] { null, BatteryShape.Cells, BatteryShape.Pack })
+            {
+                var c = new BatteryChange(); c.Start(old, BatteryShape.Cells); float ahead = -1f, inside = -1f; ChangeState last = c.At(0f);
+                for (float t = 0f; t < c.Seconds; t += 1f / 240f)
+                {
+                    ChangeState s = c.At(t);
+                    // From the fingertips it is 87 mm away in the palm, and 55 where it looks out of the closed hand.
+                    if (s.New2.Seen && s.New2.Held && ahead < 0f && (new Vector3(s.New2.X, s.New2.Y, s.New2.Z) - new Vector3(s.X, s.Y, s.Z)).Length() < 0.060f) ahead = t;
+                    if (s.New2.Seen && !s.New2.Held && inside < 0f) inside = t;
+                    if (s.New2.Seen && last.New2.Seen && s.Free <= 0f) True((new Vector3(s.New2.X, s.New2.Y, s.New2.Z) - new Vector3(last.New2.X, last.New2.Y, last.New2.Z)).Length() < 0.004f, $"{t:F2}: it jumps");
+                    last = s;
+                }
+                True(ahead > 0f && inside - ahead > 0.6f, $"{old}: seen at {ahead:F2}, in at {inside:F2}");
+            }
+        });
+        test("the pack is held by a hand that has closed around it, whenever it is away from the PDA", () =>
+        {
+            foreach (BatteryShape? old in new BatteryShape?[] { null, BatteryShape.Cells, BatteryShape.Pack })
+            {
+                var c = new BatteryChange(); c.Start(old, BatteryShape.Pack);
+                for (float t = 0f; t < c.Seconds; t += 1f / 240f)
+                {
+                    ChangeState s = c.At(t);
+                    foreach (BatteryPart p in old == BatteryShape.Pack ? new[] { s.Old1, s.New1 } : new[] { s.New1 })
+                    {
+                        if (!p.Seen || !p.Held) continue;
+                        if (s.Free is > 0.4f && t > 1.5f && !(s.Free >= 1f && Wrist(s).Y < -0.38f)) True(s.Fist > 0.6f && s.Gap > 0.99f, $"{old}, {t:F2}: only at the fingertips, {s.Fist:F2}");
+                        True(s.Fist < 0.02f || p.Z < -0.004f || s.Free >= 1f, $"{old}, {t:F2}: it closes inside the PDA");
+                    }
+                }
+            }
+            Eq(0f, BatteryGrip.More(3, 0f, 1f)); for (int v = 0; v < 17; v++) for (float g = 0f; g < 1f; g += 0.01f) True(Math.Abs(BatteryGrip.More(v, g + 0.01f, 1f) - BatteryGrip.More(v, g, 1f)) < 3f, $"grip {v} at {g:F2}");
+        });
+        test("the last battery goes in slowly and comes to rest, it does not snap", () =>
+        {
+            foreach (BatteryShape fresh in Shapes)
+            {
+                var c = new BatteryChange(); c.Start(BatteryShape.Cells, fresh); while (!c.Step(1f / 240f)) { } // now it is in
+                float at = 0f; for (float t = 0f; t < c.Seconds; t += 1f / 240f) { ChangeState s = c.At(t); BatteryPart p = fresh == BatteryShape.Pack ? s.New1 : s.New2; if (p.Seen && !p.Held) { at = t; break; } }
+                float Z(float t) { ChangeState s = c.At(t); BatteryPart p = fresh == BatteryShape.Pack ? s.New1 : s.New2; return p.Z; }
+                True(Math.Abs(Z(at - 0.05f)) < 0.0008f && Math.Abs(Z(at - 0.02f) - Z(at)) < 0.0002f, $"{fresh}: {Z(at - 0.05f) * 1000f:F1} mm in the last 0.05 s"); True(Math.Abs(Z(at - 0.30f)) < 0.015f, $"{fresh}: {Z(at - 0.3f) * 1000f:F1} mm 0.3 s before");
             }
         });
         test("interrupted before the new battery is in, the old one goes back; afterwards the change is finished", () =>

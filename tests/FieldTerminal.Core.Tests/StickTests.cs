@@ -32,25 +32,27 @@ static class StickTests
         return (done, time, cues);
     }
 
-    private static StickMotion Begun(bool goesIn) { var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key); return m; }
+    private static StickMotion Begun((bool GoesIn, StickStyle Style) how) { var m = new StickMotion(); m.Start(how.GoesIn, UsbDrive.Key, 0f, how.Style); return m; }
+    private static readonly (bool GoesIn, StickStyle Style)[] Ways = [.. Enum.GetValues<StickStyle>().SelectMany(s => new[] { (true, s), (false, s) })];
 
     public static void Run(Action<string, Action> test)
     {
         test("the USB stick goes in once and comes out once, without a jump and with its sounds in order", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
             {
-                var m = Begun(goesIn);
+                var m = Begun((goesIn, style));
                 (int done, float seconds, List<StickCue> cues) = Go(m);
-                True(done == 1, $"done {done} times"); True(Math.Abs(seconds - m.Seconds) < 0.2f && seconds is > 2f and < 5f, $"{seconds} s");
-                True(cues.SequenceEqual(goesIn ? [StickCue.Turn, StickCue.Leave, StickCue.Take, StickCue.In, StickCue.Hold] : [StickCue.Turn, StickCue.Leave, StickCue.Grab, StickCue.Out, StickCue.Stow, StickCue.Hold]), string.Join(" ", cues));
+                True(done == 1, $"done {done} times"); True(Math.Abs(seconds - m.Seconds) < 0.2f && seconds is > 2f and < 5.8f, $"{seconds} s");
+                True(cues.Count(x => x == StickCue.Rub) == (style == StickStyle.Stiff ? goesIn ? 1 : 2 : style == StickStyle.Miss && goesIn ? 1 : 0), "rubs"); cues.RemoveAll(x => x == StickCue.Rub);
+                True(cues.SequenceEqual(goesIn ? [StickCue.Turn, StickCue.Leave, StickCue.Take, StickCue.Touch, StickCue.In, StickCue.Hold] : [StickCue.Turn, StickCue.Leave, StickCue.Grab, StickCue.Out, StickCue.Stow, StickCue.Hold]), string.Join(" ", cues));
             }
         });
         test("the USB stick begins and ends with both hands on the case", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
             {
-                var m = Begun(goesIn);
+                var m = Begun((goesIn, style));
                 foreach (float at in new[] { 0f, m.Seconds })
                 {
                     StickState s = m.At(at);
@@ -60,9 +62,9 @@ static class StickTests
         });
         test("the USB stick goes straight into the port, and straight out of it", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
             {
-                var m = Begun(goesIn);
+                var m = Begun((goesIn, style));
                 for (float t = 0f; t <= m.Seconds; t += 0.004f)
                 {
                     StickState s = m.At(t);
@@ -74,11 +76,25 @@ static class StickTests
                 True(m.At(m.Done + 0.05f).Seen, "seen"); True(m.At(m.Seconds).Seen == goesIn, "stays in, or is gone");
             }
         });
+        test("closed fingers never move away from the USB stick: it goes with them from the first tug on", () =>
+        {
+            foreach ((bool goesIn, StickStyle style) in Ways)
+            {
+                var m = Begun((goesIn, style)); StickState last = m.At(0f);
+                for (float t = 0f; t <= m.Seconds; t += 0.004f)
+                {
+                    StickState s = m.At(t); float up(in StickState q) => q.Held ? q.Y : 0f;
+                    if (s.Seen && !s.Held && s.Work >= 1f && s.Free <= 0f && s.Grip > 0.99f) True(Math.Abs(s.Y) < 0.0002f && Math.Abs(s.X) < 0.0002f, $"{style}: the fingers are {s.Y * 1000f:F1} mm away from it at {t:F2}");
+                    if (s.Seen && last.Seen && s.Free <= 0f && last.Free <= 0f) True(Math.Abs(up(s) - up(last)) < 0.0015f, $"{style}: it jumps at {t:F2}");
+                    last = s;
+                }
+            }
+        });
         test("the USB stick comes and goes only where nobody sees it", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
             {
-                var m = Begun(goesIn); bool? before = null;
+                var m = Begun((goesIn, style)); bool? before = null;
                 for (float t = 0f; t <= m.Seconds; t += 0.004f)
                 {
                     StickState s = m.At(t);
@@ -89,22 +105,22 @@ static class StickTests
         });
         test("the USB stick broken off at any moment is either in or out, and the hands come back", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
-                for (float at = 0.05f; at < 4.7f; at += 0.09f)
+            foreach ((bool goesIn, StickStyle style) in Ways)
+                for (float at = 0.05f; at < 5.6f; at += 0.09f)
                     foreach (float speed in new[] { 2.5f, 7f })
                     {
-                        var m = Begun(goesIn); bool ended = false;
+                        var m = Begun((goesIn, style)); bool ended = false;
                         float stop = 0f;
                         (int done, float seconds, _) = Go(m, (x, t) => { if (!ended && t >= at) { ended = true; stop = t; x.End(speed); } }, 240f, speed);
                         if (!ended) continue; // it was over before
-                        True(done == (stop >= m.Done ? 1 : 0), $"in {goesIn}, broken off at {at:F2}: done {done} times"); True(seconds - at < 2.2f, $"took {seconds - at:F1} s");
+                        True(done == (stop >= m.Done ? 1 : 0), $"in {goesIn}, broken off at {at:F2}: done {done} times"); True(seconds - at < 2.6f, $"took {seconds - at:F1} s");
                     }
         });
         test("while the USB stick goes in or out, one hand always has the case", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
             {
-                var m = Begun(goesIn); bool alone = false;
+                var m = Begun((goesIn, style)); bool alone = false;
                 for (float t = 0f; t <= m.Seconds; t += 0.004f)
                 {
                     StickState s = m.At(t);
@@ -118,10 +134,10 @@ static class StickTests
         });
         test("the USB stick's port is tilted towards the eyes while it goes in or out, and the tablet never stands quite still", () =>
         {
-            foreach (bool goesIn in new[] { true, false })
+            foreach ((bool goesIn, StickStyle style) in Ways)
                 foreach (float vary in new[] { 0f, 1.3f, 3f, 5.1f })
                 {
-                    var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key, vary);
+                    var m = new StickMotion(); m.Start(goesIn, UsbDrive.Key, vary, style);
                     True(m.At(m.Done).Look.Pitch is < -20f and > -30f, // any further, and the left wrist folds back
                          $"{m.At(m.Done).Look.Pitch} at the port"); float still = 0f;
                     for (float t = 0.2f; t <= m.Seconds - 0.3f; t += 0.01f)
@@ -133,6 +149,15 @@ static class StickTests
                     }
                     True(m.At(0f).Look == default && Math.Abs(m.At(m.Seconds).Look.Roll) < 0.01f, "sways at the ends");
                 }
+        });
+        test("the USB stick goes in and out in different ways, and nothing special comes twice in a row", () =>
+        {
+            foreach (bool goesIn in new[] { true, false })
+            {
+                var seen = new HashSet<StickStyle>(); StickStyle last = StickStyle.Plain;
+                for (int i = 0; i <= 400; i++) { StickStyle s = StickMotion.Pick(i * 0.6180339f % 1f, last, goesIn); True(s == StickStyle.Plain || s != last, $"{s} twice"); seen.Add(last = s); }
+                True(seen.Count == (goesIn ? 4 : 3), string.Join(" ", seen));
+            }
         });
         test("the USB stick that goes in is the one that comes out", () =>
         {

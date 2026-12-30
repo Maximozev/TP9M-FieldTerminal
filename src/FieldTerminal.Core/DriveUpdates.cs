@@ -73,17 +73,6 @@ public sealed class InstalledUpdates(string? saved)
     public bool Has(string pda, DriveUpdate update) => DriveUpdates.AreIn && _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
     public int Count(string pda) => !DriveUpdates.AreIn ? 0 : _all.Where(a => a.Pda == pda).Sum(a => a.Updates.Count);
 
-    /// <summary>A name in this colour. The game writes one of its own around every name on an icon, and the inner colour would win, so that one goes.</summary>
-    /// <param name="colour">The whole tag, as "&lt;color=#ffffff&gt;".</param>
-    public static string Coloured(string name, string colour)
-    {
-        const string From = "<color=", To = "</color>";
-        string bare = name;
-        while (bare.StartsWith(From, StringComparison.OrdinalIgnoreCase) && bare.EndsWith(To, StringComparison.OrdinalIgnoreCase) && bare.IndexOf('>') is > 0 and var end && end < bare.Length - To.Length)
-            bare = bare.Substring(end + 1, bare.Length - To.Length - end - 1);
-        return bare.Trim().Length == 0 ? name : colour + bare + To;
-    }
-
     /// <summary>What the start-up screen says. Empty: it is as it came.</summary>
     public string Version(string pda) => Count(pda) is > 0 and var count ? $"System 1.{count}" : "";
 
@@ -108,6 +97,23 @@ public sealed class InstalledUpdates(string? saved)
     }
 
     public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
+}
+
+/// <summary>
+/// The bars on the icon of a PDA with updates: one for each that is installed. There is no empty place for one that is missing, because nobody has to know how
+/// many there are. When they get many, they get narrower instead of longer.
+/// </summary>
+public static class UpdateMarks
+{
+    public const float Width = 6f, Height = 3f, Gap = 2f, Room = 30f;
+
+    /// <returns>Where each bar begins and how wide it is, in units of the icon.</returns>
+    public static IReadOnlyList<(float X, float Width)> Lay(int count)
+    {
+        if (count <= 0) return [];
+        float gap = count * (Width + Gap) - Gap <= Room ? Gap : 1f, width = Math.Min(Width, Math.Max(1f, (Room + gap) / count - gap));
+        return [.. Enumerable.Range(0, count).Select(i => (i * (width + gap), width))];
+    }
 }
 
 /// <summary>The green light on the white drive while it is in a PDA that has power.</summary>

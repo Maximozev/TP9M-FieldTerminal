@@ -70,7 +70,7 @@ Part("Harmony patches", () =>
     foreach (string file in new[] { "HandRequests", "PdaMouse" })
     {
         MatchCollection calls = Regex.Matches(File.ReadAllText(Path.Combine(source, file + ".cs")), @"\bTry\(harmony, (?:typeof\((.+?)\)|(gun)), nameof\((?:\w+\.)*(\w+)\), nameof\((\w+)\)\)");
-        Check(calls.Count == (file == "PdaMouse" ? 4 : 19), $"{file} has {calls.Count} patches now: look whether this check still finds all of them, and change the number");
+        Check(calls.Count == (file == "PdaMouse" ? 4 : 20), $"{file} has {calls.Count} patches now: look whether this check still finds all of them, and change the number");
         foreach (Match call in calls)
         {
             string target = call.Groups[2].Success ? "Player/FirearmController" : call.Groups[1].Value.Replace('.', '/');
@@ -79,7 +79,7 @@ Part("Harmony patches", () =>
         }
     }
     MatchCollection items = Regex.Matches(File.ReadAllText(Path.Combine(source, "CarriedPda.cs")), @"\bTry\(harmony, typeof\((.+?)\), nameof\((?:\w+\.)*(\w+)\), .*?nameof\((\w+)\)\)");
-    Check(items.Count == 16, $"the PDA as an item has {items.Count} patches now: look whether this check still finds all of them, and change the number");
+    Check(items.Count == 14, $"the PDA as an item has {items.Count} patches now: look whether this check still finds all of them, and change the number");
     foreach (Match call in items)
         Fits(All(eft).First(t => t.FullName == call.Groups[1].Value || t.Name == call.Groups[1].Value), call.Groups[2].Value, Own("PdaInInventory").Methods.First(m => m.Name == call.Groups[3].Value));
     MatchCollection wear = Regex.Matches(File.ReadAllText(Path.Combine(source, "PdaWear.cs")), @"\bTry\(harmony, typeof\((.+?)\), nameof\((?:\w+\.)*(\w+)\), .*?nameof\((\w+)\)\)");
@@ -146,7 +146,7 @@ Part("Files inside the plugin, read by the plugin", () =>
         using Stream stream = live.GetManifestResourceStream(name)!;
         var bytes = new byte[Math.Min(stream.Length, 16)];
         _ = stream.Read(bytes, 0, bytes.Length);
-        if (name.StartsWith("pda_battery", StringComparison.Ordinal) || name.StartsWith("pda_usb_", StringComparison.Ordinal))
+        if (name.EndsWith(".mesh", StringComparison.Ordinal) && (name.StartsWith("pda_battery", StringComparison.Ordinal) || name.StartsWith("pda_usb_", StringComparison.Ordinal)))
         {
             object shape = model.GetMethod("ReadShape", Any)!.Invoke(null, new object[] { name })!;
             int points = ((float[])shape.GetType().GetProperty("Points", Any)!.GetValue(shape)!).Length / 8;

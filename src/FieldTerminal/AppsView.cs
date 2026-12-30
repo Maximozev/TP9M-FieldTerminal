@@ -77,7 +77,7 @@ internal sealed class AppsView
     private float _atEdge;
     // The ring fades over from one app to the next. When it jumped, drivers that draw pictures between the game's own ones (Smooth Motion, frame
     // generation) took it for something that flies from one to the other, and for a moment the two apps ran into each other.
-    private const float RingFades = 0.1f;
+    private const float RingFades = 0.07f;
     private float _step;
     private float _keysX = float.NaN, _keysY; // where the pointer was then
     private bool _byKeys; // the last one was picked with the keys, so it has the ring without the pointer

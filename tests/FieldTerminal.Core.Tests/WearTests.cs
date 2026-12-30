@@ -8,6 +8,7 @@ static class WearTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("the line on the icon is as long as the condition, and red when the game's is", () => True(PdaCondition.Part(100f) == 1f && PdaCondition.Part(62f) == 0.62f && PdaCondition.Part(0f) > 0f && PdaCondition.Part(float.NaN) == 1f && PdaCondition.IsLow(15f) && !PdaCondition.IsLow(16f), "wrong"));
         test("a PDA wears evenly down to 10 and stays there", () =>
         {
             float now = PdaCondition.New; int steps = 0;

@@ -85,16 +85,16 @@ static class UpdateTests
             UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");
             f.Plugged(One, true); True(f.Stage == UpdateStage.Known && f.Yes, "known"); f.Press(); True(f.Stage == UpdateStage.None, "closed");
         });
-        test("the name on the icon gets the colour, not the one the game wrote around it", () =>
+        test("the icon has one bar for each installed update, however many there will be, and they never get longer than their room", () =>
         {
-            const string amber = "<color=#f0bd4d>", green = "<color=#7fdc6b>";
-            string one = InstalledUpdates.Coloured("<color=#b6c1c7> PDA </color>", amber);
-            True(one == amber + " PDA </color>", one);
-            True(InstalledUpdates.Coloured(one, amber) == one, "the same again");
-            True(InstalledUpdates.Coloured(one, green) == green + " PDA </color>", "the second update");
-            True(InstalledUpdates.Coloured("PDA", amber) == amber + "PDA</color>", "a bare name");
-            foreach (string odd in new[] { "", " ", "<color=#b6c1c7></color>" }) True(InstalledUpdates.Coloured(odd, amber) == odd, "nothing to colour");
-            foreach (string odd in new[] { "<color=", "<color=</color>", "<color=#fff>PDA" }) _ = InstalledUpdates.Coloured(odd, amber);
+            True(UpdateMarks.Lay(0).Count == 0 && UpdateMarks.Lay(-1).Count == 0, "no bars");
+            for (int n = 1; n <= 12; n++)
+            {
+                var bars = UpdateMarks.Lay(n); True(bars.Count == n, "as many");
+                True(bars[0].X == 0f && bars[^1].X + bars[^1].Width <= UpdateMarks.Room + 0.01f && bars.All(b => b.Width >= 1f), $"{n} bars");
+                for (int i = 1; i < n; i++) True(bars[i].X >= bars[i - 1].X + bars[i - 1].Width + 0.99f, $"{n}: bar {i} touches the one before");
+            }
+            True(UpdateMarks.Lay(3)[2].Width == UpdateMarks.Width, "three have their full width");
         });
         test("updates belong to one PDA and are read again as they were written", () =>
         {
