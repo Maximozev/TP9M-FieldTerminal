@@ -443,6 +443,7 @@ public sealed partial class PdaController : MonoBehaviour
         _isDropped = false;
         _onGround.Clear();
         _missing = 0;
+        GunGrip.End();
         _update.Reset();
         _spent = null;
         _numberKey = _keyWaits = false;
@@ -559,7 +560,11 @@ public sealed partial class PdaController : MonoBehaviour
         {
             // Give up after a while: then the weapon never left the hands.
             _restoreWeapon = !_hands.Restore() && Time.time < _restoreUntil;
-            if (!_restoreWeapon && _hands.Returns) (_restoredAt, _missing, _nextAsk) = (Time.time, AsksAgain, Time.time + 0.5f);
+            if (!_restoreWeapon && _hands.Returns)
+            {
+                (_restoredAt, _missing, _nextAsk) = (Time.time, AsksAgain, Time.time + 0.5f);
+                GunGrip.Begin(_player!);
+            }
         }
         else if (_missing > 0) CheckWeapon(mode, now);
         if (_device == null) return;
@@ -1943,6 +1948,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (!_hands.IsMissing || !_hands.MayRestore(now) || _hands.IsVaulting || Time.time < _hands.LoadedAt || Time.time < _noRestoreBefore) return;
         _missing--;
         _hands.AskAgain();
+        GunGrip.Begin(_player!);
         _restoredAt = Time.time;
     }
 
@@ -1967,6 +1973,7 @@ public sealed partial class PdaController : MonoBehaviour
                 DriveUpdate what = DriveUpdates.For(_stick.Drive);
                 _updateOf = PdaId;
                 _asks = true;
+                _foundAt = Time.time + FindsAfter;
                 _update.Plugged(what, Installed.Has(_updateOf, what));
                 ActionLog.Did($"update: {_update.Stage}, {what.Name}");
             }
@@ -2029,7 +2036,11 @@ public sealed partial class PdaController : MonoBehaviour
 
     private static InstalledUpdates Installed => new(Plugin.Settings.Updates.Value);
     /// <summary>The update has something on the screen that is out.</summary>
-    private bool UpdateShows => _update.Shows && _updateOf == PdaId;
+    private bool UpdateShows => _update.Shows && _updateOf == PdaId && IsFound;
+    /// <summary>The PDA takes a moment to notice the drive. Its beep would else begin in the same instant as the click of the plug, and the two together were a pop.</summary>
+    private const float FindsAfter = 0.5f;
+    private float _foundAt;
+    private bool IsFound => Time.time >= _foundAt;
 
     private DriveUpdate? DriveAtHand()
     {
@@ -2101,7 +2112,7 @@ public sealed partial class PdaController : MonoBehaviour
         // The old page closes with it.
         if (_screen!.BootStage == BootStage.Closing) return;
         bool open = _screen.Update.IsOpen;
-        if (_screen.Update.Show(own ? _update : null)) _contentMoves = 3;
+        if (_screen.Update.Show(own && IsFound ? _update : null)) _contentMoves = 3;
         // Once for each time it is plugged in, not each time the page comes back.
         if (_asks && !open && _screen.Update.IsOpen && _update.Stage is (UpdateStage.Ask or UpdateStage.Known)) { _asks = false; _sounds.Update(_update.Stage); }
     }
@@ -2386,6 +2397,7 @@ public sealed partial class PdaController : MonoBehaviour
 
     private void TakeOut()
     {
+        GunGrip.End();
         if (_device == null)
         {
             EndWarmUp();

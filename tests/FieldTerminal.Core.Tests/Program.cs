@@ -390,6 +390,7 @@ FinishTests.Run(Test);
 ShadeTests.Run(Test);
 MapChoiceTests.Run(Test);
 AppTests.Run(Test);
+GunHandTests.Run(Test);
 SatelliteTests.Run(Test);
 MapTests.Run(Test);
 UnitTests.Run(Test);

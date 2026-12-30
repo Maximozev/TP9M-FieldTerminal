@@ -66,7 +66,7 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
-## Where we left off (2026-12-29)
+## Where we left off (2026-12-30)
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
@@ -88,13 +88,17 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 27** (2026-12-29, 4.1 and 5.0 alike; zips `-dev27-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev27`, the only dev post; the first version was played on 5.0, the second not yet): dev26 with a grip of its own at the edge of the v2, the thumb on the middle of the cover, and the pack held firmly and laid down left end first, and the PDA that waits for the weapon. 389 tests, 516 runs in each simulation and all checks pass.
+- **1.1.1, dev build 28** (2026-12-30; zips `-dev28-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev28`, the only dev post; not run in the game yet): the left hand on the weapon, no pop from the USB drive.
+  - **Recordings are for SPT 5.0 only and never come to 4.1 (Joel, 2026-12-30).** The folder with the taped USB drive, the Player app and the drive with a recording are in `dev` and stay there: do not copy them here.
+  - **Left hand on the weapon (Joel):** the game's draw movement lifts the weapon with the right hand and the left one comes later. `GunGrip` (prefix and postfix of `Player.VisualPass`) moves the game's own mark for the left hand to its place on the weapon and puts it back afterwards; `GunHand` decides how much, and lets go once the game's own hand has been there for 0.12 s. The log says how far away it was.
+  - **USB pop (Joel):** the beep began 0.03 s after the click, on top of it. `FindsAfter` holds the question back by 0.5 s, and the plug-in sound has less below 380 Hz (`cut_usb.py`, 5.0 branch).
+- **1.1.1, dev build 27** (2026-12-29, 4.1 and 5.0 alike; zips `-dev27-` in `dist`, installed for Joel; pushed, its post is gone since build 28 is up; played on 5.0): dev26 with a grip of its own at the edge of the v2, the thumb on the middle of the cover, and the pack held firmly and laid down left end first, and the PDA that waits for the weapon. 389 tests, 516 runs in each simulation and all checks pass.
   - **Second version (2026-12-30), after Joel played it on 5.0.** He ticked keys, theme, battery, cover, pack and USB movement. What he wanted changed (391 tests, 525 runs in each simulation, all checks pass):
   - **Inspect window:** the game's `CharacteristicPanel.Show` only writes the name; bar and number come from `CompareWith(null)`, so our copy kept the text of the prefab ("5/90"). `PdaCondition.Number` writes the number. The green "Condition" text is gone (his wish), "System" stays.
   - **Keys beside the pistol** (his wish): `BesideReady`. `Press` acts at once there, with a nudge of the case; the left thumb does not move. Mouse and wheel stay the game's. Battery, USB drive, wipe and looking it over still need both hands.
   - **Camera beside the pistol:** calm as with both hands, stabilizer included; `Gunfight` in Core (own shot, a hit of 3 health or more, any shot within 60 m; 6 s, then fades) brings `ShakyHand` in.
   - **0.5x:** `LensZoom` in Core. Below 1 there is only 0.5, and the way always stops at 1.
-  - **USB sounds:** cut from real CC0 recordings by `tools/sounds/cut_usb.py`. The made ones were a hiss and a 90 Hz thump, with the game's plastic clunk on top; nothing else may sound with them. Joel has not heard them yet.
+  - **USB sounds:** cut from real CC0 recordings by `tools/sounds/cut_usb.py`. The made ones were a hiss and a 90 Hz thump, with the game's plastic clunk on top; nothing else may sound with them. Joel: great, but for a pop when it goes in, see build 28.
   - **A key press in the moment the hand lets go** (idle movement or wipe, after the key and before the thumb is down) was dropped; it now counts at once. The run "QUICK a key counts when the hand lets go" holds it.
 - **1.1.1, dev build 26** (2026-12-29, 4.1 and 5.0 alike; zips `-dev26-` in `dist`, installed for Joel; pushed, its post is gone since build 27 is up): quicker keys, new battery and USB movements, USB sounds, the condition as a line, the cover slid by the thumb, filming beside the pistol. 388 tests, 509 runs in each simulation (`Main46.cs` has the new ones) and all checks pass.
   - **Keys:** from a key to the menu line 83 ms from rest and 50 ms repeated (before 250 to 316 ms). The thumb is down when the line moves (`PadThumb`). Pages are built in parts (`PdaScreen`), so a new theme no longer costs one frame of 109 ms; `SetOptions` finishes a page that is half built first. One spike of 18 ms is unexplained; `WorkWatch` logs finer for it.
@@ -396,7 +400,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev27
+python tools/package.py dev28
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

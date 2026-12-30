@@ -55,6 +55,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         PdaInInventory.Patch(harmony);
         PdaWear.Patch(harmony); PdaWearLine.Patch(harmony);
         OtherPlayers.Patch(harmony);
+        GunGrip.Patch(harmony);
         Compat.StanceOverhaul.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
 #if USB_DRIVES
