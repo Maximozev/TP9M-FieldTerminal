@@ -24,22 +24,9 @@ public static class BatteryGrip
         [58f, 79.5f, 46f, 61.7f, 81.3f, 46.6f, 64.1f, 78f, 45.3f, 69.3f, 79f, 44.8f, 12f, 3.5f, -3.5f, 21.6f, 16f, 62.3f, -9.2f, -60.2f, 11.5f, 12.1f, 14.8f, -21.7f, -48.6f, 7.1f, -17.8f],
     ];
 
-    // The same for the pack, from .work/bat3/pkend.py: it slides from the fingertips into the palm, the fingers close behind it and the thumb below. The same
-    // joints, then the middle of the pack in millimetres from the fingertips, with its pitch, yaw and roll.
-    private static readonly float[][] PackKeys =
-    [
-        [37.3f, 26.3f, 17.1f, 35.4f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f, 0f, 0f, 0f, 15.4f, 14.5f, -34f, 0f, 0f, 0f, 0f, 0f],
-        [34.5f, 34.6f, 21.1f, 44.8f, 39.5f, 22.9f, 42.1f, 37.4f, 21.5f, 41.3f, 36.8f, 21.1f, -0.5f, 7.3f, -1.5f, 15.7f, 16.8f, -12f, -6.8f, -15f, 2.9f, 4.9f, 4.3f],
-        [37f, 43.1f, 25.1f, 46.4f, 47.4f, 26.2f, 47.2f, 47.4f, 26.4f, 47.1f, 47.2f, 26.3f, 0.2f, 11f, -4.1f, 18.3f, 19f, 6.1f, -13.5f, -26.7f, 5.2f, 7.2f, 4.3f],
-        [41.2f, 51f, 29.1f, 51.4f, 56.6f, 30.9f, 52.2f, 57.1f, 31.8f, 53.5f, 58.5f, 32.5f, 2.3f, 11.7f, -6f, 23f, 21.9f, 22.8f, -18.7f, -36.9f, 8f, 7.4f, 2.9f],
-        [45.9f, 59.5f, 33.6f, 57.5f, 64.5f, 35.5f, 58.2f, 68.2f, 38.3f, 62.1f, 72.1f, 40f, 5.6f, 9.2f, -7.1f, 29.3f, 25.8f, 39.1f, -23f, -47.1f, 11.2f, 6.8f, 0.8f],
-    ];
-
     /// <param name="value">Its number in a row of the keys.</param>
     /// <param name="closed">0: the pinch. 1: the fist.</param>
-    public static float At(int value, float closed) => At(Keys, value, closed);
-
-    private static float At(float[][] Keys, int value, float closed)
+    public static float At(int value, float closed)
     {
         int last = Keys.Length - 1;
         float u = Math.Clamp(closed, 0f, 1f) * last;
@@ -50,22 +37,7 @@ public static class BatteryGrip
     }
 
     /// <summary>How much more a joint is bent than in the pinch.</summary>
-    /// <param name="wide">0: around cells. 1: around the pack.</param>
-    public static float More(int value, float closed, float wide = 0f)
-    {
-        if (closed <= 0f) return 0f;
-        wide = Math.Clamp(wide, 0f, 1f);
-        float cells = wide >= 1f ? 0f : At(value, closed) - Keys[0][value], pack = wide <= 0f ? 0f : At(PackKeys, value, closed) - PackKeys[0][value];
-        return cells + (pack - cells) * wide;
-    }
-
-    /// <summary>Where the pack is, from the fingertips, and how it lies.</summary>
-    public static (Vector3 At, Quaternion Turn) Pack(float closed)
-    {
-        const float rad = MathF.PI / 180f;
-        float V(int i) => At(PackKeys, Joints + i, closed);
-        return (new Vector3(V(0), V(1), V(2)) / 1000f, Quaternion.CreateFromYawPitchRoll(V(4) * rad, V(3) * rad, V(5) * rad));
-    }
+    public static float More(int value, float closed) => closed <= 0f ? 0f : At(value, closed) - Keys[0][value];
 
     /// <summary>Where a cell is, from the fingertips, and how it lies.</summary>
     public static (Vector3 At, Quaternion Turn) Cell(bool second, float closed)

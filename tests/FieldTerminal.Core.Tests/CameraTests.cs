@@ -33,8 +33,39 @@ internal static class CameraTests
         return 2f * 57.29578f * (float)Math.Asin(Math.Min(1f, new Vector3(way.X, way.Y, way.Z).Length()));
     }
 
+    private static void Same(float now, float wanted) => True(MathF.Abs(now - wanted) < 0.0005f, $"{now} instead of {wanted}");
+
     public static void Run(Action<string, Action> test)
     {
+        test("a gunfight begins at once, goes on while there are shots, and ends softly", () =>
+        {
+            foreach (int rate in new[] { 30, 144 })
+            {
+                var fight = new Gunfight();
+                float dt = 1f / rate;
+                for (int i = 0; i < rate; i++) fight.Update(dt);
+                Same(fight.Level, 0f);
+                fight.Begin();
+                for (float t = 0f; t < 0.2f; t += dt) fight.Update(dt);
+                Same(fight.Level, 1f);
+                for (float t = 0f; t < 5f; t += dt) fight.Update(dt);
+                fight.Begin();
+                for (float t = 0f; t < 5f; t += dt) fight.Update(dt);
+                Same(fight.Level, 1f);
+                float before = 1f;
+                for (float t = 0f; t < 5f; t += dt) { float now = fight.Update(dt); True(now <= before && before - now <= dt / 2f, "it ends all at once"); before = now; }
+                Same(fight.Level, 0f);
+            }
+        });
+        test("the zoom has a wide lens below 1 and always stops at 1", () =>
+        {
+            Same(LensZoom.Turned(1f, -1f), 0.5f); Same(LensZoom.Turned(0.5f, -3f), 0.5f); Same(LensZoom.Turned(0.5f, 1f), 1f); Same(LensZoom.Turned(1f, 1f), 1.25f); Same(LensZoom.Turned(5.9f, 4f), 6f); Same(LensZoom.Turned(2f, 0f), 2f);
+            float zoom = 6f;
+            var seen = new List<float>();
+            for (int i = 0; i < 20; i++) seen.Add(zoom = LensZoom.Turned(zoom, -1f));
+            True(seen.Contains(1f) && seen[^1] == 0.5f, "passes 1");
+            True(PdaCondition.Number(87.3f) == "88/100", "88/100"); True(PdaCondition.Number(100f) == "100/100", "100/100"); True(PdaCondition.Number(10f) == "10/100", "10/100");
+        });
         test("one hand films shaky: every shot knocks the lens up, and the hand catches it again", () =>
         {
             foreach (int rate in new[] { 30, 60, 144 })

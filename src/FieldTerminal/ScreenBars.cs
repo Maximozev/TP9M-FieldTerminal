@@ -226,8 +226,9 @@ internal sealed class FootBar
         Settings keys = Plugin.Settings;
         var hints = new List<(string, string)>();
         if (alone || !show) { }
-        else if (!now.TwoHands)
+        else if (!now.TwoHands && !layers && page != PdaPage.Settings)
         {
+            hints.Add((Name(keys.Right.Value), "Page"));
             hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
             if (screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
         }
