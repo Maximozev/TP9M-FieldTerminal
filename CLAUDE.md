@@ -90,7 +90,7 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev builds 29 to 34** (2026-12-30): the same as build 28 here. What is new is for SPT 5.0 only: recordings count for quests, their drives are used up, and everyone gets a PDA. Pushed, posted as `v1.1.1-dev34`, the only dev post.
+- **1.1.1, dev builds 29 to 35** (2026-12-30): the same as build 28 here. What is new is for SPT 5.0 only: recordings count for quests, their drives are used up, and everyone gets a PDA. Pushed, posted as `v1.1.1-dev35`, the only dev post.
 - **1.1.1, dev build 28** (2026-12-30; zips `-dev28-` in `dist`, installed for Joel; pushed, its post is gone since build 29 is up; not run in the game yet): the left hand on the weapon, no pop from the USB drive.
   - **Recordings are for SPT 5.0 only and never come to 4.1 (Joel, 2026-12-30).** The folder with the taped USB drive, the Player app and the drive with a recording are in `dev` and stay there: do not copy them here.
   - **Left hand on the weapon (Joel):** the game's draw movement lifts the weapon with the right hand and the left one comes later. `GunGrip` (prefix and postfix of `Player.VisualPass`) moves the game's own mark for the left hand to its place on the weapon and puts it back afterwards; `GunHand` decides how much, and lets go once the game's own hand has been there for 0.12 s. The log says how far away it was.
@@ -403,7 +403,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev34
+python tools/package.py dev35
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.
