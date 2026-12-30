@@ -294,6 +294,7 @@ internal sealed class AppsView
     {
         ByKeys();
         if (Place == AppPlace.Home) return Step(side, 0);
+        if (Place == AppPlace.Player && side > 0) return _player.Next();
         // The mouse is as wide as the whole list.
         if (Place is AppPlace.Section or AppPlace.Player || side < 0 && (_entry == 0 || _entry % 2 == 1)) { if (side < 0) Back(); return side < 0; }
         return _entry > 0 && _entry % 2 == 1 && _entry < Sections.Count && Enter(_entry + 1) || side < 0 && Enter(_entry - 1);
@@ -420,13 +421,14 @@ internal sealed class AppsView
         {
             AppPlace.Home => [(ok, "Open"), ($"Hold {ok}", "Arrange")],
             AppPlace.List => [(ok, _entry == 0 ? "Switch" : "Open"), ($"Hold {ok}", "Pin"), (left, "Back")],
+            AppPlace.Player when _player.HasMore => [(ok, "Play / stop"), (FootBar.Name(keys.Right.Value), "Next one"), (left, "Back")],
             AppPlace.Player => [(ok, "Play / stop"), (FootBar.Name(keys.Down.Value), "Next line"), (left, "Back")],
             _ => [(ok, "Change"), ($"Hold {ok}", "Pin"), (left, "Back")],
         };
     }
 
     /// <summary>Changes with what Hints says.</summary>
-    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0);
+    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, Place == AppPlace.Player && _player.HasMore);
 
     // ---- the bar beside the window
 

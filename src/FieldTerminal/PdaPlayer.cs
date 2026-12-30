@@ -14,6 +14,8 @@ internal sealed class PdaPlayer
     private string _failed = "";
 
     public RecordingPlayer Deck { get; } = new();
+    /// <summary>It is heard, from wherever it was.</summary>
+    public Action<Recording>? Began;
     /// <summary>It plays, or is about to.</summary>
     public bool IsOn => Deck.IsPlaying || _startsAt >= 0f;
 
@@ -59,6 +61,29 @@ internal sealed class PdaPlayer
         if (Recordings.On(pda, Kept).FirstOrDefault() is { } first && _failed != pda + first.Id) Load(first, pda);
     }
 
+    /// <summary>Which one of how many on this PDA is in the player.</summary>
+    public (int At, int Of) Place
+    {
+        get
+        {
+            if (_place.What == Deck.What && _place.Kept == Plugin.Settings.Recordings.Value) return _place.Is;
+            IReadOnlyList<Recording> on = Recordings.On(Deck.Pda, Kept);
+            _place = (Deck.What, Plugin.Settings.Recordings.Value, (Deck.What == null ? 0 : on.ToList().IndexOf(Deck.What) + 1, on.Count));
+            return _place.Is;
+        }
+    }
+    private (Recording? What, string? Kept, (int, int) Is) _place;
+
+    /// <summary>To the next recording on this PDA. It goes on playing when the one before did.</summary>
+    public bool Next()
+    {
+        if (Deck.What == null || Recordings.After(Recordings.On(Deck.Pda, Kept), Deck.What) is not { } next) return false;
+        bool plays = IsOn;
+        if (!Load(next, Deck.Pda)) return false;
+        if (plays) Start();
+        return true;
+    }
+
     public bool Toggle()
     {
         if (Deck.What == null) return false;
@@ -70,7 +95,9 @@ internal sealed class PdaPlayer
     private void Start()
     {
         _startsAt = -1f;
-        if (Deck.Play()) Sound();
+        if (!Deck.Play()) return;
+        Sound();
+        Began?.Invoke(Deck.What!);
     }
 
     private void Sound()

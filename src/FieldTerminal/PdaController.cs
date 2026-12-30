@@ -1976,7 +1976,13 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             ActionLog.Did(_stick.GoesIn ? "the USB stick is in" : "the USB stick is out");
             if (_stick.GoesIn && _drive is Recording said)
             {
-                if (_recorder.Plugged(said, PdaId)) ShowPlayer();
+                bool had = PdaPlayer.Has(PdaId, said);
+                if (_recorder.Plugged(said, PdaId))
+                {
+                    // Saved on the PDA, so the drive is spent: it is seen in the port until it is pulled out. One that brought nothing new stays.
+                    if (!had) { _spent = said; UseUp(); }
+                    ShowPlayer();
+                }
                 else { _sounds.Refused(); Warn("The recording cannot be played"); }
             }
             else if (_stick.GoesIn)
@@ -2015,10 +2021,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         bool runs = _screen != null && _rules.Mode != PdaMode.Hidden && HasPower && !_screen.IsBooting;
         if (runs && _page == PdaPage.Settings && _screen!.Apps.Place == AppPlace.Player) _recorder.Look(PdaId);
+        _recorder.Began ??= what => { if (_player != null && HeardTape.Began(what, _player, InHideout) is { } note) Warn(note); };
         _recorder.Update(PdaId, runs);
     }
 
     private bool _folderFailed;
+    private int _folders;
 
     /// <summary>Only dev builds: the key puts a folder with a recording where the player looks.</summary>
     private void UpdateFolder()
@@ -2031,7 +2039,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             if (key != KeyCode.None && Input.GetKeyDown(key) && !_player!.IsInventoryOpened)
             {
                 Transform? eyes = Camera.main != null ? Camera.main.transform : null;
-                not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.All[0], eyes);
+                not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.All[^(1 + _folders % Recordings.All.Count)], eyes); // the newest one first
+                if (not == null) _folders++;
                 ActionLog.Did($"key for a folder with a recording{(not == null ? "" : $", not possible: {not}")}");
             }
             not ??= _folder.Update();

@@ -5,20 +5,29 @@ using System.Text.RegularExpressions;
 
 namespace FieldTerminal.Core;
 
-/// <summary>A USB drive with one of the game's story recordings instead of an update. The PDA plays it and keeps a copy; the drive is not used up.</summary>
+/// <summary>A USB drive with one of the game's story recordings instead of an update. The PDA saves it and plays it, and the drive is used up.</summary>
 /// <param name="Clip">The game's name for the sound. It comes out of the player's own game: nothing of it is in this mod.</param>
-/// <param name="Tape">The game's cassette with the same recording, which its text belongs to.</param>
-public sealed record Recording(string Id, UsbDrive Drive, string Template, string Name, string Clip, string Tape) : DriveUpdate(Id, Drive, Template, Name, 0, "");
+/// <param name="Tape">The game's cassette with the same recording, which its text and the quests belong to.</param>
+/// <param name="ForQuest">A quest asks for it.</param>
+public sealed record Recording(string Id, UsbDrive Drive, string Template, string Name, string Clip, string Tape, bool ForQuest = false) : DriveUpdate(Id, Drive, Template, Name, 0, "");
 
 public static class Recordings
 {
     public static readonly IReadOnlyList<Recording> All =
     [
         new("day35", UsbDrive.Key, "6b2fa3d45e81c07b92f4d041", "Day 35", "sound_info_recorder_tape_usec_dialogue", "68889aca77aeb067290816f1"),
+        new("ap1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d042", "A.P. meeting, part 1", "sound_info_recorder_tape_tgmeeting_01", "68109c867807b4d2dd0b5df5", true),
     ];
 
     /// <summary>Those that this PDA has a copy of, in their order.</summary>
     public static IReadOnlyList<Recording> On(string pda, InstalledUpdates kept) => [.. All.Where(r => kept.Has(pda, r))];
+
+    /// <summary>The one after it, and after the last the first again. Null: there is no other.</summary>
+    public static Recording? After(IReadOnlyList<Recording> on, Recording? what)
+    {
+        int at = what == null ? -1 : on.ToList().IndexOf(what);
+        return on.Count == 0 || on.Count == 1 && at == 0 ? null : on[(at + 1) % on.Count];
+    }
 }
 
 /// <summary>What somebody says in a recording, and when.</summary>

@@ -76,7 +76,7 @@ static class CarriedTests
             Eq("100_000", rows[0].Groups[9].Value, "price"); Eq("200_000", rows[1].Groups[9].Value, "price");
             // These are in the profiles.
             Eq("6b2fa3d45e81c07b92f4d001 6b2fa3d45e81c07b92f4d002 6b2fa3d45e81c07b92f4d0a1 6b2fa3d45e81c07b92f4d0a4", string.Join(" ", Enumerable.Range(1, 4).Select(i => rows[0].Groups[i].Value)), "the first PDA's own");
-            var ids = Regex.Matches(server, "\"(6b2fa3d45e81c07b92f4d[0-9a-f]{3})\"").Cast<Match>().Select(m => m.Value).ToList(); Eq(14, ids.Count, "own IDs"); Eq(14, ids.Distinct().Count(), "different ones");
+            var ids = Regex.Matches(server, "\"(6b2fa3d45e81c07b92f4d[0-9a-f]{3})\"").Cast<Match>().Select(m => m.Value).ToList(); Eq(15, ids.Count, "own IDs"); Eq(15, ids.Distinct().Count(), "different ones");
             // The USB drives: what the client part knows them by, and the game's own models.
             var drives = Regex.Matches(server, "new\\(\"([0-9a-f]{24})\", \"([0-9a-f]{24}|)\", \"(\\w+)\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\", ([0-9_]+), (?:Drive|Recording)Text\\)").Cast<Match>().ToList();
             Eq(string.Join(" ", DriveUpdates.All.Concat(Recordings.All).Select(u => u.Template)), string.Join(" ", drives.Select(d => d.Groups[1].Value)), "the drives"); Eq(string.Join(" ", DriveUpdates.All.Select(_ => true).Concat(Recordings.All.Select(_ => false))), string.Join(" ", drives.Select(d => d.Groups[2].Length > 0)), "only the updates are sold");

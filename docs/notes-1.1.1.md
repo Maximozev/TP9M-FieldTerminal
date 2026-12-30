@@ -2,13 +2,24 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev28
+### To test in dev29
 
-**New in dev28, SPT 5.0 only: a recording for your PDA**
+**New in dev29, SPT 5.0 only: recordings count for quests**
 
-- ⬜ **Spawn a folder in a raid:** look at a flat place close to you, such as a table, and press `F4`. An intelligence folder with a USB drive taped to it lies there. Take the drive; the folder stays. The key is only for testing, and only for when you play alone: in a FIKA group the others do not have the folder.
-- ⬜ **Play it:** plug the drive in as usual. The new Player opens and the recording starts, with its text. `Enter` stops it and goes on, the up and down arrows jump from line to line, the left one goes back to the apps while it plays on. Your PDA keeps the recording, also without the drive.
-- ⬜ **The Player among your apps:** you can move it, but not take it away.
+- ⬜ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
+- ⬜ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
+- ⬜ **More than one recording:** the right arrow goes to the next one, or click on its name.
+
+**New in dev29, SPT 5.0 only: everyone gets a PDA**
+
+- ⬜ **New characters:** in the tutorial you have a Field PDA-7M with a rechargeable battery in your special slot, in place of the audio recorder. You keep one afterwards, also when you skip the tutorial with Tutorial Tweaks. Mechanic still has the recorder.
+- ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail.
+
+**From dev28, SPT 5.0 only: a recording for your PDA**
+
+- ✅ **Spawn a folder in a raid:** look at a flat place close to you, such as a table, and press `F4`. An intelligence folder with a USB drive taped to it lies there. Take the drive; the folder stays. The key is only for testing, and only for when you play alone: in a FIKA group the others do not have the folder.
+- ✅ **Play it:** plug the drive in as usual. The new Player opens and the recording starts, with its text. `Enter` stops it and goes on, the up and down arrows jump from line to line, the left one goes back to the apps while it plays on. Your PDA keeps the recording, also without the drive.
+- ✅ **The Player among your apps:** you can move it, but not take it away.
 
 **New in dev28 (SPT 4.1 and 5.0)**
 
@@ -16,7 +27,7 @@
 
 **From dev26 and dev27 (SPT 4.1 and 5.0)**
 
-- ⬜ **USB sounds:** the small pop when a drive goes in is gone. The beep now comes after the sound of the plug and no longer on top of it.
+- ✅ **USB sounds:** the small pop when a drive goes in is gone. The beep now comes after the sound of the plug and no longer on top of it.
 - ⬜ **Taking the PDA out with a rifle in your hands** (since dev27): it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
 
 **From dev25: FIKA (SPT 4.1 and 5.0)**

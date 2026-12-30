@@ -30,6 +30,12 @@ internal static class RecordingTests
             }
             finally { DriveUpdates.AreIn = dev; }
         });
+        test("from one recording to the next and around again, and none when there is only that one", () =>
+        {
+            Recording a = Recordings.All[0], b = Recordings.All[1];
+            Same(b, Recordings.After([a, b], a)); Same(a, Recordings.After([a, b], b)); Same(null, Recordings.After([a], a)); Same(null, Recordings.After([], a)); Same(a, Recordings.After([a, b], null)); Same(a, Recordings.After([a], b));
+            True(b.ForQuest && !a.ForQuest && Recordings.All.Select(r => r.Tape).Distinct().Count() == Recordings.All.Count, "the tapes");
+        });
         test("the speaker is read out of the game's text, and no sign of its format is left", () =>
         {
             SpokenLine line = SpokenLine.Read(1f, 2f, "<b>USEC Operative:</b> Commander!  How <i>much</i> longer?"); Same("USEC Operative", line.Speaker); Same("Commander! How much longer?", line.Text);

@@ -26,7 +26,7 @@ internal sealed class PlayerView
     private readonly List<Line> _lines = [];
     private readonly float _wide, _bar, _view;
     private IReadOnlyList<SpokenLine>? _shown;
-    private (Recording?, int, int, bool, bool) _state;
+    private (Recording?, int, int, bool, bool, int) _state;
     private float _drag = -1f, _until, _all, _clickY;
     private bool _over;
 
@@ -63,6 +63,7 @@ internal sealed class PlayerView
 
         bool There() => shown() && _player.Deck.What != null;
         screen.Buttons.Add(new ScreenButton(() => "player button", left + Side, top + Side, Key, Key, There, () => Press()) { Hover = over => { _over = over; Update(); } });
+        screen.Buttons.Add(new ScreenButton(() => "player next", left + Left, top + 4f, _bar - TimeWide, 22f, () => There() && _player.Place.Of > 1, () => Next()));
         screen.Buttons.Add(new ScreenButton(() => "player bar", left + Left, top + 28f, _bar, 18f, There, () => { })
         {
             Does = Deed.Click, Hold = (x, _, _) => { _drag = x; Update(); },
@@ -92,6 +93,17 @@ internal sealed class PlayerView
         _player.Toggle();
         Update();
     }
+
+    /// <summary>The key to the right, or a click on the name: the next recording.</summary>
+    public bool Next()
+    {
+        if (!_player.Next()) return false;
+        _until = 0f;
+        Update();
+        return true;
+    }
+
+    public bool HasMore => _player.Place.Of > 1;
 
     /// <summary>The keys up and down: from line to line.</summary>
     public bool Move(int direction)
@@ -123,7 +135,7 @@ internal sealed class PlayerView
         bool there = deck.What != null;
         if (!ReferenceEquals(_shown, deck.Lines)) { _shown = deck.Lines; Fill(); _state = default; }
         float time = _drag >= 0f ? _drag * deck.Length : deck.Time;
-        var state = (deck.What, (int)(time * 2f) * 2 + (there ? 1 : 0), deck.At, _player.IsOn, _over);
+        var state = (deck.What, (int)(time * 2f) * 2 + (there ? 1 : 0), deck.At, _player.IsOn, _over, _player.Place.Of);
         bool changed = state != _state;
         if (changed)
         {
@@ -133,7 +145,7 @@ internal sealed class PlayerView
             if (_head.activeSelf != there) _head.SetActive(there);
             _content.gameObject.SetActive(there);
             _empty.enabled = _emptyHint.enabled = !there;
-            PdaScreen.Set(_name, deck.What?.Name ?? "");
+            PdaScreen.Set(_name, deck.What == null ? "" : _player.Place is { Of: > 1 } place ? $"{place.At}/{place.Of}  {deck.What.Name}" : deck.What.Name);
             PdaScreen.Set(_time, $"{RecordingPlayer.Clock(time)} / {RecordingPlayer.Clock(deck.Length)}");
             float x = deck.Length > 0f ? _bar * Mathf.Clamp01(time / deck.Length) : 0f;
             _fill.rectTransform.sizeDelta = new Vector2(x, 5f);

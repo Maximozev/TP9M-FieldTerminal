@@ -198,7 +198,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     public Item? Without(DriveUpdate update, InstalledUpdates installed) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController)
         .FirstOrDefault(i => PdaItem.Is(i.StringTemplateId) && !installed.Has(i.Id, update) && (!NeedsBatteries || BatteryIn(i).Item3 == PowerSource.Charged));
 
-    /// <summary>Its update is installed: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
+    /// <summary>Its update is installed or its recording saved: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
     public bool UseUp(DriveUpdate update)
     {
         ItemController controller = player.InventoryController;

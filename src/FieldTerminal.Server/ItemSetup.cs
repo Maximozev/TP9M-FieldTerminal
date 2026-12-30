@@ -40,7 +40,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
     /// that has an item it does not know.
     /// </summary>
-    private static readonly bool AreSold =
+    internal static readonly bool AreSold =
 #if USB_DRIVES
         true;
     private const string Kind = "dev build, with the USB drives; ";
@@ -54,10 +54,11 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     [
         new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "USB drive with system update 1", "Update 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, DriveText),
         new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "USB drive with system update 2", "Update 2", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, DriveText),
-        // With one of the game's story recordings, see Recordings in the client part. Nobody sells it: it is found on a folder.
+        // With the game's story recordings, see Recordings in the client part. Nobody sells them: they are found on a folder.
         new("6b2fa3d45e81c07b92f4d041", "", "item_fieldterminal_recording1", "USB drive with recording Day 35", "Day 35", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
+        new("6b2fa3d45e81c07b92f4d042", "", "item_fieldterminal_recording2", "USB drive with recording A.P. meeting, part 1", "A.P. 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
     ];
-    private const string RecordingText = "A USB drive with an old voice recording. Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA plays the recording and keeps a copy of it.";
+    private const string RecordingText = "A USB drive with an old voice recording. Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA saves the recording and plays it, and the drive is used up.";
     private const string DriveText = "A USB drive with an update for one PDA, the Field PDA-7M or the Field PDA-7M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 
