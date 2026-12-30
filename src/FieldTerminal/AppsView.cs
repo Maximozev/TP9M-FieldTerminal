@@ -108,6 +108,7 @@ internal sealed class AppsView
         (_screen, _skin, _lines, _board, _options, _changed) = (screen, screen.Skin, lines, board, options, changed);
         (_playerPage, _player) = (page, player);
         if (before != null) (Place, _app, _entry, _first, _fromHome) = (before.Place, before._app, before._entry, before._first, before._fromHome);
+        if (before != null) player.Follow(before._player);
         _seen = _first;
         float wide = _skin.Wide, high = _skin.High;
 
@@ -203,14 +204,14 @@ internal sealed class AppsView
     // ---- where the player is
 
     /// <summary>What the line under the tabs says.</summary>
-    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", AppPlace.Player => AppNames.Player, _ => _screen.Options.Cursor.Section };
+    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", AppPlace.Player => _player.IsList ? AppNames.Player : "Recording", _ => _screen.Options.Cursor.Section };
     /// <summary>Where the way back leads. Null: nowhere.</summary>
-    public string? Before => Place == AppPlace.Home ? null : Place is AppPlace.List or AppPlace.Player || _fromHome ? "Apps" : "Settings";
+    public string? Before => Place == AppPlace.Home ? null : InRecording ? AppNames.Player : Place is AppPlace.List or AppPlace.Player || _fromHome ? "Apps" : "Settings";
 
     public string Where => Place switch
     {
         AppPlace.Home => $"on the app {Picked?.Name}{(IsArranging ? ", arranging" : "")}", AppPlace.List => $"on the list, {(_entry == 0 ? "mouse" : Sections.ElementAtOrDefault(_entry - 1))}",
-        AppPlace.Player => "on the player",
+        AppPlace.Player => _player.IsList ? "on the list of recordings" : "on a recording",
         _ => $"on {_screen.Options.Cursor.Section} / {_screen.Options.Cursor.Selected.Name}",
     };
 
@@ -248,15 +249,20 @@ internal sealed class AppsView
         Go(AppPlace.Section);
     }
 
-    public void OpenPlayer()
+    /// <param name="list">All recordings. Else the text of the one in the player.</param>
+    public void OpenPlayer(bool list = true)
     {
         if (Place != AppPlace.Player) Go(AppPlace.Player);
+        _player.Open(list);
     }
+
+    private bool InRecording => Place == AppPlace.Player && !_player.IsList;
 
     public void Back()
     {
         if (Place == AppPlace.Home) return;
-        Go(Place is AppPlace.List or AppPlace.Player || _fromHome ? AppPlace.Home : AppPlace.List);
+        if (InRecording) _player.Open(true);
+        else Go(Place is AppPlace.List or AppPlace.Player || _fromHome ? AppPlace.Home : AppPlace.List);
         ActionLog.Did($"back, {Where}");
     }
 
@@ -358,7 +364,7 @@ internal sealed class AppsView
     public void Press()
     {
         if (Place == AppPlace.Section) { _screen.Options.Step(1, true); return; }
-        if (Place == AppPlace.Player) { _player.Press(); return; }
+        if (Place == AppPlace.Player) { _player.Enter(); return; }
         if (Place == AppPlace.List)
         {
             if (_entry == 0) { Plugin.Settings.UsesPointer.Value = !Plugin.Settings.UsesPointer.Value; _changed(); Fill(); }
@@ -421,14 +427,15 @@ internal sealed class AppsView
         {
             AppPlace.Home => [(ok, "Open"), ($"Hold {ok}", "Arrange")],
             AppPlace.List => [(ok, _entry == 0 ? "Switch" : "Open"), ($"Hold {ok}", "Pin"), (left, "Back")],
-            AppPlace.Player when _player.HasMore => [(ok, "Play / stop"), (FootBar.Name(keys.Right.Value), "Next one"), (left, "Back")],
-            AppPlace.Player => [(ok, "Play / stop"), (FootBar.Name(keys.Down.Value), "Next line"), (left, "Back")],
+            AppPlace.Player when _player.IsList => [(ok, "Play"), (left, "Back")],
+            AppPlace.Player when _player.HasMore => [(ok, "Play / stop"), (FootBar.Name(keys.Right.Value), "Next one"), (left, "List")],
+            AppPlace.Player => [(ok, "Play / stop"), (FootBar.Name(keys.Down.Value), "Next line"), (left, "List")],
             _ => [(ok, "Change"), ($"Hold {ok}", "Pin"), (left, "Back")],
         };
     }
 
     /// <summary>Changes with what Hints says.</summary>
-    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, Place == AppPlace.Player && _player.HasMore);
+    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, Place == AppPlace.Player && _player.HasMore, InRecording);
 
     // ---- the bar beside the window
 

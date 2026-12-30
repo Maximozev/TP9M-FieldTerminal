@@ -102,7 +102,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 28 | 4.1, 5.0 | The left hand on the weapon after the PDA, no USB pop. SPT 5.0 only: a folder with a recording on a USB drive, and the Player | pushed, its post is gone since build 29 is up | on 5.0: folder, Player and USB sounds are good; the left hand on the weapon not reported yet |
 | 29 | 5.0 | A quest that asks for a tape counts it when the PDA plays it, tried with the first A.P. meeting tape; several recordings in the Player; a drive with a recording is used up; new characters start with a PDA in place of the recorder, others get one once | pushed, its post is gone since build 30 is up | on 5.0: the PDA at the start of the tutorial, and after a skip with Tutorial Tweaks |
 | 30 | 5.0 | LISTEN under Take at a drive with a recording; such drives are task items; with an empty battery the drive waits | pushed, its post is gone since build 31 is up | not yet |
-| 31 | 5.0 | In the tutorial folders with drives lie where the three cassettes were, and what was heard there is on the player's own PDA afterwards | **posted**, `v1.1.1-dev31`, the only dev post; pushed | not yet |
+| 31 | 5.0 | In the tutorial folders with drives lie where the three cassettes were, and what was heard there is on the player's own PDA afterwards | pushed, its post is gone since build 32 is up | on 5.0, by the log of a raid: Listen, "Play on PDA", the quest counts; Joel ticked Listen, Take, the empty battery, the quest and the used-up drive; no text, see 32; the tutorial not yet |
+| 32 | 5.0 | A list of all recordings in the Player; the text of a recording shows | **posted**, `v1.1.1-dev32`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -115,7 +116,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev31" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev32" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
    - **USB ports** on the top edge of both (`assets/model/usb.py`, "usb" in layout.json), and updates on flash drives, see build 19 under "State". What the updates do is open, see below.
    - Next: a raid with dev build 24 or 25 on each version.
@@ -138,7 +139,11 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 31** (2026-12-30; zips `-dev31-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev31`, the only dev post; not run in the game yet; 4.1 is the same as build 28): folders in place of the three cassettes in the tutorial (Joel).
+- **1.1.1, dev build 32** (2026-12-30; zips `-dev32-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev32`, the only dev post; not run in the game yet; 4.1 is the same as build 28): a list in the Player, and the text of a recording shows.
+  - **The list (Joel: it was not obvious that a click on the name changes the recording):** the Player opens on all recordings of the PDA (`PlayerView.IsList`, `PdaPlayer.Here`), under the button and the bar. Picking one plays it and opens its text; back leads to the list, then to the apps. After a drive or "Listen" the text is open at once. A new line in `Recordings.All` is all that another tape needs here.
+  - The Player never had text in the game: it asked `TapeSubtitlesStorage`, which nothing fills. The game's `ApplyTapeSubtitles` puts the lines into `EFT.SubtitlesStorage`. The simulation did not see it, as its sound is a fake with lines of its own.
+  - A recording without text is now a warning in the log. "player: ... is ready, 1:57, 14 lines of text" is how it should look (A.P. 14, Day 35 17, BEARs 6, USECs 5).
+- **1.1.1, dev build 31** (2026-12-30; zips `-dev31-` in `dist`, installed for Joel; pushed, its post is gone since build 32 is up; Listen, Take, the empty battery and the quest work on 5.0, the tutorial not tried yet; 4.1 is the same as build 28): folders in place of the three cassettes in the tutorial (Joel).
   - **The swap is in the client part** (`RecordingFolder.InPlaceOfTapes`): the game puts its cassettes down as always, so each side only gets its own, then a folder with the drive takes the place of each. If that fails the cassette stays. Drives cannot be put into the server's loot: they are task items, and `ManageQuestLoot` only puts those down that a quest looks for.
   - **Only where `Recordings.InPlaceOf` says so:** the three recordings with `InTutorial`, in `Sandbox_start`. "A.P. meeting, part 1" lies in the Labs, for a quest: that one waits until Joel has seen the quest count it. On other maps the others of a FIKA group would not have the folder.
   - **The PDA of the tutorial is only lent**, and what is on a PDA is noted down by its ID. So it is also noted as `tutorial-<profile>`, and `PdaPlayer.TakeOver` puts it onto the player's own PDA in the next raid or in the hideout.
@@ -155,7 +160,7 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
     - **Tutorial Tweaks (SageSPT)** needs nothing of its own: a skip gives no gear, so the edition's character stays, and its loot saving does not double a special item of the same kind. Joel ran it: it works.
     - **Characters that are there already** get one in a free special slot, or by mail when all are full; nothing of theirs is moved. Once: the mark is in the profile's `receivedGifts`. Who owns a PDA only gets the mark. A new character that sells its PDA before the server's next start gets one more.
   - **A drive with a recording is used up (Joel):** the item goes as soon as the PDA has saved the recording, as with the updates, and the drive is seen in the port until it is pulled out. A drive with a recording that the PDA has already stays.
-  - **Several recordings:** `PdaPlayer.Next`, the right arrow or a click on the name.
+  - **Several recordings:** `PdaPlayer.Next`, the right arrow at the text of one; since build 32 also the list.
 - **1.1.1, dev build 28** (2026-12-30; zips `-dev28-` in `dist`, installed for Joel; pushed, its post is gone since build 29 is up; on 5.0 Joel ticked the folder, the Player and the USB sounds, not yet the left hand on the weapon): a folder with a recording, the Player, the left hand on the weapon, no pop from the USB drive.
   - **Recordings are for SPT 5.0 only and never come to 4.1 (Joel, 2026-12-30).** The story tapes only exist in 5.0. So the folder, the Player and the drive `6b2fa3d45e81c07b92f4d041` are not in `dev-4.1`: do not copy them there.
   - **Why:** the game's recorder takes a second special slot. The PDA plays the tape instead, from a USB drive that is taped to an intelligence folder.
@@ -467,7 +472,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev31
+python tools/package.py dev32
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

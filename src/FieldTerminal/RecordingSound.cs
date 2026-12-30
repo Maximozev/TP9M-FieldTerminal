@@ -35,7 +35,12 @@ internal sealed class RecordingSound
     {
         try
         {
-            if (EFT.TapeSubtitlesStorage.Instance is not { } all || !all.TryGetTemplate(new EFT.MongoID(what.Tape), out Il2CppReferenceArray<EFT.AnimationSequencePlayer.SubtitleParams> said) || said == null) return [];
+            // The game puts the lines of its tapes in here. Its TapeSubtitlesStorage is a leftover that nothing fills.
+            if (EFT.SubtitlesStorage.Instance is not { } all || !all.TryGetSubtitleData(new EFT.MongoID(what.Tape), out Il2CppReferenceArray<EFT.AnimationSequencePlayer.SubtitleParams> said) || said == null)
+            {
+                Plugin.Logger.LogWarning($"The recording {what.Name} has no text: the game does not have its lines");
+                return [];
+            }
             var lines = new List<SpokenLine>();
             foreach (EFT.AnimationSequencePlayer.SubtitleParams one in said)
                 if (one != null) lines.Add(SpokenLine.Read(one.Start, one.End, LocalizationExtensions.Localized(one.Key, EStringCase.None)));

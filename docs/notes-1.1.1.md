@@ -2,24 +2,29 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev31
+### To test in dev32
 
-**New in dev31, SPT 5.0 only: drives instead of cassettes in the tutorial**
+**New in dev32, SPT 5.0 only: a list in the Player**
+
+- ⬜ **All your recordings in a list:** open the Player and pick one with the mouse, or with the up and down arrows and `Enter`. It plays and its text comes up. The left arrow, or a click on the name at the top, goes back to the list while it plays on. The list grows with every recording that your PDA saves.
+- ⬜ **The text of a recording** shows while it plays, with who is speaking, and the up and down arrows jump from line to line. Up to dev31 the Player had no text.
+
+**From dev31, SPT 5.0 only: drives instead of cassettes in the tutorial**
 
 - ⬜ **In the tutorial** a folder with a USB drive lies where a cassette was: the one for your side, and "Day 35". Take the drive or listen to it. Look at how the folder lies there: nothing should stick through it or float.
 - ⬜ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial.
 
 **From dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
 
-- ⬜ **Listen:** look at a USB drive with a recording and scroll down to "Listen". Your character takes it, gets the PDA out, plugs the drive in and it plays. If the drive from the last recording is still in the PDA, it comes out first. The line is only there when you have a PDA with you.
-- ⬜ **Take** puts the drive into your task items, under Tasks, "Task items on character", where the game's own tapes go too. From there you can right-click it and pick "Play on PDA", or use the key for the USB drive. You lose it when you die.
-- ⬜ **With an empty battery** the drive waits in the PDA. It is saved and used up only once the PDA has power.
+- ✅ **Listen:** look at a USB drive with a recording and scroll down to "Listen". Your character takes it, gets the PDA out, plugs the drive in and it plays. If the drive from the last recording is still in the PDA, it comes out first. The line is only there when you have a PDA with you.
+- ✅ **Take** puts the drive into your task items, under Tasks, "Task items on character", where the game's own tapes go too. From there you can right-click it and pick "Play on PDA", or use the key for the USB drive. You lose it when you die.
+- ✅ **With an empty battery** the drive waits in the PDA. It is saved and used up only once the PDA has power.
 
 **From dev29, SPT 5.0 only: recordings count for quests**
 
-- ⬜ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
-- ⬜ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
-- ⬜ **More than one recording:** the right arrow goes to the next one, or click on its name.
+- ✅ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
+- ✅ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
+- ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one.
 
 **From dev29, SPT 5.0 only: everyone gets a PDA**
 
@@ -31,7 +36,7 @@
 **From dev28, SPT 5.0 only: a recording for your PDA**
 
 - ✅ **Spawn a folder in a raid:** look at a flat place close to you, such as a table, and press `F4`. An intelligence folder with a USB drive taped to it lies there. Take the drive; the folder stays. The key is only for testing, and only for when you play alone: in a FIKA group the others do not have the folder.
-- ✅ **Play it:** plug the drive in as usual. The new Player opens and the recording starts, with its text. `Enter` stops it and goes on, the up and down arrows jump from line to line, the left one goes back to the apps while it plays on. Your PDA keeps the recording, also without the drive.
+- ✅ **Play it:** plug the drive in as usual. The new Player opens and the recording starts. `Enter` stops it and goes on. It plays on while you look at other pages. Your PDA keeps the recording, also without the drive.
 - ✅ **The Player among your apps:** you can move it, but not take it away.
 
 **New in dev28 (SPT 4.1 and 5.0)**

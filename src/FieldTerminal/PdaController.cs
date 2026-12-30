@@ -2079,7 +2079,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (!Plugin.Settings.Shows(PdaPage.Settings)) return; // it is heard all the same
         if (_page != PdaPage.Settings) Open(PdaPage.Settings);
-        _screen!.Apps.OpenPlayer();
+        _screen!.Apps.OpenPlayer(false);
         _contentMoves = 3;
     }
 

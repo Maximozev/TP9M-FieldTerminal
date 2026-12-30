@@ -5,33 +5,42 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-/// <summary>The app that plays the recordings: a button, how far it is, and what is said. The words go along with it, and each can be clicked.</summary>
+/// <summary>
+/// The app that plays the recordings. Above are a button and how far it is, and below either the list of all recordings on this PDA, or what is said in the one
+/// that was picked there. The words go along with it, and each can be clicked.
+/// </summary>
 internal sealed class PlayerView
 {
-    private const float Side = 8f, Key = 34f, Left = Side + Key + 10f, Head = 52f, TimeWide = 92f, SpeakerHigh = 15f, Around = 5f, Gap = 2f;
+    private const float Side = 8f, Key = 34f, Left = Side + Key + 10f, Head = 52f, TimeWide = 92f, SpeakerHigh = 15f, Around = 5f, Gap = 2f, RowHigh = 36f, RowGap = 4f;
     /// <summary>So long the page stays where the player has scrolled it.</summary>
     private const float Waits = 5f;
 
     private sealed record Line(RectTransform Root, Image Back, TextMeshProUGUI Speaker, TextMeshProUGUI Text) { public float Top, High; }
 
+    private sealed record Row(RectTransform Root, Image Back, Image Mark, RawImage? Sign, TextMeshProUGUI Name, TextMeshProUGUI State);
+
     private readonly PdaScreen _screen;
     private readonly PdaPlayer _player;
-    private readonly RectTransform _content;
-    private readonly PageScroll _scroll;
+    private readonly RectTransform _content, _list;
+    private readonly PageScroll _scroll, _listScroll;
     private readonly GameObject _head;
     private readonly RawImage? _play;
     private readonly Image _back, _fill, _knob;
     private readonly Image[] _pause;
     private readonly TextMeshProUGUI _name, _time, _empty, _emptyHint;
     private readonly List<Line> _lines = [];
+    private readonly List<Row> _rows = [];
     private readonly float _wide, _bar, _view;
     private IReadOnlyList<SpokenLine>? _shown;
-    private (Recording?, int, int, bool, bool, int) _state;
-    private float _drag = -1f, _until, _all, _clickY;
+    private (Recording?, int, int, bool, bool, int, bool, int) _state;
+    private float _drag = -1f, _until, _all, _clickY, _pointY;
     private bool _over;
+    private int _picked;
 
-    public float Scrolled => _scroll.Place;
-    public float Part => _scroll.Size;
+    /// <summary>The list of all recordings is open, and not the text of one.</summary>
+    public bool IsList { get; private set; } = true;
+    public float Scrolled => (IsList ? _listScroll : _scroll).Place;
+    public float Part => (IsList ? _listScroll : _scroll).Size;
 
     /// <param name="left">Of the window on the page, as top.</param>
     public PlayerView(PdaScreen screen, RectTransform panel, float left, float top, float wide, float high, PdaPlayer player, Func<bool> shown)
@@ -42,6 +51,8 @@ internal sealed class PlayerView
         window.gameObject.AddComponent<RectMask2D>();
         _content = PdaScreen.Place(window, Side, 0f, _wide, 10f);
         _scroll = new PageScroll(_content, _view);
+        _list = PdaScreen.Place(window, Side, 0f, _wide, 10f);
+        _listScroll = new PageScroll(_list, _view);
 
         RectTransform head = PdaScreen.Place(panel, 0f, 0f, wide, Head);
         _head = head.gameObject;
@@ -63,17 +74,68 @@ internal sealed class PlayerView
 
         bool There() => shown() && _player.Deck.What != null;
         screen.Buttons.Add(new ScreenButton(() => "player button", left + Side, top + Side, Key, Key, There, () => Press()) { Hover = over => { _over = over; Update(); } });
-        screen.Buttons.Add(new ScreenButton(() => "player next", left + Left, top + 4f, _bar - TimeWide, 22f, () => There() && _player.Place.Of > 1, () => Next()));
+        screen.Buttons.Add(new ScreenButton(() => "player name", left + Left, top + 4f, _bar - TimeWide, 22f, There, () => Open(!IsList)));
         screen.Buttons.Add(new ScreenButton(() => "player bar", left + Left, top + 28f, _bar, 18f, There, () => { })
         {
             Does = Deed.Click, Hold = (x, _, _) => { _drag = x; Update(); },
             Release = done => { if (done && _drag >= 0f) { _player.To(_drag * _player.Deck.Length); _until = 0f; } _drag = -1f; Update(); },
         });
-        screen.Buttons.Add(new ScreenButton(() => "player text", left, top + Head, wide, _view, There, () => { })
+        screen.Buttons.Add(new ScreenButton(() => "player text", left, top + Head, wide, _view, () => There() && !IsList, () => { })
         {
             Does = Deed.Click, Carry = (_, y, seconds) => { if (seconds <= 0f) _clickY = y - top - Head; },
             Release = done => { if (done) Click(_clickY); },
         });
+        screen.Buttons.Add(new ScreenButton(() => $"recording {_player.Here.ElementAtOrDefault(_picked)?.Name}", left, top + Head, wide, _view, () => There() && IsList, () => { })
+        {
+            Does = Deed.Click, Shape = (_, y) => { _pointY = y; return true; }, Points = () => { if (RowAt(_pointY) is >= 0 and var row) Pick(row); },
+            Carry = (_, y, seconds) => { if (seconds <= 0f) _clickY = y - top - Head; },
+            Release = done => { if (done && RowAt(_clickY) is >= 0 and var row) { Pick(row); Choose(); } },
+        });
+    }
+
+    /// <summary>The page is made anew, as with another theme.</summary>
+    public void Follow(PlayerView before) => (IsList, _picked) = (before.IsList, before._picked);
+
+    /// <summary>The list of all recordings, or the text of the one in the player.</summary>
+    public void Open(bool list)
+    {
+        IsList = list;
+        _until = 0f;
+        _state = default;
+        if (list) { _picked = Math.Max(0, _player.Place.At - 1); Reveal(); }
+        PdaScreen.Touched = true;
+        Update();
+    }
+
+    private int RowAt(float y)
+    {
+        y += _list.anchoredPosition.y;
+        int at = (int)(y / (RowHigh + RowGap));
+        return y >= 0f && at < _player.Place.Of && y - at * (RowHigh + RowGap) < RowHigh ? at : -1;
+    }
+
+    private bool Pick(int row)
+    {
+        if (row == _picked || row < 0 || row >= _player.Place.Of) return false;
+        _picked = row;
+        Update();
+        return true;
+    }
+
+    /// <summary>The picked one is in the middle, as far as the list goes.</summary>
+    private void Reveal()
+    {
+        float all = ListHigh;
+        _listScroll.SetHeight(all);
+        if (all > _view) _listScroll.To((_picked * (RowHigh + RowGap) + RowHigh / 2f - _view / 2f) / (all - _view));
+    }
+
+    private float ListHigh => _player.Place.Of * (RowHigh + RowGap) - RowGap + Side;
+
+    /// <summary>The picked recording plays, and its text comes up.</summary>
+    private void Choose()
+    {
+        if (_picked < _player.Place.Of && _player.Play(_player.Here[_picked])) Open(false);
     }
 
     private void Click(float y)
@@ -86,7 +148,10 @@ internal sealed class PlayerView
         Update();
     }
 
-    /// <summary>The OK key, or the button.</summary>
+    /// <summary>The OK key: in the list it plays the picked one.</summary>
+    public void Enter() { if (IsList && _player.Deck.What != null) Choose(); else Press(); }
+
+    /// <summary>The button, or the OK key at the text.</summary>
     public void Press()
     {
         _until = 0f;
@@ -94,10 +159,10 @@ internal sealed class PlayerView
         Update();
     }
 
-    /// <summary>The key to the right, or a click on the name: the next recording.</summary>
+    /// <summary>The key to the right at the text: the next recording.</summary>
     public bool Next()
     {
-        if (!_player.Next()) return false;
+        if (IsList || !_player.Next()) return false;
         _until = 0f;
         Update();
         return true;
@@ -105,18 +170,25 @@ internal sealed class PlayerView
 
     public bool HasMore => _player.Place.Of > 1;
 
-    /// <summary>The keys up and down: from line to line.</summary>
+    /// <summary>The keys up and down: from one recording to the other, or from line to line.</summary>
     public bool Move(int direction)
     {
+        if (IsList)
+        {
+            if (!Pick(_picked + direction)) return false;
+            Reveal();
+            return true;
+        }
         _until = 0f;
         if (_player.Deck.Lines.Count == 0 || !_player.Step(direction)) return false;
         Update();
         return true;
     }
 
-    /// <summary>The wheel only moves the words.</summary>
+    /// <summary>The wheel only moves the words, and the list. Without the pointer it picks in the list.</summary>
     public bool Roll(int direction)
     {
+        if (IsList) return Plugin.Settings.UsesPointer.Value ? _listScroll.By(direction) : Move(direction);
         if (!_scroll.By(direction)) return false;
         _until = Time.time + Waits;
         return true;
@@ -124,6 +196,7 @@ internal sealed class PlayerView
 
     public void ScrollTo(float part)
     {
+        if (IsList) { _listScroll.To(part); return; }
         _scroll.To(part);
         _until = Time.time + Waits;
     }
@@ -135,7 +208,7 @@ internal sealed class PlayerView
         bool there = deck.What != null;
         if (!ReferenceEquals(_shown, deck.Lines)) { _shown = deck.Lines; Fill(); _state = default; }
         float time = _drag >= 0f ? _drag * deck.Length : deck.Time;
-        var state = (deck.What, (int)(time * 2f) * 2 + (there ? 1 : 0), deck.At, _player.IsOn, _over, _player.Place.Of);
+        var state = (deck.What, (int)(time * 2f) * 2 + (there ? 1 : 0), deck.At, _player.IsOn, _over, _player.Place.Of, IsList, _picked);
         bool changed = state != _state;
         if (changed)
         {
@@ -143,9 +216,11 @@ internal sealed class PlayerView
             _state = state;
             PdaScreen.Touched = true;
             if (_head.activeSelf != there) _head.SetActive(there);
-            _content.gameObject.SetActive(there);
+            _content.gameObject.SetActive(there && !IsList);
+            _list.gameObject.SetActive(there && IsList);
+            if (there && IsList) FillList();
             _empty.enabled = _emptyHint.enabled = !there;
-            PdaScreen.Set(_name, deck.What == null ? "" : _player.Place is { Of: > 1 } place ? $"{place.At}/{place.Of}  {deck.What.Name}" : deck.What.Name);
+            PdaScreen.Set(_name, deck.What == null ? "" : !IsList && _player.Place is { Of: > 1 } place ? $"{place.At}/{place.Of}  {deck.What.Name}" : deck.What.Name);
             PdaScreen.Set(_time, $"{RecordingPlayer.Clock(time)} / {RecordingPlayer.Clock(deck.Length)}");
             float x = deck.Length > 0f ? _bar * Mathf.Clamp01(time / deck.Length) : 0f;
             _fill.rectTransform.sizeDelta = new Vector2(x, 5f);
@@ -155,9 +230,45 @@ internal sealed class PlayerView
             foreach (Image bar in _pause) bar.enabled = _player.IsOn;
             if (other) Light(deck.At);
         }
-        if (there && Time.time >= _until && deck.At is >= 0 and var at && at < _lines.Count && _all > _view)
+        if (there && !IsList && Time.time >= _until && deck.At is >= 0 and var at && at < _lines.Count && _all > _view)
             _scroll.To((_lines[at].Top + _lines[at].High / 2f - _view / 2f) / (_all - _view));
-        return _scroll.Update(Time.deltaTime) || changed;
+        return (IsList ? _listScroll : _scroll).Update(Time.deltaTime) || changed;
+    }
+
+    private void FillList()
+    {
+        IReadOnlyList<Recording> here = _player.Here;
+        _picked = Math.Clamp(_picked, 0, Math.Max(0, here.Count - 1));
+        for (int i = 0; i < Math.Max(here.Count, _rows.Count); i++)
+        {
+            if (i >= _rows.Count) _rows.Add(NewRow(i));
+            Row row = _rows[i];
+            bool there = i < here.Count, picked = i == _picked;
+            if (row.Root.gameObject.activeSelf != there) row.Root.gameObject.SetActive(there);
+            if (!there) continue;
+            bool isIn = here[i] == _player.Deck.What, plays = isIn && _player.IsOn;
+            PdaScreen.Set(row.Name, here[i].Name);
+            PdaScreen.Set(row.State, plays ? "Playing" : isIn && _player.Deck.Time > 0f && _player.Deck.Part < 1f ? $"Stopped at {RecordingPlayer.Clock(_player.Deck.Time)}" : "");
+            row.Back.color = picked ? Palette.Picked : Palette.Raised;
+            row.Mark.enabled = picked;
+            row.Name.color = picked || plays ? Palette.Text : Palette.Soft;
+            row.State.color = plays ? Palette.Accent : Palette.Soft;
+            if (row.Sign != null) row.Sign.color = plays || picked ? Palette.Accent : Palette.Soft;
+        }
+        _listScroll.SetHeight(ListHigh);
+    }
+
+    private Row NewRow(int at)
+    {
+        const float sign = 16f, state = 116f;
+        Image back = PdaScreen.Box(_list, 0f, at * (RowHigh + RowGap), _wide, RowHigh, Palette.Raised);
+        if (_screen.Skin.IsHandheld) _screen.Skin.Edge(back);
+        _screen.Skin.Round(back);
+        Transform on = back.transform;
+        TextMeshProUGUI name = _screen.Text(on, 36f, 0f, _wide - 36f - state - 14f, RowHigh, 14.5f, Palette.Soft, TextAlignmentOptions.Left);
+        name.overflowMode = TextOverflowModes.Ellipsis;
+        return new(back.rectTransform, back, PdaScreen.Box(on, 0f, 0f, 2.5f, RowHigh, Palette.Accent), AppsView.Sign(on, AppSign.Player, 11f, (RowHigh - sign) / 2f, sign, Palette.Soft), name,
+            _screen.Text(on, _wide - state - 10f, 0f, state, RowHigh, 12.5f, Palette.Soft, TextAlignmentOptions.Right));
     }
 
     private void Light(int at)

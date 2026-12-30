@@ -84,12 +84,23 @@ internal sealed class PdaPlayer
         get
         {
             if (_place.What == Deck.What && _place.Kept == Plugin.Settings.Recordings.Value) return _place.Is;
-            IReadOnlyList<Recording> on = Recordings.On(Deck.Pda, Kept);
-            _place = (Deck.What, Plugin.Settings.Recordings.Value, (Deck.What == null ? 0 : on.ToList().IndexOf(Deck.What) + 1, on.Count));
+            Here = Recordings.On(Deck.Pda, Kept);
+            _place = (Deck.What, Plugin.Settings.Recordings.Value, (Deck.What == null ? 0 : Here.ToList().IndexOf(Deck.What) + 1, Here.Count));
             return _place.Is;
         }
     }
     private (Recording? What, string? Kept, (int, int) Is) _place;
+    /// <summary>All that are on this PDA, as Place has found them.</summary>
+    public IReadOnlyList<Recording> Here { get; private set; } = [];
+
+    /// <summary>Picked in the list: it plays. One that was stopped goes on, and one that plays is left alone.</summary>
+    public bool Play(Recording what)
+    {
+        if (what != Deck.What && !Load(what, Deck.Pda)) return false;
+        if (!IsOn) Start();
+        ActionLog.Did($"player: {what.Name} picked in the list, from {RecordingPlayer.Clock(Deck.Time)}");
+        return true;
+    }
 
     /// <summary>To the next recording on this PDA. It goes on playing when the one before did.</summary>
     public bool Next()
