@@ -8,16 +8,13 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 5.0 only**
 
-- ⬜ **Downloading audio:** plug in a USB drive with a new recording. A window shows the download for about 4 seconds, then it plays. Pull the drive out before the end and nothing is saved, and you keep the drive. A recording that your PDA already has plays at once. (dev35)
-- ⬜ **The quest The Unheard** counts both recordings from the Labs once you have left the raid. (dev34)
+- ⬜ **The text of a recording** no longer runs over itself. It could happen when you opened the list in the Player before you plugged in a drive. (dev36)
 - ⬜ **In a FIKA group** the cassettes in the Labs stay, because only you would see the folders. The one who takes a cassette has the drive after the raid. (dev34)
-- ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one. (dev29)
 - ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
 - ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail. (dev29)
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone. (dev25)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **With a friend, FIKA (SPT 4.1 and 5.0)**
@@ -28,15 +25,13 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-**SPT 4.1 only: these work on SPT 5.0 already**
+### Tested in dev26 to dev35 on SPT 5.0
 
-- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key. (dev16)
-- ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery (dev12)
+**From dev33 to dev35, SPT 5.0 only: the Labs, found cassettes, and the Player**
 
-### Tested in dev26 to dev34 on SPT 5.0
-
-**From dev33 and dev34, SPT 5.0 only: the Labs, found cassettes, and the Player**
-
+- ✅ **Downloading audio:** plug in a USB drive with a new recording. A window shows the download for about 4 seconds, then it plays. Pull the drive out before the end and nothing is saved, and you keep the drive. A recording that your PDA already has plays at once.
+- ✅ **The quest The Unheard** counts both recordings from the Labs once you have left the raid.
+- ✅ **More than one recording:** while the text of one is open, the right arrow goes to the next one.
 - ✅ **The Labs, for the quest The Unheard:** two folders with USB drives lie where the cassettes "A.P. meeting, part 1" and "part 2" were. You need the quest and a PDA with you; without a PDA the cassettes stay. If your PDA already has a recording, its folder has no drive.
 - ✅ **Cassettes you already found** and never listened to are now USB drives. Look under Tasks, "Task items on character", after the server starts and after each raid. This works for Day 35, the two A.P. meetings and the ones for BEARs and USECs. If you lose such a drive, you get it back. Other cassettes stay as they are for now.
 - ✅ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page.
@@ -75,6 +70,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 **From dev24 to dev28 (SPT 4.1 and 5.0)**
 
+- ✅ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone.
 - ✅ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol.
 - ✅ **Taking the PDA out with a rifle in your hands:** it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
 - ✅ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
@@ -100,6 +96,11 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ✅ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. In dev27 the fingers lie on the edge of the PDA-7M v2 too, where they hung above it, and the thumb is on the middle of the cover on both. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
 - ✅ **The rechargeable battery, on both PDAs:** new in dev27: your thumb and two fingers grip it and lift it out, and it no longer slides around in the hand. The new one goes in with its left end first and is laid down to the right.
 - ✅ **Plugging a USB drive in and out:** there are several movements now, picked at random. Sometimes your character looks at the drive first, misses the port, or has to push twice. Try it a few times with both PDAs.
+
+### Tested on SPT 4.1, from dev12 and dev16
+
+- ✅ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key.
+- ✅ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery
 
 ### Tested in dev24 on SPT 4.1
 

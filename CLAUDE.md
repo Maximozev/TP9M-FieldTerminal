@@ -107,7 +107,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 32 | 5.0 | A list of all recordings in the Player; the text of a recording shows | pushed, its post is gone since build 33 is up | on 5.0: all good, and so are the folders in the tutorial of 31 |
 | 33 | 5.0 | No button and bar over the list in the Player while nothing plays | pushed, its post is gone since build 34 is up | not yet |
 | 34 | 5.0 | Folders with drives for both A.P. meetings in the Labs; a cassette that was found and not heard becomes its drive | pushed, its post is gone since build 35 is up | on 5.0: the folders, the found cassettes and the Player of 33 are good; whether the quest counts both is open |
-| 35 | 5.0 | A window "Downloading audio" for a drive with a recording | **posted**, `v1.1.1-dev35`, the only dev post; pushed | not yet |
+| 35 | 5.0 | A window "Downloading audio" for a drive with a recording | pushed, its post is gone since build 36 is up | on 5.0: the window is good; the text could run over itself, see 36 |
+| 36 | 5.0 | The text of a recording has room for all its lines | **posted**, `v1.1.1-dev36`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -145,10 +146,13 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 35** (2026-12-30; zips `-dev35-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev35`, the only dev post; not run in the game yet; 4.1 is the same as build 28): a window "Downloading audio" when a drive with a recording goes in (Joel).
+- **1.1.1, dev build 36** (2026-12-30; zips `-dev36-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev36`, the only dev post; not run in the game yet; 4.1 is the same as build 28): the text of a recording ran over itself (Joel's picture).
+  - `TextMeshProUGUI.GetPreferredValues` measures words that were never visible as one line. The list was open first, so the lines were made hidden. `PlayerView.Update` now shows the text before it fills it, and only fills it while it is seen. The shim of the simulation measures hidden words the same way now.
+  - **The Unheard counts both recordings:** the game reads its two objectives straight from `Profile.CompletableItems` (`ConnectConditionCompletableItem`), and both are true in Joel's save. They have no text in any language, so nobody can see them ticked. The third objective is a visit to `unk_5_area`.
+- **1.1.1, dev build 35** (2026-12-30; zips `-dev35-` in `dist`, installed for Joel; pushed, its post is gone since build 36 is up; tried on 5.0, good but for the text, see build 36; 4.1 is the same as build 28): a window "Downloading audio" when a drive with a recording goes in (Joel).
   - `UpdateFlow` does it, with its rules: a `Recording` goes to `Loads` at once, takes `LoadingAudio` (4 s), and `Step` returns true at the end without a restart. `PdaController.Read` begins it and `Hear` saves, uses up and plays. What the PDA has already plays without it. Without power `_unread` waits and it begins anew.
   - A raid that is left by closing the game never reaches the server: the drive is then still there and the tape not heard, but the PDA has the recording, as that is kept in the settings. Such a drive is not used up any more.
-- **1.1.1, dev build 34** (2026-12-30; zips `-dev34-` in `dist`, installed for Joel; pushed, its post is gone since build 35 is up; tried on 5.0, all good, whether the quest counts both is open; 4.1 is the same as build 28): the A.P. meetings in the Labs, and cassettes that players have already (Joel: "it should just be changed to a flashdrive").
+- **1.1.1, dev build 34** (2026-12-30; zips `-dev34-` in `dist`, installed for Joel; pushed, its post is gone since build 35 is up; tried on 5.0, all good, the quest counts both, see build 36; 4.1 is the same as build 28): the A.P. meetings in the Labs, and cassettes that players have already (Joel: "it should just be changed to a flashdrive").
   - **Labs:** `Recording.Maps` says where a cassette is swapped: "ap1" and "ap2" in `laboratory` and `laboratory_dark`, not in `laboratory_event`. The quest The Unheard asks for both. Outside of the tutorial `InPlaceOfTapes` only swaps with a PDA along, from 40 m, and never when others are in a FIKA raid (`OtherPlayers.AreIn`). It looks at 25 things per frame. What the player has on the PDA or on a drive gets a folder without a drive.
   - **`FlatPlace`** (Core) moves and turns the folder by up to 12 cm to where it lies on all nine points. Not in the tutorial, where Joel has seen the places. The log says "the folder lies on 9 of 9 points". Part 1 lies tilted, 0.38 m high: look at that one.
   - **`HeldTapes`** (server): a found cassette is no item. The server takes it out of the inventory and keeps `CompletableItems[tape] = false`, and `ManageQuestLoot` never puts it down again. So with that note, and without the drive anywhere in the inventory, the drive goes into `QuestRaidItems`. At the start of the server and after `/client/match/local/end`: a router of our own with the same address, which the server asks last. The note stays, and the PDA sets it to true. It needs no mark of its own in the profile. A new tape needs its ID in `ItemSetup.Drives` too; `.work/start` checks that both parts have the same.
@@ -486,7 +490,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev35
+python tools/package.py dev36
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

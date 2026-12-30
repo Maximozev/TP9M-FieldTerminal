@@ -231,7 +231,10 @@ internal sealed class PlayerView
     {
         RecordingPlayer deck = _player.Deck;
         bool there = deck.What != null;
-        if (!ReferenceEquals(_shown, deck.Lines)) { _shown = deck.Lines; Fill(); _state = default; }
+        bool text = there && !IsList;
+        if (_content.gameObject.activeSelf != text) _content.gameObject.SetActive(text);
+        // Only while it is seen: words that were hidden since they were made are measured as if they were one line.
+        if (!ReferenceEquals(_shown, deck.Lines) && _content.gameObject.activeInHierarchy) { _shown = deck.Lines; Fill(); _state = default; }
         float time = _drag >= 0f ? _drag * deck.Length : deck.Time;
         var state = (deck.What, (int)(time * 2f) * 2 + (there ? 1 : 0), deck.At, _player.IsOn, _over, _player.Place.Of, IsList, _picked);
         bool changed = state != _state;
@@ -242,7 +245,6 @@ internal sealed class PlayerView
             PdaScreen.Touched = true;
             Fit();
             if (_head.activeSelf != (there && HasBar)) _head.SetActive(there && HasBar);
-            _content.gameObject.SetActive(there && !IsList);
             _list.gameObject.SetActive(there && IsList);
             if (there && IsList) FillList();
             _empty.enabled = _emptyHint.enabled = !there;
@@ -256,7 +258,7 @@ internal sealed class PlayerView
             foreach (Image bar in _pause) bar.enabled = _player.IsOn;
             if (other) Light(deck.At);
         }
-        if (there && !IsList && Time.time >= _until && deck.At is >= 0 and var at && at < _lines.Count && _all > _view)
+        if (text && ReferenceEquals(_shown, deck.Lines) && Time.time >= _until && deck.At is >= 0 and var at && at < _lines.Count && _all > _view)
             _scroll.To((_lines[at].Top + _lines[at].High / 2f - _view / 2f) / (_all - _view));
         return (IsList ? _listScroll : _scroll).Update(Time.deltaTime) || changed;
     }
