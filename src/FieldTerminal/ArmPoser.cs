@@ -88,14 +88,41 @@ internal sealed class ArmPoser
     }
 
     // For the battery change, from Maximozev's preview on the game's glove: the fingertips around something thin, around something
-    // wide, and on the cover. The wrists are from where the fingertips meet.
+    // wide. The wrists are from where the fingertips meet.
     private static readonly Shape
         Thin = new(new(-0.0925f, -0.1124f, -0.0856f), new Quaternion(-0.3434f, 0.5101f, -0.7012f, 0.3608f).normalized,
             [40.5f, 37.6f, 24.4f, 39.6f, 30.6f, 19.9f, 37.2f, 30.3f, 19.7f, 37.2f, 30.3f, 19.7f], new(new Quaternion(0.4859f, 0.2751f, 0.1257f, 0.8200f).normalized, 16.2f, 15.8f)),
         Wide = new(new(-0.1051f, -0.1152f, -0.0828f), new Quaternion(-0.3360f, 0.5147f, -0.7054f, 0.3531f).normalized,
-            [37.3f, 26.3f, 17.1f, 35.4f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f], new(new Quaternion(0.5502f, 0.3023f, 0.0530f, 0.7766f).normalized, 15.4f, 14.5f)),
-        OnCover = new(new(-0.0970f, -0.1149f, -0.0836f), new Quaternion(-0.3602f, 0.5177f, -0.6906f, 0.3539f).normalized,
-            [39.5f, 34.0f, 22.1f, 39.3f, 27.8f, 18.0f, 36.8f, 27.7f, 18.0f, 36.8f, 27.7f, 18.0f], new(new Quaternion(0.5174f, 0.2923f, 0.1023f, 0.7977f).normalized, 17.2f, 14.3f));
+            [37.3f, 26.3f, 17.1f, 35.4f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f, 35.3f, 25.8f, 16.8f], new(new Quaternion(0.5502f, 0.3023f, 0.0530f, 0.7766f).normalized, 15.4f, 14.5f));
+
+    // The fingers around the edge of the case that is up during the battery change, and the thumb on the cover, from .work/bat3/edge.py: closed, and slid
+    // open. The wrists are from the battery's place. It is the same on both devices, whose edges are as thick there and as far away.
+    private static readonly Shape
+        EdgeShut = new(new(-0.1009f, -0.0855f, -0.0375f), new Quaternion(-0.5587f, 0.5798f, -0.5390f, 0.2476f).normalized,
+            [46.9f, 24.6f, 17.7f, 50.2f, 33.7f, 11.1f, 49.5f, 30.6f, 16.9f, 38.9f, 35.5f, 9.8f], default),
+        EdgeOpen = new(new(-0.1200f, -0.0908f, -0.0417f), new Quaternion(-0.5283f, 0.6237f, -0.5234f, 0.2410f).normalized,
+            [39.4f, 21.4f, 17.1f, 42.1f, 29.5f, 11.0f, 42.6f, 25.8f, 15.0f, 27.6f, 31.1f, 9.4f], default);
+    // That thumb in five places from closed to open, and above the cover at both ends.
+    private static readonly ThumbPose[] CoverThumbs =
+    [
+        new(new Quaternion(0.4510f, 0.3321f, 0.1255f, 0.8189f).normalized, 18.1f, 6.6f),
+        new(new Quaternion(0.4153f, 0.3576f, 0.1197f, 0.8278f).normalized, 18.5f, 15.9f),
+        new(new Quaternion(0.3866f, 0.3758f, 0.1278f, 0.8324f).normalized, 18.6f, 19.4f),
+        new(new Quaternion(0.3868f, 0.4069f, 0.1326f, 0.8169f).normalized, 18.0f, 20.3f),
+        new(new Quaternion(0.3942f, 0.4444f, 0.1309f, 0.7937f).normalized, 19.5f, 17.3f),
+    ];
+    private static readonly ThumbPose AboveShut = new(new Quaternion(0.3970f, 0.3674f, -0.0434f, 0.8400f).normalized, 33.6f, 15.0f),
+        AboveOpen = new(new Quaternion(0.3207f, 0.4796f, -0.0247f, 0.8164f).normalized, 32.4f, 29.1f);
+
+    /// <param name="cover">How far it is open, 0 to 1.</param>
+    /// <param name="lift">1: the thumb is off it.</param>
+    private static Shape AtEdge(float cover, float lift)
+    {
+        float at = cover * (CoverThumbs.Length - 1);
+        int i = Math.Min((int)at, CoverThumbs.Length - 2);
+        ThumbPose on = ThumbPose.Blend(CoverThumbs[i], CoverThumbs[i + 1], at - i);
+        return Shape.Blend(EdgeShut, EdgeOpen, cover) with { Thumb = ThumbPose.Blend(on, ThumbPose.Blend(AboveShut, AboveOpen, cover), lift) };
+    }
 
     // Around the two USB sticks, in the order of UsbDrive, from .work/stick/right.py: thumb and forefinger on the wide sides, the other fingers behind.
     // Here the space is that of the stick itself. The elbow is the right one while the stick is at the port.
@@ -334,7 +361,8 @@ internal sealed class ArmPoser
     /// <returns>What it takes to draw what the hand holds.</returns>
     public Carry Work(Transform device, in ChangeState now, Vector3 arm, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose thumb, Place next)
     {
-        Shape holds = new(WristFromDevice(), HandInDevice(), On.ClosedAll, thumb), works = Shape.Blend(Shape.Blend(Thin, Wide, now.Gap), OnCover, now.Flat);
+        Shape holds = new(WristFromDevice(), HandInDevice(), On.ClosedAll, thumb), works = Shape.Blend(Thin, Wide, now.Gap);
+        if (now.Edge > 0f) works = Shape.Blend(works, AtEdge(now.Cover, now.Lift), now.Edge);
         // The hand turns around where its fingertips meet, so what they hold or touch stays there.
         Quaternion toHands = TurnedOver(now.Turn), lies = (Quaternion)device.rotation * toHands, space = (Quaternion)device.rotation * TurnedOver(1f), turned = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll) * AtWork, hand = turned * Mirrored(works.Hand);
         Vector3 wrist = new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-works.Wrist.x, works.Wrist.y, works.Wrist.z);
@@ -343,8 +371,21 @@ internal sealed class ArmPoser
         Shape shape = Shape.Blend(holds, works, now.Work);
         if (now.Loose != 0f)
         {
-            float bent = 1f - now.Loose;
-            shape = shape with { Fingers = shape.Fingers.Select(bend => bend * bent).ToArray() };
+            float bent = 1f - now.Loose, kept = 1f - now.Loose * (1f - now.Keep);
+            shape = shape with { Fingers = shape.Fingers.Select((bend, i) => bend * (i < 6 ? bent : kept)).ToArray() };
+        }
+        if (now.Fist > 0f || now.Keep > 0f)
+        {
+            // It closes around the cells it has. The ring and the little finger may already hold one while the others open again.
+            float fist = now.Fist, keep = now.Keep, wide = now.Gap;
+            ThumbPose t = shape.Thumb;
+            // Reaching for the next one the thumb goes out as far as the fingers.
+            float aside = 30f * now.Loose * keep;
+            shape = shape with
+            {
+                Fingers = shape.Fingers.Select((bend, i) => bend + BatteryGrip.More(i, i < 6 ? fist : keep, wide)).ToArray(),
+                Thumb = new(t.Root * Quaternion.Euler(0f, aside, -aside) * Quaternion.Euler(BatteryGrip.More(12, fist, wide), BatteryGrip.More(13, fist, wide), BatteryGrip.More(14, fist, wide)), t.Curl1 + BatteryGrip.More(15, fist, wide), t.Curl2 + BatteryGrip.More(16, fist, wide)),
+            };
         }
         Vector3 elbow = Vector3.Lerp(elbowHint, Vector3.Lerp(PdaPoses.WorkElbow, PdaPoses.PocketElbow, now.Free), now.Work * (1f - next.Near));
         _spreads = 1f - now.Work; // around a battery the forefinger lies beside the others

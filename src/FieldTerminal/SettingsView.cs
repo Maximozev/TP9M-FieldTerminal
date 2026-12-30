@@ -46,6 +46,8 @@ internal sealed class SettingsView
     private float RowGap => _low ? Math.Min(2f, _skin.LineGap) : _skin.LineGap;
     private readonly Action _changed;
     private string _state = "";
+    private (int, int, string?) _at;
+    private float _nextState;
     private float _pulled; // so long a bar is held: the pointer may leave its line without picking another one
 
     public OptionCursor Cursor => _cursor;
@@ -55,7 +57,7 @@ internal sealed class SettingsView
     /// <param name="before">The same page before it was made anew: the same line stays picked.</param>
     public SettingsView(PdaScreen screen, Transform panel, float left, float top, float width, float height, IReadOnlyList<PdaOption> options, AppBoard board, Func<bool> shown, Action changed, SettingsView? before)
     {
-        (_screen, _options, _changed, _width, _skin, _top, _high) = (screen, options, changed, width - 2f * Side, screen.Skin, top, height);
+        (_screen, _options, _changed, _width, _skin, _top, _high) = (screen, options, () => { _state = ""; changed(); }, width - 2f * Side, screen.Skin, top, height);
         _board = board;
         _cursor = before?._cursor ?? new OptionCursor(options) { KeepsSection = true };
         float thick = _track = _skin.Kind switch { PdaStyle.Handheld => 4f, PdaStyle.Field => 6f, _ => 3f };
@@ -160,10 +162,14 @@ internal sealed class SettingsView
         bool glides = _glide != 0f;
         if (glides)
         {
-            _glide *= Mathf.Exp(-14f * Math.Min(Time.deltaTime, 0.05f));
+            _glide *= Mathf.Exp(-22f * Math.Min(Time.deltaTime, 0.05f));
             if (Math.Abs(_glide) < 0.01f) _glide = 0f;
             Lay();
         }
+        // The texts of all lines say whether one of them was changed elsewhere. That is only seldom so, and asking takes time.
+        var at = (_cursor.Index, _cursor.First, _cursor.Group);
+        if (_state.Length > 0 && at == _at && Time.time < _nextState) return glides;
+        (_at, _nextState) = (at, Time.time + 0.1f);
         IReadOnlyList<int> shown = _cursor.Shown;
         string state = $"{_cursor.Index}/{_cursor.First}{Plugin.Settings.CompactSettings.Value}{Plugin.Settings.AppLayout.Value}" + string.Concat(shown.Select(i => $"|{_options[i].Value()}{_options[i].Note()}"));
         if (state == _state) return glides;

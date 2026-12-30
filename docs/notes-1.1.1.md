@@ -2,26 +2,35 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev25
+### To test in dev26
 
-**New in dev25: FIKA (SPT 4.1 and 5.0)**
+**New in dev26 (SPT 4.1 and 5.0)**
 
-You and your friend both need dev25 for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
+- ⬜ **Arrow keys on the PDA:** the menu moves almost as soon as you press a key, together with your thumb. Hold a key down, too. Try the quests, the Apps page and the settings.
+- ⬜ **Changing the theme or the interface:** no short stutter any more.
+- ⬜ **Changing the battery, on both PDAs:** your right hand takes each battery with its fingertips, lifts it out and closes around it. The first one stays in the hand while the second one is picked up. The new ones come out of the closed hand the same way. Now and then your character taps the cover at the end.
+- ⬜ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
+- ⬜ **The rechargeable battery, on both PDAs:** your hand lifts it out and closes around it. The new one comes out of the closed hand and goes in the same way.
+- ⬜ **Filming with your pistol up:** take the PDA and your pistol, then press `]` for the camera and `Enter` to start and stop a video. The up and down arrows zoom, and the right one changes to photos. You can walk, run, aim, shoot and reload while it films. The picture shakes with your steps and jolts with every shot. It does not work with a scope on the pistol; red dots are fine.
+- ⬜ **Plugging a USB drive in and out:** there are several movements now, picked at random. Sometimes your character looks at the drive first, misses the port, or has to push twice. Try it a few times with both PDAs.
+- ⬜ **USB sounds:** plugging in, pulling out, the question on the screen, the download and the end of it each have a sound.
+- ⬜ **Condition as an orange line,** like other items have it: on the PDA's icon, and where you inspect it.
+
+**From dev25: FIKA (SPT 4.1 and 5.0)**
+
+You and your friend both need dev25 or newer for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
 
 - ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean.
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away.
 - ⬜ **Both PDAs with you:** friends should see the one you have out.
 
-**Also changed in dev25:** the colour of the name on an updated PDA, and the message for USB drives in the hideout. Both are in the list below.
+**Changed again since dev24 (SPT 4.1 and 5.0)**
 
-**From dev24 (SPT 4.1 and 5.0)**
-
-- ⬜ **Is my PDA updated?** Its name on the icon is amber with one update and green with both, and the icon says 1.1 or 1.2. In dev24 the name kept its grey colour.
+- ⬜ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone.
 - ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
 
 **Still to test from before (SPT 4.1 and 5.0)**
 
-- ⬜ **USB drives in the hideout:** press F3 there, or pick "Install update" or drag the drive onto the PDA. A message says that it only works during a raid. In dev24 F3 said nothing there unless the PDA was out.
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.

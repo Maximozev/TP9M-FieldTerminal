@@ -54,7 +54,7 @@ public sealed class Plugin : BasePlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
-        PdaWear.Patch(harmony);
+        PdaWear.Patch(harmony); PdaWearLine.Patch(harmony);
         OtherPlayers.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
 #if USB_DRIVES

@@ -150,6 +150,7 @@ Press `F12` and open **Realism**:
 
 - **Photos:** aim with the mouse and zoom with the wheel. The flash is off, on or automatic. Saved in `PDA Photos` in your SPT folder.
 - **Videos:** MP4 with the sound of the game, up to five minutes each, with a stabilizer. Saved in `PDA Videos`. With the flash on, the light stays on while you film.
+- **With your pistol up:** film while you walk, run and shoot. The picture shakes with every step and shot. Not with a scope on the pistol.
 
 ### Rain, snow and light
 

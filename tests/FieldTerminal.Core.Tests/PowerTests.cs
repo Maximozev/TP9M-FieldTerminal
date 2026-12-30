@@ -197,6 +197,18 @@ internal static class PowerTests
                 for (int i = 0; i < 400; i++) p.Update(Dt); True(p.IsIdle, "at rest");
             }
         });
+        test("a key is answered at once: the thumb is there within a tenth of a second, and sooner when it is still over that arrow", () =>
+        {
+            foreach ((int keys, int key) in new[] { (0, -1), (8, 2) })
+            foreach (var spot in new[] { ThumbSpot.Ok, ThumbSpot.Up, ThumbSpot.Down, ThumbSpot.Left, ThumbSpot.Right })
+            {
+                var p = new PadThumb(); p.Use(keys, -1);
+                float Takes() { p.Start(spot, key, true); for (int i = 1; i < 60; i++) if (p.Update(Dt)) return i * Dt; return 9f; }
+                float first = Takes(); True(first is > 0.05f and < 0.1f, $"{spot}: {first}");
+                foreach (float wait in new[] { 0.1f, 0.3f, 0.8f }) { for (float t = 0f; t < wait; t += Dt) p.Update(Dt); float again = Takes(); True(again < 0.07f, $"{spot} again after {wait}: {again}"); }
+                for (int i = 0; i < 400; i++) True(!p.Update(Dt), "a press too many"); True(p.IsIdle, "at rest");
+            }
+        });
         test("the thumb never jumps or jerks", () =>
         {
             var r = new Random(4); var p = new PadThumb(); float[] last = new float[4], speed = new float[4];

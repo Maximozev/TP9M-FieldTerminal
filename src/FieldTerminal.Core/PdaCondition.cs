@@ -25,6 +25,16 @@ public static class PdaCondition
     /// <param name="wear">0 to 1, see Wear.</param>
     public static bool HasLostCover(float wear) => wear >= Wear(CoverLost) - 0.0001f;
 
+    /// <summary>How well the battery cover still clicks shut: 1 on a new one, 0 on one that is about to lose it.</summary>
+    /// <param name="wear">0 to 1, see Wear.</param>
+    public static float CoverHolds(float wear) => float.IsNaN(wear) ? 1f : Math.Clamp(1f - wear / Wear(CoverLost), 0f, 1f);
+
+    /// <summary>How much of the line on the icon is full. A new one is full to the end, and the lowest still shows a little.</summary>
+    public static float Part(float now) => float.IsNaN(now) ? 1f : Math.Clamp(now / New, 0.03f, 1f);
+
+    /// <summary>The line is red, at the same place as the game's.</summary>
+    public static bool IsLow(float now) => now <= 15f;
+
     public const string Real = "Real wear";
     private static readonly (string Name, float Condition)[] Looks = [("New, 100", 100f), ("Used, 80", 80f), ("Worn, 60", 60f), ("Damaged, 45", 45f), ("Damaged, 30", 30f), ("Broken, 10", 10f)];
     /// <summary>To look at in the settings.</summary>

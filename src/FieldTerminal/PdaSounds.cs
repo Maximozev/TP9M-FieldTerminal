@@ -76,7 +76,8 @@ internal sealed class PdaSounds
         (wipe.Length - 0.35f, () => Item(Plastic, EInventorySoundType.pickup, 0.40f)));
 
     /// <summary>One moment of a battery change. These come from the movement itself, so one that is broken off stays silent.</summary>
-    public void Change(ChangeCue cue)
+    /// <param name="holds">How well the cover still clicks shut, 0 to 1.</param>
+    public void Change(ChangeCue cue, float holds)
     {
         try
         {
@@ -88,8 +89,13 @@ internal sealed class PdaSounds
                 case ChangeCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
                 case ChangeCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
                 case ChangeCue.Push: Item(Plastic, EInventorySoundType.drop, 0.6f); break;
-                case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 1f); break;
-                case ChangeCue.Close: Item(Plastic, EInventorySoundType.drop, 0.8f); break;
+                case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 0.7f); break;
+                case ChangeCue.Tap: Item(Plastic, EInventorySoundType.drop, 0.35f); break;
+                case ChangeCue.Shut: Item(Plastic, EInventorySoundType.pickup, 0.3f); break;
+                case ChangeCue.Close:
+                    Item(Plastic, EInventorySoundType.drop, 0.25f + 0.75f * holds);
+                    if (holds > 0.4f) Item(Plastic, EInventorySoundType.pickup, 0.6f * holds); // the click of a good one
+                    break;
             }
         }
         catch (Exception e) { ReportOnce("change", $"A battery sound failed: {e.Message}"); }
@@ -105,8 +111,11 @@ internal sealed class PdaSounds
                 case StickCue.Turn: Item(Plastic, EInventorySoundType.pickup, 0.5f); break;
                 case StickCue.Leave: Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
                 case StickCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
-                case StickCue.In: Item(Plastic, EInventorySoundType.drop, 0.8f); Own("pda_click2"); break;
-                case StickCue.Out: Item(Plastic, EInventorySoundType.pickup, 0.8f); Own("pda_click3"); break;
+                case StickCue.Rub: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
+                // Slides in, and clicks 0.2 s later, when the cue In comes.
+                case StickCue.Touch: Ours("pda_usb_in"); break;
+                case StickCue.In: Item(Plastic, EInventorySoundType.drop, 0.35f); break;
+                case StickCue.Out: Ours("pda_usb_out"); Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
                 case StickCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
                 case StickCue.Hold: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
             }
@@ -117,7 +126,7 @@ internal sealed class PdaSounds
     /// <summary>Reads our own sounds, so that the first press does not have to.</summary>
     public void Prepare()
     {
-        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter"])
+        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_usb_in", "pda_usb_out", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
         {
             try { if (!_own.ContainsKey(name)) _own[name] = Load(name); }
             catch (Exception e) { ReportOnce("error", $"A PDA sound failed: {e.Message}"); }
@@ -140,6 +149,15 @@ internal sealed class PdaSounds
 
     /// <summary>A photo is taken.</summary>
     public void Shutter() => Own("pda_shutter");
+
+    /// <summary>An update from a USB drive: its window is there, it is being loaded, it is ready.</summary>
+    public void Update(UpdateStage stage)
+    {
+        if (stage is UpdateStage.Ask or UpdateStage.Known) Own("pda_usb_ask");
+        else if (stage == UpdateStage.Loads) Own("pda_usb_load");
+        else if (stage is UpdateStage.Restarts or UpdateStage.Done) Own("pda_usb_done");
+        else if (stage == UpdateStage.Stopped) Refused();
+    }
 
     /// <summary>Something new in the diary.</summary>
     public void Entry() => Own("pda_message");
