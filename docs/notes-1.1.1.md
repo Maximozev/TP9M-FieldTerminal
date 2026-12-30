@@ -2,11 +2,39 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev33
+### Still to test
 
-**New in dev33, SPT 5.0 only**
+The newest first. In brackets is the build that a line came with.
 
-- ⬜ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page.
+**SPT 5.0 only**
+
+- ⬜ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page. (dev33)
+- ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one. (dev29)
+- ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
+- ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail. (dev29)
+
+**SPT 4.1 and 5.0**
+
+- ⬜ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol. (dev28)
+- ⬜ **Taking the PDA out with a rifle in your hands:** it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause. (dev27)
+- ⬜ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone. (dev25)
+- ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours. (dev24)
+- ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
+
+**With a friend, FIKA (SPT 4.1 and 5.0)**
+
+You and your friend both need dev25 or newer for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
+
+- ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean. (dev25)
+- ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
+- ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
+
+**SPT 4.1 only: these work on SPT 5.0 already**
+
+- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key. (dev16)
+- ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery (dev12)
+
+### Tested in dev26 to dev32 on SPT 5.0
 
 **From dev32, SPT 5.0 only: a list in the Player**
 
@@ -28,14 +56,11 @@
 
 - ✅ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
 - ✅ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
-- ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one.
 
 **From dev29, SPT 5.0 only: everyone gets a PDA**
 
 - ✅ **New characters:** in the tutorial you have a Field PDA-7M with a rechargeable battery in your special slot, in place of the audio recorder. Mechanic still has the recorder.
 - ✅ **Tutorial skipped with Tutorial Tweaks:** your new character has the PDA too.
-- ⬜ **After the tutorial:** play it to its end. You keep a PDA.
-- ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail.
 
 **From dev28, SPT 5.0 only: a recording for your PDA**
 
@@ -43,31 +68,9 @@
 - ✅ **Play it:** plug the drive in as usual. The new Player opens and the recording starts. `Enter` stops it and goes on. It plays on while you look at other pages. Your PDA keeps the recording, also without the drive.
 - ✅ **The Player among your apps:** you can move it, but not take it away.
 
-**New in dev28 (SPT 4.1 and 5.0)**
-
-- ⬜ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol.
-
 **From dev26 and dev27 (SPT 4.1 and 5.0)**
 
 - ✅ **USB sounds:** the small pop when a drive goes in is gone. The beep now comes after the sound of the plug and no longer on top of it.
-- ⬜ **Taking the PDA out with a rifle in your hands** (since dev27): it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
-
-**From dev25: FIKA (SPT 4.1 and 5.0)**
-
-You and your friend both need dev25 or newer for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
-
-- ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean.
-- ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away.
-- ⬜ **Both PDAs with you:** friends should see the one you have out.
-
-**Changed again since dev24 (SPT 4.1 and 5.0)**
-
-- ⬜ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone.
-- ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
-
-**Still to test from before (SPT 4.1 and 5.0)**
-
-- ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.
 
@@ -76,7 +79,6 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 **Everyone in the group needs dev23 or newer.** Since then PDAs have a condition, and a player with an older build can get errors when somebody has a PDA with them.
 
 - ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
-- ⬜ **The PDA beside a pistol, and the PDA light:** new in dev25, see the top of this list.
 
 ### Tested in dev26 and dev27 on SPT 5.0
 
@@ -171,19 +173,17 @@ PDAs no longer turn up at Fence, in the scav case or as rewards, where they came
 - ✅ **Keys:** the four keys have plain arrows and lean to their side when you press them.
 - ✅ **Touch pad above the keys:** with the mouse on, your thumb should glide over it, tap it for clicks, go along while you drag the map, and swipe for scrolling, zooming and going back.
 - ✅ **Change its battery** in the raid, and take the battery out in your stash with "Unload battery" in its menu.
-- ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key.
 
 **Map (SPT 4.1 and 5.0, ticked on 4.1)**
 
 - ✅ **Smaller names while zoomed out:** switch it on in the map settings and zoom out. The names should start to shrink soon, and get smaller than before.
 
-### Still to test on SPT 4.1
+### Tested on SPT 4.1 too
 
-These work on SPT 5.0. A tick means that they work on 4.1 too:
+These work on SPT 5.0, and on 4.1 too:
 
 - ✅ **The mouse wheel in the Settings app**, with the cursor on a setting
 - ✅ **UI Fixes' unload key (`U`)** on a PDA with a battery in it
-- ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery
 
 ### Tested in dev11 on SPT 5.0
 
