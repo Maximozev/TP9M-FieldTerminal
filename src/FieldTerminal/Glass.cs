@@ -144,9 +144,37 @@ internal sealed class Glass
     }
 
     /// <summary>With cracks in it. Null: it is whole.</summary>
-    public void Crack(Texture? cracked)
+    /// <param name="pieces">Which way each piece leans, so that they catch the light one by one.</param>
+    public void Crack(Texture? cracked, Texture? pieces)
     {
-        if (_mirrors) _material.SetTexture("_MainTex", cracked != null ? cracked : _dust);
+        if (!_mirrors) return;
+        _material.SetTexture("_MainTex", cracked != null ? cracked : _dust);
+        if (pieces == null && !_pieces) return; // the shader's own flat one is still in there
+        if (!_material.HasProperty("_BumpMap"))
+        {
+            if (!_noPieces) Plugin.Logger.LogWarning("The glass of this game has no relief: broken pieces do not catch the light one by one.");
+            _noPieces = true;
+            return;
+        }
+        _pieces = true;
+        _material.SetTexture("_BumpMap", pieces != null ? pieces : Flat);
+    }
+
+    private bool _pieces;
+    private static bool _noPieces;
+    private static Texture2D? _flat;
+
+    /// <summary>The relief of glass that is whole again.</summary>
+    private static Texture2D Flat
+    {
+        get
+        {
+            if (_flat != null) return _flat;
+            _flat = new Texture2D(4, 4, TextureFormat.RGBA32, false, true) { name = "FieldTerminal whole glass", hideFlags = HideFlags.DontUnloadUnusedAsset };
+            _flat.SetPixels32(new Il2CppStructArray<Color32>(Enumerable.Repeat(new Color32(255, 128, 255, 128), 16).ToArray()));
+            _flat.Apply(false, false);
+            return _flat;
+        }
     }
 
     private void SetStrength(float strength, float wear)

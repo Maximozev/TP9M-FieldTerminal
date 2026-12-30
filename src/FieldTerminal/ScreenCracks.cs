@@ -5,24 +5,26 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-/// <summary>The damage on one screen: a picture over the page, and the glass with cracks in it. Both are made in the background and only when it got worse.</summary>
+/// <summary>The damage on one screen: a picture over the page, the glass with cracks in it, and which way its pieces lean. All of it is made in the background and only when it got worse.</summary>
 internal sealed class ScreenCracks
 {
     private readonly record struct Wanted(string Id, int Step);
-    private sealed record Made(Wanted Of, byte[] Page, byte[]? Glass);
+    private sealed record Made(Wanted Of, byte[] Page, byte[]? Glass, byte[]? Relief);
 
     private static byte[]? _dust;
     private static bool _reported;
 
     private readonly RawImage? _over;
-    private Texture2D? _page, _glass;
+    private Texture2D? _page, _glass, _relief;
     private Task<Made>? _making;
-    private bool _glassDone;
+    private int _done;
     private Wanted _shown = new("", 0);
     private float _seen = -1f;
 
     /// <summary>The glass with its cracks. Null: it has none.</summary>
     public Texture2D? Glass => _shown.Step > 0 ? _glass : null;
+    /// <summary>The pieces of the glass, each leans its own way. Null: it is whole.</summary>
+    public Texture2D? Relief => _shown.Step > 0 ? _relief : null;
 
     /// <param name="canvas">Goes on top of what is on it by now.</param>
     public ScreenCracks(Transform canvas)
@@ -65,7 +67,8 @@ internal sealed class ScreenCracks
             {
                 if (done.Result.Of.Id != id || wanted.Step == 0) _making = null; // nobody wants it any more
                 // One of them in a frame, they are large.
-                else if (!_glassDone) { ShowGlass(done.Result); _glassDone = true; }
+                else if (_done == 0) { Show(ref _glass, "FieldTerminal cracked glass", done.Result.Glass); _done++; }
+                else if (_done == 1) { Show(ref _relief, "FieldTerminal glass pieces", done.Result.Relief); _done++; }
                 else
                 {
                     ShowPage(done.Result);
@@ -87,13 +90,13 @@ internal sealed class ScreenCracks
             else if (_making == null && !_failed)
             {
                 byte[]? dust = _dust;
-                _glassDone = false;
+                _done = 0;
                 _making = Task.Run(() =>
                 {
                     DamageLook look = DamageLook.Of(wanted.Id);
                     using var file = new MemoryStream(DeviceModel.Bytes($"screen_{look.Set}.bin"));
                     var damage = new ScreenDamage(file);
-                    return new Made(wanted, damage.Page(wanted.Step, look), dust == null ? null : damage.Glass(wanted.Step, look, dust));
+                    return new Made(wanted, damage.Page(wanted.Step, look), dust == null ? null : damage.Glass(wanted.Step, look, dust), dust == null ? null : damage.Relief(wanted.Step, look));
                 });
             }
         }
@@ -115,11 +118,11 @@ internal sealed class ScreenCracks
         _reported = true;
     }
 
-    private void ShowGlass(Made made)
+    private static void Show(ref Texture2D? texture, string name, byte[]? made)
     {
-        if (made.Glass == null) return;
-        if (_glass == null) _glass = New("FieldTerminal cracked glass", ScreenDamage.GlassWide, ScreenDamage.GlassHigh, true);
-        Fill(_glass, made.Glass);
+        if (made == null) return;
+        if (texture == null) texture = New(name, ScreenDamage.GlassWide, ScreenDamage.GlassHigh, true);
+        Fill(texture, made);
     }
 
     private void ShowPage(Made made)
@@ -151,7 +154,7 @@ internal sealed class ScreenCracks
 
     public void Destroy()
     {
-        foreach (Texture2D? texture in new[] { _page, _glass }) if (texture != null) UnityEngine.Object.Destroy(texture);
-        _page = _glass = null;
+        foreach (Texture2D? texture in new[] { _page, _glass, _relief }) if (texture != null) UnityEngine.Object.Destroy(texture);
+        _page = _glass = _relief = null;
     }
 }

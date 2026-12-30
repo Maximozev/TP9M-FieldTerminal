@@ -6,16 +6,18 @@
 
 The newest first. In brackets is the build that a line came with.
 
+**SPT 4.1 and 5.0**
+
+- ⬜ **Cracked glass looks real:** cracks spread from where the screen was hit, fork, and end at other cracks. The pieces between them lean a little, so they catch the light one by one. Set "Show wear" to "Damaged, 30" or "Broken, 10", then move and turn near a lamp or in the sun. (dev38)
+- ⬜ **The damage looks better.** The screen bleeds dark where it was hit and fades out at its rim, broken rows of dots come one after the other, and the cracks catch the light. On the case, broken places are real holes, paint wears off in patches, and not every PDA breaks in the same places. Try "Show wear" in the F12 menu. (dev37)
+- ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
+
 **SPT 5.0 only**
 
 - ⬜ **The text of a recording** no longer runs over itself. It could happen when you opened the list in the Player before you plugged in a drive. (dev36)
 - ⬜ **In a FIKA group** the cassettes in the Labs stay, because only you would see the folders. The one who takes a cassette has the drive after the raid. (dev34)
 - ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
 - ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail. (dev29)
-
-**SPT 4.1 and 5.0**
-
-- ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **With a friend, FIKA (SPT 4.1 and 5.0)**
 

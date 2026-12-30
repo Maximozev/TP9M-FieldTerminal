@@ -108,7 +108,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 33 | 5.0 | No button and bar over the list in the Player while nothing plays | pushed, its post is gone since build 34 is up | not yet |
 | 34 | 5.0 | Folders with drives for both A.P. meetings in the Labs; a cassette that was found and not heard becomes its drive | pushed, its post is gone since build 35 is up | on 5.0: the folders, the found cassettes and the Player of 33 are good; whether the quest counts both is open |
 | 35 | 5.0 | A window "Downloading audio" for a drive with a recording | pushed, its post is gone since build 36 is up | on 5.0: the window is good; the text could run over itself, see 36 |
-| 36 | 5.0 | The text of a recording has room for all its lines | **posted**, `v1.1.1-dev36`, the only dev post; pushed | not yet |
+| 36 | 5.0 | The text of a recording has room for all its lines | pushed, its post is gone since build 38 is up | not yet |
+| 37 | both | The damage on screen and case looks better | never posted, in 38 | not yet |
+| 38 | both | The glass breaks into pieces that catch the light one by one | **posted**, `v1.1.1-dev38`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -146,7 +148,15 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 36** (2026-12-30; zips `-dev36-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev36`, the only dev post; not run in the game yet; 4.1 is the same as build 28): the text of a recording ran over itself (Joel's picture).
+- **1.1.1, dev build 38** (2026-12-30, 4.1 and 5.0 alike; zips `-dev38-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev38`, the only dev post; not run in the game yet): the cracked glass (Joel's wish).
+  - **How it breaks** (`Pane` in `make_screen_damage.py`): cracks grow from a hit at the same time, straight with small sharp turns, fork, and end where they meet another. Rings run from ray to ray and never sag inwards: that looked like a spider's web. The pieces are the areas between the cracks, and each has a lean and a birth in `screen_N.bin`.
+  - **Light:** `ScreenDamage.Relief` makes a relief of the leaning pieces and the edges of the cracks, `Glass.Crack` puts it into `_BumpMap` of the glass shader (x in alpha, y in green). Both games' shaders have it (read from their files with `.work/dmg37/shader*.py`). How strong it looks in the game has to be seen there.
+  - The light of the pieces on the page comes from the same side for a mirrored PDA too, so its picture is not an exact mirror image any more.
+- **1.1.1, dev build 37** (2026-12-30, 4.1 and 5.0 alike; zips `-dev37-` in `dist`, installed for Joel; pushed with build 38, never posted; not run in the game yet): the damage looks better (Joel's wish).
+  - **Screen** (`make_screen_damage.py`, `ScreenDamage`): `Ink` gets darker the longer it is there, so it has a soft violet rim; `DIM` and `ROW_*` let the page shine through; bundles of rows go one by one; a row ends at the ink; cracks catch the light only here and there, with crushed glass where it was hit.
+  - **Case** (`make_case_damage.py`, `CaseDamage`): the rim of a broken place is an edge and its hole a crack, and each was left out on its own, so a third of them were grey ribbons without a hole. A hole now goes by the number of its rim (`Rim`), and 40% of these places are left out on any PDA. Rubber keys get their holes too. Paint goes in patches, and bare metal is grey where nothing rubs it.
+  - **To look at it without the game:** `.work/dmg37/shot.sh <dir> <assets> <id> "<wear 0-100>..." <views>` renders both PDAs with the mod's own code; `pages.sh` shows the four screens.
+- **1.1.1, dev build 36** (2026-12-30; zips `-dev36-` in `dist`, installed for Joel; pushed, its post is gone since build 38 is up; not run in the game yet; 4.1 is the same as build 28): the text of a recording ran over itself (Joel's picture).
   - `TextMeshProUGUI.GetPreferredValues` measures words that were never visible as one line. The list was open first, so the lines were made hidden. `PlayerView.Update` now shows the text before it fills it, and only fills it while it is seen. The shim of the simulation measures hidden words the same way now.
   - **The Unheard counts both recordings:** the game reads its two objectives straight from `Profile.CompletableItems` (`ConnectConditionCompletableItem`), and both are true in Joel's save. They have no text in any language, so nobody can see them ticked. The third objective is a visit to `unk_5_area`.
 - **1.1.1, dev build 35** (2026-12-30; zips `-dev35-` in `dist`, installed for Joel; pushed, its post is gone since build 36 is up; tried on 5.0, good but for the text, see build 36; 4.1 is the same as build 28): a window "Downloading audio" when a drive with a recording goes in (Joel).
@@ -490,7 +500,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev36
+python tools/package.py dev38
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

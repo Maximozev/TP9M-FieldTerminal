@@ -46,7 +46,29 @@ static class ScreenDamageTests
         {
             ScreenDamage damage = Load(1); const int W = ScreenDamage.Wide, H = ScreenDamage.High;
             byte[] a = damage.Page(80, new(1, false, false)), b = damage.Page(80, new(1, true, true));
-            for (int y = 0; y < H; y += 7) for (int x = 0; x < W; x += 5) for (int i = 0; i < 4; i++) True(a[(y * W + x) * 4 + i] == b[((H - 1 - y) * W + W - 1 - x) * 4 + i], $"{x}, {y}");
+            // The light always comes from the same side, so a piece that was a little bright can be a little dark there. The marks themselves are the same.
+            int marks = 0;
+            for (int y = 0; y < H; y += 7) for (int x = 0; x < W; x += 5)
+            {
+                int one = a[(y * W + x) * 4 + 3], two = b[((H - 1 - y) * W + W - 1 - x) * 4 + 3]; if (one > 128) marks++;
+                True(Math.Abs(one - two) <= 0.24f * 255f + 1f, $"{x}, {y}: {one} and {two}");
+            }
+            True(marks > 1000, $"only {marks} marks");
+        });
+        test("whole glass is flat, and its pieces lean more and more ways, also mirrored and turned over", () =>
+        {
+            const int W = ScreenDamage.GlassWide, H = ScreenDamage.GlassHigh;
+            for (int set = 0; set < DamageLook.Sets; set++)
+            {
+                ScreenDamage damage = Load(set); byte[] whole = damage.Relief(0, new(set, false, false)); True(whole.Length == ScreenDamage.Bytes(W, H), "length");
+                for (int i = 0; i < whole.Length; i += 4) True(whole[i] == 255 && whole[i + 1] == 128 && whole[i + 2] == 255 && whole[i + 3] == 128, "not flat");
+                int Ways(byte[] relief) { var ways = new HashSet<int>(); for (int y = 3; y < H; y += 6) for (int x = 3; x < W; x += 6) { int i = (y * W + x) * 4; ways.Add(relief[i + 1] << 8 | relief[i + 3]); } return ways.Count; }
+                byte[] worn = damage.Relief(90, new(set, false, false)); int early = Ways(damage.Relief(50, new(set, false, false))), late = Ways(worn);
+                True(late > 80 && late > early, $"set {set}: {early} ways, then {late}");
+                byte[] turned = damage.Relief(90, new(set, true, true)); int off = 0, all = 0;
+                for (int y = 2; y < H - 2; y += 5) for (int x = 2; x < W - 2; x += 5) for (int k = 1; k < 4; k += 2) { all++; if (Math.Abs(worn[(y * W + x) * 4 + k] + turned[((H - 1 - y) * W + W - 1 - x) * 4 + k] - 255) > 2) off++; }
+                True(off == 0, $"set {set}: {off} of {all} lean the wrong way when it is turned over");
+            }
         });
         test("the glass keeps its dust, and has all smaller copies", () =>
         {

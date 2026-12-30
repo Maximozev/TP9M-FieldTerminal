@@ -594,7 +594,7 @@ internal sealed class PdaScreen
         {
             Glass? before = _surface[i];
             _surface[i] = new Glass(_picture, _plain);
-            _surface[i].Crack(_cracks.Glass);
+            _surface[i].Crack(_cracks.Glass, _cracks.Relief);
             _panes[i].sharedMaterial = _surface[i].Material;
             before?.Destroy();
         }
@@ -609,7 +609,7 @@ internal sealed class PdaScreen
     {
         // Nothing glows behind the cracks while the screen is dark. There only light that falls on them shows them, see Glass.
         bool changed = _cracks.Update(id, wear, _boot.Stage == BootStage.Dark ? 0f : _power.Lit, out bool glass);
-        if (glass) foreach (Glass surface in _surface) surface.Crack(_cracks.Glass);
+        if (glass) foreach (Glass surface in _surface) surface.Crack(_cracks.Glass, _cracks.Relief);
         return changed;
     }
 
