@@ -71,6 +71,15 @@ public sealed class BatteryChange
     /// <summary>How far the fingertips are up when the far end still lies in the PDA.</summary>
     private static float Tilted(float lever, float yaw) => -lever * MathF.Sin(yaw * MathF.PI / 180f);
 
+    /// <summary>How far the pack leans when only its left end is in the PDA, in degrees.</summary>
+    private const float Leans = 20f;
+
+    /// <summary>How far to the side the fingertips are then, so that this end stays at its end of the compartment.</summary>
+    private static float Aside(float lever, float yaw) => 0.0067f * MathF.Sin(yaw * MathF.PI / 180f) - lever * (1f - MathF.Cos(yaw * MathF.PI / 180f));
+
+    /// <summary>The pack stays where the fingers have it. It never moves in the hand.</summary>
+    private static readonly (Vector3 At, Quaternion Turn) PackInHand = (new(-HoldAt(BatteryShape.Pack), 0f, 0f), Quaternion.Identity);
+
     private readonly List<(float At, ChangeCue Cue)> _cues = [], _heard = [];
     private FlowPath _turn = new(), _over = new(), _down = new(), _work = new(), _free = new(), _armX = new(), _armY = new(), _armZ = new(), _armTurn = new(), _armBend = new(), _x = new(), _y = new(), _z = new(), _pitch = new(), _yaw = new(), _roll = new(),
         _loose = new(), _gap = new(), _edge = new(), _lift = new(), _cover = new(), _fist = new(), _lean = new(), _sink = new(), _tip = new(), _comes = new();
@@ -207,7 +216,6 @@ public sealed class BatteryChange
             _pitch.By(_grab - 0.24f, 5f).To(_grab - 0.02f, 0f);
             _yaw.By(_grab - 0.22f, -5f).To(_grab - 0.02f, 0f);
             // The near end comes up first, around the other one. Then all of it leaves, down to the side.
-            const float Tilt = 11f;
             Cue(_grab + 0.03f, ChangeCue.Out);
             Bump(_grab + 0.06f, -0.45f);
             float last = _grab;
@@ -235,13 +243,12 @@ public sealed class BatteryChange
             }
             else
             {
-                // The fingertips lift one end out and carry it clear. There the hand comes over it and closes, and it slides into the palm.
-                _yaw.By(last + 0.20f, Tilt).By(last + 0.60f, 8f);
-                _z.By(last + 0.20f, Tilted(lever, Tilt) - 0.004f).By(last + 0.42f, -0.052f).By(last + 0.66f, -0.060f);
-                _x.Wait(last + 0.10f).By(last + 0.66f, hold + 0.016f);
-                _y.Wait(last + 0.16f).By(last + 0.66f, -0.022f);
-                _pitch.To(last + 0.20f, 0f).By(last + 0.66f, -10f);
-                _fist.To(last + 0.22f, 0f).To(last + 0.68f, 1f);
+                // The fingers have it firmly. They lift its right end, around the left one, and take it along to the side in the same grip.
+                _yaw.By(last + 0.15f, Leans / 2f).By(last + 0.28f, Leans).By(last + 0.66f, 9f);
+                _z.By(last + 0.15f, Tilted(lever, Leans / 2f)).By(last + 0.28f, Tilted(lever, Leans) - 0.003f).By(last + 0.48f, -0.056f).By(last + 0.68f, -0.064f);
+                _x.By(last + 0.15f, hold + Aside(lever, Leans / 2f)).By(last + 0.28f, hold + Aside(lever, Leans)).By(last + 0.68f, hold + 0.020f);
+                _y.Wait(last + 0.20f).By(last + 0.68f, -0.022f);
+                _pitch.To(last + 0.20f, 0f).By(last + 0.68f, -10f);
                 t = last + 0.62f;
             }
         }
@@ -278,7 +285,7 @@ public sealed class BatteryChange
         }
         // Out of view the hand lets go of the old ones and closes around the new ones.
         bool hadPair = old is { } went && IsPair(went), pair = IsPair(fresh);
-        if (old == null) _fist.To(deep + 0.02f, 0f).To(deep + 0.20f, 1f);
+        if (hadPair != pair) _fist.To(deep + 0.02f, hadPair ? 1f : 0f).To(deep + (pair ? 0.20f : 0.28f), pair ? 1f : 0f);
         _free.Wait(deep + 0.12f).To(deep + 0.78f, 0f);
         _armX.By(deep, 0.275f).To(deep + 0.78f, 0.27f);
         _armY.To(deep + 0.02f, -0.45f).To(deep + 0.78f, -0.12f);
@@ -289,24 +296,26 @@ public sealed class BatteryChange
         _gap.Wait(deep - 0.14f).To(deep + 0.14f, Width(fresh));
 
         // Up in an arc from the side, and the far end goes in first.
-        float held = HoldAt(fresh), arm = Lever(fresh), near = deep + 0.76f, tilt = pair ? 11f : 11f;
-        float toX = pair ? held - CellApart : held, toY = 0f;
+        float held = HoldAt(fresh), arm = Lever(fresh), near = deep + 0.76f, tilt = pair ? 11f : Leans;
+        float toX = pair ? held - CellApart : held + Aside(arm, Leans), toY = 0f;
         // While the arm is down, the places at the battery wait where the hand will come in: above it, and a little to the right.
-        _x.To(deep, toX + 0.052f).By(near - 0.10f, toX + 0.013f).To(near + 0.12f, toX);
+        _x.To(deep, toX + 0.052f).By(near - 0.10f, toX + 0.013f);
+        if (pair) _x.To(near + 0.12f, toX);
+        else _x.By(near + 0.12f, toX);
         _y.To(deep, toY - 0.030f).By(near - 0.08f, toY - 0.004f).To(near + 0.10f, toY);
         if (comes) _z.By(t + 0.22f, -0.105f);
         _z.To(deep, Tilted(arm, tilt) - 0.095f).By(near - 0.06f, Tilted(arm, tilt) - 0.024f).By(near + 0.12f, Tilted(arm, tilt) - 0.001f);
-        _yaw.To(deep, tilt + 1f).By(near + 0.12f, tilt - 1f);
+        _yaw.To(deep, tilt + 1f).By(near + 0.12f, pair ? tilt - 1f : tilt);
         _pitch.To(deep, 7f).To(near + 0.12f, 0f);
         _roll.To(deep, -6f).To(near + 0.10f, 0f);
         t = near + 0.12f;
         if (!pair)
         {
-            // The pack comes out of the palm as the hand opens on its way in.
-            _swapAt = t + 0.28f;
-            _fist.To(near - 0.40f, 1f).To(near + 0.06f, 0f);
-            _yaw.To(_swapAt, 0f);
-            _z.To(_swapAt, 0f);
+            // Its left end is in. The hand lays it down from there to the right, and the fingers press the right end home.
+            _swapAt = t + 0.44f;
+            _yaw.By(t + 0.18f, Leans / 2f).To(_swapAt, 0f);
+            _z.By(t + 0.18f, Tilted(arm, Leans / 2f)).To(_swapAt, 0f);
+            _x.By(t + 0.18f, held + Aside(arm, Leans / 2f)).To(_swapAt, held);
         }
         else
         {
@@ -513,7 +522,7 @@ public sealed class BatteryChange
         BatteryPart old1 = default, old2 = default, new1 = default, new2 = default;
         if (_old is { } old && time < _gone)
         {
-            if (!IsPair(old)) old1 = Laid(Lies(BatteryGrip.Pack(fist)), 0f, time >= _grab ? 0f : 1f);
+            if (!IsPair(old)) old1 = Laid(Lies(PackInHand), 0f, time >= _grab ? 0f : 1f);
             else
             {
                 old1 = Laid(Cell(true, fist), -CellApart, time >= _nextOut ? 0f : 1f);
@@ -523,7 +532,7 @@ public sealed class BatteryChange
         if (_new is { } fresh && time >= _arrives)
         {
             float inside = time >= _swapAt ? 1f : 0f;
-            if (!IsPair(fresh)) new1 = Laid(Lies(BatteryGrip.Pack(fist)), 0f, inside);
+            if (!IsPair(fresh)) new1 = Laid(Lies(PackInHand), 0f, inside);
             else
             {
                 new1 = Laid(Cell(true, fist), -CellApart, time >= _firstIn ? 1f : 0f);

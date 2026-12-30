@@ -85,16 +85,12 @@ for i, (low, tick) in enumerate(((150, 1.0), (138, .85), (162, .92)), 1):
 # camera: a small mechanical shutter, opens and closes
 S["shutter"] = save("pda_shutter", place(.16, (0, .8 * clunk(.35, .03)), (.028, .22 * fade(static(.05), .004, .03)), (.078, .6 * clunk(.3, .035, .8))), -13)
 
-# USB drive. In: the metal shell slides in and stops with a click, .20 s after the start. Out: it lets go, then slides.
-def shell(sec, lo, hi): x = t(sec); return band(rng.standard_normal(len(x)), lo, hi) * (.55 + .45 * np.abs(np.sin(2 * np.pi * 31 * x + 1))) * np.clip(x / .03, 0, 1) * np.clip((sec - x) / .02, 0, 1)
-S["usb_in"] = save("pda_usb_in", place(.36, (0, .5 * clunk(.12, .03, .35)), (.02, .20 * shell(.18, 900, 4200)), (.198, clunk(.55, .10, 1.0)), (.232, .22 * clunk(.2, .05, .8))), -9)
-# out: no click, it only lets go. A dull rub that gets quicker, and a soft tap when it is free
-S["usb_out"] = save("pda_usb_out", place(.30, (0, .22 * fade(shell(.17, 350, 1500), .09, .05)), (.155, .42 * clunk(.12, .035, .30))), -15)
+# The USB drive itself is cut from real recordings, see cut_usb.py. Here is only
 # its window: the receiver ticks, two short pips of one pitch. Loading begins: one low one. Ready: one long one, and the receiver closes
 S["usb_ask"] = save("pda_usb_ask", speaker(place(.52, (0, .5 * clunk(.3, .05)), (.02, .16 * fade(static(.12), .004, .08)), (.12, .42 * tone(523, .07)), (.24, .42 * tone(523, .07)), (.33, .12 * fade(static(.14), .01, .10)))), -11)
 S["usb_load"] = save("pda_usb_load", speaker(place(.40, (0, .5 * clunk(.4, .05)), (.05, .40 * tone(349, .12, decay=4)), (.16, .14 * fade(static(.20), .02, .14)))), -12)
 S["usb_done"] = save("pda_usb_done", speaker(place(.80, (0, .16 * fade(static(.16), .004, .10)), (.12, .45 * tone(466, .30, decay=2)), (.44, .20 * fade(static(.20), .01, .14)), (.66, .5 * clunk(.3, .05)))), -9)
 
 gap = silence(.7)
-order = ["on", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "usb_in", "usb_ask", "usb_load", "usb_done", "usb_out", "off"]
+order = ["on", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "usb_ask", "usb_load", "usb_done", "off"]
 save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

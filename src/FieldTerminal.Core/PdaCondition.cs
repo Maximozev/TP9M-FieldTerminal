@@ -48,4 +48,7 @@ public static class PdaCondition
     }
 
     public static string Words(float now) => $"{Stage(now)}, {(int)Math.Ceiling(now)} of 100";
+
+    /// <summary>On the bar in the Inspect window.</summary>
+    public static string Number(float now) => $"{(int)Math.Ceiling(now)}/{(int)New}";
 }

@@ -648,18 +648,18 @@ internal static class PdaInInventory
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
     }
 
-    private const string UpdatesFrom = "\n\n<color=#8fd16a>Condition</color>\n", SystemFrom = "\n\n<color=#8fd16a>System</color>\n";
+    private const string SystemFrom = "\n\n<color=#8fd16a>System</color>\n";
 
-    /// <summary>The window that Inspect opens says at the end of the description how worn this PDA is and which updates it has.</summary>
+    /// <summary>The window that Inspect opens says at the end of the description which updates this PDA has. How worn it is, the bar above says.</summary>
     private static void TellUpdates(EFT.UI.ItemSpecificationPanel __instance)
     {
         try
         {
-            if (__instance._item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.IsNeeded || !__instance.Examined) return;
+            if (!DriveUpdates.AreIn || __instance._item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.IsNeeded || !__instance.Examined) return;
             if (__instance._itemLabels is not { } labels || labels == null || labels._description is not { } about || about == null) return;
             string text = about.text ?? "";
-            int from = text.IndexOf(UpdatesFrom, StringComparison.Ordinal); // the game comes here more than once
-            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + (PdaWear.Of(item) is { } now ? UpdatesFrom + PdaCondition.Words(now) : UpdatesFrom + "Unknown") + (DriveUpdates.AreIn ? SystemFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id) : ""));
+            int from = text.IndexOf(SystemFrom, StringComparison.Ordinal); // the game comes here more than once
+            labels.SetDescriptionText((from < 0 ? text : text.Substring(0, from)) + SystemFrom + new InstalledUpdates(Plugin.Settings.Updates.Value).About(item.Id));
         }
         catch (Exception e) { Tell("The PDA's window does not say which updates it has", e); }
     }

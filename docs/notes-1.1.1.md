@@ -2,19 +2,16 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev26
+### To test in dev27
 
-**New in dev26 (SPT 4.1 and 5.0)**
+**New in dev26 and dev27 (SPT 4.1 and 5.0)**
 
-- ⬜ **Arrow keys on the PDA:** the menu moves almost as soon as you press a key, together with your thumb. Hold a key down, too. Try the quests, the Apps page and the settings.
-- ⬜ **Changing the theme or the interface:** no short stutter any more.
-- ⬜ **Changing the battery, on both PDAs:** your right hand takes each battery with its fingertips, lifts it out and closes around it. The first one stays in the hand while the second one is picked up. The new ones come out of the closed hand the same way. Now and then your character taps the cover at the end.
-- ⬜ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
-- ⬜ **The rechargeable battery, on both PDAs:** your hand lifts it out and closes around it. The new one comes out of the closed hand and goes in the same way.
-- ⬜ **Filming with your pistol up:** take the PDA and your pistol, then press `]` for the camera and `Enter` to start and stop a video. The up and down arrows zoom, and the right one changes to photos. You can walk, run, aim, shoot and reload while it films. The picture shakes with your steps and jolts with every shot. It does not work with a scope on the pistol; red dots are fine.
-- ⬜ **Plugging a USB drive in and out:** there are several movements now, picked at random. Sometimes your character looks at the drive first, misses the port, or has to push twice. Try it a few times with both PDAs.
-- ⬜ **USB sounds:** plugging in, pulling out, the question on the screen, the download and the end of it each have a sound.
-- ⬜ **Condition as an orange line,** like other items have it: on the PDA's icon, and where you inspect it.
+- ⬜ **Use the PDA with your pistol up:** the arrow keys, `Enter`, `Page Up` and `Page Down`, and `Alt` + `J` for the next page now work with the PDA beside your pistol. The mouse still aims. A battery change and a USB drive still need both hands.
+- ⬜ **Filming with your pistol up** is calm now, also while you walk and run. It only gets shaky in a gunfight: when you shoot, get hit, or somebody shoots within 60 m. A few seconds after the last shot it calms down again. `]` opens the camera, `Enter` starts and stops a video, the up and down arrows zoom, and the right one changes to photos. It does not work with a scope on the pistol; red dots are fine.
+- ⬜ **0.5x zoom in the camera:** zoom out once more at 1.0x, with one hand or two, for photos and videos.
+- ⬜ **USB sounds:** plugging in and pulling out have new sounds, from real USB drives. The question on the screen, the download and the end of it each have a sound too.
+- ⬜ **Condition when you inspect a PDA:** the bar and its number now show the real condition, the same as the orange line on the icon. Before, the bar always said 5/90. The green "Condition" text below is gone.
+- ⬜ **Taking the PDA out with a rifle in your hands** (new in dev27): it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
 
 **From dev25: FIKA (SPT 4.1 and 5.0)**
 
@@ -41,6 +38,15 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 - ✅ **Look at a friend who has the PDA out with both hands.** You should see it in their hands. Before, they stood there as if they held a knife. You need this build for it, and your friend needs to carry the PDA as an item. The switch is "PDAs of other players" in the F12 menu.
 - ⬜ **The PDA beside a pistol, and the PDA light:** new in dev25, see the top of this list.
+
+### Tested in dev26 and dev27 on SPT 5.0
+
+- ✅ **Arrow keys on the PDA:** the menu moves almost as soon as you press a key, together with your thumb. Hold a key down, too. In dev27 a press is no longer lost when the hand happens to let go of the PDA for a moment. Try the quests, the Apps page and the settings.
+- ✅ **Changing the theme or the interface:** no short stutter any more.
+- ✅ **Changing the battery, on both PDAs:** your right hand takes each battery with its fingertips, lifts it out and closes around it. The first one stays in the hand while the second one is picked up. The new ones come out of the closed hand the same way. Now and then your character taps the cover at the end.
+- ✅ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. In dev27 the fingers lie on the edge of the PDA-7M v2 too, where they hung above it, and the thumb is on the middle of the cover on both. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
+- ✅ **The rechargeable battery, on both PDAs:** new in dev27: your thumb and two fingers grip it and lift it out, and it no longer slides around in the hand. The new one goes in with its left end first and is laid down to the right.
+- ✅ **Plugging a USB drive in and out:** there are several movements now, picked at random. Sometimes your character looks at the drive first, misses the port, or has to push twice. Try it a few times with both PDAs.
 
 ### Tested in dev24 on SPT 4.1
 

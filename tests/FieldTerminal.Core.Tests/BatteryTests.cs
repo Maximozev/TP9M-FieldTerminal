@@ -297,23 +297,33 @@ static class BatteryTests
                 True(ahead > 0f && inside - ahead > 0.6f, $"{old}: seen at {ahead:F2}, in at {inside:F2}");
             }
         });
-        test("the pack is held by a hand that has closed around it, whenever it is away from the PDA", () =>
+        test("the pack never moves in the hand that holds it, and is laid down from its left end to its right one", () =>
         {
-            foreach (BatteryShape? old in new BatteryShape?[] { null, BatteryShape.Cells, BatteryShape.Pack })
+            foreach (BatteryShape? old in new BatteryShape?[] { null, BatteryShape.Cells, BatteryShape.Pack }) foreach (bool cover in new[] { true, false })
             {
-                var c = new BatteryChange(); c.Start(old, BatteryShape.Pack);
+                var c = new BatteryChange(); c.Start(old, BatteryShape.Pack, cover); float left = -1f, right = -1f, most = 0f; const float rad = MathF.PI / 180f;
                 for (float t = 0f; t < c.Seconds; t += 1f / 240f)
                 {
                     ChangeState s = c.At(t);
-                    foreach (BatteryPart p in old == BatteryShape.Pack ? new[] { s.Old1, s.New1 } : new[] { s.New1 })
+                    foreach ((BatteryPart p, bool isNew) in new[] { (s.Old1, false), (s.New1, true) })
                     {
-                        if (!p.Seen || !p.Held) continue;
-                        if (s.Free is > 0.4f && t > 1.5f && !(s.Free >= 1f && Wrist(s).Y < -0.38f)) True(s.Fist > 0.6f && s.Gap > 0.99f, $"{old}, {t:F2}: only at the fingertips, {s.Fist:F2}");
-                        True(s.Fist < 0.02f || p.Z < -0.004f || s.Free >= 1f, $"{old}, {t:F2}: it closes inside the PDA");
+                        if (!p.Seen || !p.Held || !isNew && old != BatteryShape.Pack) continue;
+                        Quaternion hand = Quaternion.CreateFromYawPitchRoll(s.Yaw * rad, s.Pitch * rad, s.Roll * rad), lies = Quaternion.CreateFromYawPitchRoll(p.Yaw * rad, p.Pitch * rad, p.Roll * rad);
+                        Vector3 at = Vector3.Transform(new Vector3(p.X - s.X, p.Y - s.Y, p.Z - s.Z), Quaternion.Inverse(hand));
+                        True((at - new Vector3(-0.034f, 0f, 0f)).Length() < 0.0002f && Math.Abs(Quaternion.Dot(hand, lies)) > 0.99999f, $"{old}, {t:F2}: it slides in the hand, {at}");
+                        if (s.Free <= 0f) True(s.Fist < 0.001f && s.Gap > 0.99f && s.Loose < 0.02f, $"{old}, {t:F2}: the hand is not closed on it");
+                        // Its ends, 51 mm from its middle.
+                        Vector3 End(float x) => new Vector3(p.X, p.Y, p.Z) + Vector3.Transform(new Vector3(x, 0f, 0f), lies);
+                        Vector3 l = End(-0.0506f), r = End(0.0506f);
+                        if (!isNew || s.Free > 0f) continue;
+                        if (left < 0f && l.Z > -0.003f) { left = t; most = -r.Z; }
+                        if (left > 0f) True(l.Z is > -0.004f and < 0.002f && l.X is > -0.0515f and < -0.045f, $"{old}, {t:F2}: the left end leaves its place, {l}");
+                        if (right < 0f && r.Z > -0.003f) right = t;
                     }
                 }
+                True(left > 0f && right - left > 0.2f && most > 0.025f, $"{old}: left end in at {left:F2}, right one at {right:F2}, from {most * 1000f:F0} mm up");
             }
-            Eq(0f, BatteryGrip.More(3, 0f, 1f)); for (int v = 0; v < 17; v++) for (float g = 0f; g < 1f; g += 0.01f) True(Math.Abs(BatteryGrip.More(v, g + 0.01f, 1f) - BatteryGrip.More(v, g, 1f)) < 3f, $"grip {v} at {g:F2}");
+            Eq(0f, BatteryGrip.More(3, 0f));
         });
         test("the last battery goes in slowly and comes to rest, it does not snap", () =>
         {

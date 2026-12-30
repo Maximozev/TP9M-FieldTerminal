@@ -10,7 +10,6 @@ namespace FieldTerminal;
 /// </summary>
 internal sealed class BackCamera
 {
-    public const float MostZoom = 6f;
     private const int Wide = 800, High = 600, DrawnWide = 1200, DrawnHigh = 900, MeterWide = 32, MeterHigh = 24;
     // The picture changes its size for a photo, and what the game keeps from frame to frame has to follow.
     private const int Settles = 4;
@@ -176,7 +175,7 @@ internal sealed class BackCamera
         RenderTexture.active = before;
     }
 
-    public void Turn(float notches) => Zoom = Mathf.Clamp(Zoom * Mathf.Pow(1.25f, notches), 1f, MostZoom);
+    public void Turn(float notches) => Zoom = LensZoom.Turned(Zoom, notches);
 
     /// <param name="place">The name of the map, for the file.</param>
     /// <returns>False: the last one is not done yet.</returns>
@@ -336,7 +335,7 @@ internal sealed class BackCamera
 
     /// <summary>Every frame after the PDA has been placed, also while it is closed: the last photo may still be on its way.</summary>
     /// <param name="lens">Where the lens is.</param>
-    /// <param name="shakes">One hand alone holds it: no stabilizer can help there.</param>
+    /// <param name="shakes">One hand alone holds it in a gunfight: no stabilizer can help there.</param>
     /// <returns>There is something new to see.</returns>
     public bool Update(Vector3 eyes, Vector3 lens, Quaternion way, bool shakes, float dt)
     {

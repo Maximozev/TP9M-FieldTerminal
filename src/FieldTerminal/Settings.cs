@@ -133,12 +133,12 @@ internal sealed class Settings(ConfigFile c)
     public PagePointer Pointer => new(PointerShape.Value, PointerSize.Value, PointerColour.Value);
     public readonly ConfigEntry<bool> LayersList = c.Bind("Map", "Layers list", true, "On: the keys up and down open a list on the map, to choose what is shown on it. Off: they do nothing there, and the same choices are on the PDA's settings page.");
     public readonly ConfigEntry<bool> MapButtons = c.Bind("Mouse", "Map buttons", true, Inside("Buttons on the map to move and zoom it with the mouse."));
-    public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Goes up in lists. On the map: opens the list of layers. In the camera: zooms in. Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Goes down in lists. On the map: opens the list of layers. In the camera: zooms out. Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Left = c.Bind("Keys", "Show map", KeyCode.LeftArrow, Tuning("The page before. Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> Right = c.Bind("Keys", "Show tasks", KeyCode.RightArrow, Tuning("The next page. Needs both hands on the PDA."));
-    public readonly ConfigEntry<KeyCode> LevelUp = c.Bind("Keys", "Map level up", KeyCode.PageUp, "Shows the next higher floor on the map. The key that picks things, Enter, goes back to the one you are on. Needs both hands on the PDA.");
-    public readonly ConfigEntry<KeyCode> LevelDown = c.Bind("Keys", "Map level down", KeyCode.PageDown, "Shows the next lower floor on the map. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Goes up in lists. On the map: opens the list of layers. In the camera: zooms in. Works with the pistol up too."));
+    public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Goes down in lists. On the map: opens the list of layers. In the camera: zooms out. Works with the pistol up too."));
+    public readonly ConfigEntry<KeyCode> Left = c.Bind("Keys", "Show map", KeyCode.LeftArrow, Tuning("The page before. Works with the pistol up too."));
+    public readonly ConfigEntry<KeyCode> Right = c.Bind("Keys", "Show tasks", KeyCode.RightArrow, Tuning("The next page. Works with the pistol up too."));
+    public readonly ConfigEntry<KeyCode> LevelUp = c.Bind("Keys", "Map level up", KeyCode.PageUp, "Shows the next higher floor on the map. The key that picks things, Enter, goes back to the one you are on. Works with the pistol up too.");
+    public readonly ConfigEntry<KeyCode> LevelDown = c.Bind("Keys", "Map level down", KeyCode.PageDown, "Shows the next lower floor on the map. Works with the pistol up too.");
     public readonly ConfigEntry<KeyCode> Select = c.Bind("Keys", "Unfold task", KeyCode.Return, Tuning("Shows or hides the description and progress of the picked task. On the map: back to where you are, after it has been moved."));
     public readonly ConfigEntry<KeyCode> Dimmer = c.Bind("Keys", "Screen darker", KeyCode.Minus, Tuning("Works while the PDA is out, with one or two hands. Hold it to go on."));
     public readonly ConfigEntry<KeyCode> Brighter = c.Bind("Keys", "Screen brighter", KeyCode.Equals, Tuning("Works while the PDA is out, with one or two hands. Hold it to go on."));
@@ -210,7 +210,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaTorch> TorchColour = c.Bind("Light", "Light colour", PdaTorch.White, "The colour of the light.");
     public readonly ConfigEntry<bool> TorchShadows = c.Bind("Light", "Light shadows", true, Tuning("What stands in the light throws a shadow. Off is a little faster."));
     public TorchLook TorchLook => new(TorchColour.Value, TorchPower.Value, TorchRange.Value, TorchAngle.Value, TorchSoft.Value);
-    public readonly ConfigEntry<KeyCode> CameraKey = c.Bind("Keys", "PDA camera", KeyCode.RightBracket, "Opens and closes the camera on the back of the tablets. With both hands on the PDA the mouse aims it, the left button or the OK key takes the photo or the video, and the wheel zooms. Beside the pistol it films what the PDA points at, shaky from every step and shot: the OK key starts and ends the video, and the arrow keys zoom and change to photos.");
+    public readonly ConfigEntry<KeyCode> CameraKey = c.Bind("Keys", "PDA camera", KeyCode.RightBracket, "Opens and closes the camera on the back of the tablets. With both hands on the PDA the mouse aims it, the left button or the OK key takes the photo or the video, and the wheel zooms. Beside the pistol it films where you look, and gets shaky in a gunfight: the OK key starts and ends the video, and the arrow keys zoom and change to photos.");
     public readonly ConfigEntry<bool> HasCamera = c.Bind("Camera", "Camera on the back", true, "Off: the key for the camera does nothing.");
     public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, "Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game.");
     public readonly ConfigEntry<PdaFlash> Flash = c.Bind("Camera", "Flash", PdaFlash.Off, "The light on the back flashes when a photo is taken. For videos it shines all the time, as strong and in the colour that is set for the light. Automatic: only where it is dark. It can be seen by others.");

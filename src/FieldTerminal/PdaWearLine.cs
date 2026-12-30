@@ -153,6 +153,9 @@ internal static class PdaWearLine
             __instance._charPanelContainer.gameObject.SetActive(true);
             panel!.gameObject.SetActive(true);
             panel.Show(durability, __instance._secondaryTooltip, true, (int)PdaCondition.New);
+            // Show only writes the name. The bar and the number are filled by this, as the game does it for a weapon.
+            panel.CompareWith(null);
+            if (panel.ValueText is { } number && number != null) number.text = PdaCondition.Number(condition);
             if (Told.Add("window")) Plugin.Logger.LogInfo($"The PDA's window shows its condition: {PdaCondition.Words(condition)}, {panel.GetComponent<RectTransform>().rect.size}");
         }
         catch (Exception e) { Tell("The PDA's window does not show its condition", e); }

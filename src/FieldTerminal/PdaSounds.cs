@@ -111,11 +111,11 @@ internal sealed class PdaSounds
                 case StickCue.Turn: Item(Plastic, EInventorySoundType.pickup, 0.5f); break;
                 case StickCue.Leave: Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
                 case StickCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
-                case StickCue.Rub: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
-                // Slides in, and clicks 0.2 s later, when the cue In comes.
-                case StickCue.Touch: Ours("pda_usb_in"); break;
-                case StickCue.In: Item(Plastic, EInventorySoundType.drop, 0.35f); break;
-                case StickCue.Out: Ours("pda_usb_out"); Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
+                // Real ones, see tools/sounds/cut_usb.py. Nothing else sounds with them: a second knock beside them made them wrong.
+                case StickCue.Rub: Ours("pda_usb_rub"); break;
+                // The last click is 0.2 s later, when it is all the way in, and 0.14 s later when it comes out.
+                case StickCue.Touch: Ours($"pda_usb_in{Take()}"); break;
+                case StickCue.Out: Ours($"pda_usb_out{Take()}"); break;
                 case StickCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
                 case StickCue.Hold: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
             }
@@ -123,10 +123,15 @@ internal sealed class PdaSounds
         catch (Exception e) { ReportOnce("stick", $"A sound of the USB stick failed: {e.Message}"); }
     }
 
+    private bool _second;
+
+    /// <summary>There are two of each, one after the other.</summary>
+    private int Take() => (_second = !_second) ? 1 : 2;
+
     /// <summary>Reads our own sounds, so that the first press does not have to.</summary>
     public void Prepare()
     {
-        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_usb_in", "pda_usb_out", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
+        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_usb_in1", "pda_usb_in2", "pda_usb_out1", "pda_usb_out2", "pda_usb_rub", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
         {
             try { if (!_own.ContainsKey(name)) _own[name] = Load(name); }
             catch (Exception e) { ReportOnce("error", $"A PDA sound failed: {e.Message}"); }
