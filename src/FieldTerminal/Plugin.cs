@@ -54,6 +54,7 @@ public sealed class Plugin : BasePlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        ListenLine.Patch(harmony);
         PdaWear.Patch(harmony); PdaWearLine.Patch(harmony);
         OtherPlayers.Patch(harmony);
         GunGrip.Patch(harmony);

@@ -100,7 +100,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 26 | 4.1, 5.0 | Filming beside the pistol, new battery movements (thumb on the cover, pack gripped, pop by condition), several USB movements, USB sounds, quicker keys, one bar per update on the icon, condition as a line | pushed (`d93d07a`, 4.1 `ac26217`); its post is gone since build 27 is up | with build 27, on 5.0: all good but what 27 changes |
 | 27 | 4.1, 5.0 | Battery change: grip at the edge of the v2, thumb on the middle of the cover, rechargeable battery held firmly; the PDA waits for the weapon. Second version (2026-12-30): keys beside the pistol, camera shaky only in a gunfight, 0.5x zoom, real USB sounds, the condition bar in the Inspect window | pushed (`51e4c90`, 4.1 `c288bf6`); its post is gone since build 28 is up | on 5.0: all good but the pop of the USB drive and the left hand on the weapon, see 28 |
 | 28 | 4.1, 5.0 | The left hand on the weapon after the PDA, no USB pop. SPT 5.0 only: a folder with a recording on a USB drive, and the Player | pushed, its post is gone since build 29 is up | on 5.0: folder, Player and USB sounds are good; the left hand on the weapon not reported yet |
-| 29 | 5.0 | A quest that asks for a tape counts it when the PDA plays it, tried with the first A.P. meeting tape; several recordings in the Player; a drive with a recording is used up; new characters start with a PDA in place of the recorder, others get one once | **posted**, `v1.1.1-dev29`, the only dev post; pushed | not yet |
+| 29 | 5.0 | A quest that asks for a tape counts it when the PDA plays it, tried with the first A.P. meeting tape; several recordings in the Player; a drive with a recording is used up; new characters start with a PDA in place of the recorder, others get one once | pushed, its post is gone since build 30 is up | on 5.0: the PDA at the start of the tutorial, and after a skip with Tutorial Tweaks |
+| 30 | 5.0 | LISTEN under Take at a drive with a recording; such drives are task items; with an empty battery the drive waits | **posted**, `v1.1.1-dev30`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -113,7 +114,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev29" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev30" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
    - **USB ports** on the top edge of both (`assets/model/usb.py`, "usb" in layout.json), and updates on flash drives, see build 19 under "State". What the updates do is open, see below.
    - Next: a raid with dev build 24 or 25 on each version.
@@ -136,13 +137,17 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 29** (2026-12-30; zips `-dev29-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev29`, the only dev post; not run in the game yet; 4.1 is the same as build 28): a tape counts for its quest when the PDA plays it.
+- **1.1.1, dev build 30** (2026-12-30; zips `-dev30-` in `dist`; pushed, posted as `v1.1.1-dev30`, the only dev post; not run in the game yet; 4.1 is the same as build 28): take a drive with a recording, or listen to it (Joel).
+  - **`ListenLine`** adds the game's own line LISTEN under Take (postfix of `InteractionContextHelper.GetAvailableInteractionState`), as the game does for its tapes when its recorder is worn. It runs the game's own Take, then `PdaController.UpdateListen` waits until that drive is with the player and goes on as "Play on PDA" does (`AskToInstall`). A spent drive in the port comes out by itself first (`GivesWay`); one with an update does not.
+  - **Drives with recordings are task items** (`QuestItem`, set by the server part). The game puts its tapes there by their class, `CompletableItem.QuestItem`, not by the template. `CarriedPda.Drives` looks into `Inventory.QuestRaidItems` too. The server keeps them on the character after a raid and takes them away on death (`lostondeath.json`). `GameWorld.ManageQuestLoot` only adds loot, so it does not take ours away.
+  - **Without power** the drive waits in the port (`_unread`) and is only read once the PDA has started up. In build 29 it was used up at once.
+- **1.1.1, dev build 29** (2026-12-30; zips `-dev29-` in `dist`, installed for Joel; pushed, its post is gone since build 30 is up; on 5.0 Joel ticked the PDA in the tutorial and after a skip with Tutorial Tweaks; 4.1 is the same as build 28): a tape counts for its quest when the PDA plays it.
   - **How the game does it** (read out of `GameAssembly.dll`): `InventoryController.SetStudyProgress` calls `Profile.SetCompletableItemValue(tape, true, false)` as soon as its recorder begins, not at the end. The objective "CompletableItem" of a quest listens to `Profile.OnCompletableItemValueChanged`. The server takes the list `CompletableItems` over when the raid ends. With `force` false it can only go from not heard to heard.
   - **`HeardTape`** makes the same call when a recording begins (`PdaPlayer.Began`), and says in the log what came of it. Not in the hideout and not as a scav, since the server does not hear of it there; the player is told so if a quest asks for that tape.
   - **"A.P. meeting, part 1"** (`6b2fa3d45e81c07b92f4d042`, tape `68109c867807b4d2dd0b5df5`, quest `67ced0157844ea90d80fd6a5`) is the test. If it works: the other tapes (18 in all, 11 of them for quests), then folders where the tapes lie.
   - **Everyone gets a PDA (Joel):** `FirstPda` in the server part, only in builds with the USB drives, since the Player is only in those. It runs after all mods and once the profiles are loaded. Tested on the real data and on copies of the real profiles by `.work/start`.
     - **New characters:** the Field PDA-7M with a rechargeable battery is where the recorder is, in the tutorial's gear (`TutorialLoadout`) and in the character of every edition (`Profiles`). Both are needed: the tutorial's gear is only lent, the server throws it away. Nothing in the tutorial asks for the recorder.
-    - **Tutorial Tweaks (SageSPT)** needs nothing of its own: a skip gives no gear, so the edition's character stays, and its loot saving does not double a special item of the same kind. Read in its source on 2026-12-30, not run.
+    - **Tutorial Tweaks (SageSPT)** needs nothing of its own: a skip gives no gear, so the edition's character stays, and its loot saving does not double a special item of the same kind. Joel ran it: it works.
     - **Characters that are there already** get one in a free special slot, or by mail when all are full; nothing of theirs is moved. Once: the mark is in the profile's `receivedGifts`. Who owns a PDA only gets the mark. A new character that sells its PDA before the server's next start gets one more.
   - **A drive with a recording is used up (Joel):** the item goes as soon as the PDA has saved the recording, as with the updates, and the drive is seen in the port until it is pulled out. A drive with a recording that the PDA has already stays.
   - **Open:** three tapes lie in the tutorial (BEAR and USEC commander, Day 35), and nobody can hear them there without a recorder. They are the first ones to become folders.
@@ -458,7 +463,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev29
+python tools/package.py dev30
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

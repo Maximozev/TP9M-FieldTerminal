@@ -184,7 +184,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The USB drive that should go in now, from anywhere in the gear, or null. It stays there until its update is installed.</summary>
     public DriveUpdate? DriveAtHand(Func<DriveUpdate, bool> installed)
     {
-        List<DriveUpdate> carried = [.. ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Select(i => DriveUpdates.Of(i.StringTemplateId)).OfType<DriveUpdate>()];
+        List<DriveUpdate> carried = [.. Drives().Select(i => DriveUpdates.Of(i.StringTemplateId)).OfType<DriveUpdate>()];
         int best = DriveUpdates.Choose(carried, installed);
         return best < 0 ? null : carried[best];
     }
@@ -192,7 +192,17 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>This one PDA is still somewhere in the gear.</summary>
     public bool Holds(string pda) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.Id == pda);
 
-    public bool Carries(DriveUpdate update) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.StringTemplateId == update.Template);
+    public bool Carries(DriveUpdate update) => Drives().Any(i => i.StringTemplateId == update.Template);
+
+    /// <summary>This one drive was taken along.</summary>
+    public bool HasDrive(string id) => Drives().Any(i => i.Id == id);
+
+    /// <summary>Where a USB drive can be: in the gear, or for one with a recording among the task items, where the game puts its own tapes too.</summary>
+    private IEnumerable<Item> Drives()
+    {
+        IEnumerable<Item> gear = ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController);
+        return player.InventoryController.Inventory?.QuestRaidItems is { } tasks ? gear.Concat(Contents(tasks)) : gear;
+    }
 
     /// <summary>A PDA in the player's gear that this update is still missing in, or null.</summary>
     public Item? Without(DriveUpdate update, InstalledUpdates installed) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController)
@@ -202,7 +212,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     public bool UseUp(DriveUpdate update)
     {
         ItemController controller = player.InventoryController;
-        if (ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
+        if (Drives().FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
         // Only tried here: the transaction does it.
         var remove = ItemManipulator.Remove(drive, controller, true);
         if (remove.Failed) { Plugin.Logger.LogWarning($"USB drive: the game does not remove it: {remove.Error}"); return false; }
@@ -419,7 +429,7 @@ internal static class PdaInInventory
     /// <summary>A USB drive of the player's own has a line that takes the PDA out and plugs it in.</summary>
     private static void OfferInstall(ItemContext at, EFT.UI.ContextInteractions<EItemInfoButton> menu)
     {
-        if (!IsInInventory(at) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText) || lines.ContainsKey(PlayText)) return;
+        if (!(IsInInventory(at) || at.ViewType == EItemViewType.Quest) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText) || lines.ContainsKey(PlayText)) return;
         string template = at.Item.StringTemplateId, says = DriveUpdates.Of(template) is Recording ? PlayText : InstallText;
         UnityEngine.Sprite? sign = null;
         try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Install"); }

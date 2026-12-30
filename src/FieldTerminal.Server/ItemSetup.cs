@@ -189,6 +189,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.CanSellOnRagfair = false;
         look.ExaminedByDefault = AreSold;
         look.DiscardLimit = -1;
+        // One with a recording goes to the task items, as the game's own tapes do.
+        look.QuestItem = drive.Offer.Length == 0;
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);
         loot.LootableItemBlacklist.Add(drive.Id);

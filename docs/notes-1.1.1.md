@@ -2,17 +2,25 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev29
+### To test in dev30
 
-**New in dev29, SPT 5.0 only: recordings count for quests**
+**New in dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
+
+- ⬜ **Listen:** look at a USB drive with a recording and scroll down to "Listen". Your character takes it, gets the PDA out, plugs the drive in and it plays. If the drive from the last recording is still in the PDA, it comes out first. The line is only there when you have a PDA with you.
+- ⬜ **Take** puts the drive into your task items, under Tasks, "Task items on character", where the game's own tapes go too. From there you can right-click it and pick "Play on PDA", or use the key for the USB drive. You lose it when you die.
+- ⬜ **With an empty battery** the drive waits in the PDA. It is saved and used up only once the PDA has power.
+
+**From dev29, SPT 5.0 only: recordings count for quests**
 
 - ⬜ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
 - ⬜ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
 - ⬜ **More than one recording:** the right arrow goes to the next one, or click on its name.
 
-**New in dev29, SPT 5.0 only: everyone gets a PDA**
+**From dev29, SPT 5.0 only: everyone gets a PDA**
 
-- ⬜ **New characters:** in the tutorial you have a Field PDA-7M with a rechargeable battery in your special slot, in place of the audio recorder. You keep one afterwards, also when you skip the tutorial with Tutorial Tweaks. Mechanic still has the recorder.
+- ✅ **New characters:** in the tutorial you have a Field PDA-7M with a rechargeable battery in your special slot, in place of the audio recorder. Mechanic still has the recorder.
+- ✅ **Tutorial skipped with Tutorial Tweaks:** your new character has the PDA too.
+- ⬜ **After the tutorial:** play it to its end. You keep a PDA.
 - ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail.
 
 **From dev28, SPT 5.0 only: a recording for your PDA**
