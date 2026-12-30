@@ -8,20 +8,16 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 5.0 only**
 
-- ⬜ **The Labs, for the quest The Unheard:** two folders with USB drives lie where the cassettes "A.P. meeting, part 1" and "part 2" were. You need the quest and a PDA with you; without a PDA the cassettes stay. Look at how the folders lie there: nothing should stick through them or float. Both recordings should count for the quest. (dev34)
-- ⬜ **Cassettes you already found** and never listened to are now USB drives. Look under Tasks, "Task items on character", after the server starts and after each raid. This works for Day 35, the two A.P. meetings and the ones for BEARs and USECs. If you lose such a drive, you get it back. Other cassettes stay as they are for now. (dev34)
+- ⬜ **Downloading audio:** plug in a USB drive with a new recording. A window shows the download for about 4 seconds, then it plays. Pull the drive out before the end and nothing is saved, and you keep the drive. A recording that your PDA already has plays at once. (dev35)
+- ⬜ **The quest The Unheard** counts both recordings from the Labs once you have left the raid. (dev34)
 - ⬜ **In a FIKA group** the cassettes in the Labs stay, because only you would see the folders. The one who takes a cassette has the drive after the raid. (dev34)
-- ⬜ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page. (dev33)
 - ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one. (dev29)
 - ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
 - ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail. (dev29)
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol. (dev28)
-- ⬜ **Taking the PDA out with a rifle in your hands:** it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause. (dev27)
 - ⬜ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone. (dev25)
-- ⬜ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours. (dev24)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **With a friend, FIKA (SPT 4.1 and 5.0)**
@@ -37,7 +33,13 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **Carry both PDAs**, put each on a number key, and switch between them. The one you used last should come out with the PDA key. (dev16)
 - ⬜ **The diary chime:** none without a PDA on you, and one with a PDA and a charged battery (dev12)
 
-### Tested in dev26 to dev32 on SPT 5.0
+### Tested in dev26 to dev34 on SPT 5.0
+
+**From dev33 and dev34, SPT 5.0 only: the Labs, found cassettes, and the Player**
+
+- ✅ **The Labs, for the quest The Unheard:** two folders with USB drives lie where the cassettes "A.P. meeting, part 1" and "part 2" were. You need the quest and a PDA with you; without a PDA the cassettes stay. If your PDA already has a recording, its folder has no drive.
+- ✅ **Cassettes you already found** and never listened to are now USB drives. Look under Tasks, "Task items on character", after the server starts and after each raid. This works for Day 35, the two A.P. meetings and the ones for BEARs and USECs. If you lose such a drive, you get it back. Other cassettes stay as they are for now.
+- ✅ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page.
 
 **From dev32, SPT 5.0 only: a list in the Player**
 
@@ -71,8 +73,11 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ✅ **Play it:** plug the drive in as usual. The new Player opens and the recording starts. `Enter` stops it and goes on. It plays on while you look at other pages. Your PDA keeps the recording, also without the drive.
 - ✅ **The Player among your apps:** you can move it, but not take it away.
 
-**From dev26 and dev27 (SPT 4.1 and 5.0)**
+**From dev24 to dev28 (SPT 4.1 and 5.0)**
 
+- ✅ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol.
+- ✅ **Taking the PDA out with a rifle in your hands:** it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
+- ✅ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
 - ✅ **USB sounds:** the small pop when a drive goes in is gone. The beep now comes after the sound of the plug and no longer on top of it.
 
 **Wide right-click menu with Flogger:** Flogger 1.2.2 writes the buyer and the price into its Quick sell line, so the menu is wide for every item. To make it narrow, press F12 and turn off "Show where it goes in the menu" under Flogger.

@@ -1382,7 +1382,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         if (_screen == null || !IsOut) return;
         if (_model.Unit.Lens == null) return; // the console has none
-        if (UpdateShows) Refuse("The update comes first");
+        if (UpdateShows) Refuse(_update.What is Recording ? "The download comes first" : "The update comes first");
         else if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is off in the F12 menu");
         else if (ScopeNeedsIt()) Refuse("Not with a scope on the pistol");
         else if (CanFilm && _poses.Phase == PosePhase.Holding) Press(Deed.Camera, why, OpenCamera);
@@ -1910,7 +1910,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     }
 
     /// <summary>The drive that is in there now only had a recording, which the PDA has saved. It comes out by itself for the next one.</summary>
-    private bool GivesWay(Item? onto) => _drive is Recording && _unread == null && _stickPda == (onto?.Id ?? _item?.PdaId);
+    private bool GivesWay(Item? onto) => _drive is Recording && _unread == null && !_update.NeedsDrive && _stickPda == (onto?.Id ?? _item?.PdaId);
 
     /// <summary>The player could listen to a drive that lies there: during a raid, with a PDA.</summary>
     internal bool CanListen(Player? who)
@@ -2059,10 +2059,21 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _lastUse = Time.time;
     }
 
-    /// <summary>A drive with a recording is in and the PDA has power: it saves the recording and plays it.</summary>
+    /// <summary>A drive with a recording is in and the PDA has power: it loads the recording, see UpdateUpdate. One that it has already plays at once.</summary>
     private void Read(Recording said)
     {
         _unread = null;
+        if (PdaPlayer.Has(PdaId, said)) { Hear(said); return; }
+        _updateOf = PdaId;
+        _asks = true;
+        _foundAt = Time.time + FindsAfter;
+        _update.Plugged(said, false);
+        ActionLog.Did($"player: {said.Name} is being loaded");
+    }
+
+    /// <summary>The recording is loaded: the PDA saves it and plays it.</summary>
+    private void Hear(Recording said)
+    {
         bool had = PdaPlayer.Has(PdaId, said);
         if (_recorder.Plugged(said, PdaId))
         {
@@ -2224,6 +2235,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_update.Stage == UpdateStage.None && !_screen!.Update.IsOpen) return;
         bool own = _updateOf == PdaId, runs = own && HasPower && !_screen!.IsBooting && IsUp, seen = own && _power.State == ScreenState.On && !_screen!.IsBooting && InFrontOfEyes;
         UpdateStage before = _update.Stage;
+        Recording? said = _update.What as Recording;
         if (own && _update.NeedsDrive && Time.time >= _nextDriveLook)
         {
             _nextDriveLook = Time.time + (before == UpdateStage.Restarts ? 0.1f : 0.5f);
@@ -2235,7 +2247,13 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _sounds.Refused();
             }
         }
-        if (_update.Step(Math.Min(dt, 0.1f), seen, runs))
+        bool loaded = _update.Step(Math.Min(dt, 0.1f), seen, runs);
+        if (loaded && said != null)
+        {
+            _sounds.Update(UpdateStage.Done);
+            Hear(said);
+        }
+        else if (loaded)
         {
             // Kept before the restart: whatever happens during it, the update is there.
             InstalledUpdates installed = Installed;
@@ -2256,7 +2274,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool open = _screen.Update.IsOpen;
         if (_screen.Update.Show(own && IsFound ? _update : null)) _contentMoves = 3;
         // Once for each time it is plugged in, not each time the page comes back.
-        if (_asks && !open && _screen.Update.IsOpen && _update.Stage is (UpdateStage.Ask or UpdateStage.Known)) { _asks = false; _sounds.Update(_update.Stage); }
+        if (_asks && !open && _screen.Update.IsOpen && (_update.Stage is UpdateStage.Ask or UpdateStage.Known || said != null)) { _asks = false; _sounds.Update(_update.Stage); }
     }
 
     private float Health() => _player!.HealthController.GetBodyPartHealth(EBodyPart.Common, false).Current;
@@ -2305,6 +2323,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 break;
             case PowerNews.Dies:
                 _screen!.EndBoot();
+                if (_update.What is Recording halted && StickIsHere) _unread = halted; // it begins anew with power
                 _update.LostPower();
                 _contentMoves = 3;
                 if (pressed) _sounds.Refused();

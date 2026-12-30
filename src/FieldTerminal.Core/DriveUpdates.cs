@@ -152,10 +152,11 @@ public enum UpdateStage { None, Ask, Known, Loads, Restarts, Done, Stopped }
 /// <summary>
 /// An update from a USB drive: the PDA asks, loads it, and restarts with it. The drive has to stay in until it is loaded. It also loads while the PDA is
 /// lowered. All else only goes on while the player has the lit screen in front of them, so nothing of it is missed.
+/// A <see cref="Recording"/> is loaded at once and in a shorter time, and there is no restart.
 /// </summary>
 public sealed class UpdateFlow
 {
-    public const float Loading = 12f, Countdown = 3.4f, Reading = 9f;
+    public const float Loading = 12f, LoadingAudio = 4f, Countdown = 3.4f, Reading = 9f;
 
     private float _time;
     private bool _in, _restarted;
@@ -170,9 +171,11 @@ public sealed class UpdateFlow
     public float Seconds => _time;
 
     /// <summary>How much is loaded, 0 to 1. Now quicker and now slower, as such a thing is, but it never stops and never goes back.</summary>
-    public float Part => Stage switch { UpdateStage.Loads => Loaded(_time / Loading), UpdateStage.Restarts or UpdateStage.Done => 1f, _ => 0f };
+    public float Part => Stage switch { UpdateStage.Loads => Loaded(_time / Needs), UpdateStage.Restarts or UpdateStage.Done => 1f, _ => 0f };
     /// <summary>Whole seconds until it restarts.</summary>
     public int Left => Stage == UpdateStage.Restarts ? Math.Max(1, (int)Math.Ceiling(Countdown - 0.4f - _time)) : 0;
+
+    private float Needs => What is Recording ? LoadingAudio : Loading;
 
     public static float Loaded(float t)
     {
@@ -185,7 +188,7 @@ public sealed class UpdateFlow
     public void Plugged(DriveUpdate what, bool known)
     {
         (What, _in) = (what, true);
-        Enter(known ? UpdateStage.Known : UpdateStage.Ask);
+        Enter(what is Recording ? UpdateStage.Loads : known ? UpdateStage.Known : UpdateStage.Ask);
     }
 
     /// <summary>It is out. Loaded once, the PDA does not need it any more.</summary>
@@ -210,7 +213,7 @@ public sealed class UpdateFlow
     /// <summary>The PDA has no power any more: what was not installed by then begins anew.</summary>
     public void LostPower()
     {
-        if (NeedsDrive) Enter(_in ? UpdateStage.Ask : UpdateStage.Stopped);
+        if (NeedsDrive) Enter(!_in ? UpdateStage.Stopped : What is Recording ? UpdateStage.None : UpdateStage.Ask);
     }
 
     /// <summary>The player has pressed the button that is picked, or the only one there is. Returns true when that did something.</summary>
@@ -223,7 +226,7 @@ public sealed class UpdateFlow
 
     /// <param name="seen">The screen is on and in front of the player, and the PDA is not restarting.</param>
     /// <param name="runs">It is in the hands and has power, wherever they hold it: enough to load.</param>
-    /// <returns>True in the step in which the update is installed and the PDA has to restart.</returns>
+    /// <returns>True in the step in which the update is installed and the PDA has to restart, or the recording is loaded.</returns>
     public bool Step(float seconds, bool seen, bool runs = false)
     {
         if (Stage == UpdateStage.None || !(seen || runs && Stage == UpdateStage.Loads)) return false;
@@ -231,7 +234,8 @@ public sealed class UpdateFlow
         _time += seconds;
         switch (Stage)
         {
-            case UpdateStage.Loads when _time >= Loading: Enter(UpdateStage.Restarts); break;
+            case UpdateStage.Loads when _time >= Needs && What is Recording: Enter(UpdateStage.None); return true;
+            case UpdateStage.Loads when _time >= Needs: Enter(UpdateStage.Restarts); break;
             case UpdateStage.Restarts when _time >= Countdown: return _restarted = true;
             case UpdateStage.Known or UpdateStage.Done or UpdateStage.Stopped when _time >= Reading: Enter(UpdateStage.None); break;
         }

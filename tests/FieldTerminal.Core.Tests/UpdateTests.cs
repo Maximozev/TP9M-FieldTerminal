@@ -112,6 +112,15 @@ static class UpdateTests
             for (int i = 0; i < 100; i++) { all.Add("own", i == 0 ? One : Two); all.Add($"p{i}", One); if (i == 1) True(all.Has("own", One) && all.Has("own", Two), "both"); }
             True(all.Text.Split(';').Length == InstalledUpdates.Most && all.Has("p99", One) && !all.Has("p0", One), "the oldest go");
         });
+        test("a recording is loaded at once and without a restart, and needs the drive until then", () =>
+        {
+            Recording said = Recordings.All[0];
+            var flow = new UpdateFlow(); flow.Plugged(said, false); True(flow.Stage == UpdateStage.Loads && flow.Shows && flow.NeedsDrive && !flow.Press(), "loads by itself");
+            int done = 0; float took = 0f, before = 0f; while (flow.Stage == UpdateStage.Loads && took < 20f) { True(flow.Part >= before && flow.What == said, "goes back"); before = flow.Part; if (flow.Step(0.05f, false, true)) done++; took += 0.05f; }
+            True(done == 1 && flow.Stage == UpdateStage.None && !flow.Shows && MathF.Abs(took - UpdateFlow.LoadingAudio) < 0.11f && before > 0.95f, $"{done} {flow.Stage} {took} {before}"); True(!flow.Step(1f, true, true), "once more");
+            flow.Plugged(said, false); flow.Step(1f, false, false); True(flow.Part == 0f, "in the pocket"); flow.Step(1f, true, true); flow.Unplugged(); True(flow.Stage == UpdateStage.Stopped && flow.What == said && !flow.NeedsDrive, "pulled out"); True(flow.Press() && flow.Stage == UpdateStage.None, "read");
+            flow.Plugged(said, false); flow.LostPower(); True(flow.Stage == UpdateStage.None, "no power"); flow.Plugged(said, false); flow.Lost(); True(flow.Stage == UpdateStage.Stopped, "dropped");
+        });
         test("the drive with something new goes in first", () =>
         {
             True(DriveUpdates.Choose([], _ => false) == -1, "none"); True(DriveUpdates.Choose([One, Two], u => u == One) == 1, "the new one");

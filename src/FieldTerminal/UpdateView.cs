@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace FieldTerminal;
 
-/// <summary>What the PDA says about an update from a USB drive. It covers the window, and only its own buttons can be used meanwhile.</summary>
+/// <summary>What the PDA says about an update or a recording from a USB drive. It covers the window, and only its own buttons can be used meanwhile.</summary>
 internal sealed class UpdateView
 {
     private const float Wide = 292f, High = 158f, Key = 88f, KeyHigh = 24f, Line = 236f;
@@ -54,7 +54,7 @@ internal sealed class UpdateView
         {
             float part = flow!.Part;
             _fill!.rectTransform.sizeDelta = new Vector2(Line * part, 8f);
-            PdaScreen.Set(_much!, $"{Mathf.FloorToInt(part * flow.What!.Megabytes)} of {flow.What.Megabytes} MB");
+            PdaScreen.Set(_much!, flow.What is Recording ? flow.What.Name : $"{Mathf.FloorToInt(part * flow.What!.Megabytes)} of {flow.What.Megabytes} MB");
             PdaScreen.Set(_rest!, $"{Mathf.FloorToInt(part * 100f)}%");
             // What is loaded goes from the drive to the PDA.
             for (int i = 0; i < Bits; i++)
@@ -107,11 +107,11 @@ internal sealed class UpdateView
                 Button(on, left, top, "Later", Wide / 2f + 5f, false);
                 break;
             case UpdateStage.Loads:
-                Say(46f, 22f, 17f, Palette.Text, $"Downloading {what.Name}");
+                Say(46f, 22f, 17f, Palette.Text, what is Recording ? "Downloading audio" : $"Downloading {what.Name}");
                 Image back = PdaScreen.Box(on, (Wide - Line) / 2f, 80f, Line, 8f, Palette.Line);
                 s.Edge(back, true);
                 _fill = PdaScreen.Box(on, (Wide - Line) / 2f, 80f, 0f, 8f, Palette.Accent);
-                _much = _screen.Text(on, (Wide - Line) / 2f, 92f, 150f, 16f, 12f, Palette.Ash, TextAlignmentOptions.Left);
+                _much = _screen.Text(on, (Wide - Line) / 2f, 92f, 176f, 16f, 12f, Palette.Ash, TextAlignmentOptions.Left);
                 _rest = _screen.Text(on, (Wide + Line) / 2f - 60f, 92f, 60f, 16f, 12f, Palette.Text, TextAlignmentOptions.Right);
                 Say(124f, 16f, 11.5f, Palette.Ash, "Leave the USB drive in");
                 break;
@@ -133,9 +133,9 @@ internal sealed class UpdateView
                 Button(on, left, top, "OK", (Wide - Key) / 2f, true);
                 break;
             case UpdateStage.Stopped:
-                Say(46f, 22f, 17f, Palette.Rust, "Update stopped");
+                Say(46f, 22f, 17f, Palette.Rust, what is Recording ? "Download stopped" : "Update stopped");
                 Say(69f, 18f, 13f, Palette.Text, "The USB drive was taken out too early.");
-                Say(88f, 16f, 11.5f, Palette.Ash, "Nothing was installed. Plug it in again.");
+                Say(88f, 16f, 11.5f, Palette.Ash, what is Recording ? "Nothing was saved. Plug it in again." : "Nothing was installed. Plug it in again.");
                 Button(on, left, top, "OK", (Wide - Key) / 2f, true);
                 break;
         }
