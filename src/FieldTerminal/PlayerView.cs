@@ -7,7 +7,7 @@ namespace FieldTerminal;
 
 /// <summary>
 /// The app that plays the recordings. Above are a button and how far it is, and below either the list of all recordings on this PDA, or what is said in the one
-/// that was picked there. The words go along with it, and each can be clicked.
+/// that was picked there. Over the list the button and the bar are only there while something plays. The words go along with it, and each can be clicked.
 /// </summary>
 internal sealed class PlayerView
 {
@@ -21,7 +21,8 @@ internal sealed class PlayerView
 
     private readonly PdaScreen _screen;
     private readonly PdaPlayer _player;
-    private readonly RectTransform _content, _list;
+    private readonly RectTransform _content, _list, _listWindow;
+    private readonly ScreenButton _listButton;
     private readonly PageScroll _scroll, _listScroll;
     private readonly GameObject _head;
     private readonly RawImage? _play;
@@ -36,6 +37,7 @@ internal sealed class PlayerView
     private float _drag = -1f, _until, _all, _clickY, _pointY;
     private bool _over;
     private int _picked;
+    private float _listView;
 
     /// <summary>The list of all recordings is open, and not the text of one.</summary>
     public bool IsList { get; private set; } = true;
@@ -51,7 +53,10 @@ internal sealed class PlayerView
         window.gameObject.AddComponent<RectMask2D>();
         _content = PdaScreen.Place(window, Side, 0f, _wide, 10f);
         _scroll = new PageScroll(_content, _view);
-        _list = PdaScreen.Place(window, Side, 0f, _wide, 10f);
+        _listView = _view;
+        _listWindow = PdaScreen.Place(panel, 0f, Head, wide, _view);
+        _listWindow.gameObject.AddComponent<RectMask2D>();
+        _list = PdaScreen.Place(_listWindow, Side, 0f, _wide, 10f);
         _listScroll = new PageScroll(_list, _view);
 
         RectTransform head = PdaScreen.Place(panel, 0f, 0f, wide, Head);
@@ -73,9 +78,10 @@ internal sealed class PlayerView
         PdaScreen.Set(_emptyHint, "Plug in a USB drive that has one on it.");
 
         bool There() => shown() && _player.Deck.What != null;
-        screen.Buttons.Add(new ScreenButton(() => "player button", left + Side, top + Side, Key, Key, There, () => Press()) { Hover = over => { _over = over; Update(); } });
-        screen.Buttons.Add(new ScreenButton(() => "player name", left + Left, top + 4f, _bar - TimeWide, 22f, There, () => Open(!IsList)));
-        screen.Buttons.Add(new ScreenButton(() => "player bar", left + Left, top + 28f, _bar, 18f, There, () => { })
+        bool Bar() => There() && HasBar;
+        screen.Buttons.Add(new ScreenButton(() => "player button", left + Side, top + Side, Key, Key, Bar, () => Press()) { Hover = over => { _over = over; Update(); } });
+        screen.Buttons.Add(new ScreenButton(() => "player name", left + Left, top + 4f, _bar - TimeWide, 22f, Bar, () => Open(!IsList)));
+        screen.Buttons.Add(new ScreenButton(() => "player bar", left + Left, top + 28f, _bar, 18f, Bar, () => { })
         {
             Does = Deed.Click, Hold = (x, _, _) => { _drag = x; Update(); },
             Release = done => { if (done && _drag >= 0f) { _player.To(_drag * _player.Deck.Length); _until = 0f; } _drag = -1f; Update(); },
@@ -85,12 +91,30 @@ internal sealed class PlayerView
             Does = Deed.Click, Carry = (_, y, seconds) => { if (seconds <= 0f) _clickY = y - top - Head; },
             Release = done => { if (done) Click(_clickY); },
         });
-        screen.Buttons.Add(new ScreenButton(() => $"recording {_player.Here.ElementAtOrDefault(_picked)?.Name}", left, top + Head, wide, _view, () => There() && IsList, () => { })
+        screen.Buttons.Add(_listButton = new ScreenButton(() => $"recording {_player.Here.ElementAtOrDefault(_picked)?.Name}", left, top + Head, wide, _view, () => There() && IsList, () => { })
         {
             Does = Deed.Click, Shape = (_, y) => { _pointY = y; return true; }, Points = () => { if (RowAt(_pointY) is >= 0 and var row) Pick(row); },
-            Carry = (_, y, seconds) => { if (seconds <= 0f) _clickY = y - top - Head; },
+            Carry = (_, y, seconds) => { if (seconds <= 0f) _clickY = y - _listButton!.Y; },
             Release = done => { if (done && RowAt(_clickY) is >= 0 and var row) { Pick(row); Choose(); } },
         });
+        _pageTop = top;
+        Fit();
+    }
+
+    private readonly float _pageTop;
+    /// <summary>The button and the bar are there: always at the text, and over the list only while something plays.</summary>
+    private bool HasBar => !IsList || _player.IsOn || _drag >= 0f;
+
+    /// <summary>Without the bar the list has its room too.</summary>
+    private void Fit()
+    {
+        float from = HasBar ? Head : Side, high = _view + Head - from;
+        if (_listView == high) return;
+        _listView = _listButton.Height = high;
+        _listButton.Y = _pageTop + from;
+        _listWindow.anchoredPosition = new Vector2(0f, -from);
+        _listWindow.sizeDelta = new Vector2(_listWindow.sizeDelta.x, high);
+        _listScroll.SetView(high);
     }
 
     /// <summary>The page is made anew, as with another theme.</summary>
@@ -125,9 +149,10 @@ internal sealed class PlayerView
     /// <summary>The picked one is in the middle, as far as the list goes.</summary>
     private void Reveal()
     {
+        Fit();
         float all = ListHigh;
         _listScroll.SetHeight(all);
-        if (all > _view) _listScroll.To((_picked * (RowHigh + RowGap) + RowHigh / 2f - _view / 2f) / (all - _view));
+        if (all > _listView) _listScroll.To((_picked * (RowHigh + RowGap) + RowHigh / 2f - _listView / 2f) / (all - _listView));
     }
 
     private float ListHigh => _player.Place.Of * (RowHigh + RowGap) - RowGap + Side;
@@ -215,7 +240,8 @@ internal sealed class PlayerView
             bool other = _state.Item3 != state.At || _state.Item1 != state.What;
             _state = state;
             PdaScreen.Touched = true;
-            if (_head.activeSelf != there) _head.SetActive(there);
+            Fit();
+            if (_head.activeSelf != (there && HasBar)) _head.SetActive(there && HasBar);
             _content.gameObject.SetActive(there && !IsList);
             _list.gameObject.SetActive(there && IsList);
             if (there && IsList) FillList();

@@ -2,17 +2,21 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev32
+### To test in dev33
 
-**New in dev32, SPT 5.0 only: a list in the Player**
+**New in dev33, SPT 5.0 only**
 
-- ⬜ **All your recordings in a list:** open the Player and pick one with the mouse, or with the up and down arrows and `Enter`. It plays and its text comes up. The left arrow, or a click on the name at the top, goes back to the list while it plays on. The list grows with every recording that your PDA saves.
-- ⬜ **The text of a recording** shows while it plays, with who is speaking, and the up and down arrows jump from line to line. Up to dev31 the Player had no text.
+- ⬜ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page.
+
+**From dev32, SPT 5.0 only: a list in the Player**
+
+- ✅ **All your recordings in a list:** open the Player and pick one with the mouse, or with the up and down arrows and `Enter`. It plays and its text comes up. The left arrow, or a click on the name at the top, goes back to the list while it plays on. The list grows with every recording that your PDA saves.
+- ✅ **The text of a recording** shows while it plays, with who is speaking, and the up and down arrows jump from line to line. Up to dev31 the Player had no text.
 
 **From dev31, SPT 5.0 only: drives instead of cassettes in the tutorial**
 
-- ⬜ **In the tutorial** a folder with a USB drive lies where a cassette was: the one for your side, and "Day 35". Take the drive or listen to it. Look at how the folder lies there: nothing should stick through it or float.
-- ⬜ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial.
+- ✅ **In the tutorial** a folder with a USB drive lies where a cassette was: the one for your side, and "Day 35". Take the drive or listen to it. Look at how the folder lies there: nothing should stick through it or float.
+- ✅ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial.
 
 **From dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
 
