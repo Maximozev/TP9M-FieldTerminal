@@ -27,10 +27,16 @@ public sealed class ScreenDamage
     /// <summary>In this many steps it gets worse, so that the pictures are not made again all the time.</summary>
     public const int Steps = 90;
 
-    // The same list is in the tool.
-    private static readonly byte[][] Colours = [[0, 0, 0], [255, 40, 40], [40, 255, 70], [60, 90, 255], [255, 60, 255], [60, 255, 255], [255, 255, 255], [7, 2, 16]];
+    // The same list is in the tool. The last number is how much of the page they cover.
+    private static readonly byte[][] Colours =
+    [
+        [0, 0, 0, 255], [255, 40, 40, 255], [40, 255, 70, 255], [60, 90, 255, 255], [255, 60, 255, 255], [60, 255, 255, 255], [255, 255, 255, 255], [5, 3, 9, 255],
+        [4, 4, 6, 165], [225, 62, 58, 190], [74, 205, 96, 175], [72, 98, 225, 190], [205, 74, 200, 180], [80, 205, 210, 175],
+    ];
+    private const int Ink = 7;
+    private static readonly byte[] InkRim = [46, 20, 74];
 
-    private readonly byte[] _cracks, _crackBorn, _scratches, _scratchBorn, _page, _pageBorn;
+    private readonly byte[] _cracks, _crackBorn, _leanRight, _leanDown, _loose, _scratches, _scratchBorn, _page, _pageBorn;
 
     /// <param name="packed">One of the files.</param>
     public ScreenDamage(Stream packed)
@@ -45,6 +51,7 @@ public sealed class ScreenDamage
             return part;
         }
         (_cracks, _crackBorn) = (Next(Wide, High), Next(Wide, High));
+        (_leanRight, _leanDown, _loose) = (Next(GlassWide, GlassHigh), Next(GlassWide, GlassHigh), Next(GlassWide, GlassHigh));
         (_scratches, _scratchBorn) = (Next(GlassWide, GlassHigh), Next(GlassWide, GlassHigh));
         (_page, _pageBorn) = (Next(PageWide, PageHigh), Next(PageWide, PageHigh));
     }
@@ -66,16 +73,31 @@ public sealed class ScreenDamage
             for (int column = 0, to = row * Wide * 4; column < Wide; column++, to += 4)
             {
                 int x = look.Mirrored ? Wide - 1 - column : column, at = y * Wide + x, dot = y / 2 * PageWide + x / 2;
-                float light = _cracks[at] > 0 ? _cracks[at] / 255f * Grown(_crackBorn[at], wear) * 0.72f : 0f, dark = 0f;
+                float light = _cracks[at] > 0 ? _cracks[at] / 255f * Grown(_crackBorn[at], wear) * 0.85f : 0f, dark = 0f;
                 // Seen through the glass a crack stands beside itself.
                 if (x > 1 && y > 1) { int beside = at - 2 * Wide - 2; if (_cracks[beside] > 0) dark = _cracks[beside] / 255f * Grown(_crackBorn[beside], wear) * 0.5f; }
-                bool dead = _pageBorn[dot] <= wear;
+                // Pieces that lean towards the light are a little brighter than those beside them, the others darker.
+                int piece = y * GlassHigh / High * GlassWide + x * GlassWide / Wide;
+                if (_loose[piece] <= wear)
+                {
+                    float right = (_leanRight[piece] - 128) * (look.Mirrored ? -1f : 1f), up = (128 - _leanDown[piece]) * (look.Upended ? -1f : 1f);
+                    float shade = Math.Clamp((up * 0.8f - right * 0.6f) / 500f * 1.2f, -0.24f, 0.15f) * Grown(_loose[piece], wear);
+                    if (shade > 0f) light = Math.Max(light, shade); else dark = Math.Max(dark, -shade);
+                }
+                bool dead = _pageBorn[dot] < wear;
                 if (!dead && light <= 0f && dark <= 0f) continue;
                 byte[] colour = Colours[_page[dot]];
-                float under = dead ? 1f : 0f, both = dark + under * (1f - dark), all = light + both * (1f - light);
+                float under = dead ? colour[3] / 255f : 0f, deep = 1f;
+                if (dead && _page[dot] == Ink)
+                {
+                    // The ink seeps in: at its rim there is little of it, and that is violet.
+                    deep = Math.Min(1f, (wear - _pageBorn[dot]) / 22f);
+                    under = 1f - (1f - deep) * (1f - deep);
+                }
+                float both = dark + under * (1f - dark), all = light + both * (1f - light);
                 for (int i = 0; i < 3; i++)
                 {
-                    float below = colour[i] * under * (1f - dark);
+                    float below = (deep < 1f ? InkRim[i] + (colour[i] - InkRim[i]) * deep : colour[i]) * under * (1f - dark);
                     made[to + i] = (byte)Math.Min(255f, ((i == 2 ? 226f : 216f) * light + below * (1f - light)) / all + 0.5f);
                 }
                 made[to + 3] = (byte)(all * 255f + 0.5f);
@@ -107,6 +129,36 @@ public sealed class ScreenDamage
                 byte bright = (byte)(dust[from] + (255 - dust[from]) * mark);
                 made[to] = made[to + 1] = made[to + 2] = bright;
                 made[to + 3] = (byte)(dust[from + 1] + (255 - dust[from + 1]) * mark);
+            }
+        });
+        Shrink(made, GlassWide, GlassHigh);
+        return made;
+    }
+
+    /// <summary>Which way the glass faces, for the light that it mirrors: every piece leans its own way, and at a crack it falls off. With all its smaller copies.
+    /// To the right is in alpha and up in green, as the game's shaders want it.</summary>
+    public byte[] Relief(int step, DamageLook look)
+    {
+        float wear = 250f * step / Steps;
+        var made = new byte[Bytes(GlassWide, GlassHigh)];
+        float Crack(int x, int y)
+        {
+            int at = Math.Clamp(y, 0, GlassHigh - 1) * High / GlassHigh * Wide + Math.Clamp(x, 0, GlassWide - 1) * Wide / GlassWide;
+            return _cracks[at] > 0 ? _cracks[at] / 255f * Grown(_crackBorn[at], wear) : 0f;
+        }
+        Parallel.For(0, GlassHigh, row =>
+        {
+            int y = look.Upended ? row : GlassHigh - 1 - row;
+            for (int column = 0, to = row * GlassWide * 4; column < GlassWide; column++, to += 4)
+            {
+                int x = look.Mirrored ? GlassWide - 1 - column : column, at = y * GlassWide + x;
+                float loose = _loose[at] <= wear ? Grown(_loose[at], wear) / 500f : 0f;
+                float right = (_leanRight[at] - 128) * loose + (Crack(x + 1, y) - Crack(x - 1, y)) * 0.35f, up = (128 - _leanDown[at]) * loose + (Crack(x, y - 1) - Crack(x, y + 1)) * 0.35f;
+                if (look.Mirrored) right = -right;
+                if (look.Upended) up = -up;
+                (made[to], made[to + 2]) = (255, 255);
+                made[to + 1] = (byte)Math.Clamp(127.5f + 127.5f * up + 0.5f, 0f, 255f);
+                made[to + 3] = (byte)Math.Clamp(127.5f + 127.5f * right + 0.5f, 0f, 255f);
             }
         });
         Shrink(made, GlassWide, GlassHigh);

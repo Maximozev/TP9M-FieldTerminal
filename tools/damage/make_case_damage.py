@@ -66,7 +66,7 @@ def make(unit):
     bend = (np.clip(behind/np.maximum(dist, .15), -1, 1)*weight*(turned > -.6)).sum(1)/np.maximum(weight.sum(1), 1e-6)
     edge = np.zeros((SIZE, SIZE), np.float32); edge[ys[ask], xs[ask]] = np.clip(bend*3.2, 0, 1); print("  edges found", flush=True)
     fine, small, mid, wide = grain(.35), grain(1.1), grain(4), grain(18)
-    corner = np.clip((np.abs(X)-78)/40, 0, 1)*np.clip((np.abs(Z)-40)/32, 0, 1); score = edge*(1+.45*corner)+(.10*small+.16*mid+.17*wide+.05*fine)*np.clip(edge*2.4, 0, 1)
+    corner = np.clip((np.abs(X)-78)/40, 0, 1)*np.clip((np.abs(Z)-40)/32, 0, 1); score = edge*(1+.60*corner)+(.13*small+.24*mid+.30*wide+.05*fine)*np.clip(edge*2.4, 0, 1)     # in patches: a rim that is bare all along looks drawn
     # Paint leaves in flakes, not as a stain.
     cells = pts[r.permutation(len(ys))[:90000]]; where = cKDTree(cells); painted = ys[ask], xs[ask]; warp = at[painted]+np.stack([fine[painted], small[painted], mid[painted]], -1)*.12; cell = where.query(warp, workers=4)[1]; s = score[painted]
     total, count = np.bincount(cell, s, len(cells)), np.bincount(cell, minlength=len(cells)); s = .4*s+.6*(total/np.maximum(count, 1))[cell]
@@ -95,8 +95,11 @@ def make(unit):
     crack, crack_born, crack_mark = both("", 0), never(both("", 1, 0)), marks("")
     lip = both("", 2) if unit == "pda" else np.clip(np.roll(crack, 0)*0+both_shifted(sheets, X, Z+.32, back, on)-crack, 0, 1)*.7
     crack, lip = crack*(near & hard), lip*(near & hard)
-    if unit == "pda": hole = never(both("_shape", 0, 0, True)); hole[hole <= 0] = 2; deep = near & hard & (hole < 1); crack = np.where(deep, 1, crack); crack_born = np.where(deep, hole, crack_born); crack_mark = np.where(deep, np.maximum(chip_mark, 1), crack_mark)
+    if unit == "pda": hole = never(both("_shape", 0, 0, True)); hole[hole <= 0] = 2; deep = near & (hard | soft) & (hole < 1); crack = np.where(deep, 1, crack); crack_born = np.where(deep, hole, crack_born); crack_mark = np.where(deep, np.maximum(chip_mark, 1), crack_mark)
     else: cut = both("_rub", 0)*(near & soft); crack = np.where(cut > crack, cut, crack); crack_born = np.where(cut > 0, never(both("_rub", 1, 0)), crack_born); crack_mark = np.where(cut > 0, marks("_rub"), crack_mark)
+    # Paint does not end at a crack like cut paper: small flakes are gone on both sides of it.
+    main = crack > .5; far, i = edt(~main, return_indices=True); far = np.where(near & hard, far*.36, 9); flake = np.clip((.42+.42*small+.30*fine+.25*mid-far)/.35, 0, 1)*(far < 1.6)*(crack < .5); take = flake > lip
+    lip = np.maximum(lip, flake*.9); crack_born = np.where(take, crack_born[i[0], i[1]], crack_born); crack_mark = np.where(take, crack_mark[i[0], i[1]], crack_mark)
     layers.append((crack*255, lip*255, np.where((crack > .02) | (lip > .02), crack_born, 2.), crack_mark))
     scratch = both("_scratch", 0)*near; bare = both("_scratch", 2) if unit == "pda" else np.clip(both("_scratch", 0)*.8-.25, 0, 1); layers.append((scratch*255, np.clip(np.rint(bare*127), 0, 127)+128*soft, np.where(scratch > .03, never(both("_scratch", 1, 0)), 2.), marks("_scratch")))
     # Dents: a height on the sheet becomes a slope in the picture's own directions.

@@ -182,9 +182,9 @@ public sealed class CaseDamage
         {
             uint n = (uint)seed ^ (uint)i * 2654435761u;
             n = (n ^ n >> 15) * 2246822519u; n = (n ^ n >> 13) * 3266489917u; n ^= n >> 16;
-            // Edges wear on every one of them, only not all at the same time.
+            // Edges wear on every one of them, only not all at the same time. What is broken off there differs, see Of.
             bool edge = i < 256;
-            marks[i] = (((n & 0xffff) / 65535f - 0.5f) * (edge ? 0.12f : 0.24f), !edge && (n >> 16) % 100 < 30);
+            marks[i] = (((n & 0xffff) / 65535f - 0.5f) * (edge ? 0.12f : 0.24f), (n >> 16) % 100 < (edge ? 40 : 30));
         }
         return marks;
     }
@@ -192,18 +192,29 @@ public sealed class CaseDamage
     private readonly record struct Mark(int First, int Second, float Much);
 
     /// <summary>One kind of damage at one point: its two bytes, and how far it has come.</summary>
-    private Mark Of(int k, int[][] where, Kind kind, int block, int point, float wear, (float Shift, bool Gone)[] marks, float quick)
+    private Mark Of(int k, int[][] where, Kind kind, int block, int point, float wear, (float Shift, bool Gone)[] marks, float quick, int rim = 0)
     {
         int place = where[(int)kind][block];
         if (place == 0) return default;
         Layer layer = _sizes[k][(int)kind];
         int at = layer.At + (place - 1) * 16 + point, plane = layer.Count * 16, birth = _data[at + 2 * plane];
         if (birth == 255) return default;
-        (float shift, bool gone) = marks[(int)kind * 256 + _data[at + 3 * plane]];
-        if (gone) return default;
+        int number = _data[at + 3 * plane];
+        (float shift, bool gone) = marks[(int)(number == rim ? Kind.Edges : kind) * 256 + number];
+        if (gone && (kind != Kind.Edges || _data[at] >= 128)) return default;
         // None is there from the start, and none waits for longer than the PDA can wear.
         float born = Math.Clamp(birth / 255f + shift, 0.03f, Math.Max(0.97f, birth / 255f));
         return new Mark(_data[at], _data[at + plane], Math.Clamp((wear - born) * quick, 0f, 1f));
+    }
+
+    /// <summary>The number of the broken place this point is in, also when this PDA does not have it. 0: it is in none.</summary>
+    private int Rim(int k, int[][] where, int block, int point)
+    {
+        int place = where[(int)Kind.Edges][block];
+        if (place == 0) return 0;
+        Layer layer = _sizes[k][(int)Kind.Edges];
+        int at = layer.At + (place - 1) * 16 + point, plane = layer.Count * 16;
+        return _data[at] >= 128 && _data[at + 2 * plane] < 255 ? _data[at + 3 * plane] : 0;
     }
 
     // ------------------------------------------------------------ what a point looks like
@@ -221,7 +232,9 @@ public sealed class CaseDamage
 
     private Point At(int k, int[][] where, int block, int i, float wear, (float, bool)[] marks)
     {
-        Mark edge = Of(k, where, Kind.Edges, block, i, wear, marks, 40f), crack = Of(k, where, Kind.Cracks, block, i, wear, marks, 40f);
+        Mark edge = Of(k, where, Kind.Edges, block, i, wear, marks, 40f);
+        // The hole in a broken place has the number of its rim, which is an edge, and comes with it. On its own it could be missing, and the rim was a grey ribbon.
+        Mark crack = Of(k, where, Kind.Cracks, block, i, wear, marks, 40f, Rim(k, where, block, i));
         Mark scratch = Of(k, where, Kind.Scratches, block, i, wear, marks, 40f), rust = Of(k, where, Kind.Rust, block, i, wear, marks, 9f);
         var p = new Point { Grit = (edge.First & 127) / 127f, Rubber = scratch.Second >= 128, Shiny = (scratch.Second & 127) / 127f, Fleck = rust.Second / 255f };
         float much = edge.Second / 255f * edge.Much;
@@ -246,8 +259,10 @@ public sealed class CaseDamage
             gloss += (smooth - gloss) * much;
         }
         Vector4 c = was;
-        To(ref c, ref sharp, Grey(0.24f, 0.07f), 0.25f, p.Primer * 0.9f);
-        To(ref c, ref sharp, Grey(0.38f + 0.20f * p.Grit, 0.62f + 0.20f * p.Grit), 0.42f + 0.16f * p.Grit, p.Bare);
+        To(ref c, ref sharp, Grey(0.20f, 0.06f), 0.22f, p.Primer * 0.9f);
+        // Metal that lies bare for long is grey, and only where hands and pockets rub it does it shine.
+        float rubbed = p.Grit * p.Grit;
+        To(ref c, ref sharp, Grey(0.27f + 0.29f * rubbed, 0.34f + 0.46f * rubbed), 0.36f + 0.24f * rubbed, p.Bare);
         if (p.Rubber) To(ref c, ref sharp, Grey(0.27f - 0.21f * p.Shiny, 0.03f), 0.05f, p.Scratch * (0.45f + 0.45f * p.Shiny));
         else To(ref c, ref sharp, Grey(0.44f + 0.24f * p.Shiny, 0.20f + 0.45f * p.Shiny), 0.35f + 0.20f * p.Shiny, p.Scratch * 0.8f);
         To(ref c, ref sharp, Grey(0.12f + 0.25f * p.Fleck, 0.03f, 0.71f, 0.53f), 0.06f, p.Rust * 0.85f);
