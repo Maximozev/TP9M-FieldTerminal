@@ -2104,7 +2104,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool _folderFailed, _tookOver;
     private int _folders;
 
-    /// <summary>Only dev builds: in the tutorial folders take the place of the cassettes, and the key puts one where the player looks.</summary>
+    /// <summary>Only dev builds: folders take the place of the cassettes, and the key puts one where the player looks.</summary>
     private void UpdateFolder()
     {
         if (!DriveUpdates.AreIn || _folderFailed) return;
@@ -2119,7 +2119,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 if (not == null) _folders++;
                 ActionLog.Did($"key for a folder with a recording{(not == null ? "" : $", not possible: {not}")}");
             }
-            if (!InHideout) _folder.InPlaceOfTapes(_player!.Location);
+            if (!InHideout)
+                _folder.InPlaceOfTapes(_player!.Location, !CarriedPda.IsNeeded || _item?.IsCarried == true, _player.Position, static () => !OtherPlayers.AreIn(),
+                    what => PdaPlayer.Has(PdaId, what) || _item?.Carries(what) == true);
             not ??= _folder.Update();
             if (not != null) { _sounds.Refused(); Warn(not); }
         }

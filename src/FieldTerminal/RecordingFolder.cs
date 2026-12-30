@@ -25,7 +25,7 @@ internal sealed class RecordingFolder
     private sealed class Lying
     {
         public required GameObject Folder, Tape;
-        public required LootItem Drive;
+        public LootItem? Drive;
         public required string Id;
         public bool Taken;
     }
@@ -36,6 +36,11 @@ internal sealed class RecordingFolder
     private readonly HashSet<string> _stay = []; // cassettes that could not be replaced
     private int _loot = -1;
     private float _nextTapes;
+    private const float Near = 40f, Pause = 5f;
+    private const int AtOnce = 25;
+    private int _at; // how far the search for cassettes is
+    private readonly HashSet<string> _done = [], _told = []; // recordings whose folder is there, and whose cassette was seen
+    private bool _empty, _fits; // the folder that is wanted: without a drive, and moved to where it lies flat
     private float _until;
     private Mesh? _taped, _loose;
     private Material? _tape;
@@ -56,32 +61,66 @@ internal sealed class RecordingFolder
     }
 
     /// <summary>
-    /// In the tutorial: the game puts its cassettes down as always, each side only gets its own, and then a folder with the drive takes their place.
-    /// One after the other, and only looked for when there is other loot than before.
+    /// The game puts its cassettes down as always: each side only gets its own, a quest has to be there, and one that was found before does not come back. Then a
+    /// folder with the drive takes their place, one after the other.
     /// </summary>
-    public void InPlaceOfTapes(string? location)
+    /// <param name="outside">Whether it may be done outside of the tutorial: only with a PDA along, or else nobody could play the drive.</param>
+    /// <param name="alone">Folders are only seen by the player who has them, so in a group the cassette stays for everyone.</param>
+    /// <param name="has">The player has this recording already, on the PDA or on a drive. The folder is there then, without a drive.</param>
+    public void InPlaceOfTapes(string? location, bool outside, Vector3 from, Func<bool> alone, Func<Recording, bool> has)
     {
-        if (!Recordings.IsTutorial(location) || _wanted != null || Time.time < _nextTapes) return;
-        _nextTapes = Time.time + 0.5f;
-        if (!Singleton<ObjectsFactory>.Instantiated || Singleton<ItemFactory>.Instance is not { } factory || Singleton<GameWorld>.Instance?.LootList is not { } all || all.Count == _loot) return;
-        _loot = all.Count;
-        for (int i = 0; i < all.Count; i++)
+        if (_wanted != null || !Recordings.AreIn(location)) return;
+        bool tutorial = Recordings.IsTutorial(location);
+        if (!tutorial && !outside || !Singleton<ObjectsFactory>.Instantiated || Singleton<ItemFactory>.Instance is not { } factory || Singleton<GameWorld>.Instance?.LootList is not { } all) return;
+        if (tutorial)
         {
-            if (all[i]?.TryCast<LootItem>() is not { } tape || tape == null || tape.Item is not { } item || Recordings.InPlaceOf(item.StringTemplateId, location) is not { } what) continue;
-            if (_stay.Contains(item.Id) || !tape.gameObject.activeInHierarchy || !factory.ItemTemplates.ContainsKey(new MongoID(what.Template))) continue;
-            (Vector3 at, Vector3 up) = (tape.transform.position, Vector3.up);
-            // What it lies on. Things without a wall of their own: the cassette's place is all there is to go by.
-            if (Physics.Raycast(at + Vector3.up * 0.1f, Vector3.down, out RaycastHit under, 0.25f, SkySense.Walls) && under.normal.y > 0.8f) (at, up) = (under.point, under.normal);
-            _loot = -1; // there may be another one
-            Begin(what, at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, tape.transform.eulerAngles.y, 0f), factory, tape);
+            if (Time.time < _nextTapes) return;
+            _nextTapes = Time.time + 0.5f;
+            if (all.Count == _loot) return;
+            _loot = all.Count;
+            for (int i = 0; i < all.Count; i++)
+                if (Lies(all[i], location, factory) is { } found) { _loot = -1; Replace(found.What, found.Tape, factory, false); return; } // there may be another one
             return;
         }
+        // Other maps have thousands of things: a few of them each frame, and a while after the last one again.
+        if (_at == 0 && Time.time < _nextTapes) return;
+        for (int left = AtOnce; left > 0 && _at < all.Count; left--, _at++)
+        {
+            if (Lies(all[_at], location, factory) is not { } found) continue;
+            if (_told.Add(found.What.Id)) ActionLog.Did($"the cassette {found.What.Name} is in this raid");
+            // From close by, when everyone in a group has long arrived.
+            if (Vector3.Distance(from, found.Tape.transform.position) > Near) continue;
+            if (!alone()) { _stay.Add(found.Tape.Item.Id); ActionLog.Did($"the cassette {found.What.Name} stays, others are in this raid"); continue; }
+            if (_done.Contains(found.What.Id)) { Remove(found.Tape); continue; } // the game put it down once more, and its folder is there
+            Replace(found.What, found.Tape, factory, has(found.What));
+            return;
+        }
+        if (_at >= all.Count) (_at, _nextTapes) = (0, Time.time + Pause);
+    }
+
+    /// <summary>A cassette that a folder can take the place of, or null.</summary>
+    private (Recording What, LootItem Tape)? Lies(IKillable? thing, string? location, ItemFactory factory)
+    {
+        if (thing?.TryCast<LootItem>() is not { } tape || tape == null || tape.Item is not { } item || Recordings.InPlaceOf(item.StringTemplateId, location) is not { } what) return null;
+        return _stay.Contains(item.Id) || !tape.gameObject.activeInHierarchy || !factory.ItemTemplates.ContainsKey(new MongoID(what.Template)) ? null : (what, tape);
+    }
+
+    private void Replace(Recording what, LootItem tape, ItemFactory factory, bool empty)
+    {
+        (Vector3 at, Vector3 up) = (tape.transform.position, Vector3.up);
+        // What it lies on. Things without a wall of their own: the cassette's place is all there is to go by.
+        bool flat = Physics.Raycast(at + Vector3.up * 0.1f, Vector3.down, out RaycastHit under, 0.25f, SkySense.Walls) && under.normal.y > 0.8f;
+        if (flat) (at, up) = (under.point, under.normal);
+        Begin(what, at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, tape.transform.eulerAngles.y, 0f), factory, tape);
+        _empty = empty;
+        _fits = flat && !Recordings.IsTutorial(Singleton<GameWorld>.Instance.MainPlayer?.Location);
     }
 
     private void Begin(Recording what, Vector3 at, Quaternion turn, ItemFactory factory, LootItem? tape = null)
     {
         _wanted = (what, at, turn, tape);
         _until = Time.time + GivesUp;
+        (_empty, _fits) = (false, false);
         var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
         keys.Add(new ResourceKey { path = FolderBundle });
         keys.Add(factory.ItemTemplates[new MongoID(what.Template)].Prefab);
@@ -123,7 +162,7 @@ internal sealed class RecordingFolder
         try
         {
             Make(wanted.What, wanted.At, wanted.Turn);
-            if (wanted.Tape is { } tape) Remove(tape);
+            if (wanted.Tape is { } tape) { _done.Add(wanted.What.Id); Remove(tape); }
             return null;
         }
         catch (Exception e)
@@ -133,12 +172,12 @@ internal sealed class RecordingFolder
         }
     }
 
-    /// <summary>In the tutorial the cassette stays then, and the player does not have to know.</summary>
+    /// <summary>The cassette stays then, and the player does not have to know.</summary>
     private string? Failed(LootItem? tape, string why)
     {
         if (tape is null) return why;
         if (tape != null && tape.Item is { } item) _stay.Add(item.Id);
-        Plugin.Logger.LogWarning($"A cassette in the tutorial stays: {why}");
+        Plugin.Logger.LogWarning($"A cassette stays: {why}");
         return null;
     }
 
@@ -156,14 +195,23 @@ internal sealed class RecordingFolder
     {
         GameObject model = Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(FolderBundle);
         if (model == null) throw new InvalidOperationException("the game has no model of the folder");
-        Item item = Singleton<ItemFactory>.Instance.CreateItem(MongoID.Generate(true).ToString(), what.Template, null);
-        if (item == null) throw new InvalidOperationException("the game did not make the item");
-        item.SpawnedInSession = true;
+        Item? item = _empty ? null : Singleton<ItemFactory>.Instance.CreateItem(MongoID.Generate(true).ToString(), what.Template, null);
+        if (item == null && !_empty) throw new InvalidOperationException("the game did not make the item");
+        if (item != null) item.SpawnedInSession = true;
 
         GameObject folder = UnityEngine.Object.Instantiate(model, at, turn);
         folder.name = "FieldTerminal folder";
         folder.SetActive(true);
+        if (_fits) Fit(folder);
+        (at, turn) = (folder.transform.position, folder.transform.rotation);
         GameObject tape = Tape(folder.transform);
+        if (item == null)
+        {
+            tape.GetComponent<MeshFilter>().sharedMesh = _loose ??= Strip(false);
+            _all.Add(new Lying { Folder = folder, Tape = tape, Id = "", Taken = true });
+            ActionLog.Did($"a folder without a drive lies at {at.x:F1} {at.y:F1} {at.z:F1}, the player has {what.Name} already");
+            return;
+        }
         LootItem? drive = null;
         try
         {
@@ -182,6 +230,22 @@ internal sealed class RecordingFolder
         }
         _all.Add(new Lying { Folder = folder, Tape = tape, Drive = drive, Id = item.Id });
         ActionLog.Did($"a folder with the recording {what.Name} lies at {at.x:F1} {at.y:F1} {at.z:F1}");
+    }
+
+    /// <summary>A folder is larger than a cassette. It moves and turns a little when it would hang over an edge or lie in something.</summary>
+    private static void Fit(GameObject folder)
+    {
+        Transform it = folder.transform;
+        if (folder.GetComponentInChildren<MeshFilter>() is not { } mesh || mesh == null || mesh.sharedMesh == null) return;
+        (Vector3 at, Quaternion turn) = (it.position, it.rotation);
+        Vector3 half = mesh.transform.TransformVector(mesh.sharedMesh.bounds.extents);
+        half = Quaternion.Inverse(turn) * half;
+        Vector3 up = turn * Vector3.up;
+        const float over = 0.25f;
+        FlatPlace place = FlatPlace.Find(Mathf.Abs(half.x), Mathf.Abs(half.z), (x, z) =>
+            Physics.Raycast(at + turn * new Vector3(x, over, z), -up, out RaycastHit hit, over + 0.1f, SkySense.Walls) ? over - hit.distance : null);
+        it.SetPositionAndRotation(at + turn * new Vector3(place.X, 0f, place.Z), turn * Quaternion.Euler(0f, place.Turn, 0f));
+        ActionLog.Did($"the folder lies on {place.On} of {FlatPlace.All} points, moved by {place.X * 100f:F0} and {place.Z * 100f:F0} cm, turned by {place.Turn:F0}");
     }
 
     private GameObject Tape(Transform folder)
@@ -270,6 +334,8 @@ internal sealed class RecordingFolder
         foreach (Lying one in _all) if (one.Folder != null) UnityEngine.Object.Destroy(one.Folder);
         _all.Clear();
         _stay.Clear();
-        (_loot, _nextTapes) = (-1, 0f);
+        _done.Clear();
+        _told.Clear();
+        (_loot, _nextTapes, _at) = (-1, 0f, 0);
     }
 }

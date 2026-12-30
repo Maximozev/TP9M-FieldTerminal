@@ -34,7 +34,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 
     /// <param name="Offer">Empty: nobody sells it.</param>
     /// <param name="Model">One of the game's own flash drives.</param>
-    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description);
+    /// <param name="Tape">The game's cassette with the same recording, see HeldTapes.</param>
+    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description, string Tape = "");
 
     /// <summary>
     /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
@@ -55,10 +56,11 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "USB drive with system update 1", "Update 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, DriveText),
         new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "USB drive with system update 2", "Update 2", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, DriveText),
         // With the game's story recordings, see Recordings in the client part. Nobody sells them: they are found on a folder.
-        new("6b2fa3d45e81c07b92f4d041", "", "item_fieldterminal_recording1", "USB drive with recording Day 35", "Day 35", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
-        new("6b2fa3d45e81c07b92f4d042", "", "item_fieldterminal_recording2", "USB drive with recording A.P. meeting, part 1", "A.P. 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
-        new("6b2fa3d45e81c07b92f4d043", "", "item_fieldterminal_recording3", "USB drive with recording For the BEARs", "BEARs", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
-        new("6b2fa3d45e81c07b92f4d044", "", "item_fieldterminal_recording4", "USB drive with recording For the USECs", "USECs", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText),
+        new("6b2fa3d45e81c07b92f4d041", "", "item_fieldterminal_recording1", "USB drive with recording Day 35", "Day 35", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889aca77aeb067290816f1"),
+        new("6b2fa3d45e81c07b92f4d042", "", "item_fieldterminal_recording2", "USB drive with recording A.P. meeting, part 1", "A.P. 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68109c867807b4d2dd0b5df5"),
+        new("6b2fa3d45e81c07b92f4d043", "", "item_fieldterminal_recording3", "USB drive with recording For the BEARs", "BEARs", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889a2f94cca0a80b070af1"),
+        new("6b2fa3d45e81c07b92f4d044", "", "item_fieldterminal_recording4", "USB drive with recording For the USECs", "USECs", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889aab3fcaf13e48003ba7"),
+        new("6b2fa3d45e81c07b92f4d045", "", "item_fieldterminal_recording5", "USB drive with recording A.P. meeting, part 2", "A.P. 2", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889263ea36baf84d085540"),
     ];
     private const string RecordingText = "A USB drive with an old voice recording. Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA saves the recording and plays it, and the drive is used up.";
     private const string DriveText = "A USB drive with an update for one PDA, the Field PDA-7M or the Field PDA-7M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";

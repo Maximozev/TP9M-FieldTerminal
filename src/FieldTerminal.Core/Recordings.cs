@@ -9,26 +9,33 @@ namespace FieldTerminal.Core;
 /// <param name="Clip">The game's name for the sound. It comes out of the player's own game: nothing of it is in this mod.</param>
 /// <param name="Tape">The game's cassette with the same recording, which its text and the quests belong to.</param>
 /// <param name="ForQuest">A quest asks for it.</param>
-/// <param name="InTutorial">Its cassette lies in the tutorial, where a folder with the drive takes its place.</param>
-public sealed record Recording(string Id, UsbDrive Drive, string Template, string Name, string Clip, string Tape, bool ForQuest = false, bool InTutorial = false) : DriveUpdate(Id, Drive, Template, Name, 0, "");
+/// <param name="Maps">Where a folder with the drive takes the place of its cassette, by the game's names of the maps, with spaces between them.</param>
+public sealed record Recording(string Id, UsbDrive Drive, string Template, string Name, string Clip, string Tape, bool ForQuest = false, string Maps = "") : DriveUpdate(Id, Drive, Template, Name, 0, "");
 
 public static class Recordings
 {
+    private const string Start = "Sandbox_start", Labs = "laboratory laboratory_dark";
+
     public static readonly IReadOnlyList<Recording> All =
     [
-        new("day35", UsbDrive.Key, "6b2fa3d45e81c07b92f4d041", "Day 35", "sound_info_recorder_tape_usec_dialogue", "68889aca77aeb067290816f1", InTutorial: true),
-        new("ap1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d042", "A.P. meeting, part 1", "sound_info_recorder_tape_tgmeeting_01", "68109c867807b4d2dd0b5df5", true),
-        new("bears", UsbDrive.Key, "6b2fa3d45e81c07b92f4d043", "For the BEARs", "sound_info_recorder_tape_start_bear", "68889a2f94cca0a80b070af1", InTutorial: true),
-        new("usecs", UsbDrive.Key, "6b2fa3d45e81c07b92f4d044", "For the USECs", "sound_info_recorder_tape_start_usec", "68889aab3fcaf13e48003ba7", InTutorial: true),
+        new("day35", UsbDrive.Key, "6b2fa3d45e81c07b92f4d041", "Day 35", "sound_info_recorder_tape_usec_dialogue", "68889aca77aeb067290816f1", Maps: Start),
+        new("ap1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d042", "A.P. meeting, part 1", "sound_info_recorder_tape_tgmeeting_01", "68109c867807b4d2dd0b5df5", true, Labs),
+        new("bears", UsbDrive.Key, "6b2fa3d45e81c07b92f4d043", "For the BEARs", "sound_info_recorder_tape_start_bear", "68889a2f94cca0a80b070af1", Maps: Start),
+        new("usecs", UsbDrive.Key, "6b2fa3d45e81c07b92f4d044", "For the USECs", "sound_info_recorder_tape_start_usec", "68889aab3fcaf13e48003ba7", Maps: Start),
+        new("ap2", UsbDrive.Key, "6b2fa3d45e81c07b92f4d045", "A.P. meeting, part 2", "sound_info_recorder_tape_tgmeeting_02", "68889263ea36baf84d085540", true, Labs),
     ];
 
     /// <summary>In the order in which the key for tests gives them out: those for a quest first.</summary>
     public static readonly IReadOnlyList<Recording> ForTests = [.. All.OrderByDescending(r => r.ForQuest)];
 
-    public static bool IsTutorial(string? location) => string.Equals(location, "Sandbox_start", StringComparison.OrdinalIgnoreCase);
+    public static bool IsTutorial(string? location) => string.Equals(location, Start, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The recording that takes the place of a cassette which lies in this raid, or null: the cassette stays.</summary>
-    public static Recording? InPlaceOf(string? tape, string? location) => IsTutorial(location) ? All.FirstOrDefault(r => r.InTutorial && r.Tape == tape) : null;
+    public static Recording? InPlaceOf(string? tape, string? location) => 
+        string.IsNullOrEmpty(location) ? null : All.FirstOrDefault(r => r.Tape == tape && r.Maps.Split(' ').Contains(location, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>There is a cassette to look for in this raid.</summary>
+    public static bool AreIn(string? location) => All.Any(r => InPlaceOf(r.Tape, location) != null);
 
     /// <summary>
     /// The PDA of the tutorial is only lent, and the one that the player keeps has another ID. What was heard there is also noted down under this name, until the

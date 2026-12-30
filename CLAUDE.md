@@ -105,7 +105,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 30 | 5.0 | LISTEN under Take at a drive with a recording; such drives are task items; with an empty battery the drive waits | pushed, its post is gone since build 31 is up | not yet |
 | 31 | 5.0 | In the tutorial folders with drives lie where the three cassettes were, and what was heard there is on the player's own PDA afterwards | pushed, its post is gone since build 32 is up | on 5.0, by the log of a raid: Listen, "Play on PDA", the quest counts; Joel ticked Listen, Take, the empty battery, the quest and the used-up drive; no text, see 32; the tutorial is good, tried with 32 |
 | 32 | 5.0 | A list of all recordings in the Player; the text of a recording shows | pushed, its post is gone since build 33 is up | on 5.0: all good, and so are the folders in the tutorial of 31 |
-| 33 | 5.0 | No button and bar over the list in the Player while nothing plays | **posted**, `v1.1.1-dev33`, the only dev post; pushed | not yet |
+| 33 | 5.0 | No button and bar over the list in the Player while nothing plays | pushed, its post is gone since build 34 is up | not yet |
+| 34 | 5.0 | Folders with drives for both A.P. meetings in the Labs; a cassette that was found and not heard becomes its drive | **posted**, `v1.1.1-dev34`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -143,14 +144,18 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 33** (2026-12-30; zips `-dev33-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev33`, the only dev post; not run in the game yet; 4.1 is the same as build 28): the button and the bar only stand over the list of recordings while one plays (Joel: they take up space). `PlayerView.HasBar` and `Fit`, which also moves the list's button. At the text of a recording they are always there.
+- **1.1.1, dev build 34** (2026-12-30; zips `-dev34-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev34`, the only dev post; not run in the game yet; 4.1 is the same as build 28): the A.P. meetings in the Labs, and cassettes that players have already (Joel: "it should just be changed to a flashdrive").
+  - **Labs:** `Recording.Maps` says where a cassette is swapped: "ap1" and "ap2" in `laboratory` and `laboratory_dark`, not in `laboratory_event`. The quest The Unheard asks for both. Outside of the tutorial `InPlaceOfTapes` only swaps with a PDA along, from 40 m, and never when others are in a FIKA raid (`OtherPlayers.AreIn`). It looks at 25 things per frame. What the player has on the PDA or on a drive gets a folder without a drive.
+  - **`FlatPlace`** (Core) moves and turns the folder by up to 12 cm to where it lies on all nine points. Not in the tutorial, where Joel has seen the places. The log says "the folder lies on 9 of 9 points". Part 1 lies tilted, 0.38 m high: look at that one.
+  - **`HeldTapes`** (server): a found cassette is no item. The server takes it out of the inventory and keeps `CompletableItems[tape] = false`, and `ManageQuestLoot` never puts it down again. So with that note, and without the drive anywhere in the inventory, the drive goes into `QuestRaidItems`. At the start of the server and after `/client/match/local/end`: a router of our own with the same address, which the server asks last. The note stays, and the PDA sets it to true. It needs no mark of its own in the profile. A new tape needs its ID in `ItemSetup.Drives` too; `.work/start` checks that both parts have the same.
+- **1.1.1, dev build 33** (2026-12-30; zips `-dev33-` in `dist`, installed for Joel; pushed, its post is gone since build 34 is up; not run in the game yet; 4.1 is the same as build 28): the button and the bar only stand over the list of recordings while one plays (Joel: they take up space). `PlayerView.HasBar` and `Fit`, which also moves the list's button. At the text of a recording they are always there.
 - **1.1.1, dev build 32** (2026-12-30; zips `-dev32-` in `dist`, installed for Joel; pushed, its post is gone since build 33 is up; tried on 5.0, all good; 4.1 is the same as build 28): a list in the Player, and the text of a recording shows.
   - **The list (Joel: it was not obvious that a click on the name changes the recording):** the Player opens on all recordings of the PDA (`PlayerView.IsList`, `PdaPlayer.Here`), under the button and the bar. Picking one plays it and opens its text; back leads to the list, then to the apps. After a drive or "Listen" the text is open at once. A new line in `Recordings.All` is all that another tape needs here.
   - The Player never had text in the game: it asked `TapeSubtitlesStorage`, which nothing fills. The game's `ApplyTapeSubtitles` puts the lines into `EFT.SubtitlesStorage`. The simulation did not see it, as its sound is a fake with lines of its own.
   - A recording without text is now a warning in the log. "player: ... is ready, 1:57, 14 lines of text" is how it should look (A.P. 14, Day 35 17, BEARs 6, USECs 5).
 - **1.1.1, dev build 31** (2026-12-30; zips `-dev31-` in `dist`, installed for Joel; pushed, its post is gone since build 32 is up; Listen, Take, the empty battery and the quest work on 5.0, and the tutorial, tried with build 32; 4.1 is the same as build 28): folders in place of the three cassettes in the tutorial (Joel).
   - **The swap is in the client part** (`RecordingFolder.InPlaceOfTapes`): the game puts its cassettes down as always, so each side only gets its own, then a folder with the drive takes the place of each. If that fails the cassette stays. Drives cannot be put into the server's loot: they are task items, and `ManageQuestLoot` only puts those down that a quest looks for.
-  - **Only where `Recordings.InPlaceOf` says so:** the three recordings with `InTutorial`, in `Sandbox_start`. "A.P. meeting, part 1" lies in the Labs, for a quest: that one waits until Joel has seen the quest count it. On other maps the others of a FIKA group would not have the folder.
+  - **Only where `Recordings.InPlaceOf` says so:** three recordings in `Sandbox_start`, and since build 34 two in the Labs. On other maps the others of a FIKA group would not have the folder.
   - **The PDA of the tutorial is only lent**, and what is on a PDA is noted down by its ID. So it is also noted as `tutorial-<profile>`, and `PdaPlayer.TakeOver` puts it onto the player's own PDA in the next raid or in the hideout.
 - **1.1.1, dev build 30** (2026-12-30; zips `-dev30-` in `dist`, installed for Joel; pushed, its post is gone since build 31 is up; not run in the game yet; 4.1 is the same as build 28): take a drive with a recording, or listen to it (Joel).
   - **`ListenLine`** adds the game's own line LISTEN under Take (postfix of `InteractionContextHelper.GetAvailableInteractionState`), as the game does for its tapes when its recorder is worn. It runs the game's own Take, then `PdaController.UpdateListen` waits until that drive is with the player and goes on as "Play on PDA" does (`AskToInstall`). A spent drive in the port comes out by itself first (`GivesWay`); one with an update does not.
@@ -477,7 +482,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev33
+python tools/package.py dev34
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

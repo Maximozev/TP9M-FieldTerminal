@@ -36,11 +36,23 @@ internal static class RecordingTests
             Same(b, Recordings.After([a, b], a)); Same(a, Recordings.After([a, b], b)); Same(null, Recordings.After([a], a)); Same(null, Recordings.After([], a)); Same(a, Recordings.After([a, b], null)); Same(a, Recordings.After([a], b));
             True(b.ForQuest && !a.ForQuest && Recordings.All.Select(r => r.Tape).Distinct().Count() == Recordings.All.Count, "the tapes");
         });
-        test("in the tutorial three cassettes make room for a drive, and nowhere else", () =>
+        test("in the tutorial three cassettes make room for a drive, two in the Labs, and none elsewhere", () =>
         {
             Same("day35 bears usecs", string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, "sandbox_start") == r).Select(r => r.Id)));
-            True(Recordings.All.All(r => Recordings.InPlaceOf(r.Tape, "laboratory") == null && Recordings.InPlaceOf(r.Tape, null) == null) && Recordings.InPlaceOf("x", "Sandbox_start") == null && Recordings.InPlaceOf(null, "Sandbox_start") == null, "elsewhere");
+            foreach (string labs in new[] { "laboratory", "laboratory_dark", "Laboratory" }) Same("ap1 ap2", string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, labs) == r).Select(r => r.Id)));
+            True(Recordings.AreIn("sandbox_start") && Recordings.AreIn("laboratory_dark") && !Recordings.AreIn("laboratory_event") && !Recordings.AreIn("Sandbox") && !Recordings.AreIn("") && !Recordings.AreIn(null), "maps");
+            True(Recordings.All.All(r => Recordings.InPlaceOf(r.Tape, "bigmap") == null && Recordings.InPlaceOf(r.Tape, null) == null && Recordings.InPlaceOf(r.Tape, "") == null) && Recordings.InPlaceOf("x", "Sandbox_start") == null && Recordings.InPlaceOf(null, "Sandbox_start") == null, "elsewhere");
             True(Recordings.ForTests.Count == Recordings.All.Count && Recordings.ForTests[0].ForQuest, "the key");
+        });
+        test("a folder lies where it is flat: it stays when it can, moves off an edge and out of a wall", () =>
+        {
+            const float half = 0.15f, deep = 0.11f;
+            Same(new FlatPlace(0f, 0f, 0f, 9), FlatPlace.Find(half, deep, (_, _) => 0.003f));
+            FlatPlace edge = FlatPlace.Find(half, deep, (x, _) => x < 0.10f ? 0f : null); True(edge.On == 9 && edge.X < 0f && edge.X >= -0.08f, $"edge {edge}");
+            FlatPlace wall = FlatPlace.Find(half, deep, (_, z) => z > 0.05f ? 0.2f : 0f); True(wall.On == 9 && wall.Z < 0f, $"wall {wall}");
+            FlatPlace turned = FlatPlace.Find(half, deep, (x, z) => MathF.Abs(x) < 0.12f && MathF.Abs(z) < 0.16f ? 0f : null); True(turned.On == 9 && turned.Turn == 90f, $"narrow {turned}");
+            FlatPlace small = FlatPlace.Find(half, deep, (x, z) => x * x + z * z < 0.0025f ? 0f : null); True(small.On is > 0 and < 9, $"too small {small}");
+            FlatPlace none = FlatPlace.Find(half, deep, (_, _) => null); Same(new FlatPlace(0f, 0f, 0f, 0), none);
         });
         test("what was heard in the tutorial goes onto the PDA that stays, once, and with what is on it already", () =>
         {

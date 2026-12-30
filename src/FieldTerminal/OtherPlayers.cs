@@ -64,6 +64,15 @@ internal sealed class OtherPlayers
 
     public static bool IsOn => _instance != null;
 
+    /// <summary>Other people are in this raid, with FIKA.</summary>
+    public static bool AreIn()
+    {
+        if (!IsThere || Singleton<GameWorld>.Instance?.AllAlivePlayersList is not { } all) return false;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i] is { } player && player != null && !player.IsYourPlayer && player.Profile?.Info?.GroupId == Group) return true;
+        return false;
+    }
+
     /// <summary>To the others, as often as they need it.</summary>
     public static void Tell(in PdaNews news)
     {

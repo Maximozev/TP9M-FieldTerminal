@@ -8,6 +8,9 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 5.0 only**
 
+- ⬜ **The Labs, for the quest The Unheard:** two folders with USB drives lie where the cassettes "A.P. meeting, part 1" and "part 2" were. You need the quest and a PDA with you; without a PDA the cassettes stay. Look at how the folders lie there: nothing should stick through them or float. Both recordings should count for the quest. (dev34)
+- ⬜ **Cassettes you already found** and never listened to are now USB drives. Look under Tasks, "Task items on character", after the server starts and after each raid. This works for Day 35, the two A.P. meetings and the ones for BEARs and USECs. If you lose such a drive, you get it back. Other cassettes stay as they are for now. (dev34)
+- ⬜ **In a FIKA group** the cassettes in the Labs stay, because only you would see the folders. The one who takes a cassette has the drive after the raid. (dev34)
 - ⬜ **More room for the list in the Player:** the play button and the bar at the top are only there while a recording plays. When nothing plays, the list has the whole page. (dev33)
 - ⬜ **More than one recording:** while the text of one is open, the right arrow goes to the next one. (dev29)
 - ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
@@ -44,7 +47,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 **From dev31, SPT 5.0 only: drives instead of cassettes in the tutorial**
 
 - ✅ **In the tutorial** a folder with a USB drive lies where a cassette was: the one for your side, and "Day 35". Take the drive or listen to it. Look at how the folder lies there: nothing should stick through it or float.
-- ✅ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial.
+- ✅ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial. Since dev34 you get "Day 35" back.
 
 **From dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
 
@@ -54,7 +57,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 **From dev29, SPT 5.0 only: recordings count for quests**
 
-- ✅ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. So far there is one such recording: "A.P. meeting, part 1". The first `F4` in a raid gives you that one, the next one "Day 35", and so on.
+- ✅ **A quest that asks for a tape counts it** when your PDA plays the recording, in a raid with your PMC. The first `F4` in a raid gives you "A.P. meeting, part 1", then part 2, then "Day 35", and so on.
 - ✅ **A drive with a recording is used up:** plug it in and your PDA saves the recording. When you take the drive out, it is gone. A drive with a recording that this PDA already has is not used up.
 
 **From dev29, SPT 5.0 only: everyone gets a PDA**
