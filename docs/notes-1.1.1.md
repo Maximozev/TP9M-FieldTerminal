@@ -2,16 +2,22 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev27
+### To test in dev28
 
-**New in dev26 and dev27 (SPT 4.1 and 5.0)**
+**New in dev28, SPT 5.0 only: a recording for your PDA**
 
-- ⬜ **Use the PDA with your pistol up:** the arrow keys, `Enter`, `Page Up` and `Page Down`, and `Alt` + `J` for the next page now work with the PDA beside your pistol. The mouse still aims. A battery change and a USB drive still need both hands.
-- ⬜ **Filming with your pistol up** is calm now, also while you walk and run. It only gets shaky in a gunfight: when you shoot, get hit, or somebody shoots within 60 m. A few seconds after the last shot it calms down again. `]` opens the camera, `Enter` starts and stops a video, the up and down arrows zoom, and the right one changes to photos. It does not work with a scope on the pistol; red dots are fine.
-- ⬜ **0.5x zoom in the camera:** zoom out once more at 1.0x, with one hand or two, for photos and videos.
-- ⬜ **USB sounds:** plugging in and pulling out have new sounds, from real USB drives. The question on the screen, the download and the end of it each have a sound too.
-- ⬜ **Condition when you inspect a PDA:** the bar and its number now show the real condition, the same as the orange line on the icon. Before, the bar always said 5/90. The green "Condition" text below is gone.
-- ⬜ **Taking the PDA out with a rifle in your hands** (new in dev27): it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
+- ⬜ **Spawn a folder in a raid:** look at a flat place close to you, such as a table, and press `F4`. An intelligence folder with a USB drive taped to it lies there. Take the drive; the folder stays. The key is only for testing, and only for when you play alone: in a FIKA group the others do not have the folder.
+- ⬜ **Play it:** plug the drive in as usual. The new Player opens and the recording starts, with its text. `Enter` stops it and goes on, the up and down arrows jump from line to line, the left one goes back to the apps while it plays on. Your PDA keeps the recording, also without the drive.
+- ⬜ **The Player among your apps:** you can move it, but not take it away.
+
+**New in dev28 (SPT 4.1 and 5.0)**
+
+- ⬜ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol.
+
+**From dev26 and dev27 (SPT 4.1 and 5.0)**
+
+- ⬜ **USB sounds:** the small pop when a drive goes in is gone. The beep now comes after the sound of the plug and no longer on top of it.
+- ⬜ **Taking the PDA out with a rifle in your hands** (since dev27): it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
 
 **From dev25: FIKA (SPT 4.1 and 5.0)**
 
@@ -41,6 +47,10 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 ### Tested in dev26 and dev27 on SPT 5.0
 
+- ✅ **Use the PDA with your pistol up:** the arrow keys, `Enter`, `Page Up` and `Page Down`, and `Alt` + `J` for the next page now work with the PDA beside your pistol. The mouse still aims. A battery change and a USB drive still need both hands.
+- ✅ **Filming with your pistol up** is calm now, also while you walk and run. It only gets shaky in a gunfight: when you shoot, get hit, or somebody shoots within 60 m. A few seconds after the last shot it calms down again. `]` opens the camera, `Enter` starts and stops a video, the up and down arrows zoom, and the right one changes to photos. It does not work with a scope on the pistol; red dots are fine.
+- ✅ **0.5x zoom in the camera:** zoom out once more at 1.0x, with one hand or two, for photos and videos.
+- ✅ **Condition when you inspect a PDA:** the bar and its number now show the real condition, the same as the orange line on the icon. Before, the bar always said 5/90. The green "Condition" text below is gone.
 - ✅ **Arrow keys on the PDA:** the menu moves almost as soon as you press a key, together with your thumb. Hold a key down, too. In dev27 a press is no longer lost when the hand happens to let go of the PDA for a moment. Try the quests, the Apps page and the settings.
 - ✅ **Changing the theme or the interface:** no short stutter any more.
 - ✅ **Changing the battery, on both PDAs:** your right hand takes each battery with its fingertips, lifts it out and closes around it. The first one stays in the hand while the second one is picked up. The new ones come out of the closed hand the same way. Now and then your character taps the cover at the end.

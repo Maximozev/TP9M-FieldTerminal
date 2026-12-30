@@ -247,7 +247,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private readonly Material?[] _looseMaterials = new Material?[Drives.Length];
 
     /// <summary>With the game's own shader, or a plain one when the game does not have it any more.</summary>
-    private static Material? Made(Texture2D colour, Texture2D bumps, Texture2D shine)
+    internal static Material? Made(Texture2D colour, Texture2D bumps, Texture2D shine)
     {
         Shader? shader = Shader.Find("p0/Reflective/Bumped Specular SMap");
         bool game = shader != null;

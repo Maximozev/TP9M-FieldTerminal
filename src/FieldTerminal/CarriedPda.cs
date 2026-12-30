@@ -395,7 +395,7 @@ internal static class PdaInInventory
         }
     }
 
-    private const string UnloadText = "Unload battery", InstallText = "Install update";
+    private const string UnloadText = "Unload battery", InstallText = "Install update", PlayText = "Play on PDA";
 
     /// <summary>The menu of the right mouse button has a line to take the battery out, for a PDA of the player's own with one inside.</summary>
     private static void OfferUnload(ItemContext itemContext, EFT.UI.ContextInteractions<EItemInfoButton> __result)
@@ -419,12 +419,12 @@ internal static class PdaInInventory
     /// <summary>A USB drive of the player's own has a line that takes the PDA out and plugs it in.</summary>
     private static void OfferInstall(ItemContext at, EFT.UI.ContextInteractions<EItemInfoButton> menu)
     {
-        if (!IsInInventory(at) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText)) return;
-        string template = at.Item.StringTemplateId;
+        if (!IsInInventory(at) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText) || lines.ContainsKey(PlayText)) return;
+        string template = at.Item.StringTemplateId, says = DriveUpdates.Of(template) is Recording ? PlayText : InstallText;
         UnityEngine.Sprite? sign = null;
         try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Install"); }
         catch (Exception e) { Tell("The menu's line for the update has no picture", e); }
-        lines.Add(InstallText, new EFT.UI.DynamicContextInteraction(InstallText, InstallText, (Action)(() => Install(template)), sign, null, null));
+        lines.Add(says, new EFT.UI.DynamicContextInteraction(says, says, (Action)(() => Install(template)), sign, null, null));
     }
 
     private static void Install(string template)

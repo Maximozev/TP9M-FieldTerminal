@@ -4,12 +4,12 @@ using System.Linq;
 
 namespace FieldTerminal.Core;
 
-/// <summary>What is on a USB drive that Mechanic sells.</summary>
+/// <summary>What is on a USB drive: an update, or a <see cref="Recording"/>.</summary>
 /// <param name="Id">How it is noted down for a PDA. Never change it.</param>
 /// <param name="Template">The item made by the server part. Never change it either: it is in the profiles.</param>
 /// <param name="Megabytes">What the screen counts up to.</param>
 /// <param name="About">One line for the player.</param>
-public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
+public record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
 
 /// <summary>
 /// The updates there are, one for each kind of drive. What they add to a PDA is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
@@ -36,8 +36,8 @@ public static class DriveUpdates
         false;
 #endif
 
-    public static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
-    public static DriveUpdate? Of(string? template) => AreIn ? All.FirstOrDefault(u => u.Template == template) : null;
+    /// <summary>What is on the drive with this item: an update or a recording.</summary>
+    public static DriveUpdate? Of(string? template) => AreIn ? All.Concat(Recordings.All).FirstOrDefault(u => u.Template == template) : null;
 
     /// <summary>Which of the drives the player has with them goes in: the first one with something new, or else any.</summary>
     /// <returns>Its number, or -1.</returns>

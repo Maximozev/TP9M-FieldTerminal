@@ -1,0 +1,54 @@
+using FieldTerminal.Core;
+
+/// <summary>The recordings on USB drives, and where the player is in one.</summary>
+internal static class RecordingTests
+{
+    private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
+    private static void Same<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
+    private static readonly Recording Day = Recordings.All[0];
+    private static RecordingPlayer Ready()
+    {
+        var player = new RecordingPlayer();
+        player.Put(Day, "a", 20f, [SpokenLine.Read(8f, 12f, "two"), SpokenLine.Read(3f, 7.5f, "<b>One:</b> first"), SpokenLine.Read(12.5f, 19f, "three")]);
+        return player;
+    }
+
+    public static void Run(Action<string, Action> test)
+    {
+        test("recordings are drives of their own, are no updates, and a release knows none", () =>
+        {
+            bool dev = DriveUpdates.AreIn;
+            try
+            {
+                DriveUpdates.AreIn = true;
+                var all = DriveUpdates.All.Concat(Recordings.All).ToList();
+                Same(all.Count, all.Select(u => u.Template).Distinct().Count()); Same(all.Count, all.Select(u => u.Id).Distinct().Count());
+                foreach (Recording r in Recordings.All) { True(DriveUpdates.Of(r.Template) == r && r.Tape.Length == 24 && r.Clip.Length > 0 && r.Id.IndexOfAny([';', '=', '+']) < 0, r.Name); True(!DriveUpdates.All.Contains(r), "an update"); }
+                var kept = new InstalledUpdates(""); Same(0, Recordings.On("a", kept).Count); kept.Add("a", Day);
+                kept = new InstalledUpdates(kept.Text); Same(Day, Recordings.On("a", kept).Single()); Same(0, Recordings.On("b", kept).Count);
+                DriveUpdates.AreIn = false; True(DriveUpdates.Of(Day.Template) == null && Recordings.On("a", kept).Count == 0, "a release");
+            }
+            finally { DriveUpdates.AreIn = dev; }
+        });
+        test("the speaker is read out of the game's text, and no sign of its format is left", () =>
+        {
+            SpokenLine line = SpokenLine.Read(1f, 2f, "<b>USEC Operative:</b> Commander!  How <i>much</i> longer?"); Same("USEC Operative", line.Speaker); Same("Commander! How much longer?", line.Text);
+            line = SpokenLine.Read(5f, 2f, "Only words: here"); Same("", line.Speaker); Same("Only words: here", line.Text); Same(5f, line.End);
+            line = SpokenLine.Read(0f, 0f, null); Same("", line.Text + line.Speaker); Same("x", SpokenLine.Read(0f, 1f, "<b>A</b>: x").Text);
+        });
+        test("the player plays, stops where it is, ends, and begins anew after its end", () =>
+        {
+            var none = new RecordingPlayer(); True(!none.Play() && !none.Pause() && !none.Step(1) && !none.Step(-1) && none.At == -1 && none.Part == 0f, "nothing in it");
+            RecordingPlayer p = Ready(); True(!p.IsPlaying && p.Time == 0f, "it does not start by itself"); True(p.Play() && !p.Play(), "once");
+            True(!p.Heard(4f) && p.At == 0 && p.Part == 0.2f, "in the first line"); True(p.Pause() && !p.Pause() && !p.Heard(9f) && p.Time == 4f, "it stays there"); p.Play(); True(p.Time == 4f, "goes on");
+            True(p.Heard(20f) && !p.IsPlaying && p.Time == 20f, "over"); True(p.Play() && p.Time == 0f, "anew"); p.Clear(); True(p.What == null && !p.IsPlaying && p.Lines.Count == 0, "taken out");
+        });
+        test("the keys go from line to line, back to the beginning of a long one, and stay inside", () =>
+        {
+            RecordingPlayer p = Ready(); Same("first,two,three", string.Join(",", p.Lines.Select(l => l.Text))); True(p.At == -1 && !p.Step(-1), "before the first");
+            True(p.Step(1) && p.Time == 3f && p.Step(1) && p.Time == 8f, "forward"); True(p.Step(-1) && p.Time == 3f, "at once: the one before"); p.To(11f); True(p.Step(-1) && p.Time == 8f, "later: its beginning");
+            p.To(3f); True(p.Step(-1) && p.Time == 0f, "to the start"); p.To(15f); True(!p.Step(1) && p.Time == 15f, "nothing behind the last"); p.To(99f); Same(20f, p.Time); p.To(-1f); Same(0f, p.Time);
+            Same("0:00 0:09 2:02 0:00", string.Join(" ", new[] { 0f, 9.99f, 122f, -4f }.Select(RecordingPlayer.Clock)));
+        });
+    }
+}

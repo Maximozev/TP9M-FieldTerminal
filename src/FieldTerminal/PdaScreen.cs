@@ -327,7 +327,9 @@ internal sealed class PdaScreen
         RectTransform fifth = Panel(PdaPage.Settings), lines = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
         Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, Lines, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
         yield return true;
-        Apps = new AppsView(this, fifth, lines.gameObject, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
+        RectTransform recordings = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
+        var player = new PlayerView(this, recordings, Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Player, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Player);
+        Apps = new AppsView(this, fifth, lines.gameObject, recordings.gameObject, player, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
         yield return true;
         MakeFrame(_over);
         yield return true;

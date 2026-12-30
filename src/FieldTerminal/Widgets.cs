@@ -20,6 +20,7 @@ internal sealed class PdaActions
     public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
     /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
     public Func<string> Version = () => "";
+    public PdaPlayer Player = new();
 }
 
 /// <summary>A place on the page that can be clicked. The mouse is over it in units of the page, from the top left.</summary>

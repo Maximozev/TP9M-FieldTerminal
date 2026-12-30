@@ -76,7 +76,7 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
-## Where we left off (2026-12-29)
+## Where we left off (2026-12-30)
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
@@ -98,7 +98,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 24 | 4.1, 5.0 | damage on the case, lost battery cover, "Show wear" to look at each state, a USB drive dragged onto a PDA, version on the icon, blue light, no rainbow snow | pushed (`cf5d5b4`, 4.1 `faa0779`); its post is gone since build 25 is up | on 4.1: all good but the updates on the icon and the hideout, see 25; snow not tried |
 | 25 | 4.1, 5.0 | FIKA: the PDA beside the pistol and its light are seen by friends; a switch that leaves the USB drives out of a release; coloured name of an updated PDA; F3 in the hideout says why not | post deleted; pushed | no |
 | 26 | 4.1, 5.0 | Filming beside the pistol, new battery movements (thumb on the cover, pack gripped, pop by condition), several USB movements, USB sounds, quicker keys, one bar per update on the icon, condition as a line | pushed (`d93d07a`, 4.1 `ac26217`); its post is gone since build 27 is up | with build 27, on 5.0: all good but what 27 changes |
-| 27 | 4.1, 5.0 | Battery change: grip at the edge of the v2, thumb on the middle of the cover, rechargeable battery held firmly; the PDA waits for the weapon. Second version (2026-12-30): keys beside the pistol, camera shaky only in a gunfight, 0.5x zoom, real USB sounds, the condition bar in the Inspect window | **posted**, `v1.1.1-dev27`, the only dev post; pushed | first version on 5.0: battery, cover, keys, theme and USB movement are good; the second not yet |
+| 27 | 4.1, 5.0 | Battery change: grip at the edge of the v2, thumb on the middle of the cover, rechargeable battery held firmly; the PDA waits for the weapon. Second version (2026-12-30): keys beside the pistol, camera shaky only in a gunfight, 0.5x zoom, real USB sounds, the condition bar in the Inspect window | pushed (`51e4c90`, 4.1 `c288bf6`); its post is gone since build 28 is up | on 5.0: all good but the pop of the USB drive and the left hand on the weapon, see 28 |
+| 28 | 4.1, 5.0 | The left hand on the weapon after the PDA, no USB pop. SPT 5.0 only: a folder with a recording on a USB drive, and the Player | **posted**, `v1.1.1-dev28`, the only dev post; pushed | no |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -111,7 +112,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 **Being worked on:**
 
 1. **Field PDA-7M v2**, the rugged tablet as a second item (200,000 at Mechanic, batteries last 1.5 times as long). It was called "TP-9M v2" up to build 20. The first one stays "Field PDA-7M".
-   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev27" in `docs/notes-1.1.1.md` what to try.
+   - It is in `dev` since 2026-12-29 (Joel's wish), in dev builds 12 to 14 for 5.0, and in build 15 for 4.1 too. The first entry under "State" has the details, and "To test in dev28" in `docs/notes-1.1.1.md` what to try.
    - **It has its own themes** (Joel's wish, 2026-12-29): `PdaSystem` Command, Slate, Console, with colours of its own (`PdaShade`). The first PDA has `PdaInterface` and `PdaTheme`. Neither device offers the other's. `PdaStyle` is all six, `Settings.Style` picks by the device that is out (`Settings.Unit`), and `Skin` holds the layout. The page is made anew when the device changes, out of sight (`PdaScreen.Fit`).
    - **USB ports** on the top edge of both (`assets/model/usb.py`, "usb" in layout.json), and updates on flash drives, see build 19 under "State". What the updates do is open, see below.
    - Next: a raid with dev build 24 or 25 on each version.
@@ -134,13 +135,23 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 27** (2026-12-29, 4.1 and 5.0 alike; zips `-dev27-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev27`, the only dev post; the first version was played on 5.0, the second not yet): dev26 with a grip of its own at the edge of the v2, the thumb on the middle of the cover, and the pack held firmly and laid down left end first, and the PDA that waits for the weapon. 389 tests, 516 runs in each simulation and all checks pass.
+- **1.1.1, dev build 28** (2026-12-30; zips `-dev28-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev28`, the only dev post; not run in the game yet): a folder with a recording, the Player, the left hand on the weapon, no pop from the USB drive.
+  - **Recordings are for SPT 5.0 only and never come to 4.1 (Joel, 2026-12-30).** The story tapes only exist in 5.0. So the folder, the Player and the drive `6b2fa3d45e81c07b92f4d041` are not in `dev-4.1`: do not copy them there.
+  - **Why:** the game's recorder takes a second special slot. The PDA plays the tape instead, from a USB drive that is taped to an intelligence folder.
+  - **Nothing of the game is shipped.** Folder, drive model, voice and text are read from the player's own game (`RecordingFolder`, `RecordingSound`). `Recordings.All` is the list; so far there is one, Day 35.
+  - **`F4`** puts a folder in front of the player, for tests only. How the real ones get into raids, and whether hearing one here can count for the tape quests, is open.
+  - **Not made for FIKA yet:** the folder and its drive are only made on the PC of whoever pressed `F4`. The post says to use it alone.
+  - **Checks:** 399 tests (4.1: 394), 536 runs in the simulation (4.1: 525), all checkers pass.
+  - **The Player** (`PdaPlayer`, `PlayerView`) is always among the apps (`AppNames.Fixed`): it moves but cannot be taken away. It is left out of a release together with the USB drives. The server must be restarted for the new drive.
+  - **Left hand on the weapon (Joel):** the game's draw movement lifts the weapon with the right hand and the left one comes later. `GunGrip` (prefix and postfix of `Player.VisualPass`) moves the game's own mark for the left hand to its place on the weapon and puts it back afterwards; `GunHand` decides how much, and lets go once the game's own hand has been there for 0.12 s. The log says how far away it was.
+  - **USB pop (Joel):** the beep began 0.03 s after the click, on top of it. `FindsAfter` holds the question back by 0.5 s, and the plug-in sound has less below 380 Hz (`cut_usb.py`, 5.0 branch).
+- **1.1.1, dev build 27** (2026-12-29, 4.1 and 5.0 alike; zips `-dev27-` in `dist`, installed for Joel; pushed, its post is gone since build 28 is up; played on 5.0): dev26 with a grip of its own at the edge of the v2, the thumb on the middle of the cover, and the pack held firmly and laid down left end first, and the PDA that waits for the weapon. 389 tests, 516 runs in each simulation and all checks pass.
   - **Second version (2026-12-30), after Joel played it on 5.0.** He ticked keys, theme, battery, cover, pack and USB movement. What he wanted changed (391 tests, 525 runs in each simulation, all checks pass):
   - **Inspect window:** the game's `CharacteristicPanel.Show` only writes the name; bar and number come from `CompareWith(null)`, so our copy kept the text of the prefab ("5/90"). `PdaCondition.Number` writes the number. The green "Condition" text is gone (his wish), "System" stays.
   - **Keys beside the pistol** (his wish): `BesideReady`. `Press` acts at once there, with a nudge of the case; the left thumb does not move. Mouse and wheel stay the game's. Battery, USB drive, wipe and looking it over still need both hands.
   - **Camera beside the pistol:** calm as with both hands, stabilizer included; `Gunfight` in Core (own shot, a hit of 3 health or more, any shot within 60 m; 6 s, then fades) brings `ShakyHand` in.
   - **0.5x:** `LensZoom` in Core. Below 1 there is only 0.5, and the way always stops at 1.
-  - **USB sounds:** cut from real CC0 recordings by `tools/sounds/cut_usb.py`. The made ones were a hiss and a 90 Hz thump, with the game's plastic clunk on top; nothing else may sound with them. Joel has not heard them yet.
+  - **USB sounds:** cut from real CC0 recordings by `tools/sounds/cut_usb.py`. The made ones were a hiss and a 90 Hz thump, with the game's plastic clunk on top; nothing else may sound with them. Joel: great, but for a pop when it goes in, see build 28.
   - **A key press in the moment the hand lets go** (idle movement or wipe, after the key and before the thumb is down) was dropped; it now counts at once. The run "QUICK a key counts when the hand lets go" holds it.
 - **1.1.1, dev build 26** (2026-12-29, 4.1 and 5.0 alike; zips `-dev26-` in `dist`, installed for Joel; pushed, its post is gone since build 27 is up): quicker keys, new battery and USB movements, USB sounds, the condition as a line, the cover slid by the thumb, filming beside the pistol. 388 tests, 509 runs in each simulation (`Main46.cs` has the new ones) and all checks pass.
   - **Keys:** from a key to the menu line 83 ms from rest and 50 ms repeated (before 250 to 316 ms). The thumb is down when the line moves (`PadThumb`). Pages are built in parts (`PdaScreen`), so a new theme no longer costs one frame of 109 ms; `SetOptions` finishes a page that is half built first. One spike of 18 ms is unexplained; `WorkWatch` logs finer for it.
@@ -435,7 +446,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev27
+python tools/package.py dev28
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

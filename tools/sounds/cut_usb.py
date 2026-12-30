@@ -8,21 +8,21 @@ HERE, SR = pathlib.Path(__file__).parent, 48000
 OUT = HERE.parent.parent / "assets/sounds"
 
 # From, to: seconds in the recording. Click: where its last click is there. At: where that is in our sound. StickMotion's cue Touch is 0.23 s before the
-# drive is all the way in, and Out is 0.14 s before it is free. Peak in dB.
+# drive is all the way in, and Out is 0.14 s before it is free. Peak in dB. Last: what is lower than this many Hz goes, the rumble of the desk, that a small
+# speaker would make a thump of. The first of the clicks had so much of it that it popped.
 CUTS = {
-    "pda_usb_in1": ("551315", .190, .470, .321, .200, -8),
-    "pda_usb_in2": ("265755", .300, .527, .456, .200, -8),
-    "pda_usb_out1": ("155545", .050, .302, .155, .135, -11),
-    "pda_usb_out2": ("155544", .045, .330, .170, .140, -11),
-    "pda_usb_rub": ("737898", .000, .070, .005, .010, -17),
+    "pda_usb_in1": ("551315", .190, .470, .321, .200, -8, 380),
+    "pda_usb_in2": ("265755", .300, .527, .456, .200, -8, 160),
+    "pda_usb_out1": ("155545", .050, .302, .155, .135, -11, 160),
+    "pda_usb_out2": ("155544", .045, .330, .170, .140, -11, 160),
+    "pda_usb_rub": ("737898", .000, .070, .005, .010, -17, 160),
 }
 
-for name, (source, start, end, click, at, peak) in CUTS.items():
+for name, (source, start, end, click, at, peak, low) in CUTS.items():
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(HERE / "usb" / f"{source}.mp3"), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], check=True, capture_output=True).stdout
     x = np.frombuffer(raw, "<f4").astype(float)
-    # The rumble of the desk, that a small speaker would make a thump of.
     f = np.fft.rfftfreq(len(x), 1 / SR)
-    x = np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (160 / np.maximum(f, 1)) ** 6), len(x))
+    x = np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (low / np.maximum(f, 1)) ** 6), len(x))
     lead = max(0, round((at - (click - start)) * SR))
     first = round((click - at) * SR) + lead
     s = x[first:round(end * SR)].copy()

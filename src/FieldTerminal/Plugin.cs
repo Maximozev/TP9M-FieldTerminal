@@ -56,6 +56,7 @@ public sealed class Plugin : BasePlugin
         PdaInInventory.Patch(harmony);
         PdaWear.Patch(harmony); PdaWearLine.Patch(harmony);
         OtherPlayers.Patch(harmony);
+        GunGrip.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
 #if USB_DRIVES
         Logger.LogInfo("Dev build, with the USB drives");

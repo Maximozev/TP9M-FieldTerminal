@@ -222,7 +222,7 @@ internal sealed class Settings(ConfigFile c)
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
     public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Puts the fullest battery from your pockets, rig or backpack into the PDA. The old one goes where the new one was. Needs both hands on the PDA.");
-    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with an update, which you buy from Mechanic and carry in your gear, and pulls it out again when pressed once more. Needs both hands on the PDA.") : Inside("Only in dev builds."));
+    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with an update, which you buy from Mechanic, or with a recording, and pulls it out again when pressed once more. Needs both hands on the PDA.") : Inside("Only in dev builds."));
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));
     public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));
@@ -247,6 +247,10 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>Which PDA has which updates, see the class of the same name.</summary>
     public readonly ConfigEntry<string> Updates = c.Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
+    /// <summary>The same for the recordings from USB drives, see Recordings.</summary>
+    public readonly ConfigEntry<string> Recordings = c.Bind(Realism, "Kept recordings", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which recording from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
+    public readonly ConfigEntry<float> PlayerVolume = c.Bind("Sound", "Player volume", 0.8f, DriveUpdates.AreIn ? new ConfigDescription("Volume of the recordings in the PDA's player. 0 is off.", new AcceptableValueRange<float>(0f, 1f)) : Inside("Only in dev builds."));
+    public readonly ConfigEntry<KeyCode> SpawnKey = c.Bind("Keys", "Test: folder with a recording", KeyCode.F4, DriveUpdates.AreIn ? new("Only to try it out: puts a folder with a USB drive on it where you look. Take the drive and plug it into your PDA.") : Inside("Only in dev builds."));
     public bool IsRealItem => PdaType.Value == RealItem;
     public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
     private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null) => new() { Order = order, ReadOnly = readOnly, DispName = name };
@@ -280,7 +284,7 @@ internal sealed class Settings(ConfigFile c)
             Number(hold, "Height", High, 0f, 1f, 0.05f), Number(hold, "Closeness", Distance, 0f, 1f, 0.05f), Number(hold, "Motion", Motion, 0f, 2f, 0.1f), Switch(hold, "Idle movement", Idle), Number(hold, "Take out and put away speed", Speed, 0.7f, 2f, 0.1f),
             Switch(hold, "Sprint with the PDA out", CanSprint), Switch(hold, "Lower it while sprinting", LowerInSprint),
             Choice(hold, "Wheel moves", Wheel, w => w == PdaWheel.Distance ? "The PDA" : "The page"), Number(hold, "Wheel step", WheelStep, 0.05f, 1f, 0.05f),
-            Number(sound, "Volume", Volume, 0f, 1f, 0.05f), Switch(sound, "Key sounds", KeySounds), Switch(sound, "Diary sound", DiarySound),
+            Number(sound, "Volume", Volume, 0f, 1f, 0.05f), Switch(sound, "Key sounds", KeySounds), Switch(sound, "Diary sound", DiarySound), .. (PdaOption[])(DriveUpdates.AreIn ? [Number(sound, "Player volume", PlayerVolume, 0f, 1f, 0.05f)] : []),
             Switch(weather, "Rain and snow", Weather), Number(weather, "Weather amount", WeatherAmount, 0.5f, 2f, 0.1f), Switch(weather, "Automatically wipe screen", WipeAlone), Number(weather, "Wipe when covered", WipeAt, 0.1f, 1f, 0.05f), PdaOption.Number(weather, "Least time between wipes", 5f, 120f, 5f, () => WipePause.Value, v => WipePause.Value = v, v => $"{v:0} s"),
             Switch(light, "Light on the back", HasTorch), Switch(light, "On with the pistol", TorchAlways), Number(light, "Strength", TorchPower, 0.2f, 3f, 0.1f), PdaOption.Number(light, "Range", 4f, 40f, 2f, () => TorchRange.Value, v => TorchRange.Value = v, v => $"{v:0} m"), PdaOption.Number(light, "Width", 20f, 120f, 5f, () => TorchAngle.Value, v => TorchAngle.Value = v, v => $"{v:0}°"),
             Number(light, "Soft edge", TorchSoft, 0f, 1f, 0.1f), Choice(light, "Colour", TorchColour), Switch(light, "Shadows", TorchShadows),
@@ -302,7 +306,7 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Device,
 #endif
-            Accent, Tone, SecondAccent, SecondTone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, CommandColours, SlateColours, ConsoleColours, MapColours, Case, SecondCase, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
+            Accent, Tone, SecondAccent, SecondTone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, CommandColours, SlateColours, ConsoleColours, MapColours, Case, SecondCase, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, PlayerVolume, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
             HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady,
             TasksHere, TasksAny, TasksOther, DiaryObjectives, DiaryAchievements, AppLayout, AppSize, CompactSettings,
         }) e.BoxedValue = e.DefaultValue;

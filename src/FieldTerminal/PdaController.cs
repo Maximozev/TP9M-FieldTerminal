@@ -157,6 +157,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private float _changeAsked = -100f, _changeSince, _health, _lowUntil;
     private string _lowText = "";
     private readonly StickMotion _stick = new();
+    private DriveUpdate? _drive; // the one that goes in, is in, or was in last
+    private readonly PdaPlayer _recorder = new();
+    private readonly RecordingFolder _folder = new();
     private readonly System.Random _chance = new(); // which way the hands do it this time
     private PdaUnit? _stickIn; // the device with the USB stick in its port
     private string _stickPda = ""; // which one of that kind, see PdaId
@@ -372,6 +375,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _wearFailed = true;
         }
         ShowDropped();
+        UpdateFolder();
+        UpdatePlayer();
         _work.Note("raid");
         if (_device == null) _lens.Step();
 
@@ -442,7 +447,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _stickIn = null;
         _isDropped = false;
         _onGround.Clear();
+        _folder.Clear();
+        _folderFailed = false;
+        _recorder.Destroy();
         _missing = 0;
+        GunGrip.End();
         _update.Reset();
         _spent = null;
         _numberKey = _keyWaits = false;
@@ -559,7 +568,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             // Give up after a while: then the weapon never left the hands.
             _restoreWeapon = !_hands.Restore() && Time.time < _restoreUntil;
-            if (!_restoreWeapon && _hands.Returns) (_restoredAt, _missing, _nextAsk) = (Time.time, AsksAgain, Time.time + 0.5f);
+            if (!_restoreWeapon && _hands.Returns)
+            {
+                (_restoredAt, _missing, _nextAsk) = (Time.time, AsksAgain, Time.time + 0.5f);
+                GunGrip.Begin(_player!);
+            }
         }
         else if (_missing > 0) CheckWeapon(mode, now);
         if (_device == null) return;
@@ -1101,6 +1114,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         AnswerUpdate = yes => AnswerUpdate(yes),
         PickUpdate = PickUpdate,
         Version = () => Installed.Version(PdaId),
+        Player = _recorder,
     };
 
     /// <summary>For the log: what the page shows now.</summary>
@@ -1827,7 +1841,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (DriveUpdates.AreIn && keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
         {
             ForgetLostStick();
-            string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? "You have no USB drive with an update" : null;
+            string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? "You have no USB drive for the PDA" : null;
             if (not != null)
             {
                 ActionLog.Did($"USB stick key, not possible: {not}");
@@ -1857,16 +1871,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_poses.Phase == PosePhase.Drawing || _wipe.IsOn || _screen!.IsBooting) _stickAsked = Time.time; // these end by themselves
         if (!HandsCanBegin(now)) return;
         bool goesIn = !StickIsHere;
-        UsbDrive? drive = !goesIn ? _stick.Drive : _stickPick is { } picked && _item?.Carries(picked) == true ? picked.Drive : DriveAtHand()?.Drive;
+        DriveUpdate? drive = !goesIn ? _drive : _stickPick is { } picked && _item?.Carries(picked) == true ? picked : DriveAtHand();
         _stickPick = null;
         _stickAsked = -100f;
         _stickWaits = false;
         if (drive == null) return; // dropped in the meantime
+        _drive = drive;
         (_held, _dragging, _early) = (null, false, false);
         _health = Health();
         _stickSince = Time.time;
-        _stick.Start(goesIn, drive.Value, Time.time % 6.28f, StickMotion.Pick((float)_chance.NextDouble(), _stick.Style, goesIn));
-        ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Style}, {_stick.Seconds:F1} s");
+        _stick.Start(goesIn, drive.Drive, Time.time % 6.28f, StickMotion.Pick((float)_chance.NextDouble(), _stick.Style, goesIn));
+        ActionLog.Did($"USB stick ({_stick.Drive}, {drive.Name}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Style}, {_stick.Seconds:F1} s");
     }
 
     /// <summary>"Install update" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>
@@ -1880,13 +1895,13 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _item!.Look(true);
             if (!_item.IsCarried) not = "You have no Field PDA with you";
             else if (onto != null && !_item.Holds(onto.Id)) not = "Take the PDA with you first";
-            else if (onto != null && Installed.Has(onto.Id, update)) not = "This PDA has that update already";
+            else if (onto != null && update is not Recording && Installed.Has(onto.Id, update)) not = "This PDA has that update already";
         }
         ActionLog.Did($"update {(onto == null ? "chosen" : "dragged onto a PDA")} in the inventory, {update.Name}{(not == null ? "" : $", not possible: {not}")}");
         if (not != null) { _sounds.Refused(); Warn(not); return; }
         // Of two PDAs it is meant for the one that does not have it yet.
         if (onto != null) { _item!.Ask(onto); _item.Look(true); }
-        else if (_item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
+        else if (update is not Recording && _item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
         (_installs, _installUntil) = (update, Time.time + 8f);
     }
 
@@ -1939,6 +1954,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (!_hands.IsMissing || !_hands.MayRestore(now) || _hands.IsVaulting || Time.time < _hands.LoadedAt || Time.time < _noRestoreBefore) return;
         _missing--;
         _hands.AskAgain();
+        GunGrip.Begin(_player!);
         _restoredAt = Time.time;
     }
 
@@ -1958,11 +1974,17 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             (_stickIn, _stickPda) = _stick.GoesIn ? (_model.Unit.Kind, PdaId) : ((PdaUnit?)null, "");
             ActionLog.Did(_stick.GoesIn ? "the USB stick is in" : "the USB stick is out");
-            if (_stick.GoesIn)
+            if (_stick.GoesIn && _drive is Recording said)
             {
-                DriveUpdate what = DriveUpdates.For(_stick.Drive);
+                if (_recorder.Plugged(said, PdaId)) ShowPlayer();
+                else { _sounds.Refused(); Warn("The recording cannot be played"); }
+            }
+            else if (_stick.GoesIn)
+            {
+                DriveUpdate what = _drive!;
                 _updateOf = PdaId;
                 _asks = true;
+                _foundAt = Time.time + FindsAfter;
                 _update.Plugged(what, Installed.Has(_updateOf, what));
                 ActionLog.Did($"update: {_update.Stage}, {what.Name}");
             }
@@ -1977,6 +1999,49 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_stick.IsOn) return;
         ActionLog.Did($"USB stick over after {Time.time - _stickSince:F1} s");
         _lastUse = Time.time;
+    }
+
+    /// <summary>The player comes up by itself, as after a drive with a recording.</summary>
+    private void ShowPlayer()
+    {
+        if (!Plugin.Settings.Shows(PdaPage.Settings)) return; // it is heard all the same
+        if (_page != PdaPage.Settings) Open(PdaPage.Settings);
+        _screen!.Apps.OpenPlayer();
+        _contentMoves = 3;
+    }
+
+    /// <summary>Every frame: the recording goes on wherever the PDA is held, but not without power and not in the pocket.</summary>
+    private void UpdatePlayer()
+    {
+        bool runs = _screen != null && _rules.Mode != PdaMode.Hidden && HasPower && !_screen.IsBooting;
+        if (runs && _page == PdaPage.Settings && _screen!.Apps.Place == AppPlace.Player) _recorder.Look(PdaId);
+        _recorder.Update(PdaId, runs);
+    }
+
+    private bool _folderFailed;
+
+    /// <summary>Only dev builds: the key puts a folder with a recording where the player looks.</summary>
+    private void UpdateFolder()
+    {
+        if (!DriveUpdates.AreIn || _folderFailed) return;
+        try
+        {
+            string? not = null;
+            KeyCode key = Plugin.Settings.SpawnKey.Value;
+            if (key != KeyCode.None && Input.GetKeyDown(key) && !_player!.IsInventoryOpened)
+            {
+                Transform? eyes = Camera.main != null ? Camera.main.transform : null;
+                not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.All[0], eyes);
+                ActionLog.Did($"key for a folder with a recording{(not == null ? "" : $", not possible: {not}")}");
+            }
+            not ??= _folder.Update();
+            if (not != null) { _sounds.Refused(); Warn(not); }
+        }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogError($"No folders with recordings any more: {e}");
+            _folderFailed = true;
+        }
     }
 
     /// <summary>The PDA that is out: the item itself, or without items the kind of device.</summary>
@@ -2025,12 +2090,16 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     private static InstalledUpdates Installed => new(Plugin.Settings.Updates.Value);
     /// <summary>The update has something on the screen that is out.</summary>
-    private bool UpdateShows => _update.Shows && _updateOf == PdaId;
+    private bool UpdateShows => _update.Shows && _updateOf == PdaId && IsFound;
+    /// <summary>The PDA takes a moment to notice the drive. Its beep would else begin in the same instant as the click of the plug, and the two together were a pop.</summary>
+    private const float FindsAfter = 0.5f;
+    private float _foundAt;
+    private bool IsFound => Time.time >= _foundAt;
 
     private DriveUpdate? DriveAtHand()
     {
         (InstalledUpdates installed, string pda) = (Installed, PdaId);
-        return _item?.DriveAtHand(u => installed.Has(pda, u));
+        return _item?.DriveAtHand(u => u is Recording said ? PdaPlayer.Has(pda, said) : installed.Has(pda, u));
     }
 
     private void PickUpdate(bool yes)
@@ -2097,7 +2166,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         // The old page closes with it.
         if (_screen!.BootStage == BootStage.Closing) return;
         bool open = _screen.Update.IsOpen;
-        if (_screen.Update.Show(own ? _update : null)) _contentMoves = 3;
+        if (_screen.Update.Show(own && IsFound ? _update : null)) _contentMoves = 3;
         // Once for each time it is plugged in, not each time the page comes back.
         if (_asks && !open && _screen.Update.IsOpen && _update.Stage is (UpdateStage.Ask or UpdateStage.Known)) { _asks = false; _sounds.Update(_update.Stage); }
     }
@@ -2382,6 +2451,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     private void TakeOut()
     {
+        GunGrip.End();
         if (_device == null)
         {
             EndWarmUp();

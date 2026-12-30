@@ -4,8 +4,8 @@ using System.Linq;
 
 namespace FieldTerminal.Core;
 
-/// <summary>What the fifth page shows: the apps, the list of the settings' sections, or one section.</summary>
-public enum AppPlace { Home, List, Section }
+/// <summary>What the fifth page shows: the apps, the list of the settings' sections, one section, or the player for recordings.</summary>
+public enum AppPlace { Home, List, Section, Player }
 
 /// <summary>How large the apps are, and with that how many there are beside and below each other.</summary>
 public enum PdaAppSize { Automatic, Large, Normal, Small }
@@ -13,9 +13,13 @@ public enum PdaAppSize { Automatic, Large, Normal, Small }
 /// <summary>The names of what can be an app: the settings themselves, one section of them, or a single line.</summary>
 public static class AppNames
 {
-    public const string Settings = "Settings", Camera = "Camera//Photo or video";
+    public const string Settings = "Settings", Player = "Player", Camera = "Camera//Photo or video";
     /// <summary>What a new player has.</summary>
     public const string Usual = Camera + "|" + Settings;
+
+    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn.</summary>
+    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player] : [Settings];
+    public static bool Stays(string name) => Fixed.Contains(name);
 
     public static string Of(PdaOption line) => Clean($"{line.Section}/{line.Group}/{line.Name}");
     public static string Of(string section) => Clean(section + "/");
@@ -32,7 +36,7 @@ public sealed class AppBoard
 
     public AppBoard(Func<string> get, Action<string> set) => (_get, _set) = (get, set);
 
-    /// <summary>Also those that are not there now, such as a line of another map: they keep their place. The settings are always among them.</summary>
+    /// <summary>Also those that are not there now, such as a line of another map: they keep their place. Those that stay are always among them, also in a layout from before there was a player.</summary>
     public IReadOnlyList<string> All
     {
         get
@@ -41,18 +45,18 @@ public sealed class AppBoard
             if (text == _read) return _all;
             _read = text;
             _all = text.Split('|').Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
-            if (!_all.Contains(AppNames.Settings)) _all.Add(AppNames.Settings);
+            _all.AddRange(AppNames.Fixed.Where(f => !_all.Contains(f)).ToList());
             return _all;
         }
     }
 
     public bool Has(string name) => All.Contains(name);
 
-    /// <summary>Puts it at the end, or takes it away. The settings stay. Returns whether it is there now.</summary>
+    /// <summary>Puts it at the end, or takes it away, unless it is one that stays. Returns whether it is there now.</summary>
     public bool Toggle(string name)
     {
         var next = All.ToList();
-        if (name != AppNames.Settings && !next.Remove(name)) next.Add(name);
+        if (!AppNames.Stays(name) && !next.Remove(name)) next.Add(name);
         Save(next);
         return Has(name);
     }

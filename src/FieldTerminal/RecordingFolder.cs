@@ -1,0 +1,219 @@
+using Comfort.Common;
+using Diz.Jobs;
+using Diz.Resources;
+using EFT;
+using EFT.Interactive;
+using EFT.InventoryLogic;
+using FieldTerminal.Core;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using UnityEngine;
+
+namespace FieldTerminal;
+
+/// <summary>
+/// A folder that lies in the raid with a USB drive taped onto it, and a recording on the drive. The folder and the drive are the game's own models, out of
+/// the player's game. The drive is a real thing to take, as any other loot; the folder and the tape stay behind.
+/// </summary>
+internal sealed class RecordingFolder
+{
+    private const string FolderBundle = "assets/content/items/infosubject/item_info_intelligence/item_info_intelligence.bundle";
+    private const float Reach = 3f, GivesUp = 20f, Turned = 6.9f;
+    // Measured on the game's models, in metres: the cover's middle and height, and the drive, with its plug along y and its flat side towards z.
+    private static readonly Vector3 Cover = new(0f, 0.0207f, 0.005f);
+    private const float DriveWide = 0.0260f, DriveThick = 0.0095f, TapeWide = 0.021f, TapeArm = 0.020f;
+
+    private sealed class Lying
+    {
+        public required GameObject Folder, Tape;
+        public required LootItem Drive;
+        public required string Id;
+        public bool Taken;
+    }
+
+    private readonly List<Lying> _all = [];
+    private Il2CppSystem.Threading.Tasks.Task? _loads;
+    private (Recording What, Vector3 At, Quaternion Turn)? _wanted;
+    private float _until;
+    private Mesh? _taped, _loose;
+    private Material? _tape;
+
+    /// <summary>Puts one where the player looks. Its models may have to be loaded first, so it can take a moment.</summary>
+    /// <returns>Why not, or null.</returns>
+    public string? Ask(Recording what, Transform eyes)
+    {
+        if (_wanted != null) return "The folder is on its way";
+        if (!Singleton<ObjectsFactory>.Instantiated || Singleton<ItemFactory>.Instance is not { } factory) return "The raid is not ready yet";
+        if (!factory.ItemTemplates.ContainsKey(new MongoID(what.Template))) return "Restart the SPT server first";
+        if (Place(eyes) is not { } at) return "Look at a flat place close to you";
+        Vector3 ahead = Vector3.ProjectOnPlane(eyes.forward, Vector3.up);
+        if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.ProjectOnPlane(eyes.up, Vector3.up);
+        // The upper edge of the folder is away from the player.
+        _wanted = (what, at.point, Quaternion.FromToRotation(Vector3.up, at.normal) * Quaternion.LookRotation(ahead.normalized, Vector3.up));
+        _until = Time.time + GivesUp;
+        var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
+        keys.Add(new ResourceKey { path = FolderBundle });
+        keys.Add(factory.ItemTemplates[new MongoID(what.Template)].Prefab);
+        _loads = Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
+            keys.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
+        return null;
+    }
+
+    /// <summary>What the player looks at when it is flat, or else the ground below there.</summary>
+    private static RaycastHit? Place(Transform eyes)
+    {
+        const float flat = 0.8f;
+        if (Physics.Raycast(eyes.position, eyes.forward, out RaycastHit hit, Reach, SkySense.Walls) && hit.normal.y > flat) return hit;
+        Vector3 over = eyes.position + eyes.forward * (hit.collider != null ? Mathf.Max(0f, hit.distance - 0.25f) : 1.2f);
+        return Physics.Raycast(over, Vector3.down, out hit, 4f, SkySense.Walls) && hit.normal.y > flat ? hit : null;
+    }
+
+    /// <summary>Every frame of the raid.</summary>
+    /// <returns>What the player has to know, or null.</returns>
+    public string? Update()
+    {
+        foreach (Lying one in _all)
+        {
+            if (one.Taken || one.Drive != null && one.Drive.gameObject.activeInHierarchy && one.Drive.ItemId == one.Id) continue;
+            one.Taken = true;
+            if (one.Tape != null) one.Tape.GetComponent<MeshFilter>().sharedMesh = _loose ??= Strip(false);
+            ActionLog.Did("the USB drive was taken from its folder");
+        }
+        if (_wanted is not { } wanted || _loads == null) return null;
+        if (!_loads.IsCompleted)
+        {
+            if (Time.time < _until) return null;
+            End();
+            return "The folder could not be loaded";
+        }
+        bool failed = _loads.IsFaulted || _loads.IsCanceled;
+        End();
+        if (failed) return "The folder could not be loaded";
+        try { Make(wanted.What, wanted.At, wanted.Turn); return null; }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogError($"The folder with the recording could not be made: {e}");
+            return "The folder could not be made";
+        }
+    }
+
+    private void End() => (_wanted, _loads) = (null, null);
+
+    private void Make(Recording what, Vector3 at, Quaternion turn)
+    {
+        GameObject model = Singleton<IEasyAssets>.Instance.GetAsset<GameObject>(FolderBundle);
+        if (model == null) throw new InvalidOperationException("the game has no model of the folder");
+        Item item = Singleton<ItemFactory>.Instance.CreateItem(MongoID.Generate(true).ToString(), what.Template, null);
+        if (item == null) throw new InvalidOperationException("the game did not make the item");
+        item.SpawnedInSession = true;
+
+        GameObject folder = UnityEngine.Object.Instantiate(model, at, turn);
+        folder.name = "FieldTerminal folder";
+        folder.SetActive(true);
+        GameObject tape = Tape(folder.transform);
+        LootItem? drive = null;
+        try
+        {
+            // Lying on its side as on the picture: its plug to the left, turned a little.
+            Quaternion lies = turn * Quaternion.Euler(0f, 90f - Turned, 0f) * Quaternion.Euler(-90f, 0f, 0f);
+            Vector3 middle = folder.transform.TransformPoint(Cover + Vector3.up * (DriveThick / 2f));
+            drive = Singleton<GameWorld>.Instance.SetupItem(item, Singleton<GameWorld>.Instance.MainPlayer.Cast<IPlayer>(), middle, lies);
+            if (drive == null) throw new InvalidOperationException("the game did not put the item down");
+            // The game moves it by where it is heaviest. What counts is where it is seen.
+            if (drive.GetComponentInChildren<MeshRenderer>() is { } seen && seen != null) drive.transform.position += middle - seen.bounds.center;
+        }
+        catch
+        {
+            UnityEngine.Object.Destroy(folder);
+            throw;
+        }
+        _all.Add(new Lying { Folder = folder, Tape = tape, Drive = drive, Id = item.Id });
+        ActionLog.Did($"a folder with the recording {what.Name} lies at {at.x:F1} {at.y:F1} {at.z:F1}");
+    }
+
+    private GameObject Tape(Transform folder)
+    {
+        var tape = new GameObject("FieldTerminal tape");
+        tape.transform.SetParent(folder, false);
+        tape.transform.localPosition = Cover;
+        tape.transform.localRotation = Quaternion.Euler(0f, -Turned, 0f);
+        tape.AddComponent<MeshFilter>().sharedMesh = _taped ??= Strip(true);
+        tape.AddComponent<MeshRenderer>().sharedMaterial = _tape ??= Paper();
+        return tape;
+    }
+
+    /// <summary>One strip of masking tape across the drive. Once that is gone it still lies there, with a little of the bend it had.</summary>
+    internal static Mesh Strip(bool over)
+    {
+        const float half = DriveWide / 2f, off = 0.0003f;
+        (float Z, float Y)[] way = over
+            ? [(-half - TapeArm, off), (-half - 0.004f, off), (-half - 0.0012f, 0.0022f), (-half - 0.0005f, DriveThick - 0.0014f), (-half + 0.0010f, DriveThick + off),
+               (half - 0.0010f, DriveThick + off), (half + 0.0005f, DriveThick - 0.0014f), (half + 0.0012f, 0.0022f), (half + 0.004f, off), (half + TapeArm, off)]
+            : [(-half - TapeArm, off), (-half - 0.004f, off), (-half, 0.0016f), (-half + 0.004f, 0.0034f), (-0.004f, 0.0042f),
+               (0.004f, 0.0042f), (half - 0.004f, 0.0034f), (half, 0.0016f), (half + 0.004f, off), (half + TapeArm, off)];
+        var points = new List<Vector3>();
+        var ways = new List<Vector3>();
+        var places = new List<Vector2>();
+        var corners = new List<int>();
+        float all = 2f * (half + TapeArm);
+        for (int side = 0; side < 2; side++) // seen from below too, where it does not touch
+            for (int i = 0; i < way.Length; i++)
+            {
+                (float z0, float y0) = way[Math.Max(0, i - 1)];
+                (float z1, float y1) = way[Math.Min(way.Length - 1, i + 1)];
+                Vector3 up = new Vector3(0f, z1 - z0, y0 - y1).normalized * (side == 0 ? 1f : -1f);
+                for (int k = 0; k < 2; k++)
+                {
+                    points.Add(new Vector3((k == 0 ? -0.5f : 0.5f) * TapeWide - 0.002f, way[i].Y, way[i].Z));
+                    ways.Add(up);
+                    places.Add(new Vector2(k * 0.3f, (way[i].Z + all / 2f) / all));
+                }
+                if (i == 0) continue;
+                int a = points.Count - 4; // two of the step before, then two of this one
+                corners.AddRange(side == 0 ? [a, a + 2, a + 1, a + 1, a + 2, a + 3] : [a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+            }
+        var mesh = new Mesh { name = "FieldTerminal tape", hideFlags = HideFlags.DontUnloadUnusedAsset };
+        mesh.vertices = new Il2CppStructArray<Vector3>(points.ToArray());
+        mesh.normals = new Il2CppStructArray<Vector3>(ways.ToArray());
+        mesh.uv = new Il2CppStructArray<Vector2>(places.ToArray());
+        mesh.triangles = new Il2CppStructArray<int>(corners.ToArray());
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    /// <summary>Masking tape: the colour of paper with fine folds across, and hardly any shine.</summary>
+    private static Material? Paper()
+    {
+        const int size = 64;
+        Color32[] colour = new Color32[size * size], bumps = new Color32[size * size], shine = new Color32[size * size];
+        var chance = new System.Random(7);
+        float[] folds = [.. Enumerable.Range(0, size).Select(_ => (float)chance.NextDouble())];
+        for (int i = 0; i < colour.Length; i++)
+        {
+            float light = 0.90f + 0.10f * folds[i / size] + 0.04f * (float)chance.NextDouble();
+            colour[i] = new Color32((byte)(201 * light), (byte)(184 * light), (byte)(143 * light), 18);
+            bumps[i] = new Color32(255, (byte)(128 + 26f * (folds[i / size] - folds[(i / size + 1) % size])), 255, 128);
+            shine[i] = new Color32(40, 40, 40, 255);
+        }
+        Material? made = DeviceModel.Made(Picture(colour, false), Picture(bumps, true), Picture(shine, true));
+        // The mark of the game's own things: without it winter covers the tape with snow.
+        if (made != null) made.SetFloat("_StencilType", 1f);
+        return made;
+
+        static Texture2D Picture(Color32[] pixels, bool linear)
+        {
+            var picture = new Texture2D(size, size, TextureFormat.RGBA32, true, linear) { hideFlags = HideFlags.DontUnloadUnusedAsset, wrapMode = TextureWrapMode.Repeat };
+            picture.SetPixels32(new Il2CppStructArray<Color32>(pixels));
+            picture.Apply(true, true);
+            return picture;
+        }
+    }
+
+    /// <summary>The raid is over. The drives are the game's own things, and go with it.</summary>
+    public void Clear()
+    {
+        End();
+        foreach (Lying one in _all) if (one.Folder != null) UnityEngine.Object.Destroy(one.Folder);
+        _all.Clear();
+    }
+}

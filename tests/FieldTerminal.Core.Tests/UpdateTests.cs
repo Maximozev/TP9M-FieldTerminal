@@ -120,7 +120,7 @@ static class UpdateTests
         test("every drive has its own item, and both kinds are there", () =>
         {
             True(DriveUpdates.All.Select(u => u.Template).Distinct().Count() == DriveUpdates.All.Count && DriveUpdates.All.All(u => u.Template.Length == 24), "the items");
-            foreach (UsbDrive drive in Enum.GetValues(typeof(UsbDrive))) True(DriveUpdates.Of(DriveUpdates.For(drive).Template)?.Drive == drive, drive.ToString());
+            foreach (UsbDrive drive in Enum.GetValues(typeof(UsbDrive))) True(DriveUpdates.All.Count(u => u.Drive == drive) == 1, drive.ToString());
             True(DriveUpdates.Of(null) == null && DriveUpdates.Of("x") == null && DriveUpdates.All.All(u => u.Id.IndexOfAny([';', '=', '+']) < 0), "others are not");
         });
     }
