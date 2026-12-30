@@ -36,6 +36,27 @@ internal static class RecordingTests
             Same(b, Recordings.After([a, b], a)); Same(a, Recordings.After([a, b], b)); Same(null, Recordings.After([a], a)); Same(null, Recordings.After([], a)); Same(a, Recordings.After([a, b], null)); Same(a, Recordings.After([a], b));
             True(b.ForQuest && !a.ForQuest && Recordings.All.Select(r => r.Tape).Distinct().Count() == Recordings.All.Count, "the tapes");
         });
+        test("in the tutorial three cassettes make room for a drive, and nowhere else", () =>
+        {
+            Same("day35 bears usecs", string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, "sandbox_start") == r).Select(r => r.Id)));
+            True(Recordings.All.All(r => Recordings.InPlaceOf(r.Tape, "laboratory") == null && Recordings.InPlaceOf(r.Tape, null) == null) && Recordings.InPlaceOf("x", "Sandbox_start") == null && Recordings.InPlaceOf(null, "Sandbox_start") == null, "elsewhere");
+            True(Recordings.ForTests.Count == Recordings.All.Count && Recordings.ForTests[0].ForQuest, "the key");
+        });
+        test("what was heard in the tutorial goes onto the PDA that stays, once, and with what is on it already", () =>
+        {
+            bool dev = DriveUpdates.AreIn;
+            try
+            {
+                DriveUpdates.AreIn = true;
+                Recording other = Recordings.All[1];
+                string from = Recordings.Tutorial("p1");
+                var kept = new InstalledUpdates(""); True(!kept.Move(from, "a"), "from nothing");
+                kept.Add(from, Day); kept.Add("a", other); kept = new InstalledUpdates(kept.Text);
+                True(kept.Move(from, "a") && kept.Has("a", Day) && kept.Has("a", other) && !kept.Has(from, Day), kept.Text); True(!kept.Move(from, "a"), "twice"); True(!kept.Move("a", "a") && kept.Has("a", Day), "onto itself");
+                kept.Add(from, Day); True(kept.Move(from, "a") && kept.Count("a") == 2, "the same again"); kept.Add(from, Day); True(kept.Move(from, "b") && kept.Has("b", Day), "onto one with nothing");
+            }
+            finally { DriveUpdates.AreIn = dev; }
+        });
         test("the speaker is read out of the game's text, and no sign of its format is left", () =>
         {
             SpokenLine line = SpokenLine.Read(1f, 2f, "<b>USEC Operative:</b> Commander!  How <i>much</i> longer?"); Same("USEC Operative", line.Speaker); Same("Commander! How much longer?", line.Text);

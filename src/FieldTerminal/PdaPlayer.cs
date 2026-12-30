@@ -34,6 +34,23 @@ internal sealed class PdaPlayer
         return true;
     }
 
+    /// <summary>Noted down for the PDA that the player gets to keep after the tutorial.</summary>
+    public static void KeepAfterTutorial(Recording what, string profile)
+    {
+        InstalledUpdates kept = Kept;
+        kept.Add(Recordings.Tutorial(profile), what);
+        Plugin.Settings.Recordings.Value = kept.Text;
+    }
+
+    /// <summary>What was heard in the tutorial goes onto this PDA.</summary>
+    public static void TakeOver(string profile, string pda)
+    {
+        InstalledUpdates kept = Kept;
+        if (!kept.Move(Recordings.Tutorial(profile), pda)) return;
+        Plugin.Settings.Recordings.Value = kept.Text;
+        ActionLog.Did("player: the recordings from the tutorial are on this PDA now");
+    }
+
     private bool Load(Recording what, string pda)
     {
         Stop();

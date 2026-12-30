@@ -2,9 +2,14 @@
 
 ✅ means it was tried in a raid and works. So far that was on SPT 5.0, and on SPT 4.1 only for the lines that say so. The ticked FIKA line was tried by one group. ⬜ has not been tried at all.
 
-### To test in dev30
+### To test in dev31
 
-**New in dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
+**New in dev31, SPT 5.0 only: drives instead of cassettes in the tutorial**
+
+- ⬜ **In the tutorial** a folder with a USB drive lies where a cassette was: the one for your side, and "Day 35". Take the drive or listen to it. Look at how the folder lies there: nothing should stick through it or float.
+- ⬜ **What you listened to in the tutorial** is on your own PDA afterwards. A drive that you took and never plugged in is gone, as all things from the tutorial.
+
+**From dev30, SPT 5.0 only: take a drive with a recording, or listen to it**
 
 - ⬜ **Listen:** look at a USB drive with a recording and scroll down to "Listen". Your character takes it, gets the PDA out, plugs the drive in and it plays. If the drive from the last recording is still in the PDA, it comes out first. The line is only there when you have a PDA with you.
 - ⬜ **Take** puts the drive into your task items, under Tasks, "Task items on character", where the game's own tapes go too. From there you can right-click it and pick "Play on PDA", or use the key for the USB drive. You lose it when you die.

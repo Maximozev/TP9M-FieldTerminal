@@ -451,7 +451,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _isDropped = false;
         _onGround.Clear();
         _folder.Clear();
-        _folderFailed = false;
+        _folderFailed = _tookOver = false;
         _recorder.Destroy();
         _missing = 0;
         GunGrip.End();
@@ -2068,6 +2068,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         {
             // Saved on the PDA, so the drive is spent: it is seen in the port until it is pulled out. One that brought nothing new stays.
             if (!had) { _spent = said; UseUp(); }
+            if (CarriedPda.IsNeeded && Recordings.IsTutorial(_player?.Location)) PdaPlayer.KeepAfterTutorial(said, _player!.ProfileId);
             ShowPlayer();
         }
         else { _sounds.Refused(); Warn("The recording cannot be played"); }
@@ -2086,6 +2087,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void UpdatePlayer()
     {
         bool runs = _screen != null && _rules.Mode != PdaMode.Hidden && HasPower && !_screen.IsBooting;
+        if (!_tookOver && _player != null && CarriedPda.IsNeeded && PdaId.Length > 0)
+        {
+            _tookOver = true;
+            if (!Recordings.IsTutorial(_player.Location)) PdaPlayer.TakeOver(_player.ProfileId, PdaId);
+        }
         if (_unread != null && _stickIn == null) _unread = null;
         // With power back it starts up first, and that would stop the recording.
         if (!runs || !_power.IsLit) _darkUntil = Time.time;
@@ -2095,10 +2101,10 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _recorder.Update(PdaId, runs);
     }
 
-    private bool _folderFailed;
+    private bool _folderFailed, _tookOver;
     private int _folders;
 
-    /// <summary>Only dev builds: the key puts a folder with a recording where the player looks.</summary>
+    /// <summary>Only dev builds: in the tutorial folders take the place of the cassettes, and the key puts one where the player looks.</summary>
     private void UpdateFolder()
     {
         if (!DriveUpdates.AreIn || _folderFailed) return;
@@ -2109,10 +2115,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             if (key != KeyCode.None && Input.GetKeyDown(key) && !_player!.IsInventoryOpened)
             {
                 Transform? eyes = Camera.main != null ? Camera.main.transform : null;
-                not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.All[^(1 + _folders % Recordings.All.Count)], eyes); // the newest one first
+                not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.ForTests[_folders % Recordings.ForTests.Count], eyes);
                 if (not == null) _folders++;
                 ActionLog.Did($"key for a folder with a recording{(not == null ? "" : $", not possible: {not}")}");
             }
+            if (!InHideout) _folder.InPlaceOfTapes(_player!.Location);
             not ??= _folder.Update();
             if (not != null) { _sounds.Refused(); Warn(not); }
         }

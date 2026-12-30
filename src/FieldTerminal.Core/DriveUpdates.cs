@@ -96,6 +96,24 @@ public sealed class InstalledUpdates(string? saved)
         while (_all.Count > Most) _all.RemoveAt(0);
     }
 
+    /// <summary>All that is noted down for the one is now on the other.</summary>
+    /// <returns>False: there was nothing.</returns>
+    public bool Move(string from, string to)
+    {
+        int at = _all.FindIndex(a => a.Pda == from);
+        if (at < 0 || from == to) return false;
+        List<string> had = _all[at].Updates;
+        _all.RemoveAt(at);
+        int there = _all.FindIndex(a => a.Pda == to);
+        if (there >= 0)
+        {
+            had = [.. _all[there].Updates.Union(had)];
+            _all.RemoveAt(there);
+        }
+        _all.Add((to, had));
+        return true;
+    }
+
     public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
 }
 

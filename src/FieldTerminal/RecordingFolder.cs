@@ -32,7 +32,10 @@ internal sealed class RecordingFolder
 
     private readonly List<Lying> _all = [];
     private Il2CppSystem.Threading.Tasks.Task? _loads;
-    private (Recording What, Vector3 At, Quaternion Turn)? _wanted;
+    private (Recording What, Vector3 At, Quaternion Turn, LootItem? Tape)? _wanted;
+    private readonly HashSet<string> _stay = []; // cassettes that could not be replaced
+    private int _loot = -1;
+    private float _nextTapes;
     private float _until;
     private Mesh? _taped, _loose;
     private Material? _tape;
@@ -48,14 +51,42 @@ internal sealed class RecordingFolder
         Vector3 ahead = Vector3.ProjectOnPlane(eyes.forward, Vector3.up);
         if (ahead.sqrMagnitude < 0.01f) ahead = Vector3.ProjectOnPlane(eyes.up, Vector3.up);
         // The upper edge of the folder is away from the player.
-        _wanted = (what, at.point, Quaternion.FromToRotation(Vector3.up, at.normal) * Quaternion.LookRotation(ahead.normalized, Vector3.up));
+        Begin(what, at.point, Quaternion.FromToRotation(Vector3.up, at.normal) * Quaternion.LookRotation(ahead.normalized, Vector3.up), factory);
+        return null;
+    }
+
+    /// <summary>
+    /// In the tutorial: the game puts its cassettes down as always, each side only gets its own, and then a folder with the drive takes their place.
+    /// One after the other, and only looked for when there is other loot than before.
+    /// </summary>
+    public void InPlaceOfTapes(string? location)
+    {
+        if (!Recordings.IsTutorial(location) || _wanted != null || Time.time < _nextTapes) return;
+        _nextTapes = Time.time + 0.5f;
+        if (!Singleton<ObjectsFactory>.Instantiated || Singleton<ItemFactory>.Instance is not { } factory || Singleton<GameWorld>.Instance?.LootList is not { } all || all.Count == _loot) return;
+        _loot = all.Count;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i]?.TryCast<LootItem>() is not { } tape || tape == null || tape.Item is not { } item || Recordings.InPlaceOf(item.StringTemplateId, location) is not { } what) continue;
+            if (_stay.Contains(item.Id) || !tape.gameObject.activeInHierarchy || !factory.ItemTemplates.ContainsKey(new MongoID(what.Template))) continue;
+            (Vector3 at, Vector3 up) = (tape.transform.position, Vector3.up);
+            // What it lies on. Things without a wall of their own: the cassette's place is all there is to go by.
+            if (Physics.Raycast(at + Vector3.up * 0.1f, Vector3.down, out RaycastHit under, 0.25f, SkySense.Walls) && under.normal.y > 0.8f) (at, up) = (under.point, under.normal);
+            _loot = -1; // there may be another one
+            Begin(what, at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, tape.transform.eulerAngles.y, 0f), factory, tape);
+            return;
+        }
+    }
+
+    private void Begin(Recording what, Vector3 at, Quaternion turn, ItemFactory factory, LootItem? tape = null)
+    {
+        _wanted = (what, at, turn, tape);
         _until = Time.time + GivesUp;
         var keys = new Il2CppSystem.Collections.Generic.List<ResourceKey>();
         keys.Add(new ResourceKey { path = FolderBundle });
         keys.Add(factory.ItemTemplates[new MongoID(what.Template)].Prefab);
         _loads = Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
             keys.Cast<Il2CppSystem.Collections.Generic.ICollection<ResourceKey>>(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
-        return null;
     }
 
     /// <summary>What the player looks at when it is flat, or else the ground below there.</summary>
@@ -83,17 +114,40 @@ internal sealed class RecordingFolder
         {
             if (Time.time < _until) return null;
             End();
-            return "The folder could not be loaded";
+            return Failed(wanted.Tape, "The folder could not be loaded");
         }
         bool failed = _loads.IsFaulted || _loads.IsCanceled;
         End();
-        if (failed) return "The folder could not be loaded";
-        try { Make(wanted.What, wanted.At, wanted.Turn); return null; }
+        if (failed) return Failed(wanted.Tape, "The folder could not be loaded");
+        if (wanted.Tape is { } gone && (gone == null || !gone.gameObject.activeInHierarchy)) return null; // taken in the meantime
+        try
+        {
+            Make(wanted.What, wanted.At, wanted.Turn);
+            if (wanted.Tape is { } tape) Remove(tape);
+            return null;
+        }
         catch (Exception e)
         {
             Plugin.Logger.LogError($"The folder with the recording could not be made: {e}");
-            return "The folder could not be made";
+            return Failed(wanted.Tape, "The folder could not be made");
         }
+    }
+
+    /// <summary>In the tutorial the cassette stays then, and the player does not have to know.</summary>
+    private string? Failed(LootItem? tape, string why)
+    {
+        if (tape is null) return why;
+        if (tape != null && tape.Item is { } item) _stay.Add(item.Id);
+        Plugin.Logger.LogWarning($"A cassette in the tutorial stays: {why}");
+        return null;
+    }
+
+    private static void Remove(LootItem tape)
+    {
+        GameObject seen = tape.gameObject;
+        Singleton<GameWorld>.Instance.DestroyLoot(tape.Cast<IKillable>());
+        if (seen != null) seen.SetActive(false); // until the game has destroyed it
+        ActionLog.Did("a folder took the place of a cassette");
     }
 
     private void End() => (_wanted, _loads) = (null, null);
@@ -215,5 +269,7 @@ internal sealed class RecordingFolder
         End();
         foreach (Lying one in _all) if (one.Folder != null) UnityEngine.Object.Destroy(one.Folder);
         _all.Clear();
+        _stay.Clear();
+        (_loot, _nextTapes) = (-1, 0f);
     }
 }
