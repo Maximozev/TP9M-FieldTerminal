@@ -132,7 +132,6 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 # Please try
 
-- ⬜ **Both, the F12 menu:** four groups, Keys, In your hands, The PDA and Realism. Everything you changed before should still be set.
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
 - ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
