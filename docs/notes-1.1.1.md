@@ -8,6 +8,7 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **New lettering on both PDAs:** the cases now say ПНК-7М and ПНК-7М2, short for the "field handheld computer" written on the back. Their names in the game stay the same. (dev49)
 - ⬜ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away. (dev48)
 - ⬜ **Games:** with one game on a PDA, that game is among your apps as before. With more than one there is a new app, Games, with all of them inside. The left arrow goes back, first to Games and then to your apps. (dev48)
 - ⬜ **Only firmware reboots the PDA.** Snake and Falling Blocks are ready as soon as they are downloaded. The thermal camera is firmware, so the PDA still reboots with it. (dev48)

@@ -120,7 +120,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 45 | both | The app "Map" is called "Map Type" | never posted, in build 46 | yes, on 5.0 |
 | 46 | both | Snake turns at once; Falling Blocks; thermal camera | pushed, its post is gone since build 47 is up | yes, on 5.0 |
 | 47 | both | The Falling Blocks and thermal drives have Joel's own look | pushed, its post is gone since build 48 is up | yes, on 5.0 |
-| 48 | both | An app Games; a drive comes out by itself and only firmware reboots; no System update 1 and 2; a tile for the mouse | installed for Joel, **posted**, `v1.1.1-dev48`, the only dev post; pushed | not yet |
+| 48 | both | An app Games; a drive comes out by itself and only firmware reboots; no System update 1 and 2; a tile for the mouse | installed for Joel, pushed, its post is gone since build 49 is up | not yet |
+| 49 | both | The cases say ПНК-7М and ПНК-7М2 instead of ПДА-7М and ПДА-7М v2 | installed for Joel, **posted**, `v1.1.1-dev49`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -156,7 +157,10 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev48`, the only dev post; not run in the game yet), all Joel's wish:
+- **1.1.1, dev build 49** (2026-12-31, 4.1 and 5.0 alike; zips `-dev49-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev49`, the only dev post, not run in the game yet), Joel's yes to two players' remark:
+  - The cases say "ПНК-7М" and "ПНК-7М2" (`build_pda.py`, `build_rugged.py`) instead of "ПДА-7М" and "ПДА-7М v2": ПДА is only English PDA in Russian letters, ПНК is short for the "ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР" below it, and "v2" is no Soviet marking. The English names (inventory, Mechanic, screen, settings) and all IDs stay.
+  - Only the paint and ink pictures, the masks, `PDA.blend` and the two inventory bundles are new. A new bake at 2048 gives relief, gloss, metal, mesh and layout as they were, so those files, the damage and the sticker stay.
+- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, its post is gone since build 49 is up; not run in the game yet), all Joel's wish:
   - **System update 1 and 2 are gone.** `DriveUpdates.All` does not know them, and `ItemSetup` still makes both items (`IsGone`, "Empty USB drive", not sold): the server cannot load a profile with an item it does not know. "one" and "two" may still be noted down in the settings and are ignored.
   - **`DriveUpdate.IsFirmware`** decides whether the PDA reboots: only thermal. A game goes from Loads straight to Done.
   - **A drive comes out by itself:** `PdaController.PullOut`, once `UpdateFlow.IsThrough` (its light goes out then) and `LetsGo`. Nothing is counted: as long as a finished drive is in, it is tried whenever both hands are free. No text may tell the player to take it out.
@@ -296,7 +300,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - **Less work while it is away:** the copy of the player on the character page stands still (`CharacterView.Stand`), the stats count every 10 s after the first minute and at once when they are shown. The report line in the log comes every 30 s.
   - No time was measured in the game for any of this.
 - **1.1.1, dev build 21** (2026-12-29, 4.1 and 5.0 alike; zips `-dev21-` in `dist`; pushed, its post is gone since build 22 is up; not run in a raid): all of build 20, and what Joel found in it. 353 tests, 370 runs in each simulation and all checks pass.
-  - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПДА-7М v2" with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
+  - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПНК-7М2" (since build 49, before "ПДА-7М v2") with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
   - **The left hand's hold while a drive goes in** (`Cradle*` in `Units.cs`, `Tilted`, `InTheAir`): the v2's numbers were made from the first PDA's grip, so the fingers went 13 mm through the front. The wrist now bends 32 degrees at most (it was 53). `StickTests` keeps fingertips behind the case and the thumb on its front. The tools in `.work/stick` read the mod's own numbers now, not a copy.
   - **Lowered, the download goes on** (`UpdateFlow.Step` with `runs`); the restart waits until it is seen. Put away it waits, as Joel ticked.
   - **The weapon comes back with the inventory open** (`Hands.MayRestore`), but not while climbing or loading a magazine.
@@ -341,7 +345,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
   - The hold is measured with `tools/hand_preview`: 30 cm in front of the shoulders, 12 cm below, tilted 30 degrees.
   - Only patched with FIKA installed, never on a headless host. FIKA's licence (CC BY-NC-SA) does not go with ours: its source was read, nothing is copied.
 - **Field PDA-7M v2** (2026-12-29, merged into `dev` after build 11, on 4.1 since build 15): the rugged device as an item of its own, at Mechanic beside the first for 200,000. In the files it is still "Rugged".
-  - Name: "Field PDA-7M v2" (Joel, since build 21), on the case "ПДА-7М v2". Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
+  - Name: "Field PDA-7M v2" (Joel, since build 21), on the case "ПНК-7М2". Its IDs (`PdaItem.TemplateV2`, `ItemSetup.Pdas`) are in profiles like those of the first: never change them. A battery lasts `PdaItem.LifeV2` (1.5) times as long.
   - The item that is carried decides which device comes out (`PdaItem.Choose`): the one used last, or the only one with a usable battery, else the one found first. The hidden setting "Last used" remembers it. With the PDA type "Original" it is always the first. The console stays out of the DLL.
   - Hands: `DeviceUnit.Rugged` has its own `LowGrip`, `LookElbow` and `ChangeElbow`, and `InspectMotion.Shape.Rugged` its own `Look`, `Snap` and `Edges`. The poses of the first PDA twist the forearm too far on this one. `Shape.Pda` holds the first one's numbers: they are approved, leave them.
   - Dev build 13 (2026-12-29): the screen is 176.75 mm wide (it was 157.5), the power button and the keys are 10 mm lower so that the thumbs reach them from the new hold. `fit_grip.py` has rules for this device: no finger above the edge as the player sees it, none across another, none that touches the other hand's; `fit_low.py` fits the inspects with the same rules. `Aside` is 0: 26.5 degrees of it was the crossed forefinger.
@@ -547,7 +551,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev48
+python tools/package.py dev49
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.
