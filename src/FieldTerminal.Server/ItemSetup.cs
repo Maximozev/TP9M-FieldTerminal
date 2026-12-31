@@ -40,8 +40,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description, string Tape = "", bool IsGone = false);
 
     /// <summary>
-    /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
-    /// that has an item it does not know.
+    /// Only dev builds have the USB drives with games and firmware, see Directory.Build.props. A release still knows their IDs, as empty drives that nobody sells or finds:
+    /// the server cannot load a profile that has an item it does not know.
     /// </summary>
     internal static readonly bool AreSold =
 #if USB_DRIVES
@@ -55,11 +55,20 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     // The same goes for these IDs, also for the first two, which had an update on them that did nothing: they may be in a profile. The client part knows the first one of each, see DriveUpdates.
     public static readonly Drive[] Drives =
     [
+#if USB_DRIVES
         new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, EmptyText, IsGone: true),
         new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, EmptyText, IsGone: true),
         new("6b2fa3d45e81c07b92f4d051", "6b2fa3d45e81c07b92f4d0e1", "item_fieldterminal_snake", "USB drive with Snake", "Snake", "assets/content/items/fieldterminal/item_fieldterminal_snake.bundle", 25_000, SnakeText),
         new("6b2fa3d45e81c07b92f4d061", "6b2fa3d45e81c07b92f4d0f1", "item_fieldterminal_blocks", "USB drive with Falling Blocks", "Blocks", "assets/content/items/fieldterminal/item_fieldterminal_blocks.bundle", 25_000, GameText),
         new("6b2fa3d45e81c07b92f4d071", "6b2fa3d45e81c07b92f4d0f2", "item_fieldterminal_thermal", "USB drive with thermal camera", "Thermal", "assets/content/items/fieldterminal/item_fieldterminal_thermal.bundle", 450_000, ThermalText),
+#else
+        // A release has no games and no firmware. Whoever tested a dev build may still have such a drive, and it is nothing but an empty one then.
+        Left("6b2fa3d45e81c07b92f4d021", "item_fieldterminal_update1"),
+        Left("6b2fa3d45e81c07b92f4d031", "item_fieldterminal_update2"),
+        Left("6b2fa3d45e81c07b92f4d051", "item_fieldterminal_snake"),
+        Left("6b2fa3d45e81c07b92f4d061", "item_fieldterminal_blocks"),
+        Left("6b2fa3d45e81c07b92f4d071", "item_fieldterminal_thermal"),
+#endif
         // With the game's story recordings, see Recordings in the client part. Nobody sells them: they are found on a folder.
         new("6b2fa3d45e81c07b92f4d041", "", "item_fieldterminal_recording1", "USB drive with recording Day 35", "Day 35", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889aca77aeb067290816f1"),
         new("6b2fa3d45e81c07b92f4d042", "", "item_fieldterminal_recording2", "USB drive with recording A.P. meeting, part 1", "A.P. 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68109c867807b4d2dd0b5df5"),
@@ -68,9 +77,13 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         new("6b2fa3d45e81c07b92f4d045", "", "item_fieldterminal_recording5", "USB drive with recording A.P. meeting, part 2", "A.P. 2", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889263ea36baf84d085540"),
     ];
     private const string RecordingText = "A USB drive with an old voice recording. Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA saves the recording and plays it, and the drive is used up.";
+#if USB_DRIVES
     private const string SnakeText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Somebody has put tape around it and written SNAKE on that. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
     private const string GameText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
     private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the TP-9M or the TP-9M2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA reboots with it, and the drive is used up, so each PDA needs one of its own.";
+#else
+    private static Drive Left(string id, string itemName) => new(id, "", itemName, "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, EmptyText, IsGone: true);
+#endif
     private const string EmptyText = "A USB drive with nothing on it any more. The PDA has no use for it, so you can sell it.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 
@@ -200,10 +213,10 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.BackgroundColor = "orange";
         look.CanSellOnRagfair = false;
         // What is on a drive with an update is unknown until the player has examined one. It is the game that remembers.
-        look.ExaminedByDefault = AreSold && (drive.IsGone || drive.Offer.Length == 0);
+        look.ExaminedByDefault = drive.IsGone || drive.Offer.Length == 0;
         look.DiscardLimit = -1;
         // One with a recording goes to the task items, as the game's own tapes do.
-        look.QuestItem = drive.Offer.Length == 0;
+        look.QuestItem = drive.Tape.Length > 0;
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);
         loot.LootableItemBlacklist.Add(drive.Id);

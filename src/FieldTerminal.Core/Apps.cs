@@ -17,9 +17,9 @@ public static class AppNames
     /// <summary>What a new player has.</summary>
     public const string Usual = Camera + "|" + Settings;
 
-    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn, and each game is seen on a PDA with its update. More than one of them are together in Games.</summary>
+    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the recordings, see DriveUpdates, and each game is seen on a PDA with its update. More than one of them are together in Games.</summary>
     /// <remarks>The switch between the mouse and the keys is one too, so that nobody has to look for it in the settings.</remarks>
-    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player, Snake, Blocks, Games, Mouse] : [Settings, Mouse];
+    public static IReadOnlyList<string> Fixed => [Settings, .. (string[])(DriveUpdates.HasRecordings ? [Player] : []), .. (string[])(DriveUpdates.AreIn ? [Snake, Blocks, Games] : []), Mouse];
     public static bool Stays(string name) => Fixed.Contains(name);
 
     public static string Of(PdaOption line) => Clean($"{line.Section}/{line.Group}/{line.Name}");

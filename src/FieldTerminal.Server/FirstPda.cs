@@ -28,7 +28,7 @@ public class FirstPda(ISptLogger<FirstPda> logger, TemplateTable templates, Save
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        if (!ItemSetup.AreSold || !templates.Items.ContainsKey(Pda)) return Task.CompletedTask;
+        if (!templates.Items.ContainsKey(Pda)) return Task.CompletedTask;
         try { logger.Info($"[FieldTerminal] New players start with a PDA: {Start()}"); }
         catch (Exception e) { logger.Error($"[FieldTerminal] New players do not start with a PDA: {e}"); }
         foreach ((MongoId id, SptProfile profile) in profiles.GetProfiles())

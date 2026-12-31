@@ -23,7 +23,7 @@ internal static class AppTests
             True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 8, "gone");
             True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay"); True(board.Toggle(AppNames.Mouse) && board.Has(AppNames.Mouse), "the switch for the mouse too");
         });
-        test("the player is in every layout, can be moved and not taken away, and a release has none", () =>
+        test("the player is in every layout, can be moved and not taken away, and a release has it without the games", () =>
         {
             bool dev = DriveUpdates.AreIn;
             try
@@ -33,7 +33,7 @@ internal static class AppTests
                 Same("Settings,Mouse//Mouse on the PDA,Sound/,Player,Snake,Falling Blocks,Games", string.Join(",", board.All));
                 True(board.Toggle(AppNames.Player) && board.Has(AppNames.Player), "it stays"); True(board.Move(AppNames.Player, AppNames.Settings), "moved"); Same("Player|Settings|Mouse//Mouse on the PDA|Sound/|Snake|Falling Blocks|Games", text);
                 DriveUpdates.AreIn = false; text = "Settings|Sound/";
-                True(!board.Has(AppNames.Player) && !AppNames.Stays(AppNames.Player) && AppNames.Stays(AppNames.Settings), "a release");
+                True(board.Has(AppNames.Player) && !board.Has(AppNames.Snake) && !board.Has(AppNames.Games) && AppNames.Stays(AppNames.Settings), "a release");
             }
             finally { DriveUpdates.AreIn = dev; }
         });

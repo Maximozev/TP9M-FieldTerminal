@@ -17,7 +17,7 @@ internal static class ListenLine
 
     public static void Patch(Harmony harmony)
     {
-        if (DriveUpdates.AreIn) PdaInInventory.Try(harmony, typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableInteractionState), null, new HarmonyMethod(typeof(ListenLine), nameof(Offer)));
+        if (DriveUpdates.HasRecordings) PdaInInventory.Try(harmony, typeof(InteractionContextHelper), nameof(InteractionContextHelper.GetAvailableInteractionState), null, new HarmonyMethod(typeof(ListenLine), nameof(Offer)));
     }
 
     private static void Offer(GamePlayerOwner owner, Item rootItem, AvailableInteractionState __result)

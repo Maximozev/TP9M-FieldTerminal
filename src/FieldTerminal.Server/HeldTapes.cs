@@ -27,7 +27,7 @@ public class HeldTapes(ISptLogger<HeldTapes> logger, TemplateTable templates, Sa
     /// <returns>Whether the profile has something new.</returns>
     public bool Look(MongoId id)
     {
-        if (!ItemSetup.AreSold || profiles.IsProfileInvalidOrUnloadable(id) || profiles.GetProfile(id) is not { } profile) return false;
+        if (profiles.IsProfileInvalidOrUnloadable(id) || profiles.GetProfile(id) is not { } profile) return false;
         string name = profile.ProfileInfo?.Username ?? id.ToString();
         try
         {
@@ -81,7 +81,7 @@ public class HeldTapesAtStart(HeldTapes tapes, SaveServer profiles) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        if (ItemSetup.AreSold) foreach (MongoId id in profiles.GetProfiles().Keys.ToList()) tapes.Look(id);
+        foreach (MongoId id in profiles.GetProfiles().Keys.ToList()) tapes.Look(id);
         return Task.CompletedTask;
     }
 }

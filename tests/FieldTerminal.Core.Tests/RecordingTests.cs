@@ -15,7 +15,7 @@ internal static class RecordingTests
 
     public static void Run(Action<string, Action> test)
     {
-        test("recordings are drives of their own, are no updates, and a release knows none", () =>
+        test("recordings are drives of their own, are no updates, and a release has them without the updates", () =>
         {
             bool dev = DriveUpdates.AreIn;
             try
@@ -26,9 +26,11 @@ internal static class RecordingTests
                 foreach (Recording r in Recordings.All) { True(DriveUpdates.Of(r.Template) == r && r.Tape.Length == 24 && r.Clip.Length > 0 && r.Id.IndexOfAny([';', '=', '+']) < 0, r.Name); True(!DriveUpdates.All.Contains(r), "an update"); }
                 var kept = new InstalledUpdates(""); Same(0, Recordings.On("a", kept).Count); kept.Add("a", Day);
                 kept = new InstalledUpdates(kept.Text); Same(Day, Recordings.On("a", kept).Single()); Same(0, Recordings.On("b", kept).Count);
-                DriveUpdates.AreIn = false; True(DriveUpdates.Of(Day.Template) == null && Recordings.On("a", kept).Count == 0, "a release");
+                DriveUpdates.AreIn = false; True(DriveUpdates.Of(Day.Template) == Day && Recordings.On("a", kept).Count == 1 && DriveUpdates.All.All(u => DriveUpdates.Of(u.Template) == null) && DriveUpdates.Any, "a release");
+                Same("Settings,Player,Mouse//Mouse on the PDA", string.Join(",", AppNames.Fixed));
+                DriveUpdates.HasRecordings = false; True(DriveUpdates.Of(Day.Template) == null && Recordings.On("a", kept).Count == 0 && !DriveUpdates.Any && !AppNames.Stays(AppNames.Player), "none at all");
             }
-            finally { DriveUpdates.AreIn = dev; }
+            finally { (DriveUpdates.AreIn, DriveUpdates.HasRecordings) = (dev, true); }
         });
         test("from one recording to the next and around again, and none when there is only that one", () =>
         {

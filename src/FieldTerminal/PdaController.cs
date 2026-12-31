@@ -2117,7 +2117,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool OpenPicks()
     {
         ForgetLostStick();
-        bool drives = DriveUpdates.AreIn && _model.Unit.Usb != null && !InHideout && (_stickIn == null || StickIsHere);
+        bool drives = DriveUpdates.Any && _model.Unit.Usb != null && !InHideout && (_stickIn == null || StickIsHere);
         _pickable = _item!.Picks(drives, StickIsHere && !_usedUp ? _drive : null, IsKnown(), out int start);
         if (_pickable.Count == 0 || !_picks.Open(_pickable, start, _player!.InventoryController, _item.Pda)) return false;
         ActionLog.Did($"battery key held, to choose from: {string.Join(", ", _pickable.Select(p => p.Pick.Text))}");
@@ -2177,7 +2177,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void ReadStick(PlayerContext now)
     {
         Settings keys = Plugin.Settings;
-        if (DriveUpdates.AreIn && keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
+        if (DriveUpdates.Any && keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
         {
             ForgetLostStick();
             string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? _item?.HasUnknownDrive == true ? "Examine the USB drive first" : "You have no USB drive for the PDA" : null;
@@ -2267,7 +2267,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// <summary>The player could listen to a drive that lies there: during a raid, with a PDA.</summary>
     internal bool CanListen(Player? who)
     {
-        if (!DriveUpdates.AreIn || !CarriedPda.IsNeeded || who == null || who != _player || _item == null || InHideout) return false;
+        if (!DriveUpdates.Any || !CarriedPda.IsNeeded || who == null || who != _player || _item == null || InHideout) return false;
         _item.Look();
         return _item.IsCarried;
     }
@@ -2473,12 +2473,12 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// <summary>Only dev builds: folders take the place of the cassettes, and the key puts one where the player looks.</summary>
     private void UpdateFolder()
     {
-        if (!DriveUpdates.AreIn || _folderFailed) return;
+        if (!DriveUpdates.HasRecordings || _folderFailed) return;
         try
         {
             string? not = null;
             KeyCode key = Plugin.Settings.SpawnKey.Value;
-            if (key != KeyCode.None && Input.GetKeyDown(key) && !_player!.IsInventoryOpened)
+            if (DriveUpdates.AreIn && key != KeyCode.None && Input.GetKeyDown(key) && !_player!.IsInventoryOpened) // only to try it out
             {
                 Transform? eyes = Camera.main != null ? Camera.main.transform : null;
                 not = InHideout ? "Only during a raid" : eyes == null ? "The raid is not ready yet" : _folder.Ask(Recordings.ForTests[_folders % Recordings.ForTests.Count], eyes);

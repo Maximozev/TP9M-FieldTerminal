@@ -133,6 +133,7 @@ internal sealed class PdaSounds
     {
         foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_snake_eat", "pda_snake_bonus", "pda_snake_crash", "pda_snake_record", "pda_usb_in1", "pda_usb_in2", "pda_usb_out1", "pda_usb_out2", "pda_usb_rub", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
         {
+            if (!DriveUpdates.AreIn && name.StartsWith("pda_snake")) continue; // not in a release
             try { if (!_own.ContainsKey(name)) _own[name] = Load(name); }
             catch (Exception e) { ReportOnce("error", $"A PDA sound failed: {e.Message}"); }
         }

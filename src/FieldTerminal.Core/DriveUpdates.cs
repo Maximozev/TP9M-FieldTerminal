@@ -33,7 +33,7 @@ public static class DriveUpdates
     private static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
 
     /// <summary>
-    /// Whether this build has the USB drives: only dev builds do, see Directory.Build.props. A release knows no drive and no update, and whoever
+    /// Whether this build has the USB drives with games and firmware: only dev builds do, see Directory.Build.props. A release knows no drive and no update, and whoever
     /// installed one in a dev build keeps it noted down. The server part still knows the items then, or a profile with one in it would be broken.
     /// </summary>
     public static bool AreIn { get; set; } =
@@ -43,8 +43,16 @@ public static class DriveUpdates
         false;
 #endif
 
+    /// <summary>The recordings, their drives and folders, and the player: in every build for SPT 5.0, also a release. SPT 4.1 has none.</summary>
+    public static bool HasRecordings { get; set; } = true;
+    /// <summary>There is something that goes into the USB port.</summary>
+    public static bool Any => AreIn || HasRecordings;
+    private static bool Knows(DriveUpdate what) => what is Recording ? HasRecordings : AreIn;
+
     /// <summary>What is on the drive with this item: an update or a recording.</summary>
-    public static DriveUpdate? Of(string? template) => AreIn ? All.Concat(Recordings.All).FirstOrDefault(u => u.Template == template) : null;
+    public static DriveUpdate? Of(string? template) => All.Concat(Recordings.All).FirstOrDefault(u => u.Template == template && Knows(u));
+
+    internal static bool IsKnown(DriveUpdate what) => Knows(what);
 
     /// <summary>Which of the drives the player has with them goes in: the first one with something new, or else any.</summary>
     /// <returns>Its number, or -1.</returns>
@@ -99,7 +107,7 @@ public sealed class InstalledUpdates(string? saved)
         return all;
     }
 
-    public bool Has(string pda, DriveUpdate update) => DriveUpdates.AreIn && _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
+    public bool Has(string pda, DriveUpdate update) => DriveUpdates.IsKnown(update) && _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
 
     /// <summary>For the window of the item in the inventory: what is on it, and what is not.</summary>
     public string About(string pda)
