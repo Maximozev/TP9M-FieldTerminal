@@ -115,6 +115,15 @@ internal static class SatelliteTests
             True(scene.Take(Report("{\"t\":\"full\",\"seq\":3,\"raid\":false}")) && !scene.InRaid && scene.Me == null, "the raid is over");
         });
 
+        test("Satellite: a transit says where it goes, and nothing else does", () =>
+        {
+            SatelliteReport r = Raid(10f, string.Join(",", new[] { ("Transit", "TRANSIT03", "laboratory"), ("Transit", "", "bigmap"), ("Transit", "TRANSIT01", ""), ("Transit", "TRANSIT02", "gone"), ("Extract", "Gate", "bigmap") }
+                .Select((m, i) => $"{{\"id\":{i + 1},\"c\":\"{m.Item1}\",\"t\":\"{m.Item2}\",\"p\":[1,2,3],\"st\":2,\"to\":\"{m.Item3}\"}}")));
+            r.SayWhereTo(to => to switch { "laboratory" => "The Lab", "bigmap" => "Customs", _ => "" });
+            Same("TRANSIT03: The Lab|Customs|TRANSIT01|TRANSIT02|Gate", string.Join("|", r.Marks.Select(m => m.Name)));
+            Same(28, "TRANSIT02: Streets of Tarkov".Length); // the longest one still fits, see Cut
+        });
+
         test("Satellite: zooming keeps the place under the pointer, and following goes back to the player", () =>
         {
             SatelliteView view = View();

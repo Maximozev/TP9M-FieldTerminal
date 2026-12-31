@@ -8,6 +8,9 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **Transits say where they go** on the map from Satellite, such as "TRANSIT03: The Lab". (dev44)
+- ⬜ **"Map from" is called "Map"** when you have that setting pinned among your apps. It still opens the choice of map mod. (dev44)
+- ⬜ **The light goes out while you reload:** turn on the PDA's flashlight beside your pistol and reload. It goes out as the PDA goes down, and comes back once the PDA is up again. The light for videos does the same. (dev43)
 - ⬜ **A used USB drive stays gone.** When you closed the game during a raid after installing Snake or an update, the PDA kept it and you got the drive back. Now such a drive goes away within about 10 seconds of your next raid. (dev42)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 

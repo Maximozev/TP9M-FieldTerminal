@@ -18,6 +18,8 @@ public sealed class MapMark
     public int Id;
     public SatelliteKind Kind;
     public string Name = "";
+    /// <summary>Of a way to another map: the game's own word for that map, such as "bigmap".</summary>
+    public string To = "";
     public float East, North, High, Facing;
     public ExitState State = ExitState.Open;
     public float Health = -1f; // 0 to 1
@@ -43,6 +45,18 @@ public sealed class SatelliteReport
     public List<MovedMark> Moved = [];
     public List<ShotLine> Shots = [];
     public List<RaidEvent> Events = [];
+
+    /// <summary>Says of every way to another map where it goes: "TRANSIT03: The Lab". The game itself calls it only "TRANSIT03" on its sign.</summary>
+    /// <param name="nameOf">The name that the player knows for the game's word for a map.</param>
+    public void SayWhereTo(Func<string, string> nameOf)
+    {
+        foreach (MapMark m in Marks)
+        {
+            if (m.Kind != SatelliteKind.Transit || m.To.Length == 0) continue;
+            string to = nameOf(m.To);
+            m.Name = m.Name.Length == 0 ? to : to.Length == 0 ? m.Name : $"{m.Name}: {to}";
+        }
+    }
 
     private static SatelliteKind KindOf(string kind) => kind switch
     {
@@ -116,7 +130,7 @@ public sealed class SatelliteReport
     {
         var m = new MapMark();
         if (!json.Enter('{')) return null;
-        string to = "", was = "";
+        string was = "";
         int exit = -1;
         while (json.Next())
         {
@@ -127,14 +141,13 @@ public sealed class SatelliteReport
             else if (json.Is("r")) m.Facing = json.Float();
             else if (json.Is("dyn")) m.Moves = json.Flag();
             else if (json.Is("st")) exit = json.Int();
-            else if (json.Is("to")) to = json.Text();
+            else if (json.Is("to")) m.To = json.Text();
             else if (json.Is("was")) was = json.Text();
             else if (json.Is("dn")) m.IsUnconscious = json.Flag();
             else if (json.Is("hp")) { (float now, float whole, _) = json.Spot(); if (whole > 0) m.Health = Math.Clamp(now / whole, 0f, 1f); }
             else json.Skip();
         }
         if (exit >= 0) m.State = exit switch { 0 => ExitState.Closed, 1 => ExitState.Needs, 3 => ExitState.Hidden, _ => ExitState.Open };
-        if (m.Kind == SatelliteKind.Transit && m.Name.Length == 0) m.Name = to;
         if (m.Kind == SatelliteKind.Corpse && m.Name.Length == 0) m.Name = was;
         return m;
     }

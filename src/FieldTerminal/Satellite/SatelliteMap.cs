@@ -279,7 +279,11 @@ internal sealed class SatelliteMap : IMapSource, IDisposable
             if (!Connect()) return;
             _link!.Keep();
             while (_troubles.TryDequeue(out string? trouble)) Report(trouble, null);
-            for (int i = 0; i < 6 && _link.Reports.TryDequeue(out SatelliteReport? report); i++) if (_scene.Take(report)) Leave();
+            for (int i = 0; i < 6 && _link.Reports.TryDequeue(out SatelliteReport? report); i++)
+            {
+                report.SayWhereTo(Traders.PlaceTo);
+                if (_scene.Take(report)) Leave();
+            }
             if (_scene.InRaid)
             {
                 string place = _scene.Loc + "|" + _scene.Season;
