@@ -8,7 +8,8 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **New lettering on both PDAs:** the cases now say ПНК-7М and ПНК-7М2, short for the "field handheld computer" written on the back. Their names in the game stay the same. (dev49)
+- ⬜ **The second PDA is called "Field PDA-7M2" everywhere:** at Mechanic, on its icon, when it starts and in the settings. It is the same item, so you keep yours, with the theme, colours and case you picked. (dev50)
+- ⬜ **New lettering on both PDAs:** the cases now say ПНК-7М and ПНК-7М2, short for the "field handheld computer" written on the back. (dev49)
 - ⬜ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away. (dev48)
 - ⬜ **Games:** with one game on a PDA, that game is among your apps as before. With more than one there is a new app, Games, with all of them inside. The left arrow goes back, first to Games and then to your apps. (dev48)
 - ⬜ **Only firmware reboots the PDA.** Snake and Falling Blocks are ready as soon as they are downloaded. The thermal camera is firmware, so the PDA still reboots with it. (dev48)
@@ -137,7 +138,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ✅ **Arrow keys on the PDA:** the menu moves almost as soon as you press a key, together with your thumb. Hold a key down, too. In dev27 a press is no longer lost when the hand happens to let go of the PDA for a moment. Try the quests, the Apps page and the settings.
 - ✅ **Changing the theme or the interface:** no short stutter any more.
 - ✅ **Changing the battery, on both PDAs:** your right hand takes each battery with its fingertips, lifts it out and closes around it. The first one stays in the hand while the second one is picked up. The new ones come out of the closed hand the same way. Now and then your character taps the cover at the end.
-- ✅ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. In dev27 the fingers lie on the edge of the PDA-7M v2 too, where they hung above it, and the thumb is on the middle of the cover on both. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
+- ✅ **The battery cover, on both PDAs:** your right hand holds the edge of the PDA and the thumb slides the cover open. In dev27 the fingers lie on the edge of the PDA-7M2 too, where they hung above it, and the thumb is on the middle of the cover on both. At the end it slides it shut the same way, and it clicks into place. On a PDA in good condition it pops shut hard and loud. The more worn it is, the weaker the pop.
 - ✅ **The rechargeable battery, on both PDAs:** new in dev27: your thumb and two fingers grip it and lift it out, and it no longer slides around in the hand. The new one goes in with its left end first and is laid down to the right.
 - ✅ **Plugging a USB drive in and out:** there are several movements now, picked at random. Sometimes your character looks at the drive first, misses the port, or has to push twice. Try it a few times with both PDAs.
 
@@ -173,7 +174,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ✅ **Drop the PDA with the USB drive in it:** you can plug the drive into another PDA. Before, no drive would go in for the rest of the raid.
 - ✅ **Drop the USB drive during the download:** the PDA stops and nothing is installed.
 - ✅ **Long raids:** the PDA does less work while it is away. Tell us if anything on it is slow to update when you take it out: the stats, the quests or your character.
-- ✅ **The second PDA is now the "Field PDA-7M v2".** Its case has Russian lettering like the first one's, and stickers on the back: look it over with `L`. Yours should still have the theme, colours and case you picked for it.
+- ✅ **The second PDA is now the "Field PDA-7M2".** Its case has Russian lettering like the first one's, and stickers on the back: look it over with `L`. Yours should still have the theme, colours and case you picked for it.
 - ✅ **Your left hand while you plug a drive in or out:** the wrist stays nearly straight, no finger goes through the screen, and the thumb lies on the front. Look at it with both PDAs and with both drives.
 - ✅ **Lower the PDA during the download:** the download goes on. It restarts once you look at the PDA again. Put away in your gear it still waits.
 - ✅ **Put the PDA away and open your inventory right after:** your weapon should come up while the inventory is open.
@@ -203,9 +204,9 @@ PDAs no longer turn up at Fence, in the scav case or as rewards, where they came
 ### Tested in dev19 on SPT 5.0
 
 - ✅ **Install it:** the PDA asks "Install" or "Later", with the mouse, or with the arrow keys and OK. Then it downloads, reboots and says that the update is installed.
-- ✅ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the v2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
-- ✅ **Its own colours:** under Look you can now also pick Colours, Accent and Background for the v2. Ember, Cobalt, Rosewood, Graphite, Brass and Ultraviolet are only on the v2. Each of its themes keeps the colours you picked for it.
-- ✅ **A case for each PDA:** pick a metal on one of them. The other one should keep its own. The v2 starts with the grey case, so pick yours again there.
+- ✅ **Its own themes:** Command, Slate and Console, under Look in the Settings app. They are only on the PDA-7M2, and the themes of the first PDA are only on that one. Try each of them on every page, and look at their start-up screens.
+- ✅ **Its own colours:** under Look you can now also pick Colours, Accent and Background for the PDA-7M2. Ember, Cobalt, Rosewood, Graphite, Brass and Ultraviolet are only on the PDA-7M2. Each of its themes keeps the colours you picked for it.
+- ✅ **A case for each PDA:** pick a metal on one of them. The other one should keep its own. The PDA-7M2 starts with the grey case, so pick yours again there.
 - ✅ **Switch between the two PDAs:** each should keep its own theme, colours and case.
 
 ### Tested in dev16 on SPT 5.0
@@ -217,7 +218,7 @@ PDAs no longer turn up at Fence, in the scav case or as rewards, where they came
 
 ### Tested in dev15
 
-**Field PDA-7M v2 (SPT 4.1 and 5.0, ticked on 4.1)**
+**Field PDA-7M2 (SPT 4.1 and 5.0, ticked on 4.1)**
 
 - ✅ **Buy it from Mechanic** for 200,000 roubles and look at it in your inventory. Its name should be on the case.
 - ✅ **Take it out in a raid without the first PDA on you**, go through the pages and open the camera. It does all that the first one does, and the same battery lasts 50% longer.

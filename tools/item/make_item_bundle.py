@@ -9,7 +9,7 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
-arguments.add_argument("--device", choices=("pda", "rugged", "snake", "blocks", "thermal"), default="pda", help="the first PDA, the v2, or a USB drive")
+arguments.add_argument("--device", choices=("pda", "rugged", "snake", "blocks", "thermal"), default="pda", help="the first PDA, the PDA-7M2, or a USB drive")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
 arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")

@@ -25,10 +25,10 @@ static class CarriedTests
         test("of two PDAs the one used last comes out, or the only one that works, or the one found first", () =>
         {
             CarriedOne a = One("a", First), b = One("b", V2);
-            Eq(null, Pick([]), "none carried"); Eq("b", Pick([b]), "only the v2");
-            Eq("a", Pick([a, b]), "found first"); Eq("b", Pick([b, a]), "the v2 found first");
+            Eq(null, Pick([]), "none carried"); Eq("b", Pick([b]), "only the PDA-7M2");
+            Eq("a", Pick([a, b]), "found first"); Eq("b", Pick([b, a]), "the PDA-7M2 found first");
             Eq("b", Pick([a, b], last: "b"), "used last"); Eq("a", Pick([a, b], last: "gone"), "the last one is gone");
-            foreach (float flat in new[] { 0f, -1f }) { Eq("b", Pick([One("a", First, flat), b], last: "a"), "only the v2 works"); Eq("a", Pick([a, One("b", V2, flat)], last: "b"), "only the first works"); }
+            foreach (float flat in new[] { 0f, -1f }) { Eq("b", Pick([One("a", First, flat), b], last: "a"), "only the PDA-7M2 works"); Eq("a", Pick([a, One("b", V2, flat)], last: "b"), "only the first works"); }
             Eq("b", Pick([One("a", First, 80f, PowerSource.NotAccepted), b], last: "a"), "a battery that is not accepted does not count");
             Eq("b", Pick([One("a", First, 0f), One("b", V2, 0f)], last: "b"), "none works: the last one"); Eq("a", Pick([One("a", First, 0f), One("b", V2, 0f)]), "none works: the first one");
         });
@@ -56,9 +56,9 @@ static class CarriedTests
             CarriedOne a = One("a", First), empty = One("b", V2, 0f);
             Eq("b", Pick([a, empty], asked: "b", last: "a"), "asked for"); Eq("a", Pick([a, empty], asked: "b", inHands: First, last: "a"), "the one in the hands is read until it is away"); Eq("a", Pick([a], asked: "b"), "it is gone");
         });
-        test("the v2 lasts half as long again on every battery", () =>
+        test("the PDA-7M2 lasts half as long again on every battery", () =>
         {
-            Eq(1.5f, PdaItem.LifeV2, "constant"); Eq(1f, PdaItem.Life(First), "the first"); Eq(1f, PdaItem.Life(null), "none"); Eq(1.5f, PdaItem.Life(V2), "the v2");
+            Eq(1.5f, PdaItem.LifeV2, "constant"); Eq(1f, PdaItem.Life(First), "the first"); Eq(1f, PdaItem.Life(null), "none"); Eq(1.5f, PdaItem.Life(V2), "the PDA-7M2");
             foreach (BatteryType b in Batteries.All)
             {
                 float one = 100f, two = 100f;
@@ -67,12 +67,12 @@ static class CarriedTests
             }
             Eq(First, PdaItem.UnitOf(PdaItem.Template), "template"); Eq(V2, PdaItem.UnitOf(PdaItem.TemplateV2), "template"); Eq(false, PdaItem.Is("5783c43d2459774bbe137486") || PdaItem.Is(null), "a wallet is no PDA");
         });
-        test("the server part sells the two PDAs, the v2 for twice as much, and the drives of all updates, and no ID is used twice", () =>
+        test("the server part sells the two PDAs, the PDA-7M2 for twice as much, and the drives of all updates, and no ID is used twice", () =>
         {
             string server = Text("src/FieldTerminal.Server/ItemSetup.cs");
             var rows = Regex.Matches(server, "new\\(\"([0-9a-f]{24})\", \"([0-9a-f]{24})\", \"([0-9a-f]{24})\", \"([0-9a-f]{24})\", \"(\\w+)\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\", ([0-9_]+),").Cast<Match>().ToList();
             Eq(2, rows.Count, "items"); Eq(PdaItem.Template, rows[0].Groups[1].Value, "first"); Eq(PdaItem.TemplateV2, rows[1].Groups[1].Value, "v2");
-            Eq("Field PDA-7M", rows[0].Groups[6].Value, "name"); Eq("Field PDA-7M v2", rows[1].Groups[6].Value, "name");
+            Eq("Field PDA-7M", rows[0].Groups[6].Value, "name"); Eq("Field PDA-7M2", rows[1].Groups[6].Value, "name");
             Eq("100_000", rows[0].Groups[9].Value, "price"); Eq("200_000", rows[1].Groups[9].Value, "price");
             // These are in the profiles.
             Eq("6b2fa3d45e81c07b92f4d001 6b2fa3d45e81c07b92f4d002 6b2fa3d45e81c07b92f4d0a1 6b2fa3d45e81c07b92f4d0a4", string.Join(" ", Enumerable.Range(1, 4).Select(i => rows[0].Groups[i].Value)), "the first PDA's own");
@@ -87,7 +87,7 @@ static class CarriedTests
             if (!server.Contains("if (!AreSold || drive.IsGone")) throw new Exception("the empty ones are sold");
             string bundles = Text("src/FieldTerminal.Server/bundles.json"), pack = Text("tools/package.py");
             foreach (Match row in rows) if (!bundles.Contains($"\"{row.Groups[8].Value}\"")) throw new Exception($"{row.Groups[8].Value} is not in bundles.json");
-            if (!pack.Contains("(\"\", \"_v2\", \"_snake\", \"_blocks\", \"_thermal\")")) throw new Exception("the zip has no bundle for the v2");
+            if (!pack.Contains("(\"\", \"_v2\", \"_snake\", \"_blocks\", \"_thermal\")")) throw new Exception("the zip has no bundle for the PDA-7M2");
         });
     }
 }
