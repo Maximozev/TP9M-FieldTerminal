@@ -14,10 +14,10 @@ public static class PdaItem
     /// <summary>The item made by the server part. Never change it: it is in the profiles.</summary>
     public const string Template = "6b2fa3d45e81c07b92f4d001";
 
-    /// <summary>The PDA-7M2. Never change it either.</summary>
+    /// <summary>The TP-9M2. Never change it either.</summary>
     public const string TemplateV2 = "6b2fa3d45e81c07b92f4d011";
 
-    /// <summary>The same battery lasts this much longer in the PDA-7M2.</summary>
+    /// <summary>The same battery lasts this much longer in the TP-9M2.</summary>
     public const float LifeV2 = 1.5f;
 
     /// <summary>Which device an item is, or null: it is no PDA.</summary>

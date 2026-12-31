@@ -226,7 +226,7 @@ def decals():
         for ob in objs: bpy.data.objects.remove(ob)
         objs.clear()
     # front: names of the lights and keys, arrows on the pad, signs on the four keys
-    text("ПНК-7М", -.0860, -.0655, .0042, "LEFT"); text("№ 0417", .0770, -.0655, .0038, "RIGHT")
+    text("ТП-9М", -.0860, -.0655, .0042, "LEFT"); text("№ 0417", .0770, -.0655, .0038, "RIGHT")
     px, pz = POWER; text("ПИТ", px - .0010, pz - .0121, .0041)
     qx, qz = PAD; a = .0011
     for dx, dz in ((0, 1), (0, -1), (1, 0), (-1, 0)):
@@ -237,7 +237,7 @@ def decals():
     x, z = KEYS[3]; arc(x, z, .0014, .0021, 0, 360, "dark")
     draw("front")
     # back: name, warning, radiation sign on a yellow sticker, and a count somebody kept
-    text("ПНК-7М", -.001, .0445, .0125, ink="dark"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", -.001, .0330, .0040); text("ИЗГОТОВЛЕНО В СССР   3,6 В", -.001, .0265, .0036)
+    text("ТП-9М", -.001, .0445, .0125, ink="dark"); text("ТЕРМИНАЛ ПОЛЕВОЙ", -.001, .0330, .0040); text("ИЗГОТОВЛЕНО В СССР   3,6 В", -.001, .0265, .0036)
     x, z = .076, .036; shape([(x + .0165*math.cos(math.radians(90 + 120*i)), z - .003 + .0165*math.sin(math.radians(90 + 120*i))) for i in range(3)], "black", -.002)
     shape([(x + .0140*math.cos(math.radians(90 + 120*i)), z - .003 + .0140*math.sin(math.radians(90 + 120*i))) for i in range(3)], "yellow", -.001)
     arc(x, z - .003, 0, .0011, 0, 360, "black"); [arc(x, z - .003, .0017, .0056, 60 + 120*i, 120 + 120*i, "black", 10) for i in range(3)]

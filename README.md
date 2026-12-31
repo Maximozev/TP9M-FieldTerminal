@@ -97,7 +97,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 **The PDA**
 
 - Mechanic sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
-- He also sells the Field PDA-7M2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
+- He also sells the TP-9M2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
 - It takes up one cell, weighs nothing and fits the special slots
 - It works from anywhere in your gear, even your backpack or secure container
 - You can put it on a number key
@@ -234,7 +234,7 @@ You need none of these.
 
 ## If something does not work
 
-- **`J` says you have no Field PDA:** buy one from Mechanic and put it in your gear, or set **PDA type** to **Original**.
+- **`J` says you have no PDA:** buy one from Mechanic and put it in your gear, or set **PDA type** to **Original**.
 - **The map page is empty:** install Dynamic Maps or Satellite for your SPT.
 - **`R` does nothing for the battery:** you need both hands on the PDA and a fuller battery in your pockets, rig or backpack.
 - **Anything else:** look in `BepInEx/LogOutput.log` for lines with `Maximozev-FieldTerminal`. Send that file along and say what you were doing.

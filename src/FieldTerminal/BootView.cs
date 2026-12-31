@@ -90,7 +90,7 @@ internal sealed class BootView
     /// <summary>A name on worn glass, and a line that fills.</summary>
     private Action<float> Zone(PdaScreen screen)
     {
-        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle - 44f, W, 40f, 34f, Palette.Text, TextAlignmentOptions.Center, "PDA-7M"),
+        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle - 44f, W, 40f, 34f, Palette.Text, TextAlignmentOptions.Center, "TP-9M"),
             what = screen.Text(_page!, 0f, Middle - 6f, W, 18f, 13f, Palette.Ash, TextAlignmentOptions.Center, "Field Terminal"), step = screen.Text(_page!, 0f, Middle + 40f, W, 16f, 12f, Palette.Ash, TextAlignmentOptions.Center);
         const float wide = 170f;
         PdaScreen.Box(_page!, (W - wide) / 2f, Middle + 30f, wide, 2.4f, Palette.Line);
@@ -118,7 +118,7 @@ internal sealed class BootView
         Skin.Lines(block.transform, Palette.Edge, Palette.Edge, 1f);
         PdaScreen.Box(block.transform, 0f, 38f, wide, 1f, Palette.Edge);
         PdaScreen.Box(block.transform, 0f, 72f, wide, 1f, Palette.Edge);
-        screen.Text(block.transform, 12f, 3f, 150f, 33f, 25f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M2");
+        screen.Text(block.transform, 12f, 3f, 150f, 33f, 25f, Palette.Text, TextAlignmentOptions.Left, "TP-9M2");
         screen.Text(block.transform, wide - 92f, 3f, 80f, 33f, 13f, Palette.Accent, TextAlignmentOptions.Right, "Command");
         TextMeshProUGUI step = screen.Text(block.transform, 12f, 39f, wide - 24f, 32f, 13f, Palette.Soft, TextAlignmentOptions.Left);
         PdaScreen.Box(block.transform, 12f, 84f, wide - 24f, 8f, Palette.Line);
@@ -142,7 +142,7 @@ internal sealed class BootView
         Color[] colours = [Palette.Accent, Palette.Edge, Palette.Edge, Palette.Accent];
         Image[] tiles = [.. Enumerable.Range(0, 4).Select(i => PdaScreen.Box(_page!, left + i % 2 * (tile + gap), top + i / 2 * (tile + gap), tile, tile, colours[i]))];
         foreach (Image one in tiles) screen.Skin.Round(one);
-        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle + 8f, W, 30f, 24f, Palette.Text, TextAlignmentOptions.Center, "PDA-7M2");
+        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle + 8f, W, 30f, 24f, Palette.Text, TextAlignmentOptions.Center, "TP-9M2");
         const int dots = 5;
         Image[] dot = [.. Enumerable.Range(0, dots).Select(i => PdaScreen.Box(_page!, W / 2f + (i - (dots - 1) / 2f) * 14f - 3f, Middle + 56f, 6f, 6f, Palette.Accent))];
         foreach (Image one in dot) screen.Skin.Round(one, null, 3f);
@@ -167,7 +167,7 @@ internal sealed class BootView
     /// <summary>What a computer says while it starts, line after line.</summary>
     private Action<float> Console(PdaScreen screen)
     {
-        (string What, string Is)[] lines = [("PDA-7M2 console", ""), ("memory", "ok"), ("battery", "ok"), ("display", "ok"), ("receiver", "ok"), ("map", "loaded"), ("tasks", "loaded"), ("diary", "loaded"), ("start pages", "")];
+        (string What, string Is)[] lines = [("TP-9M2 console", ""), ("memory", "ok"), ("battery", "ok"), ("display", "ok"), ("receiver", "ok"), ("map", "loaded"), ("tasks", "loaded"), ("diary", "loaded"), ("start pages", "")];
         const float row = 17f, left = 16f;
         (TextMeshProUGUI What, TextMeshProUGUI Is)[] rows = [.. lines.Select((line, i) => (screen.Text(_page!, left, 18f + i * row, 200f, row, 13f, i == 0 ? Palette.Accent : Palette.Text, TextAlignmentOptions.Left, line.What),
             screen.Text(_page!, left + 150f, 18f + i * row, 100f, row, 13f, Palette.Green, TextAlignmentOptions.Left, line.Is)))];
@@ -196,7 +196,7 @@ internal sealed class BootView
         screen.Skin.Edge(small);
         screen.Skin.Edge(PdaScreen.Box(small.transform, 7f, 5f, 28f, 21f, Palette.Accent), true);
         PdaScreen.Box(small.transform, 38f, 11f, 4.5f, 4.5f, Palette.Ink);
-        screen.Text(box.transform, 78f, 31f, wide - 84f, 21f, 18f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M Handheld");
+        screen.Text(box.transform, 78f, 31f, wide - 84f, 21f, 18f, Palette.Text, TextAlignmentOptions.Left, "TP-9M Handheld");
         TextMeshProUGUI step = screen.Text(box.transform, 78f, 52f, wide - 84f, 16f, 12.5f, Palette.Ash, TextAlignmentOptions.Left);
         Image bar = PdaScreen.Box(box.transform, 16f, 86f, wide - 32f, 18f, Palette.Ink);
         screen.Skin.Edge(bar, true);
@@ -224,7 +224,7 @@ internal sealed class BootView
             return corner;
         })];
         const float list = 236f;
-        screen.Text(_page!, list, Middle - 70f, 190f, 26f, 23f, Palette.Text, TextAlignmentOptions.Left, "PDA-7M");
+        screen.Text(_page!, list, Middle - 70f, 190f, 26f, 23f, Palette.Text, TextAlignmentOptions.Left, "TP-9M");
         string[] parts = ["Receiver", "Map", "Tasks", "Diary", "Display"];
         (TextMeshProUGUI Name, TextMeshProUGUI Is)[] rows = [.. parts.Select((p, i) => (screen.Text(_page!, list, Middle - 36f + i * 18f, 110f, 17f, 13.5f, Palette.Ash, TextAlignmentOptions.Left, p),
             screen.Text(_page!, list + 90f, Middle - 36f + i * 18f, 70f, 17f, 13.5f, Palette.Green, TextAlignmentOptions.Right)))];

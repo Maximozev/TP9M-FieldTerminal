@@ -6,11 +6,11 @@ public enum PdaTone { Charcoal, Olive, Slate, Black, Navy, Umber, Pine }
 public enum PdaCase { Grey, Olive, Tan, Black, Pine, Navy, Oxide, Orange, White, Gunmetal, Gold, Silver, RoseGold, Copper, BlackChrome, Cobalt, Crimson, Jade, Violet, OilSlick }
 /// <summary>How the whole screen is built: where everything is, its shapes and its letters. Changing it restarts the PDA.</summary>
 public enum PdaInterface { Zone, Handheld, Field }
-/// <summary>The themes of the PDA-7M2. It has a system of its own: none of these are on the first PDA, and none of the first one's here. New ones go to the end.</summary>
+/// <summary>The themes of the TP-9M2. It has a system of its own: none of these are on the first PDA, and none of the first one's here. New ones go to the end.</summary>
 public enum PdaSystem { Command, Slate, Console }
-/// <summary>The colours of the PDA-7M2, also only there. Original: those its theme was made with. Own: the accent and the background that the player picked for it. New ones go to the end.</summary>
+/// <summary>The colours of the TP-9M2, also only there. Original: those its theme was made with. Own: the accent and the background that the player picked for it. New ones go to the end.</summary>
 public enum PdaShade { Original, Own, Ember, Cobalt, Rosewood, Graphite, Brass, Ultraviolet }
-/// <summary>Those of both devices: first the ones of the first PDA, then the ones of the PDA-7M2, each in its own order.</summary>
+/// <summary>Those of both devices: first the ones of the first PDA, then the ones of the TP-9M2, each in its own order.</summary>
 public enum PdaStyle { Zone, Handheld, Field, Command, Slate, Console }
 /// <summary>All colours in one go. Own: the accent and the background that the player picked. Original: those the interface was made with.</summary>
 public enum PdaTheme { Own, Zone, Phosphor, AmberTube, Hazard, Arctic, NightRed, Desert, Paper, Original, BlackGold, Platinum, Neon }
@@ -43,7 +43,7 @@ public static class Themes
     public static PdaStyle Style(PdaUnit unit, PdaInterface first, PdaSystem second) => unit == PdaUnit.RuggedTablet ? PdaStyle.Command + (int)second : PdaStyle.Zone + (int)first;
     public static bool IsV2(PdaStyle style) => style >= PdaStyle.Command;
 
-    /// <summary>The page of the PDA-7M2. The frame of Slate always looks the same as its page, whatever the colours.</summary>
+    /// <summary>The page of the TP-9M2. The frame of Slate always looks the same as its page, whatever the colours.</summary>
     public static PageColours Page(PdaSystem look, PdaShade shade, PdaAccent accent, PdaTone tone)
     {
         if (shade == PdaShade.Original) return Page(PdaStyle.Command + (int)look, PdaTheme.Original, accent, tone);
@@ -60,7 +60,7 @@ public static class Themes
         return look == PdaSystem.Slate ? page with { Case = page.Ink ^ 1 } : page;
     }
 
-    /// <summary>Those of the PDA-7M2 as they were made, one set of colours each.</summary>
+    /// <summary>Those of the TP-9M2 as they were made, one set of colours each.</summary>
     public static PageColours Page(PdaStyle style, PdaTheme theme, PdaAccent accent, PdaTone tone) => style switch
     {
         // Olive cloth and a printed map sheet.
