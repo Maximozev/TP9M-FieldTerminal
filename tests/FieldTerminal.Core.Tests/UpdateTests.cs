@@ -85,17 +85,6 @@ static class UpdateTests
             UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");
             f.Plugged(One, true); True(f.Stage == UpdateStage.Known && f.Yes, "known"); f.Press(); True(f.Stage == UpdateStage.None, "closed");
         });
-        test("the icon has one bar for each installed update, however many there will be, and they never get longer than their room", () =>
-        {
-            True(UpdateMarks.Lay(0).Count == 0 && UpdateMarks.Lay(-1).Count == 0, "no bars");
-            for (int n = 1; n <= 12; n++)
-            {
-                var bars = UpdateMarks.Lay(n); True(bars.Count == n, "as many");
-                True(bars[0].X == 0f && bars[^1].X + bars[^1].Width <= UpdateMarks.Room + 0.01f && bars.All(b => b.Width >= 1f), $"{n} bars");
-                for (int i = 1; i < n; i++) True(bars[i].X >= bars[i - 1].X + bars[i - 1].Width + 0.99f, $"{n}: bar {i} touches the one before");
-            }
-            True(UpdateMarks.Lay(3)[2].Width == UpdateMarks.Width, "three have their full width");
-        });
         test("updates belong to one PDA and are read again as they were written", () =>
         {
             var all = new InstalledUpdates(null); True(all.Text == "" && all.Version("a") == "", "as it came");

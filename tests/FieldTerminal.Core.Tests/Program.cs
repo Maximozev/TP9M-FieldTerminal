@@ -398,6 +398,7 @@ UnitTests.Run(Test);
 ReachTests.Run(Test);
 CameraTests.Run(Test);
 BatteryTests.Run(Test);
+BatteryPickTests.Run(Test);
 StickTests.Run(Test);
 UpdateTests.Run(Test);
 WearTests.Run(Test);

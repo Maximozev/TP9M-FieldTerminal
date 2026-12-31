@@ -238,7 +238,7 @@ internal sealed class Settings(ConfigFile c)
     // The PDA as an item with a battery, as Maximozev made it. The names are the same as in that version, so its settings go on counting.
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
-    public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Puts the fullest battery from your pockets, rig or backpack into the PDA. The old one goes where the new one was. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Pressed: puts the fullest battery from your pockets, rig or backpack into the PDA. Held: shows your batteries and USB drives, the wheel or the arrow keys choose, letting go takes it. The old battery goes where the new one was. Needs both hands on the PDA.");
     public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with an update, which you buy from Mechanic and carry in your gear, and pulls it out again when pressed once more. Needs both hands on the PDA.") : Inside("Only in dev builds."));
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));

@@ -110,13 +110,17 @@ public static class AppGrid
 }
 
 /// <summary>A key that does one thing when it is pressed, and another when it is held.</summary>
-public sealed class HoldKey
+/// <param name="after">So long it has to be held, in seconds.</param>
+public sealed class HoldKey(float after = HoldKey.Long)
 {
-    /// <summary>So long it has to be held, in seconds.</summary>
     public const float Long = 0.45f;
     private float _since = -1f, _seen;
 
     public enum Does { Nothing, Short, Held }
+
+    /// <summary>It is held, and nothing came of it yet.</summary>
+    public bool Waits => _since >= 0f;
+    public void Forget() => _since = -1f;
 
     /// <summary>Every frame in which the key counts. After a pause what was pressed before is forgotten.</summary>
     public Does Step(bool pressed, bool held, float now)
@@ -125,7 +129,7 @@ public sealed class HoldKey
         _seen = now;
         if (pressed) { _since = now; return Does.Nothing; }
         if (_since < 0f) return Does.Nothing;
-        bool longer = now - _since >= Long;
+        bool longer = now - _since >= after;
         if (held && !longer) return Does.Nothing;
         _since = -1f;
         return held || longer ? Does.Held : Does.Short;

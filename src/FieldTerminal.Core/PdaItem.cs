@@ -76,5 +76,5 @@ public static class PdaItem
     }
 
     /// <summary>Whole percent. It only says 0 when nothing is left.</summary>
-    public static int Percent(float charge, float full) => charge <= 0f || full <= 0f ? 0 : Math.Clamp((int)Math.Ceiling(charge / full * 100f), 1, 100);
+    public static int Percent(float charge, float full) => charge <= 0f || full <= 0f ? 0 : Math.Clamp((int)Math.Ceiling(charge / full * 100f - 0.001f), 1, 100);
 }

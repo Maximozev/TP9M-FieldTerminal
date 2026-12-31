@@ -101,23 +101,6 @@ public sealed class InstalledUpdates(string? saved)
     public string Text => string.Join(";", _all.Select(a => $"{a.Pda}={string.Join("+", a.Updates)}"));
 }
 
-/// <summary>
-/// The bars on the icon of a PDA with updates: one for each that is installed. There is no empty place for one that is missing, because nobody has to know how
-/// many there are. When they get many, they get narrower instead of longer.
-/// </summary>
-public static class UpdateMarks
-{
-    public const float Width = 6f, Height = 3f, Gap = 2f, Room = 30f;
-
-    /// <returns>Where each bar begins and how wide it is, in units of the icon.</returns>
-    public static IReadOnlyList<(float X, float Width)> Lay(int count)
-    {
-        if (count <= 0) return [];
-        float gap = count * (Width + Gap) - Gap <= Room ? Gap : 1f, width = Math.Min(Width, Math.Max(1f, (Room + gap) / count - gap));
-        return [.. Enumerable.Range(0, count).Select(i => (i * (width + gap), width))];
-    }
-}
-
 /// <summary>The green light on the white drive while it is in a PDA that has power.</summary>
 public static class DriveLight
 {

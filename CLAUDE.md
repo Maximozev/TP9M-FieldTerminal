@@ -90,7 +90,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 40** (2026-12-30; zips `-dev40-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev40`, the only dev post; not run in the game yet): a duck sticker on the back of both PDAs that wears with them, the same as on 5.0. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 41** (2026-12-30; zips `-dev41-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev41`, the only dev post; not run in the game yet): hold `R` to choose a battery or a USB drive, and no bars for updates on the icon, the same as on 5.0. A drive from the inventory now also makes the one in the port come out first. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 40** (2026-12-30; zips `-dev40-` in `dist`, installed for Joel; pushed, its post is gone since build 41 is up; not run in the game yet): a duck sticker on the back of both PDAs that wears with them, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 39** (2026-12-30; zips `-dev39-` in `dist`, installed for Joel; pushed, its post is gone since build 40 is up; not run in the game yet): the game Snake from a USB drive, and every PDA breaks in its own way, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 38** (2026-12-30; zips `-dev38-` in `dist`, installed for Joel; pushed, its post is gone since build 39 is up; not run in the game yet): the glass breaks into pieces that catch the light one by one, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 37** (2026-12-30; zips `-dev37-` in `dist`, installed for Joel; pushed with build 38, never posted; not run in the game yet): the damage on screen and case looks better, the same as on 5.0. What was changed is in the CLAUDE.md of `dev`.
@@ -117,7 +118,7 @@ Read this first when you pick the work up again, and keep it current: change it 
   - **USB movement:** `StickStyle` Plain, Miss (rim first, in only), Look (a look at the drive), Stiff (two pushes, or worked loose). `Pick` never gives something special twice in a row; the pace varies by 6%. Measured with `.work/stick/meas26.sh` on both tablets. In Look the drive must not be turned towards the player (yaw above 0): that bent the right wrist to 47 degrees, now 24 to 28 like the others.
   - **USB sounds:** `pda_usb_{in,out,ask,load,done}.wav` from `tools/sounds/make_sounds.py`. The plug-in sound starts at the cue `Touch`, 0.2 s before the drive is in.
   - **Condition line:** `PdaWearLine` draws it on the icon and shows the game's own line in the Inspect window.
-  - **Updated PDA:** one small bar on the icon for each installed update (`UpdateMarks`, `PdaWearLine.Mark`), at the lower left above the condition. No empty places and no total: nobody knows yet how many updates there will be (Joel). The coloured name and the "1.x" are gone. What the two updates do is shelved: do not bring it up.
+  - **Updated PDA:** nothing on the icon says so. There was one small bar for each update up to build 40; Joel did not like them. The coloured name and the "1.x" are gone. What the two updates do is shelved: do not bring it up.
 - **1.1.1, dev build 25** (2026-12-29, 4.1 and 5.0 alike; zips `-dev25-` in `dist`; pushed, its post is gone since build 26 is up; not run in a raid, and **never with FIKA in the game**): the PDA beside the pistol and its light for FIKA friends, and the switch for the USB drives. 374 tests, 493 runs in each simulation (`Main45.cs` has the new ones) and all checks pass. Our message also went over FIKA's own network library on this PC, for FIKA 2.4.7 and 3.0.0.
   - **The message** (`PdaNews` in Core): who, how the PDA is held (away, both hands, beside the pistol), which PDA, and the light. `NewsToTell` sends on a change and every 3 s while the PDA is out, `NewsHeard` forgets after 10 s without news.
   - **`FikaLink`** finds FIKA by name and sends through its `NetManager` as a packet kind FIKA does not know (0xD7). FIKA passes such a kind by without an error, so players, hosts and headless hosts without this build are not disturbed. The host still passes it on to the others. Whoever does not tell is guessed as in build 14.
@@ -407,7 +408,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev40
+python tools/package.py dev41
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

@@ -68,7 +68,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 |---|---|
 | `J` | Take it out, or put it away. With a pistol in your hand it opens in one hand, otherwise in two. Your weapon comes back afterwards. |
 | `Ctrl` + `J` | Take your pistol out beside the PDA, or put it away again |
-| `R` | Change the battery |
+| `R` | Change the battery. Hold it to choose one |
 | `PgUp` / `PgDn` | Map one level up or down. `Enter` goes back to your own. |
 | `Left` / `Right` | Previous or next page. `Alt` + `J` is the next page too. |
 | `Up` / `Down` | Pick a task or a setting, or scroll. On the map: open the list of layers. You can switch that off. |
@@ -109,6 +109,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 
 - **When they drain:** only while the PDA is in front of you with its screen on. Put away, lowered or in the hideout, they don't.
 - **Changing:** press `R` with both hands on the PDA. Your character turns it over, opens the cover, takes the old battery out and puts in the fullest one from your pockets, rig or backpack. The old one goes where the new one was. A hard hit breaks it off.
+- **Choosing one:** hold `R`. Your batteries come up with their charge below them. Turn the wheel or use the arrow keys, and let go to take one.
 - **Taking one out:** right-click the PDA in your inventory and pick **Unload battery**.
 - **How much is left:** the sign at the top of the screen changes colour as it drains, with a percentage if you like. The PDA's icon in your inventory shows the charge too.
 - **Warnings:** at 20% and at 5%. When the battery is empty or missing, a red battery blinks on the dark screen with "Insert batteries".

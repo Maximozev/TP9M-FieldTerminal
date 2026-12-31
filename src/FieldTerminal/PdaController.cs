@@ -152,6 +152,12 @@ public sealed partial class PdaController : MonoBehaviour
     private readonly BatteryPower _battery = new();
     private readonly LowBattery _low20 = new();
     private Item? _fresh; // the battery that goes in
+    private Item? _batteryPick; // chosen in the window, else it is the fullest one
+    private bool _batteryNext; // and it goes in when the USB drive is out
+    private readonly PickWindow _picks = new();
+    private readonly HoldKey _batteryKey = new(BatteryPick.HoldFor);
+    private IReadOnlyList<(Pick Pick, Item Item)> _pickable = [];
+    private int _picksSince;
     private bool _changed; // in the last frame the PDA was held for a battery change
     private bool _changeWaits; // asked for, and neither begun nor given up yet
     private float _changeAsked = -100f, _changeSince, _health, _lowUntil;
@@ -500,6 +506,7 @@ public sealed partial class PdaController : MonoBehaviour
             }
         }
         UpdateInstall(now);
+        CheckPicks(now);
         ReadKeys(now);
         _numberKey = _installDraws = false;
         UpdateSwap(now);
@@ -823,6 +830,7 @@ public sealed partial class PdaController : MonoBehaviour
         float wheel = Cursor.visible ? 0f : Input.mouseScrollDelta.y;
         if (wheel != 0f && MagazineLoading.HasKey) wheel = 0f;
         if (wheel != 0f) _lastUse = Time.time;
+        if (ReadPicks(wheel)) return;
         if (ReadCamera(now, wheel))
         {
             // The glass gets wet there too. Not during a video: the hand that wipes would shake it.
@@ -1040,7 +1048,7 @@ public sealed partial class PdaController : MonoBehaviour
             _pointer.Rest();
             return;
         }
-        bool uses = !now.LongAction && UsesMouse && !BatteryIsAsked; // the thumb has to come off the pad for that
+        bool uses = !now.LongAction && UsesMouse && !BatteryIsAsked && !_picks.IsOpen; // the thumb has to come off the pad for that
         if (!uses)
         {
             _dragging = _pointing = false;
@@ -1807,7 +1815,9 @@ public sealed partial class PdaController : MonoBehaviour
     {
         if (!CarriedPda.NeedsBatteries) return;
         Settings keys = Plugin.Settings;
-        if (keys.ChangeBattery.Value != KeyCode.None && Input.GetKeyDown(keys.ChangeBattery.Value) && !HandsWork && IsOut)
+        KeyCode key = keys.ChangeBattery.Value;
+        bool pressed = key != KeyCode.None && Input.GetKeyDown(key) && !HandsWork && IsOut, held = key != KeyCode.None && Input.GetKey(key);
+        if (pressed)
         {
             if (now.LongAction)
             {
@@ -1816,6 +1826,14 @@ public sealed partial class PdaController : MonoBehaviour
                 return;
             }
             if (_rules.Mode != PdaMode.TwoHanded) { ActionLog.Did("battery key, not with the pistol out"); _sounds.Refused(); Warn("Changing the battery needs both hands"); return; }
+        }
+        HoldKey.Does does = _batteryKey.Step(pressed, held, Time.time);
+        // Who turns the wheel at once wants to choose.
+        if (_batteryKey.Waits && held && Input.mouseScrollDelta.y != 0f) { _batteryKey.Forget(); does = HoldKey.Does.Held; }
+        if (does != HoldKey.Does.Nothing && (HandsWork || !IsOut || now.LongAction || _rules.Mode != PdaMode.TwoHanded || _player!.IsInventoryOpened)) does = HoldKey.Does.Nothing;
+        if (does == HoldKey.Does.Held && held && OpenPicks()) return;
+        if (does != HoldKey.Does.Nothing)
+        {
             // It would be in the way of the hand when the back is up.
             if (StickIsHere) { ActionLog.Did("battery key, the USB stick is in"); _sounds.Refused(); Warn("Take the USB drive out first"); return; }
             if (_item!.BestAtHand() == null)
@@ -1827,15 +1845,14 @@ public sealed partial class PdaController : MonoBehaviour
                 return;
             }
             ActionLog.Did("battery key");
-            RunPressed();
-            CloseCamera("the battery is changed");
-            _changeAsked = _lastUse = Time.time; // a hand that rests comes back for it
-            _changeWaits = true;
-            (_stickAsked, _stickWaits) = (-100f, false);
-            Lower(false, "battery key");
-            _inspect.End();
+            AskBattery(null);
         }
         if (HandsWork) return;
+        if (_batteryNext && !StickIsAsked)
+        {
+            _batteryNext = false;
+            if (!StickIsHere && _batteryPick is { } next && _rules.Mode == PdaMode.TwoHanded) AskBattery(next);
+        }
         if (!BatteryIsAsked)
         {
             if (!_changeWaits) return;
@@ -1851,13 +1868,87 @@ public sealed partial class PdaController : MonoBehaviour
         if (!HandsCanBegin(now)) return;
         _changeAsked = -100f;
         _changeWaits = false;
-        if (_item!.BestAtHand() is not { } best) return;
+        (Item Item, BatteryShape Shape)? take = _batteryPick is not { } picked ? _item!.BestAtHand() : _item!.ShapeOf(picked) is { } shape ? (picked, shape) : null;
+        _batteryPick = null;
+        if (take is not { } best) return; // gone in the meantime
         (_held, _dragging, _early) = (null, false, false);
         _fresh = best.Item;
         _health = Health();
         _changeSince = Time.time;
         _change.Start(_item.ShapeInside, best.Shape, !CoverIsLost, BatteryChange.Taps((float)_chance.NextDouble()), PdaCondition.CoverHolds(ShownWear));
         ActionLog.Did($"battery change: {_change.Old?.ToString() ?? "nothing"} out, {best.Shape} in, {_change.Seconds:F1} s");
+    }
+
+    private void AskBattery(Item? pick)
+    {
+        _batteryPick = pick;
+        RunPressed();
+        CloseCamera("the battery is changed");
+        _changeAsked = _lastUse = Time.time; // a hand that rests comes back for it
+        _changeWaits = true;
+        (_stickAsked, _stickWaits) = (-100f, false);
+        Lower(false, "battery key");
+        _inspect.End();
+    }
+
+    /// <summary>The battery key is held: what is carried is shown to choose from, as the game does it with magazines. False: a press does the same.</summary>
+    private bool OpenPicks()
+    {
+        ForgetLostStick();
+        bool drives = DriveUpdates.AreIn && _model.Unit.Usb != null && !InHideout && (_stickIn == null || StickIsHere);
+        _pickable = _item!.Picks(drives, StickIsHere && !_usedUp ? DriveUpdates.For(_stick.Drive) : null, IsKnown(), out int start);
+        if (_pickable.Count == 0 || !_picks.Open(_pickable, start, _player!.InventoryController, _item.Pda)) return false;
+        ActionLog.Did($"battery key held, to choose from: {string.Join(", ", _pickable.Select(p => p.Pick.Text))}");
+        _picksSince = Time.frameCount;
+        _lastUse = Time.time;
+        _screen!.Apps.StopGame();
+        _contentMoves = 3;
+        _sounds.Scroll();
+        return true;
+    }
+
+    /// <summary>Closes it without a choice when something else needs the player.</summary>
+    private void CheckPicks(PlayerContext now)
+    {
+        if (!_picks.IsOpen || IsOut && _screen != null && _rules.Mode == PdaMode.TwoHanded && !now.LongAction && !HandsWork && !_player!.IsInventoryOpened && !Cursor.visible && !GamePlayerOwner.IgnoreInput) return;
+        ActionLog.Did("the window for batteries closes, nothing chosen");
+        _picks.Close();
+    }
+
+    /// <summary>The wheel and the arrow keys choose, and letting go of the key takes it. True: the keys are for nothing else now.</summary>
+    private bool ReadPicks(float wheel)
+    {
+        if (!_picks.IsOpen) return false;
+        Settings keys = Plugin.Settings;
+        _lastUse = Time.time;
+        _picks.Follow();
+        if (_picksSince == Time.frameCount) return true; // the turn of the wheel that opened it
+        int step = wheel < 0f || Input.GetKeyDown(keys.Right.Value) || Input.GetKeyDown(keys.Down.Value) ? 1 : wheel > 0f || Input.GetKeyDown(keys.Left.Value) || Input.GetKeyDown(keys.Up.Value) ? -1 : 0;
+        if (step != 0)
+        {
+            _picks.Choose(BatteryPick.Move(_picks.At, step, _pickable.Count));
+            _sounds.Scroll();
+        }
+        if (Input.GetKey(keys.ChangeBattery.Value)) return true;
+        int at = _picks.At;
+        _picks.Close();
+        if (at >= _pickable.Count) { ActionLog.Did("battery key let go, cancelled"); return true; }
+        (Pick pick, Item item) = _pickable[at];
+        ActionLog.Did($"battery key let go, chosen: {pick.Text}");
+        if (pick.Drive is { } drive)
+        {
+            // From here it is the same as from the inventory: a drive that is in comes out first.
+            (_installs, _installUntil) = (drive, Time.time + 8f);
+        }
+        else if (StickIsHere)
+        {
+            // It would be in the way of the hand when the back is up.
+            (_batteryPick, _batteryNext, _stickAsked, _stickWaits) = (item, true, Time.time, true);
+            Lower(false, "battery key");
+            _inspect.End();
+        }
+        else AskBattery(item);
+        return true;
     }
 
     /// <summary>The key for the USB stick: plugs it in, or pulls out the one that is in. It waits for the hands as the battery key does.</summary>
@@ -1953,6 +2044,18 @@ public sealed partial class PdaController : MonoBehaviour
         }
         if (_rules.Mode == PdaMode.OneHanded) { _rules.ToggleHands(now); return; }
         if (_device == null || _poses.Phase is not (PosePhase.Drawing or PosePhase.Holding)) return;
+        if (_stickIn != null || _stick.IsOn)
+        {
+            // The one that is in comes out first.
+            if (_stick.IsOn) _installUntil = Time.time + 8f;
+            else if (!StickIsHere) GiveUp("a drive is in the other PDA");
+            else if (!_stickWaits)
+            {
+                (_stickAsked, _stickWaits, _lastUse) = (Time.time, true, Time.time);
+                Lower(false, "the drive before comes out");
+            }
+            return;
+        }
         (_installs, _stickPick, _stickAsked, _stickWaits, _lastUse) = (null, update, Time.time, true, Time.time);
         Lower(false, "update from the inventory");
 
@@ -1960,6 +2063,7 @@ public sealed partial class PdaController : MonoBehaviour
         {
             ActionLog.Did($"update from the inventory given up: {why}");
             (_installs, _installCloses) = (null, false);
+            (_stickAsked, _stickWaits) = (-100f, false);
             _sounds.Refused();
             Warn("Your hands are busy");
         }
@@ -1998,6 +2102,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (_stick.Step(dt))
         {
             (_stickIn, _stickPda) = _stick.GoesIn ? (_model.Unit.Kind, PdaId) : ((PdaUnit?)null, "");
+            _usedUp = false;
             ActionLog.Did(_stick.GoesIn ? "the USB stick is in" : "the USB stick is out");
             if (_stick.GoesIn)
             {
@@ -2086,11 +2191,13 @@ public sealed partial class PdaController : MonoBehaviour
     private float _foundAt;
     private bool IsFound => Time.time >= _foundAt;
 
-    private DriveUpdate? DriveAtHand()
+    private Func<DriveUpdate, bool> IsKnown()
     {
         (InstalledUpdates installed, string pda) = (Installed, PdaId);
-        return _item?.DriveAtHand(u => installed.Has(pda, u));
+        return u => installed.Has(pda, u);
     }
+
+    private DriveUpdate? DriveAtHand() => _item?.DriveAtHand(IsKnown());
 
     private void PickUpdate(bool yes)
     {
@@ -2110,11 +2217,13 @@ public sealed partial class PdaController : MonoBehaviour
         _contentMoves = 3;
     }
 
+    private bool _usedUp; // the drive in the port is not in the gear any more
+
     /// <summary>One drive is good for one PDA. What does not work at once is tried again when it is pulled out.</summary>
     private void UseUp()
     {
         if (_spent == null) return;
-        try { if (_item?.UseUp(_spent) != false) _spent = null; }
+        try { if (_item?.UseUp(_spent) != false) (_spent, _usedUp) = (null, true); }
         catch (Exception e) { Plugin.Logger.LogError($"The USB drive could not be used up: {e}"); }
     }
 
@@ -2523,6 +2632,9 @@ public sealed partial class PdaController : MonoBehaviour
     private void EndChange()
     {
         _change.Reset();
+        _picks.Close();
+        _batteryKey.Forget();
+        (_batteryPick, _batteryNext) = (null, false);
         (_fresh, _changed, _changeAsked, _lowUntil) = (null, false, -100f, 0f);
         _changeWaits = false;
         _battery.TakenOut();

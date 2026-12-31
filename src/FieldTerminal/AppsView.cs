@@ -339,6 +339,8 @@ internal sealed class AppsView
 
     /// <summary>A game is going on: the keys steer it, and do nothing else.</summary>
     public bool IsPlaying => Place == AppPlace.Snake && _snake.Steers;
+    /// <summary>The player needs the keys for something else.</summary>
+    public void StopGame() { if (IsPlaying) _snake.Press(); }
     public bool Steer(SnakeWay way) => IsPlaying && _snake.Steer(way);
 
     private void Reveal() => _first = AppGrid.Reveal(_first, _app, _apps.Count, Grid.Columns, Grid.Rows);
