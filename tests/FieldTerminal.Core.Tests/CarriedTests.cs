@@ -80,9 +80,9 @@ static class CarriedTests
             // A release knows the same drives, but nothing of what is on them, and nobody sells them.
             int from = server.IndexOf("// A release has no games and no firmware."), to = server.IndexOf("#endif", from); string release = server.Substring(from, to - from); server = server.Remove(from, to - from);
             string[] left = [.. Regex.Matches(release, "Left\\(\"([0-9a-f]{24})\"").Cast<Match>().Select(m => m.Groups[1].Value)], had = [.. Regex.Matches(server, "new\\(\"([0-9a-f]{24})\", \"[0-9a-f]*\", \"item_fieldterminal_").Cast<Match>().Select(m => m.Groups[1].Value)];
-            had = [.. had.Take(5)]; Eq(string.Join(" ", had), string.Join(" ", left), "the drives a release knows"); Eq(5, Regex.Matches(server, "_recording[1-5]\"").Count, "recordings, in every build");
+            had = [.. had.Take(5)]; Eq(string.Join(" ", had), string.Join(" ", left), "the drives a release knows"); Eq(18, Regex.Matches(server, "_recording[0-9]+\"").Count, "recordings, in every build");
             Eq(false, release.Contains("Snake\"") || release.Contains("Thermal") || release.Contains("items/fieldterminal"), "what is on a drive, in a release");
-            var ids = Regex.Matches(server, "\"(6b2fa3d45e81c07b92f4d[0-9a-f]{3})\"").Cast<Match>().Select(m => m.Value).ToList(); Eq(24, ids.Count, "own IDs"); Eq(24, ids.Distinct().Count(), "different ones");
+            var ids = Regex.Matches(server, "\"(6b2fa3d45e81c07b92f4d[0-9a-f]{3})\"").Cast<Match>().Select(m => m.Value).ToList(); Eq(37, ids.Count, "own IDs"); Eq(37, ids.Distinct().Count(), "different ones");
             // The USB drives: what the client part knows them by, and the game's own models.
             var drives = Regex.Matches(server, "new\\(\"([0-9a-f]{24})\", \"([0-9a-f]{24}|)\", \"(\\w+)\", \"([^\"]+)\", \"([^\"]+)\", \"([^\"]+)\", ([0-9_]+), (?:Drive|Recording|Snake|Game|Thermal)Text(?:, \"([0-9a-f]{24})\")?\\)").Cast<Match>().ToList();
             Eq(string.Join(" ", DriveUpdates.All.Concat(Recordings.All).Select(u => u.Template)), string.Join(" ", drives.Select(d => d.Groups[1].Value)), "the drives"); Eq(string.Join(" ", DriveUpdates.All.Select(_ => true).Concat(Recordings.All.Select(_ => false))), string.Join(" ", drives.Select(d => d.Groups[2].Length > 0)), "only the updates are sold");

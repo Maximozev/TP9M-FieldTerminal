@@ -63,15 +63,21 @@ public class HeldTapes(ISptLogger<HeldTapes> logger, TemplateTable templates, Sa
 
     private static bool Put(ItemSetup.Drive drive, List<Item> items, MongoId container, Dictionary<MongoId, TemplateItem> known, Map map)
     {
-        if (items.FirstOrDefault(i => i.Id.Equals(container)) is not { } root || !known.TryGetValue(root.Template, out TemplateItem? kind)) return false;
-        if (kind.Properties?.Grids?.FirstOrDefault() is not { Properties: { CellsH: { } width, CellsV: { } height } } grid) return false;
-        if (map(width, height, items, container).FindSlotForItem(1, 1) is not { Success: true } free) return false;
+        if (Free(items, container, known, map) is not { } free) return false;
         items.Add(new Item
         {
-            Id = new MongoId(), Template = drive.Id, ParentId = container.ToString(), SlotId = grid.Name,
+            Id = new MongoId(), Template = drive.Id, ParentId = container.ToString(), SlotId = free.Grid,
             Location = new ItemLocationOrIndex(new ItemLocation { X = free.X, Y = free.Y, R = ItemRotation.Horizontal }),
         });
         return true;
+    }
+
+    /// <summary>A place for something of one cell in the first grid of a container, or null.</summary>
+    public static (string? Grid, int X, int Y)? Free(List<Item> items, MongoId container, Dictionary<MongoId, TemplateItem> known, Map map)
+    {
+        if (items.FirstOrDefault(i => i.Id.Equals(container)) is not { } root || !known.TryGetValue(root.Template, out TemplateItem? kind)) return null;
+        if (kind.Properties?.Grids?.FirstOrDefault() is not { Properties: { CellsH: { } width, CellsV: { } height } } grid) return null;
+        return map(width, height, items, container).FindSlotForItem(1, 1) is { Success: true, X: { } x, Y: { } y } ? (grid.Name, x, y) : null;
     }
 }
 

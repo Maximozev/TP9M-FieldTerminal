@@ -24,7 +24,7 @@ internal sealed class RecordingFolder
 
     private sealed class Lying
     {
-        public required GameObject Folder, Tape;
+        public GameObject? Folder, Tape; // none where only the drive has room
         public LootItem? Drive;
         public required string Id;
         public bool Taken;
@@ -113,7 +113,7 @@ internal sealed class RecordingFolder
         if (flat) (at, up) = (under.point, under.normal);
         Begin(what, at, Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, tape.transform.eulerAngles.y, 0f), factory, tape);
         _empty = empty;
-        _fits = flat && !Recordings.IsTutorial(Singleton<GameWorld>.Instance.MainPlayer?.Location);
+        _fits = !Recordings.IsTutorial(Singleton<GameWorld>.Instance.MainPlayer?.Location);
     }
 
     private void Begin(Recording what, Vector3 at, Quaternion turn, ItemFactory factory, LootItem? tape = null)
@@ -202,7 +202,17 @@ internal sealed class RecordingFolder
         GameObject folder = UnityEngine.Object.Instantiate(model, at, turn);
         folder.name = "FieldTerminal folder";
         folder.SetActive(true);
-        if (_fits) Fit(folder);
+        if (_fits && !Fit(folder))
+        {
+            UnityEngine.Object.Destroy(folder);
+            folder.SetActive(false); // until it is destroyed
+            if (item == null) { ActionLog.Did($"no folder for {what.Name}: no room, and the player has it already"); return; }
+            // Smaller than the cassette was, so it always fits there.
+            LootItem alone = Put(item, at + turn * Vector3.up * (DriveThick / 2f), turn * Quaternion.Euler(-90f, 0f, 0f));
+            _all.Add(new Lying { Drive = alone, Id = item.Id });
+            ActionLog.Did($"a drive with the recording {what.Name} lies at {at.x:F1} {at.y:F1} {at.z:F1}, a folder has no room there");
+            return;
+        }
         (at, turn) = (folder.transform.position, folder.transform.rotation);
         GameObject tape = Tape(folder.transform);
         if (item == null)
@@ -218,10 +228,7 @@ internal sealed class RecordingFolder
             // Lying on its side as on the picture: its plug to the left, turned a little.
             Quaternion lies = turn * Quaternion.Euler(0f, 90f - Turned, 0f) * Quaternion.Euler(-90f, 0f, 0f);
             Vector3 middle = folder.transform.TransformPoint(Cover + Vector3.up * (DriveThick / 2f));
-            drive = Singleton<GameWorld>.Instance.SetupItem(item, Singleton<GameWorld>.Instance.MainPlayer.Cast<IPlayer>(), middle, lies);
-            if (drive == null) throw new InvalidOperationException("the game did not put the item down");
-            // The game moves it by where it is heaviest. What counts is where it is seen.
-            if (drive.GetComponentInChildren<MeshRenderer>() is { } seen && seen != null) drive.transform.position += middle - seen.bounds.center;
+            drive = Put(item, middle, lies);
         }
         catch
         {
@@ -232,20 +239,32 @@ internal sealed class RecordingFolder
         ActionLog.Did($"a folder with the recording {what.Name} lies at {at.x:F1} {at.y:F1} {at.z:F1}");
     }
 
+    private static LootItem Put(Item item, Vector3 middle, Quaternion lies)
+    {
+        LootItem drive = Singleton<GameWorld>.Instance.SetupItem(item, Singleton<GameWorld>.Instance.MainPlayer.Cast<IPlayer>(), middle, lies);
+        if (drive == null) throw new InvalidOperationException("the game did not put the item down");
+        // The game moves it by where it is heaviest. What counts is where it is seen.
+        if (drive.GetComponentInChildren<MeshRenderer>() is { } seen && seen != null) drive.transform.position += middle - seen.bounds.center;
+        return drive;
+    }
+
     /// <summary>A folder is larger than a cassette. It moves and turns a little when it would hang over an edge or lie in something.</summary>
-    private static void Fit(GameObject folder)
+    /// <returns>False: there is no room for it.</returns>
+    private static bool Fit(GameObject folder)
     {
         Transform it = folder.transform;
-        if (folder.GetComponentInChildren<MeshFilter>() is not { } mesh || mesh == null || mesh.sharedMesh == null) return;
+        if (folder.GetComponentInChildren<MeshFilter>() is not { } mesh || mesh == null || mesh.sharedMesh == null) return true;
         (Vector3 at, Quaternion turn) = (it.position, it.rotation);
         Vector3 half = mesh.transform.TransformVector(mesh.sharedMesh.bounds.extents);
         half = Quaternion.Inverse(turn) * half;
         Vector3 up = turn * Vector3.up;
-        const float over = 0.25f;
+        // Below what is above it, such as the next shelf or the top of a safe: seen from inside of that everything would be a wall.
+        float over = Physics.Raycast(at + up * 0.01f, up, out RaycastHit above, 0.25f, SkySense.Walls) ? Mathf.Max(0.03f, above.distance - 0.005f) : 0.25f;
         FlatPlace place = FlatPlace.Find(Mathf.Abs(half.x), Mathf.Abs(half.z), (x, z) =>
             Physics.Raycast(at + turn * new Vector3(x, over, z), -up, out RaycastHit hit, over + 0.1f, SkySense.Walls) ? over - hit.distance : null);
         it.SetPositionAndRotation(at + turn * new Vector3(place.X, 0f, place.Z), turn * Quaternion.Euler(0f, place.Turn, 0f));
-        ActionLog.Did($"the folder lies on {place.On} of {FlatPlace.All} points, moved by {place.X * 100f:F0} and {place.Z * 100f:F0} cm, turned by {place.Turn:F0}");
+        ActionLog.Did($"the folder lies on {place.On} of {FlatPlace.All} points, moved by {place.X * 100f:F0} and {place.Z * 100f:F0} cm, turned by {place.Turn:F0}, in something with {place.In}");
+        return place.IsGood;
     }
 
     private GameObject Tape(Transform folder)

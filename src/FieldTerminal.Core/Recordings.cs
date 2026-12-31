@@ -23,6 +23,20 @@ public static class Recordings
         new("bears", UsbDrive.Key, "6b2fa3d45e81c07b92f4d043", "For the BEARs", "sound_info_recorder_tape_start_bear", "68889a2f94cca0a80b070af1", Maps: Start),
         new("usecs", UsbDrive.Key, "6b2fa3d45e81c07b92f4d044", "For the USECs", "sound_info_recorder_tape_start_usec", "68889aab3fcaf13e48003ba7", Maps: Start),
         new("ap2", UsbDrive.Key, "6b2fa3d45e81c07b92f4d045", "A.P. meeting, part 2", "sound_info_recorder_tape_tgmeeting_02", "68889263ea36baf84d085540", true, Labs),
+        new("gnezdo", UsbDrive.Key, "6b2fa3d45e81c07b92f4d046", "Report from Gnezdo", "sound_info_recorder_tape_voevoda_01", "6888958794cca0a80b070ae9", true, "Interchange"),
+        new("voevoda", UsbDrive.Key, "6b2fa3d45e81c07b92f4d047", "Voevoda's thoughts", "sound_info_recorder_tape_voevoda_02", "6888965ac122cae7a20765fa", true, "Interchange"),
+        new("cultists", UsbDrive.Key, "6b2fa3d45e81c07b92f4d048", "Mysterious recording", "sound_info_recorder_tape_cultists", "688895322f6b5b76380e6af5", true, "Interchange"),
+        new("victim1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d049", "Cult victim, part 1", "sound_info_recorder_tape_igor_01", "6811e9119b009e592c07a59e", true, "TarkovStreets"),
+        new("victim2", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04a", "Cult victim, part 2", "sound_info_recorder_tape_igor_02", "688893c5a030f9346505e6d5", true, "Lighthouse"),
+        new("post1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04b", "Rus Post, call 1", "sound_info_recorder_tape_courier_01", "68889451ad1e91bfa40db8fd", Maps: "TarkovStreets"),
+        new("post2", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04c", "Rus Post, call 2", "sound_info_recorder_tape_courier_02", "688894da0bc983c31509f32a", Maps: "TarkovStreets"),
+        new("post3", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04d", "Rus Post, call 3", "sound_info_recorder_tape_courier_03", "68889504f6192726ac07c66c", true, "TarkovStreets"),
+        new("scientist", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04e", "A scientist's last words", "sound_info_recorder_tape_labyrinth", "688897992f6b5b76380e6af9", true, "Labyrinth"),
+        new("evidence", UsbDrive.Key, "6b2fa3d45e81c07b92f4d04f", "Kozlov's evidence", "sound_info_recorder_tape_witness", "688897e094cca0a80b070aed", true, "Shoreline"),
+        new("boreas", UsbDrive.Key, "6b2fa3d45e81c07b92f4d081", "Boreas scientist", "sound_info_recorder_tape_icebreaker", "69bb4673d6c67f6265004aca", true, "Icebreaker"),
+        // Made in the hideout out of a phone, see CraftedTapes in the server part. The game has the sounds of the two the other way around.
+        new("moreman1", UsbDrive.Key, "6b2fa3d45e81c07b92f4d082", "Moreman's recording 1", "sound_info_recorder_tape_moreman_02", "688896b3ea36baf84d085544", true),
+        new("moreman2", UsbDrive.Key, "6b2fa3d45e81c07b92f4d083", "Moreman's recording 2", "sound_info_recorder_tape_moreman_01", "68889737562720383f0f8548", true),
     ];
 
     /// <summary>In the order in which the key for tests gives them out: those for a quest first.</summary>
@@ -35,7 +49,13 @@ public static class Recordings
         string.IsNullOrEmpty(location) ? null : All.FirstOrDefault(r => r.Tape == tape && r.Maps.Split(' ').Contains(location, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>There is a cassette to look for in this raid.</summary>
-    public static bool AreIn(string? location) => All.Any(r => InPlaceOf(r.Tape, location) != null);
+    public static bool AreIn(string? location)
+    {
+        // Asked in every frame of a raid.
+        if (_asked.Location != location) _asked = (location, All.Any(r => InPlaceOf(r.Tape, location) != null));
+        return _asked.Is;
+    }
+    private static (string? Location, bool Is) _asked;
 
     /// <summary>
     /// The PDA of the tutorial is only lent, and the one that the player keeps has another ID. What was heard there is also noted down under this name, until the

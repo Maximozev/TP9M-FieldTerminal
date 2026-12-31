@@ -38,10 +38,13 @@ internal static class RecordingTests
             Same(b, Recordings.After([a, b], a)); Same(a, Recordings.After([a, b], b)); Same(null, Recordings.After([a], a)); Same(null, Recordings.After([], a)); Same(a, Recordings.After([a, b], null)); Same(a, Recordings.After([a], b));
             True(b.ForQuest && !a.ForQuest && Recordings.All.Select(r => r.Tape).Distinct().Count() == Recordings.All.Count, "the tapes");
         });
-        test("in the tutorial three cassettes make room for a drive, two in the Labs, and none elsewhere", () =>
+        test("all cassettes make room for a drive, each on its own map and nowhere else, and two are made in the hideout", () =>
         {
             Same("day35 bears usecs", string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, "sandbox_start") == r).Select(r => r.Id)));
             foreach (string labs in new[] { "laboratory", "laboratory_dark", "Laboratory" }) Same("ap1 ap2", string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, labs) == r).Select(r => r.Id)));
+            foreach (string where in new[] { "Interchange=gnezdo voevoda cultists", "TarkovStreets=victim1 post1 post2 post3", "Lighthouse=victim2", "Labyrinth=scientist", "Shoreline=evidence", "Icebreaker=boreas" }) { string[] at = where.Split('='); Same(at[1], string.Join(" ", Recordings.All.Where(r => Recordings.InPlaceOf(r.Tape, at[0]) == r).Select(r => r.Id))); True(Recordings.AreIn(at[0]) && Recordings.AreIn(at[0]) && !Recordings.AreIn("bigmap"), at[0]); }
+            Same(18, Recordings.All.Count); Same("moreman1 moreman2", string.Join(" ", Recordings.All.Where(r => r.Maps.Length == 0).Select(r => r.Id)));
+            True(Recordings.All.All(r => r.Maps.Length > 0 || Recordings.InPlaceOf(r.Tape, "") == null && Recordings.InPlaceOf(r.Tape, "Interchange") == null), "a map without a name");
             True(Recordings.AreIn("sandbox_start") && Recordings.AreIn("laboratory_dark") && !Recordings.AreIn("laboratory_event") && !Recordings.AreIn("Sandbox") && !Recordings.AreIn("") && !Recordings.AreIn(null), "maps");
             True(Recordings.All.All(r => Recordings.InPlaceOf(r.Tape, "bigmap") == null && Recordings.InPlaceOf(r.Tape, null) == null && Recordings.InPlaceOf(r.Tape, "") == null) && Recordings.InPlaceOf("x", "Sandbox_start") == null && Recordings.InPlaceOf(null, "Sandbox_start") == null, "elsewhere");
             True(Recordings.ForTests.Count == Recordings.All.Count && Recordings.ForTests[0].ForQuest, "the key");
@@ -53,8 +56,9 @@ internal static class RecordingTests
             FlatPlace edge = FlatPlace.Find(half, deep, (x, _) => x < 0.10f ? 0f : null); True(edge.On == 9 && edge.X < 0f && edge.X >= -0.08f, $"edge {edge}");
             FlatPlace wall = FlatPlace.Find(half, deep, (_, z) => z > 0.05f ? 0.2f : 0f); True(wall.On == 9 && wall.Z < 0f, $"wall {wall}");
             FlatPlace turned = FlatPlace.Find(half, deep, (x, z) => MathF.Abs(x) < 0.12f && MathF.Abs(z) < 0.16f ? 0f : null); True(turned.On == 9 && turned.Turn == 90f, $"narrow {turned}");
-            FlatPlace small = FlatPlace.Find(half, deep, (x, z) => x * x + z * z < 0.0025f ? 0f : null); True(small.On is > 0 and < 9, $"too small {small}");
-            FlatPlace none = FlatPlace.Find(half, deep, (_, _) => null); Same(new FlatPlace(0f, 0f, 0f, 0), none);
+            FlatPlace small = FlatPlace.Find(half, deep, (x, z) => x * x + z * z < 0.0025f ? 0f : null); True(small.On is > 0 and < 6 && !small.IsGood && edge.IsGood && wall.IsGood && turned.IsGood, $"too small {small}");
+            FlatPlace box = FlatPlace.Find(half, deep, (x, z) => MathF.Abs(x) < 0.09f && MathF.Abs(z) < 0.09f ? 0f : 0.2f); True(!box.IsGood && box.In > 0, $"in a narrow box {box}");
+            FlatPlace none = FlatPlace.Find(half, deep, (_, _) => null); True(none.On == 0 && !none.IsGood, $"in the air {none}");
         });
         test("what was heard in the tutorial goes onto the PDA that stays, once, and with what is on it already", () =>
         {

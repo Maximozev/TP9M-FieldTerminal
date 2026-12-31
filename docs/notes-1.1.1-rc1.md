@@ -4,15 +4,20 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 # Only SPT 5.0
 
-### New: recordings
+### Every cassette is now a USB drive
 
-- **USB drives instead of cassettes:** in the tutorial, and in the Labs for the quest The Unheard, a folder with a USB drive lies where the cassette was. Without a PDA on you the cassettes in the Labs stay.
+**You do not need the audio recorder any more.** All 18 audio tapes of the game are USB drives now, and your PDA plays them. Leave the recorder at Mechanic and keep the special slot free.
+
+- **Where a cassette was,** a folder with a USB drive lies in its place. Where a folder has no room, only the drive lies there. This goes for the tutorial, Interchange, Streets, Lighthouse, Shoreline, the Labs, the Labyrinth and the icebreaker.
+- **Moreman's two tapes** from the hideout come out as USB drives too, and go straight to your task items on the character.
 - **Listen:** look at the drive and scroll down to "Listen". Your character takes it, gets the PDA out and plays it.
 - **Or take it:** it goes to your task items. Press `F3` with the PDA in both hands, right-click it and pick "Play on PDA", drag it onto the PDA, or hold `R` and pick it.
-- **Saved on your PDA:** the recording stays, and the drive is used up. Quests count it like the cassette.
+- **Quests count it like the cassette,** when you play it in a raid with your PMC. Their texts still say "audio tape": they mean the drive.
+- **Saved on your PDA:** the recording stays, and the drive is used up.
 - **The Player,** a new app: all your recordings in a list, with the text and who is speaking while they play
-- **Cassettes you already found** and never listened to become USB drives: Day 35, the two A.P. meetings, and the ones for BEARs and USECs
-- **A PDA for everyone:** new characters start with a TP-9M in place of the audio recorder, which Mechanic still has. Characters you already have get one once, unless they own a PDA.
+- **Cassettes you already found** and never listened to become USB drives, in your task items.
+- **No PDA with you, or a FIKA group?** Then the cassette still lies there. Take it, and it is a USB drive after the raid.
+- **A PDA for everyone:** new characters start with a TP-9M in place of the audio recorder. Characters you already have get one once, unless they own a PDA.
 
 ### Changed
 
@@ -26,7 +31,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 # Only SPT 4.1
 
 - **Smoother:** taking the PDA out for the first time in a raid
-- The recordings, the Player and the free first PDA are not in the 4.1 version
+- The USB drives, the Player and the free first PDA are not in the 4.1 version
 - The last raids on 4.1 were with an older test build, so reports from there help the most
 
 # SPT 5.0 and 4.1
@@ -121,6 +126,8 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 # Please try
 
+- ⬜ **SPT 5.0, the drives on the maps:** three on Interchange, four on Streets, one each on Lighthouse, Shoreline, the Labyrinth and the icebreaker. Does the folder or the drive lie well, and does its quest count it? The ones in the tutorial and the Labs were tried.
+- ⬜ **SPT 5.0, Moreman's tapes:** craft one, and look for the drive in your task items on the character
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
 - ⬜ **Both, coming from 1.1.0:** your PDA, its battery and your settings are still there
