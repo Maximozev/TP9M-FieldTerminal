@@ -111,7 +111,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 36 | 5.0 | The text of a recording has room for all its lines | pushed, its post is gone since build 38 is up | yes, on 5.0 |
 | 37 | both | The damage on screen and case looks better | never posted, in 38 | yes, on 5.0 |
 | 38 | both | The glass breaks into pieces that catch the light one by one | pushed, its post is gone since build 39 is up | yes, on 5.0 |
-| 39 | both | Snake from a USB drive; every PDA breaks in its own way | **posted**, `v1.1.1-dev39`, the only dev post; pushed | not yet |
+| 39 | both | Snake from a USB drive; every PDA breaks in its own way | pushed, its post is gone since build 40 is up | not yet |
+| 40 | both | A duck sticker on the back of both PDAs that wears with them | **posted**, `v1.1.1-dev40`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -149,7 +150,12 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 39** (2026-12-30, 4.1 and 5.0 alike; zips `-dev39-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev39`, the only dev post; not run in the game yet): Snake, and damage without a pattern (both Joel's wish).
+- **1.1.1, dev build 40** (2026-12-30, 4.1 and 5.0 alike; zips `-dev40-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev40`, the only dev post; not run in the game yet): a sticker with Joel's duck on the back of both PDAs (Joel's wish).
+  - `assets/sticker/duck.png` is cut out and gets a white rim in `tools/sticker/make_sticker.py`, which writes `assets/damage/sticker.bin`. `Core/CaseSticker.cs` lays it onto the pictures of the case before the damage: where and how large is in `On`, and it fades, gets dirty and creased and tears from its rim by `BreakId`, as the case. A full repair brings a new one.
+  - **Dark cases:** the game multiplies the whole picture by the paint, so the duck was dark on black. `Darken` puts dark paint into the picture, and `DeviceFinish.Tint` says what is left for the material.
+  - The case always has pictures of its own now, also a new grey one. They are made on another thread.
+  - After a change to the case or the sticker the inventory models need it too: `dotnet run --project tools/sticker/bake -- . <full path>`, then `make_item_bundle.py --device pda --model <full path>/pda` and the same with `rugged`, for each version of the game (`check_item_bundle.py` with the same `--model`). The model in the inventory always has a new sticker.
+- **1.1.1, dev build 39** (2026-12-30, 4.1 and 5.0 alike; zips `-dev39-` in `dist`, installed for Joel; pushed, its post is gone since build 40 is up; not run in the game yet): Snake, and damage without a pattern (both Joel's wish).
   - **Snake:** a third update drive (`DriveUpdates.Snake`, item `6b2fa3d45e81c07b92f4d051`, Mechanic, 25,000), with Joel's own paint. Once it is installed, that PDA has the app. The rules and menus are `Core/SnakeApp.cs`, the page is `SnakeView.cs`; the best points, speed and walls are one text in the setting `Snake`. `ReadKeys` gives the keys to the game first and does not wait for the thumb. It pauses itself when `CanPlay` says no or half a second is missing.
   - **It must cost no frames** (Joel's wish): straight pieces are one box, their spots one repeated picture (`snake_spot.png`), so 157 cells are 58 pieces; pieces are laid out no more often than the page is drawn (`ScreenRefresh.Quick`), 56 are made with the page, and nothing is allocated while it plays. `ItCostsNothing` in `SnakeTests.cs` keeps watch over that. All settings are now written to disk on another thread (`Settings.Save`).
   - **Damage:** `ScreenBreak` and `CaseBreak` make the cracks and holes from `PdaWear.BreakId`. A full repair gives a new way to break, a partial one keeps it. With "Show wear", every time it is set to "New, 100" the next damage is another one. `make_screen_damage.py` and `screen_N.bin` are gone.
@@ -507,7 +513,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev39
+python tools/package.py dev40
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

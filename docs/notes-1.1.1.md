@@ -8,6 +8,7 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **A duck sticker** is on the back of both PDAs. It wears with your PDA: it fades, gets dirty and tears off bit by bit, on every PDA in another way. A full repair brings a new one. Inspect your PDA to see its back, and try "Show wear" in the F12 menu. (dev40)
 - ⬜ **Snake:** buy the "USB drive with Snake" from Mechanic, plug it in and install it. That PDA then has Snake among its apps. The arrows steer, or click beside the snake. `Enter` pauses. Eat the apples, and be quick with the golden ones. You can pick the speed and turn the walls off, and your best score is kept. (dev39)
 - ⬜ **Snake waits for you:** it pauses when you lower the PDA, put it away or open your inventory. (dev39)
 - ⬜ **Every PDA breaks in its own way,** and after a full repair it breaks in a new way. To see it, set "Show wear" to "New, 100", then to "Damaged, 30", and do that again. (dev39)
