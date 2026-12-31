@@ -38,10 +38,9 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 ### New: a second PDA, the TP-9M2
 
-- A larger screen, arrow keys, a touch pad your thumb uses, and batteries that last half as long again
+- A larger screen, arrow keys, a touch pad your thumb uses, and batteries last 50% longer in it
 - Three themes of its own (Command, Slate and Console) and six colour presets of its own
 - 200,000 roubles from Mechanic at loyalty level 2
-- **Carry both PDAs** and put each on a number key. Each keeps its own theme, colours and case, and the PDA key takes out the one you used last.
 
 ### New: PDAs wear out
 
@@ -86,7 +85,6 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - New Russian lettering on the case, and a duck sticker on the back that wears with your PDA
 - The camera's lens and its lamp are in the middle of the back, where your hands leave them free
 - Rain and snow are wiped off the screen once a fifth of it is covered, not half
-- Automatic brightness dims the screen while you wear night vision
 - The PDA's light goes out while you reload and comes back afterwards
 - "Map from" is called "Map Type"
 - UI Fixes' unload key (`U`) takes the battery out of the PDA
@@ -132,4 +130,4 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
 - ⬜ **Both, coming from 1.1.0:** your PDA, its battery and your settings are still there
 - ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
-- ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol, their light, and which one you see when they carry both
+- ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol, and their light
