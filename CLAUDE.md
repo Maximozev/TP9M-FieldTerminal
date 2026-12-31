@@ -108,9 +108,10 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 33 | 5.0 | No button and bar over the list in the Player while nothing plays | pushed, its post is gone since build 34 is up | not yet |
 | 34 | 5.0 | Folders with drives for both A.P. meetings in the Labs; a cassette that was found and not heard becomes its drive | pushed, its post is gone since build 35 is up | on 5.0: the folders, the found cassettes and the Player of 33 are good; whether the quest counts both is open |
 | 35 | 5.0 | A window "Downloading audio" for a drive with a recording | pushed, its post is gone since build 36 is up | on 5.0: the window is good; the text could run over itself, see 36 |
-| 36 | 5.0 | The text of a recording has room for all its lines | pushed, its post is gone since build 38 is up | not yet |
-| 37 | both | The damage on screen and case looks better | never posted, in 38 | not yet |
-| 38 | both | The glass breaks into pieces that catch the light one by one | **posted**, `v1.1.1-dev38`, the only dev post; pushed | not yet |
+| 36 | 5.0 | The text of a recording has room for all its lines | pushed, its post is gone since build 38 is up | yes, on 5.0 |
+| 37 | both | The damage on screen and case looks better | never posted, in 38 | yes, on 5.0 |
+| 38 | both | The glass breaks into pieces that catch the light one by one | pushed, its post is gone since build 39 is up | yes, on 5.0 |
+| 39 | both | Snake from a USB drive; every PDA breaks in its own way | **posted**, `v1.1.1-dev39`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -148,15 +149,21 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 38** (2026-12-30, 4.1 and 5.0 alike; zips `-dev38-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev38`, the only dev post; not run in the game yet): the cracked glass (Joel's wish).
+- **1.1.1, dev build 39** (2026-12-30, 4.1 and 5.0 alike; zips `-dev39-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev39`, the only dev post; not run in the game yet): Snake, and damage without a pattern (both Joel's wish).
+  - **Snake:** a third update drive (`DriveUpdates.Snake`, item `6b2fa3d45e81c07b92f4d051`, Mechanic, 25,000), with Joel's own paint. Once it is installed, that PDA has the app. The rules and menus are `Core/SnakeApp.cs`, the page is `SnakeView.cs`; the best points, speed and walls are one text in the setting `Snake`. `ReadKeys` gives the keys to the game first and does not wait for the thumb. It pauses itself when `CanPlay` says no or half a second is missing.
+  - **It must cost no frames** (Joel's wish): straight pieces are one box, their spots one repeated picture (`snake_spot.png`), so 157 cells are 58 pieces; pieces are laid out no more often than the page is drawn (`ScreenRefresh.Quick`), 56 are made with the page, and nothing is allocated while it plays. `ItCostsNothing` in `SnakeTests.cs` keeps watch over that. All settings are now written to disk on another thread (`Settings.Save`).
+  - **Damage:** `ScreenBreak` and `CaseBreak` make the cracks and holes from `PdaWear.BreakId`. A full repair gives a new way to break, a partial one keeps it. With "Show wear", every time it is set to "New, 100" the next damage is another one. `make_screen_damage.py` and `screen_N.bin` are gone.
+  - **Item bundles for 5.0 need UnityPy 1.25.4:** 1.25.3 and 1.26.2 both fail on this game version. The Snake drive: `make_item_bundle.py --device snake`.
+  - **Satellite 2.1.0** (2026-12-30) was compared with 2.0.2: what we read is the same, nothing to change.
+- **1.1.1, dev build 38** (2026-12-30, 4.1 and 5.0 alike; zips `-dev38-` in `dist`, installed for Joel; pushed, its post is gone since build 39 is up; confirmed in game on 5.0): the cracked glass (Joel's wish). Since build 39 the breaks are made at run time, see there.
   - **How it breaks** (`Pane` in `make_screen_damage.py`): cracks grow from a hit at the same time, straight with small sharp turns, fork, and end where they meet another. Rings run from ray to ray and never sag inwards: that looked like a spider's web. The pieces are the areas between the cracks, and each has a lean and a birth in `screen_N.bin`.
   - **Light:** `ScreenDamage.Relief` makes a relief of the leaning pieces and the edges of the cracks, `Glass.Crack` puts it into `_BumpMap` of the glass shader (x in alpha, y in green). Both games' shaders have it (read from their files with `.work/dmg37/shader*.py`). How strong it looks in the game has to be seen there.
   - The light of the pieces on the page comes from the same side for a mirrored PDA too, so its picture is not an exact mirror image any more.
-- **1.1.1, dev build 37** (2026-12-30, 4.1 and 5.0 alike; zips `-dev37-` in `dist`, installed for Joel; pushed with build 38, never posted; not run in the game yet): the damage looks better (Joel's wish).
+- **1.1.1, dev build 37** (2026-12-30, 4.1 and 5.0 alike; zips `-dev37-` in `dist`, installed for Joel; pushed with build 38, never posted; confirmed in game on 5.0): the damage looks better (Joel's wish).
   - **Screen** (`make_screen_damage.py`, `ScreenDamage`): `Ink` gets darker the longer it is there, so it has a soft violet rim; `DIM` and `ROW_*` let the page shine through; bundles of rows go one by one; a row ends at the ink; cracks catch the light only here and there, with crushed glass where it was hit.
   - **Case** (`make_case_damage.py`, `CaseDamage`): the rim of a broken place is an edge and its hole a crack, and each was left out on its own, so a third of them were grey ribbons without a hole. A hole now goes by the number of its rim (`Rim`), and 40% of these places are left out on any PDA. Rubber keys get their holes too. Paint goes in patches, and bare metal is grey where nothing rubs it.
   - **To look at it without the game:** `.work/dmg37/shot.sh <dir> <assets> <id> "<wear 0-100>..." <views>` renders both PDAs with the mod's own code; `pages.sh` shows the four screens.
-- **1.1.1, dev build 36** (2026-12-30; zips `-dev36-` in `dist`, installed for Joel; pushed, its post is gone since build 38 is up; not run in the game yet; 4.1 is the same as build 28): the text of a recording ran over itself (Joel's picture).
+- **1.1.1, dev build 36** (2026-12-30; zips `-dev36-` in `dist`, installed for Joel; pushed, its post is gone since build 38 is up; confirmed in game on 5.0; 4.1 is the same as build 28): the text of a recording ran over itself (Joel's picture).
   - `TextMeshProUGUI.GetPreferredValues` measures words that were never visible as one line. The list was open first, so the lines were made hidden. `PlayerView.Update` now shows the text before it fills it, and only fills it while it is seen. The shim of the simulation measures hidden words the same way now.
   - **The Unheard counts both recordings:** the game reads its two objectives straight from `Profile.CompletableItems` (`ConnectConditionCompletableItem`), and both are true in Joel's save. They have no text in any language, so nobody can see them ticked. The third objective is a visit to `unk_5_area`.
 - **1.1.1, dev build 35** (2026-12-30; zips `-dev35-` in `dist`, installed for Joel; pushed, its post is gone since build 36 is up; tried on 5.0, good but for the text, see build 36; 4.1 is the same as build 28): a window "Downloading audio" when a drive with a recording goes in (Joel).
@@ -234,7 +241,7 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
   - The blue drive flashes blue (`pda_usb_slider_light.mesh`, `DriveLamp`).
 - **1.1.1, dev build 23** (2026-12-29, 4.1 and 5.0 alike; zips `-dev23-` in `dist`, installed for Joel; pushed, its post is gone since build 24 is up; played by Joel, see the table): the first half of the durability, and what Joel found while playing build 22. 363 tests, 454 runs in each simulation (`Main43.cs` has the new ones; build 22 fails 14 of them) and all checks pass. Both servers were started with it.
   - **Condition:** the PDA has the game's own `RepairableComponent` (`PdaWear`), because its class has none: four patches add it, read it, write it and guard the repair window. `CarriedPda.WearOut` wears every carried PDA in a raid, `PdaCondition` has the numbers, `Settings.WearHours` the 30 hours. The server part lets only Mechanic repair it (`RepairSetup`). **FIKA: everyone needs the same build,** without the first patch an item with a condition throws while it is unpacked.
-  - **Screen damage:** four drawn sets (`tools/damage/make_screen_damage.py` to `assets/damage`), each mirrored and turned over, so 16 looks, picked by the PDA's ID (`DamageLook`). `ScreenDamage` makes the picture over the page and the glass, `ScreenCracks` does that in the background and only when it got worse (90 steps). It lies under the rows of keys and is hidden while the screen is dark; the cracks in the glass stay.
+  - **Screen damage:** made at run time and at random (`Core/ScreenBreak.cs`, `Dice.cs`) from the PDA's break ID, see dev build 39. Up to dev build 38 it was drawn beforehand. `ScreenDamage` makes the picture over the page and the glass, `ScreenCracks` does that in the background and only when it got worse (90 steps). It lies under the rows of keys and is hidden while the screen is dark; the cracks in the glass stay.
   - **Empty hands:** the weapon was asked back while the game still changed hands, and the game loses that. The next time the PDA came out nothing was held, so nothing was given back for good. `Hands.Restore` waits for `ProcessStatus`, `Hands.Empty` remembers the last weapon when nothing is held, and `CheckWeapon` asks again, up to five times, until something is in the hands.
   - **White on the ground:** the game's snow covers everything whose material has `_StencilType` 0. The game's items have 1, so ours do too (`make_item_bundle.py`, checked by `check_item_bundle.py`). Any new item bundle needs it.
   - **Drive in a dropped PDA:** `DroppedStick` puts one on the thing on the ground and takes it off again: the game uses that object once more for the next PDA.
@@ -500,7 +507,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev38
+python tools/package.py dev39
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

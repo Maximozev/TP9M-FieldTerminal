@@ -20,6 +20,12 @@ internal sealed class PdaActions
     public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
     /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
     public Func<string> Version = () => "";
+    /// <summary>The game, which goes on where it was when the page is made anew. The app is only on a PDA with its update.</summary>
+    public SnakeApp Snake = new(() => "", _ => { });
+    public Func<bool> HasSnake = () => false;
+    /// <summary>The PDA is up and nothing else has its keys: else the game waits.</summary>
+    public Func<bool> CanPlay = () => false;
+    public Action<SnakeCue> SnakeSound = _ => { };
     public PdaPlayer Player = new();
 }
 

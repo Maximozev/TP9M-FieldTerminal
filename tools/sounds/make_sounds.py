@@ -91,6 +91,12 @@ S["usb_ask"] = save("pda_usb_ask", speaker(place(.52, (0, .5 * clunk(.3, .05)), 
 S["usb_load"] = save("pda_usb_load", speaker(place(.40, (0, .5 * clunk(.4, .05)), (.05, .40 * tone(349, .12, decay=4)), (.16, .14 * fade(static(.20), .02, .14)))), -12)
 S["usb_done"] = save("pda_usb_done", speaker(place(.80, (0, .16 * fade(static(.16), .004, .10)), (.12, .45 * tone(466, .30, decay=2)), (.44, .20 * fade(static(.20), .01, .14)), (.66, .5 * clunk(.3, .05)))), -9)
 
+# the game on the Snake drive, from the same small speaker: an apple, a golden one, the end, a new best. Quieter than what the PDA has to say
+S["snake_eat"] = save("pda_snake_eat", speaker(place(.13, (0, .5 * tone(523, .04, attack=.003, release=.01)), (.045, .5 * tone(784, .06, decay=8, attack=.003))), hi=3000), -17)
+S["snake_bonus"] = save("pda_snake_bonus", speaker(place(.30, *[(i * .06, .5 * tone(f, .06 if i < 3 else .10, decay=6, attack=.003, release=.015)) for i, f in enumerate((523, 659, 784, 1047))]), hi=3200), -15)
+S["snake_crash"] = save("pda_snake_crash", speaker(place(.52, (0, .7 * clunk(.4, .05)), *[(.03 + i * .13, .45 * np.tanh(1.8 * tone(f, .12 if i < 2 else .20, decay=4, attack=.004))) for i, f in enumerate((311, 247, 175))])), -13)
+S["snake_record"] = save("pda_snake_record", speaker(place(.85, *[(at, .5 * tone(f, long, decay=3, attack=.004)) for at, f, long in ((0, 523, .09), (.11, 523, .06), (.19, 659, .09), (.31, 784, .12), (.46, 1047, .30))]), hi=3200), -13)
+
 gap = silence(.7)
 order = ["on", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "usb_ask", "usb_load", "usb_done", "off"]
 save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

@@ -51,6 +51,10 @@ def halo(d): ring(d,48,48,47,4)
 def pin(d): d.polygon(P((34,12),(62,12),(58,22),(58,42),(70,56),(26,56),(38,42),(38,22)),fill=255); path(d,((48,56),(48,84)),6)
 def cross(d): path(d,((22,22),(74,74)),15); path(d,((74,22),(22,74)),15)
 def play(d): d.polygon(P((26,16),(26,80),(80,48)),fill=255); path(d,((26,16),(80,48),(26,80),(26,16)),8)
+def snake(d):
+    path(d,((16,78),(62,78)),13); ring(d,62,62.5,22,13,-90,90); path(d,((62,47),(36,47)),13); ring(d,36,32.5,20.5,13,90,270); path(d,((36,18),(68,18)),13)
+    disc(d,68,20,12); disc(d,72,16,3.4,0)
 def save(m,n): Image.merge("RGBA",[Image.new("L",m.size,255)]*3+[m]).save(A/n)
-save(make([camera,light,look,screen,hold,sound,weather,mouse,map_,reset,gear,full,halo,pin,cross,play]),"apps.png")
+save(make([camera,light,look,screen,hold,sound,weather,mouse,map_,reset,gear,full,halo,pin,cross,play,snake]),"apps.png")
 t=Image.open(A/"tabs.png").split()[3]; t.paste(make([grid]).crop((0,0,S,S)).resize((96,96),Image.LANCZOS),(4*96,0)); save(t,"tabs.png")
+spot=make([lambda d: disc(d,48,48,48*.78*.34)]); spot=spot.crop((0,0,S,S)).resize((64,64),Image.LANCZOS); save(spot,"snake_spot.png") # SnakePicture.SpotWide of a cell

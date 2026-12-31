@@ -42,6 +42,7 @@ internal sealed class DeviceFinish(DeviceUnit unit)
         _seed = step == 0 ? 0 : CaseDamage.Seed(id);
     }
 
+    private CaseDamage? _damage; // keeps how the last PDA broke
     private string _id = "";
 
     /// <summary>The devices that are not shipped have none.</summary>
@@ -134,7 +135,7 @@ internal sealed class DeviceFinish(DeviceUnit unit)
         if (look.Step > 0 && relief != null && DamageFile is { } file)
         {
             (float red, float green, float blue) = finish != null ? (1f, 1f, 1f) : Themes.Paint(look.Paint);
-            new CaseDamage(new MemoryStream(DeviceModel.Bytes(file))).Put(picture.Data, relief.Data, finish != null, gloss.Data, new(new(red, green, blue), finish != null, look.Seed, look.Step));
+            (_damage ??= new CaseDamage(new MemoryStream(DeviceModel.Bytes(file)))).Put(picture.Data, relief.Data, finish != null, gloss.Data, new(new(red, green, blue), finish != null, look.Seed, look.Step));
         }
         return new Made(look, finish, picture with { Name = "FieldTerminal case" }, gloss with { Name = "FieldTerminal case gloss" }, relief, finish == null ? null : Faces(RoomOf(finish)));
     }

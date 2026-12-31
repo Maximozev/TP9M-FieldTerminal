@@ -8,7 +8,8 @@ namespace FieldTerminal.Core;
 
 /// <summary>
 /// Damages the pictures of a case: worn edges, cracks, scratches, dents and rust, in the graphics card's own format and only where something is.
-/// Where they are comes from tools/damage/make_case_damage.py, which says how its file is built. Runs away from the game's thread.
+/// Where paint wears off and where it rusts comes from tools/damage/make_case_damage.py, everything else is worked out for each PDA by CaseBreak.
+/// Runs away from the game's thread.
 /// </summary>
 public sealed class CaseDamage
 {
@@ -26,43 +27,135 @@ public sealed class CaseDamage
     private enum Kind { Edges, Cracks, Scratches, Dents, Rust }
     private const int Kinds = 5, Largest = 2048, Smallest = 64;
 
-    private sealed record Layer(int Count, int[] Places, int At); // at: of the first of the four planes
+    /// <summary>Only the blocks with something in them, and for the points of all of them the four bytes one after the other: first, second, birth, mark.</summary>
+    private sealed record Layer(int[] Places, byte[] Data)
+    {
+        public int Count => Places.Length;
+    }
 
-    private readonly byte[] _data;
-    private readonly Layer[][] _sizes; // the largest first
+    private readonly Layer _paint, _rust;
+    private readonly CaseMap _map;
+    // What the last PDA has, the largest size first. It is needed again for every step in which it gets worse.
+    private readonly object _one = new();
+    private (int Seed, Layer[][] Sizes)? _made;
 
     public CaseDamage(Stream packed)
     {
         using var all = new MemoryStream();
         using (var unpacked = new DeflateStream(packed, CompressionMode.Decompress)) unpacked.CopyTo(all);
-        _data = all.ToArray();
-        int sizes = 0, at = 0;
-        for (int s = Largest; s >= Smallest; s /= 2) sizes++;
-        _sizes = new Layer[sizes][];
-        for (int k = 0; k < sizes; k++)
+        byte[] data = all.ToArray();
+        int at = 0;
+        Layer Next()
         {
-            _sizes[k] = new Layer[Kinds];
-            int most = (Largest >> k) / 4 * ((Largest >> k) / 4);
-            for (int layer = 0; layer < Kinds; layer++)
+            int count = BitConverter.ToInt32(data, at);
+            if (count < 0 || count > Largest / 4 * (Largest / 4) || at + 4 + (long)count * 68 > data.Length) throw new InvalidDataException("the damage of the case is not as it should be");
+            var layer = new Layer(new int[count], new byte[count * 64]);
+            Buffer.BlockCopy(data, at + 4, layer.Places, 0, count * 4);
+            Buffer.BlockCopy(data, at + 4 + count * 4, layer.Data, 0, count * 64);
+            at += 4 + count * 68;
+            return layer;
+        }
+        (_paint, _rust) = (Next(), Next());
+        _map = new CaseMap(data, ref at);
+        if (at != data.Length) throw new InvalidDataException("the damage of the case is not as it should be");
+    }
+
+    private Layer[][] Of(int seed)
+    {
+        lock (_one)
+        {
+            if (_made is { } made && made.Seed == seed) return made.Sizes;
+            var broken = new CaseBreak(_map, seed);
+            int count = 0;
+            for (int s = Largest; s >= Smallest; s /= 2) count++;
+            var sizes = new Layer[count][];
+            for (int k = 0; k < count; k++) sizes[k] = new Layer[Kinds];
+            byte[] full = new byte[Largest * Largest * 4], half = new byte[Largest * Largest];
+            for (int kind = 0; kind < Kinds; kind++)
             {
-                int count = BitConverter.ToInt32(_data, at);
-                if (count < 0 || count > most) throw new InvalidDataException("the damage of the case is not as it should be");
-                var places = new int[count];
-                Buffer.BlockCopy(_data, at + 4, places, 0, count * 4);
-                _sizes[k][layer] = new Layer(count, places, at + 4 + count * 4);
-                at += 4 + count * (4 + 64);
+                byte level = (Kind)kind == Kind.Dents ? (byte)128 : (byte)0;
+                for (int i = 0; i < full.Length; i += 4) (full[i], full[i + 1], full[i + 2], full[i + 3]) = (level, level, 255, 0);
+                switch ((Kind)kind)
+                {
+                    case Kind.Edges: Spread(_paint, full); broken.Chips(Largest, full); break;
+                    case Kind.Cracks: broken.Cracks(Largest, full); break;
+                    case Kind.Scratches: broken.Scratched(Largest, full); break;
+                    case Kind.Dents: broken.Dented(Largest, full); break;
+                    case Kind.Rust: Spread(_rust, full); break;
+                }
+                (byte[] from, byte[] to) = (full, half);
+                for (int k = 0; k < count; k++)
+                {
+                    sizes[k][kind] = Pack(from, Largest >> k);
+                    if (k + 1 == count) break;
+                    Halve(from, to, Largest >> k, (Kind)kind);
+                    // The smaller ones have room in either.
+                    (from, to) = (to, from);
+                }
+            }
+            _made = (seed, sizes);
+            return sizes;
+        }
+    }
+
+    private static void Spread(Layer layer, byte[] to)
+    {
+        for (int n = 0; n < layer.Count; n++)
+        {
+            int block = layer.Places[n], corner = block / (Largest / 4) * 4 * Largest + block % (Largest / 4) * 4;
+            for (int i = 0; i < 16; i++)
+            {
+                int at = (corner + i / 4 * Largest + i % 4) * 4;
+                for (int plane = 0; plane < 4; plane++) to[at + plane] = layer.Data[plane * layer.Count * 16 + n * 16 + i];
             }
         }
-        if (at != _data.Length) throw new InvalidDataException("the damage of the case is not as it should be");
+    }
+
+    private static Layer Pack(byte[] from, int size)
+    {
+        int across = size / 4;
+        var some = new System.Collections.Generic.List<int>();
+        for (int block = 0; block < across * across; block++)
+        {
+            int corner = (block / across * 4 * size + block % across * 4) * 4 + 2;
+            for (int i = 0; i < 16; i++) if (from[corner + (i / 4 * size + i % 4) * 4] < 255) { some.Add(block); break; }
+        }
+        var layer = new Layer([.. some], new byte[some.Count * 64]);
+        for (int n = 0; n < some.Count; n++)
+        {
+            int corner = some[n] / across * 4 * size + some[n] % across * 4;
+            for (int i = 0; i < 16; i++) for (int plane = 0; plane < 4; plane++) layer.Data[plane * some.Count * 16 + n * 16 + i] = from[(corner + i / 4 * size + i % 4) * 4 + plane];
+        }
+        return layer;
+    }
+
+    /// <summary>Half the size: four points mixed. The birth and the mark are those of the strongest, and so is what kind it is.</summary>
+    private static void Halve(byte[] from, byte[] to, int size, Kind kind)
+    {
+        int half = size / 2, level = kind == Kind.Dents ? 128 : 0;
+        Parallel.For(0, half, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2)) }, y =>
+        {
+            for (int x = 0; x < half; x++)
+            {
+                int best = -1, most = -1, first = 0, second = 0, put = (y * half + x) * 4;
+                for (int i = 0; i < 4; i++)
+                {
+                    int at = ((y * 2 + i / 2) * size + x * 2 + i % 2) * 4;
+                    if (from[at + 2] == 255) { first += level; second += level; continue; }
+                    first += from[at]; second += from[at + 1];
+                    int force = kind switch { Kind.Dents => Math.Abs(from[at] - 128) + Math.Abs(from[at + 1] - 128), Kind.Edges => from[at + 1], _ => from[at] };
+                    if (force > most) (best, most) = (at, force);
+                }
+                if (best < 0) { (to[put], to[put + 1], to[put + 2], to[put + 3]) = ((byte)level, (byte)level, 255, 0); continue; }
+                to[put] = kind == Kind.Edges ? from[best] : (byte)((first + 2) / 4);
+                to[put + 1] = kind == Kind.Scratches ? from[best + 1] : (byte)((second + 2) / 4);
+                (to[put + 2], to[put + 3]) = (from[best + 2], from[best + 3]);
+            }
+        });
     }
 
     /// <summary>The same number for the same PDA on every computer and in every raid.</summary>
-    public static int Seed(string id)
-    {
-        uint hash = 2166136261;
-        foreach (char c in id) hash = (hash ^ c) * 16777619;
-        return (int)hash;
-    }
+    public static int Seed(string id) => (int)Dice.Seed(id);
 
     /// <summary>Changes the pictures, each with all its smaller sizes.</summary>
     /// <param name="picture">DXT5, 2048 points wide: colour, and strength of the shine.</param>
@@ -71,28 +164,29 @@ public sealed class CaseDamage
     public void Put(byte[] picture, byte[] relief, bool reliefHasTwo, byte[] gloss, Look look)
     {
         if (look.Step <= 0) return;
-        for (int k = 0, at = 0, glossAt = 0; k < _sizes.Length; k++)
+        Layer[][] sizes = Of(look.Seed);
+        for (int k = 0, at = 0, glossAt = 0; k < sizes.Length; k++)
         {
             int size = Largest >> k, across = size / 4;
-            Level(k, size, picture, relief, reliefHasTwo, at, k > 0 ? gloss : null, glossAt, look);
+            Level(sizes[k], k, size, picture, relief, reliefHasTwo, at, k > 0 ? gloss : null, glossAt, look);
             at += across * across * 16;
             if (k > 0) glossAt += across * across * 8;
         }
     }
 
-    private void Level(int k, int size, byte[] picture, byte[] relief, bool two, int at, byte[]? gloss, int glossAt, Look look)
+    private static void Level(Layer[] all, int k, int size, byte[] picture, byte[] relief, bool two, int at, byte[]? gloss, int glossAt, Look look)
     {
         int across = size / 4;
         var where = new int[Kinds][];
         for (int layer = 0; layer < Kinds; layer++)
         {
             int[] places = where[layer] = new int[across * across];
-            Layer l = _sizes[k][layer];
+            Layer l = all[layer];
             for (int i = 0; i < l.Count; i++) places[l.Places[i]] = i + 1;
         }
         // How deep it is, in steps of 0.004 mm. The slopes come from it once all of it is there.
         var height = new sbyte[size * size];
-        (float Shift, bool Gone)[] marks = Marks(look.Seed);
+        var marks = new Chance(Marks(look.Seed), Places(look.Seed, across));
         float wear = look.Step / (float)Steps;
         var workers = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2)) };
         Parallel.For(0, across, workers, row =>
@@ -107,7 +201,7 @@ public sealed class CaseDamage
                 bool read = false;
                 for (int i = 0; i < 16; i++)
                 {
-                    Point p = At(k, where, block, i, wear, marks);
+                    Point p = At(all, where, block, i, wear, marks);
                     if (!p.Any) continue;
                     if (!read)
                     {
@@ -145,7 +239,7 @@ public sealed class CaseDamage
                     int px = column * 4 + i % 4, py = row * 4 + i / 4;
                     float dx = (height[py * size + Math.Max(0, px - 1)] - height[py * size + Math.Min(size - 1, px + 1)]) * steep;
                     float dy = (height[Math.Max(0, py - 1) * size + px] - height[Math.Min(size - 1, py + 1) * size + px]) * steep;
-                    if (where[(int)Kind.Dents][block] > 0 && Of(k, where, Kind.Dents, block, i, wear, marks, 14f) is { Much: > 0f } dent)
+                    if (where[(int)Kind.Dents][block] > 0 && Of(all, where, Kind.Dents, block, i, wear, marks, 14f) is { Much: > 0f } dent)
                         (dx, dy) = (dx + (dent.First - 128) / 85f * dent.Much, dy + (dent.Second - 128) / 85f * dent.Much);
                     if (dx == 0f && dy == 0f) continue;
                     if (!read)
@@ -189,32 +283,59 @@ public sealed class CaseDamage
         return marks;
     }
 
+    /// <summary>What this PDA has of its own: when each mark comes, and for every block of the picture whether it wears there earlier or later.</summary>
+    private readonly record struct Chance((float Shift, bool Gone)[] Marks, float[] Places);
+
+    /// <summary>Soft patches from about -1 to 1, somewhere else on every PDA and in the same places in every size of the picture.</summary>
+    private static float[] Places(int seed, int across)
+    {
+        const int patches = 26;
+        const int line = patches + 2;
+        var dice = new Dice((uint)seed ^ 0x5bd1e995u);
+        var knots = new float[line * line];
+        for (int i = 0; i < knots.Length; i++) knots[i] = (float)dice.Between(-1.4, 1.4);
+        var made = new float[across * across];
+        for (int y = 0, at = 0; y < across; y++)
+        {
+            float v = (y + 0.5f) / across * patches;
+            int ky = (int)v;
+            float fy = v - ky; fy = fy * fy * (3f - 2f * fy);
+            for (int x = 0; x < across; x++, at++)
+            {
+                float u = (x + 0.5f) / across * patches;
+                int k = ky * line + (int)u;
+                float fx = u - (int)u; fx = fx * fx * (3f - 2f * fx);
+                float above = knots[k] + (knots[k + 1] - knots[k]) * fx, below = knots[k + line] + (knots[k + line + 1] - knots[k + line]) * fx;
+                made[at] = above + (below - above) * fy;
+            }
+        }
+        return made;
+    }
+
     private readonly record struct Mark(int First, int Second, float Much);
 
     /// <summary>One kind of damage at one point: its two bytes, and how far it has come.</summary>
-    private Mark Of(int k, int[][] where, Kind kind, int block, int point, float wear, (float Shift, bool Gone)[] marks, float quick, int rim = 0)
+    private static Mark Of(Layer[] all, int[][] where, Kind kind, int block, int point, float wear, in Chance chance, float quick)
     {
         int place = where[(int)kind][block];
         if (place == 0) return default;
-        Layer layer = _sizes[k][(int)kind];
-        int at = layer.At + (place - 1) * 16 + point, plane = layer.Count * 16, birth = _data[at + 2 * plane];
+        Layer layer = all[(int)kind];
+        byte[] data = layer.Data;
+        int at = (place - 1) * 16 + point, plane = layer.Count * 16, birth = data[at + 2 * plane];
         if (birth == 255) return default;
-        int number = _data[at + 3 * plane];
-        (float shift, bool gone) = marks[(int)(number == rim ? Kind.Edges : kind) * 256 + number];
-        if (gone && (kind != Kind.Edges || _data[at] >= 128)) return default;
+        // The number 0 is for what CaseBreak made: that is of this PDA alone, and comes when it says.
+        int number = data[at + 3 * plane];
+        float shift = 0f;
+        if (number > 0)
+        {
+            (shift, bool gone) = chance.Marks[(int)kind * 256 + number];
+            if (gone && kind != Kind.Edges) return default;
+            // Paint and rust come where this PDA was rubbed and got wet, not all along an edge.
+            shift += (kind == Kind.Edges ? 0.26f : 0.18f) * chance.Places[block];
+        }
         // None is there from the start, and none waits for longer than the PDA can wear.
         float born = Math.Clamp(birth / 255f + shift, 0.03f, Math.Max(0.97f, birth / 255f));
-        return new Mark(_data[at], _data[at + plane], Math.Clamp((wear - born) * quick, 0f, 1f));
-    }
-
-    /// <summary>The number of the broken place this point is in, also when this PDA does not have it. 0: it is in none.</summary>
-    private int Rim(int k, int[][] where, int block, int point)
-    {
-        int place = where[(int)Kind.Edges][block];
-        if (place == 0) return 0;
-        Layer layer = _sizes[k][(int)Kind.Edges];
-        int at = layer.At + (place - 1) * 16 + point, plane = layer.Count * 16;
-        return _data[at] >= 128 && _data[at + 2 * plane] < 255 ? _data[at + 3 * plane] : 0;
+        return new Mark(data[at], data[at + plane], Math.Clamp((wear - born) * quick, 0f, 1f));
     }
 
     // ------------------------------------------------------------ what a point looks like
@@ -230,12 +351,10 @@ public sealed class CaseDamage
             -0.09f * Math.Max(Primer, Bare) * (metal ? 0.2f : 1f) - (0.30f - 0.35f * Grit) * Broken - 0.35f * Crack + 0.08f * Lip - (0.05f + 0.07f * Shiny) * Scratch + 0.12f * Rust * Fleck * (metal ? 0f : 1f);
     }
 
-    private Point At(int k, int[][] where, int block, int i, float wear, (float, bool)[] marks)
+    private static Point At(Layer[] all, int[][] where, int block, int i, float wear, in Chance marks)
     {
-        Mark edge = Of(k, where, Kind.Edges, block, i, wear, marks, 40f);
-        // The hole in a broken place has the number of its rim, which is an edge, and comes with it. On its own it could be missing, and the rim was a grey ribbon.
-        Mark crack = Of(k, where, Kind.Cracks, block, i, wear, marks, 40f, Rim(k, where, block, i));
-        Mark scratch = Of(k, where, Kind.Scratches, block, i, wear, marks, 40f), rust = Of(k, where, Kind.Rust, block, i, wear, marks, 9f);
+        Mark edge = Of(all, where, Kind.Edges, block, i, wear, marks, 40f), crack = Of(all, where, Kind.Cracks, block, i, wear, marks, 40f);
+        Mark scratch = Of(all, where, Kind.Scratches, block, i, wear, marks, 40f), rust = Of(all, where, Kind.Rust, block, i, wear, marks, 9f);
         var p = new Point { Grit = (edge.First & 127) / 127f, Rubber = scratch.Second >= 128, Shiny = (scratch.Second & 127) / 127f, Fleck = rust.Second / 255f };
         float much = edge.Second / 255f * edge.Much;
         if (edge.First >= 128) p.Broken = much;

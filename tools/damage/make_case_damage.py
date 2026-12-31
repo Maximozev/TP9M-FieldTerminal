@@ -1,17 +1,16 @@
 """Puts the damage of a case onto its pictures, for the mod to mix in as the PDA wears (CaseDamage.cs).
 Run: python -I tools/damage/make_case_damage.py [pda|rugged ...]     writes assets/damage/case_pda.bin, case_rugged.bin. About a minute each.
 
-The marks that hit one place (cracks, scratches, dents, chips, rust) are drawn on flat sheets, seen from the front, 260 x 200 mm: assets/damage/sheets.
-Worn edges are worked out here from the shape of the model. Every mark has a birth, the wear 0..1 at which it appears, and a number, so that the mod
-can leave some of them out: that is how two PDAs differ.
+Only what the shape of the model decides is made here: where paint wears off, and where water stands and it rusts (drawn on flat sheets, seen from the front,
+260 x 200 mm: assets/damage/sheets). Cracks, broken places, dents and scratches are chance, and the mod makes them for every PDA anew (CaseBreak.cs). For that
+the file says where on the device every point of the picture lies.
 
-File, packed: per picture size (2048 down to 64) five layers, each: number of blocks, their places, then for the 16 points of all of them the four bytes
-one after the other (first, second, birth, mark). Only blocks of 4 x 4 points with something in them are in the file.
-  edges      which kind (0 paint gone, 128 broken plastic or rubber) + grit 0..127, how much
-  cracks     how much, its lighter lip
-  scratches  how much, how much bare metal shows 0..127, + 128 on rubber
-  dents      slope along the picture's x and y, 128 = level, 1 up = 1/85
-  rust       how much, its flecks"""
+File, packed: two layers, each: number of blocks, their places, then for the 16 points of all of them the four bytes one after the other (first, second,
+birth = the wear 0..1 at which it appears, mark = its number). Only blocks of 4 x 4 points with something in them are in the file.
+  edges      grit 0..127, how much paint is gone
+  rust       how much, its flecks
+Then the map: number of blocks, their places, x and z of their first point (1/100 mm) and how much that is more one point to the right and one up (1/1000 mm),
+in the order x, x right, x up, z, z right, z up, and for every point: 1 paint, 2 rubber, + 4 on the back."""
 import os, struct, sys, zlib
 import numpy as np
 from PIL import Image
@@ -88,62 +87,32 @@ def make(unit):
     slot = (np.abs(X) < 60) & (Z > -51) & (Z < -9); inside = slot & back & (Y < 9.7) | (np.array([n == "Cover" for n in names]+[False])[part] & (face[..., 2] < .3) & (Y < 10.6)); still = np.array([n in ("LedRed", "LedGreen", "Flash", "Camera") for n in names]+[True])[part]
     open_ = on & ~pane & ~inside & ~still; hard, soft = open_ & paint, open_ & ~paint; near = open_ & (np.abs(Y) > 6+.8*mid+.4*small); worn[~hard] = 2
     never = lambda b: np.where(b > .997, 2., b); layers = []; region = where_region = (cKDTree(r.uniform((-130, -80, -14), (130, 80, 14), (90, 3))).query(at.reshape(-1, 3), workers=4)[1].reshape(SIZE, SIZE)+1).astype(np.uint8)
-    grit = np.clip(64+24*(.6*fine+.5*grain(.5, (.12, 1, 1))), 0, 127); lo = [both("_loss", i, 0 if unit == "pda" else 1) for i in range(2)]
-    if unit == "pda": chip = never(lo[1]); chip[lo[1] <= 0] = 2; chip_mark = marks("_shape", 2)
-    else: chip = np.where(lo[0] > .30, lo[1]+(1.02-lo[0])/.62/9, 2.); chip_mark = marks("_loss", 0)
-    chip = np.where(near & (hard | soft), chip, 2.); first = chip < worn; layers.append((np.where(first, 128+grit, grit), np.full((SIZE, SIZE), 255.), np.minimum(chip, worn), np.where(first, np.maximum(chip_mark, 1), region)))
-    crack, crack_born, crack_mark = both("", 0), never(both("", 1, 0)), marks("")
-    lip = both("", 2) if unit == "pda" else np.clip(np.roll(crack, 0)*0+both_shifted(sheets, X, Z+.32, back, on)-crack, 0, 1)*.7
-    crack, lip = crack*(near & hard), lip*(near & hard)
-    if unit == "pda": hole = never(both("_shape", 0, 0, True)); hole[hole <= 0] = 2; deep = near & (hard | soft) & (hole < 1); crack = np.where(deep, 1, crack); crack_born = np.where(deep, hole, crack_born); crack_mark = np.where(deep, np.maximum(chip_mark, 1), crack_mark)
-    else: cut = both("_rub", 0)*(near & soft); crack = np.where(cut > crack, cut, crack); crack_born = np.where(cut > 0, never(both("_rub", 1, 0)), crack_born); crack_mark = np.where(cut > 0, marks("_rub"), crack_mark)
-    # Paint does not end at a crack like cut paper: small flakes are gone on both sides of it.
-    main = crack > .5; far, i = edt(~main, return_indices=True); far = np.where(near & hard, far*.36, 9); flake = np.clip((.42+.42*small+.30*fine+.25*mid-far)/.35, 0, 1)*(far < 1.6)*(crack < .5); take = flake > lip
-    lip = np.maximum(lip, flake*.9); crack_born = np.where(take, crack_born[i[0], i[1]], crack_born); crack_mark = np.where(take, crack_mark[i[0], i[1]], crack_mark)
-    layers.append((crack*255, lip*255, np.where((crack > .02) | (lip > .02), crack_born, 2.), crack_mark))
-    scratch = both("_scratch", 0)*near; bare = both("_scratch", 2) if unit == "pda" else np.clip(both("_scratch", 0)*.8-.25, 0, 1); layers.append((scratch*255, np.clip(np.rint(bare*127), 0, 127)+128*soft, np.where(scratch > .03, never(both("_scratch", 1, 0)), 2.), marks("_scratch")))
-    # Dents: a height on the sheet becomes a slope in the picture's own directions.
-    name, ch, when = ("_shape", 1, 2) if unit == "pda" else ("_dent", 0, 1); slopes = []
-    for axis in (1, 0):
-        out = np.zeros((SIZE, SIZE), np.float32)
-        for side, m in (("front", ~back & on), ("back", back & on)):
-            h = png16(os.path.join(sheets, f"case_{side}{name}.png"))[..., ch]
-            if h.shape != (H, W): h = np.asarray(Image.fromarray(h).resize((W, H), Image.BICUBIC))
-            h = (h-.5)*4 if unit == "pda" else -(h-.5)*2.6; g = np.gradient(gaussian_filter(h, 1.2), 1/K, axis=axis)*(1 if axis else -1); out[m] = map_coordinates(g, [c[m] for c in place_], order=1)
-        slopes.append(out)
-    birth = both(name, when, 0, True) if unit == "pda" else both_small(sheets, X, Z, back, on, when); dx, dy = (-(slopes[0]*ways[..., 0]+slopes[1]*ways[..., 1]) for ways in (right, up)); dents = near & hard & (np.hypot(dx, dy) > .02) & (birth > 0)
-    layers.append((np.where(dents, np.clip(128+dx*85, 1, 255), 128), np.where(dents, np.clip(128+dy*85, 1, 255), 128), np.where(dents, never(birth), 2.), marks(name, when)))
+    grit = np.clip(64+24*(.6*fine+.5*grain(.5, (.12, 1, 1))), 0, 127); layers.append((grit, np.full((SIZE, SIZE), 255.), worn, region))
     rust = both("_rust", 0)*(near & hard); fleck = np.clip(.5+.22*fine+.18*small, 0, 1); layers.append((np.clip(rust*(.55+.9*fleck), 0, 1)*255, fleck*255, np.where(rust > .03, never(both("_rust", 1, 0)), 2.), marks("_rust")))
     # ---- what is beside a used place in the picture has to look like it: smaller pictures and soft edges mix them
     d, i = edt(~on, return_indices=True); fill = (d > 0) & (d < 7); out = b""
     done = []
     for a, b, born, mark in layers:
         q = np.stack([np.clip(np.rint(a), 0, 255), np.clip(np.rint(b), 0, 255), np.where(born >= 1, 255, np.clip(np.rint(born*255), 1, 254)), mark], -1).astype(np.uint8); q[q[..., 3] == 0, 3] = 1; q[fill] = q[i[0][fill], i[1][fill]]; q[(d >= 7)] = (0, 0, 255, 1); done.append(q)
-    print("  bare at 0.25 .5 .75 1:", [round(float((done[0][..., 2][hard] <= w*255).mean()), 3) for w in (.25, .5, .75, .99)], " marks", [len(np.unique(q[..., 3][q[..., 2] < 255])) for q in done])
-    size = SIZE; levels = 0
-    while size >= 64:
-        for n, q in enumerate(done):
-            b = q.reshape(size//4, 4, size//4, 4, 4).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 4); some = np.nonzero((b[..., 2] < 255).any(1))[0]; out += struct.pack("<i", len(some))+some.astype("<i4").tobytes()+b[some].transpose(2, 0, 1).tobytes()
-        levels += 1; size //= 2; small_ = []
-        for n, q in enumerate(done):          # half the size: the four points mixed; the birth and the mark are those of the strongest
-            f = q.reshape(size, 2, size, 2, 4).transpose(0, 2, 1, 3, 4).reshape(size, size, 4, 4).astype(np.float32); there = f[..., 2] < 255; share = there.mean(-1)
-            force = np.where(there, np.abs(f[..., 0]-128)+np.abs(f[..., 1]-128)+1 if n == 3 else f[..., 1 if n == 0 else 0]+1, -1); best = force.argmax(-1)[..., None]; m = np.empty((size, size, 4), np.float32)
-            for c in (0, 1): v = np.where(there, f[..., c], 128 if n == 3 else 0); m[..., c] = v.mean(-1)
-            if n in (0, 2): m[..., n//2] = np.take_along_axis(f[..., n//2], best, -1)[..., 0]
-            m[..., 2:] = np.take_along_axis(f[..., 2:], best[..., None], 2)[:, :, 0]; m[..., 2] = np.where(there.any(-1), m[..., 2], 255); small_.append(np.rint(m).astype(np.uint8))
-        done = small_
-    z = zlib.compressobj(9, zlib.DEFLATED, -15); packed = z.compress(out)+z.flush(); path = os.path.join(ROOT, "assets", "damage", f"case_{unit}.bin"); open(path, "wb").write(packed); print(" ", os.path.basename(path), len(packed), "of", len(out), levels, "sizes")
+    print("  bare at 0.25 .5 .75 1:", [round(float((done[0][..., 2][hard] <= w*255).mean()), 3) for w in (.25, .5, .75, .99)])
+    for q in done:
+        b = q.reshape(SIZE//4, 4, SIZE//4, 4, 4).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 4); some = np.nonzero((b[..., 2] < 255).any(1))[0]; out += struct.pack("<i", len(some))+some.astype("<i4").tobytes()+b[some].transpose(2, 0, 1).tobytes()
+    out += place_map(X, Z, near & hard, near & soft, back)
+    z = zlib.compressobj(9, zlib.DEFLATED, -15); packed = z.compress(out)+z.flush(); path = os.path.join(ROOT, "assets", "damage", f"case_{unit}.bin"); open(path, "wb").write(packed); print(" ", os.path.basename(path), len(packed), "of", len(out))
 
-def both_shifted(sheets, X, Z, back, on):
-    out = np.zeros(X.shape, np.float32)
-    for side, m in (("front", ~back & on), ("back", back & on)): out[m] = map_coordinates(np.asarray(Image.open(os.path.join(sheets, f"case_{side}.png")).convert("RGB"))[..., 0].astype(np.float32)/255, [((100-Z)*K-.5)[m], ((X+130)*K-.5)[m]], order=1)
-    return out
-
-def both_small(sheets, X, Z, back, on, ch):
-    """The dents of the v2 are on a sheet a third as fine."""
-    out = np.zeros(X.shape, np.float32)
-    for side, m in (("front", ~back & on), ("back", back & on)): a = png16(os.path.join(sheets, f"case_{side}_dent.png"))[..., ch]; k = a.shape[1]/260; out[m] = map_coordinates(a, [((100-Z)*k-.5)[m], ((X+130)*k-.5)[m]], order=0)
-    return out
+def place_map(X, Z, hard, soft, back):
+    """Where on the device the points of each block lie: a plane for x and one for z, good to a few hundredths of a mm. And of what every point is."""
+    n = SIZE//4; use = hard | soft; cut = lambda a: a.reshape(n, 4, n, 4).transpose(0, 2, 1, 3).reshape(n*n, 16); u, v = np.tile(np.arange(4.), 4), np.repeat(np.arange(4.), 4)
+    q, on, side = np.stack([cut(X), cut(Z)], -1).astype(float), cut(use), cut(back); base = np.stack([np.ones(16), u, v], -1); fit = np.zeros((n*n, 3, 2)); good = np.zeros(n*n, bool)
+    many = np.nonzero(on.sum(1) >= 6)[0]; W_ = on[many].astype(float); A = np.einsum("bi,ij,ik->bjk", W_, base, base)+np.eye(3)*1e-6; B = np.einsum("bi,ij,bic->bjc", W_, base, q[many]); f = np.linalg.solve(A, B); off = (np.abs(np.einsum("ij,bjc->bic", base, f)-q[many]).max(-1)*W_).max(1); ok = off < .35; fit[many[ok]] = f[ok]; good[many[ok]] = True
+    print("  blocks", len(many), "bent ones left out", int((~ok).sum()))
+    kind = (cut(hard)*1+cut(soft)*2+side*4)*good[:, None]*on
+    # What is beside a used place looks like it, as above: the plane just runs on.
+    d, i = edt(~use, return_indices=True); gap = (d > 0) & (d < 7); full = (hard*1+soft*2+back*4)*use; full[gap] = full[i[0][gap], i[1][gap]]; f = cut(full); g2 = good.reshape(n, n); d, i = edt(~g2, return_indices=True); far = ((d > 0) & (d < 3)); own = i[0]*n+i[1]
+    for b in np.nonzero(far.ravel() & (f & 3).any(1) & ~on.any(1))[0]:
+        o = own.ravel()[b]; dy, dx = b//n-o//n, b%n-o%n; fit[b] = fit[o]; fit[b, 0] += fit[o, 1]*4*dx+fit[o, 2]*4*dy; good[b] = True
+    kind = np.where(good[:, None], f, 0).astype(np.uint8); some = np.nonzero((kind & 3).any(1))[0]; whole = lambda a, k: np.clip(np.rint(a*k), -32767, 32767).astype("<i2")
+    return struct.pack("<i", len(some))+some.astype("<i4").tobytes()+b"".join(whole(fit[some][:, k, c], 100 if k == 0 else 1000).tobytes() for c in (0, 1) for k in (0, 1, 2))+kind[some].tobytes()
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or list(UNITS): make(name)

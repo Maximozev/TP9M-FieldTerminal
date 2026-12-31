@@ -18,6 +18,7 @@ namespace FieldTerminal;
 internal static class PdaWear
 {
     private static readonly HashSet<string> Told = [];
+    private static readonly System.Random Random = new();
     // A class of the game that has what the component asks for. Kept here, so that it is never collected. What a repair costs in durability stays zero.
     private static KnifeTemplate? _shape;
     private static IRepairableComponentTemplate Shape => (_shape ??= new KnifeTemplate { Durability = (int)PdaCondition.New, MaxDurability = (int)PdaCondition.New }).Cast<IRepairableComponentTemplate>();
@@ -38,12 +39,22 @@ internal static class PdaWear
     /// <summary>100 is new. Null: this item does not wear.</summary>
     public static float? Of(Item? item) => item == null ? null : Part(item)?.Durability;
 
+    /// <summary>What decides how this PDA breaks: which one it is, and what the last repair changed.</summary>
+    public static string BreakId(Item? item) => item == null ? "" : PdaCondition.BreakId(item.Id, Part(item) is { } part ? PdaCondition.BreakOf(part.MaxDurability) : 0);
+
     /// <summary>It was carried for this long in a raid.</summary>
     public static void Carried(Item pda, float seconds)
     {
         if (Part(pda) is not { } part) return;
         float before = part.Durability, now = PdaCondition.After(before, seconds, Plugin.Settings.WearHours.Value);
         if (now == before) return;
+        // As good as new: from here on it breaks in another way than the last time.
+        if (before >= part.MaxDurability)
+        {
+            int last = PdaCondition.BreakOf(part.MaxDurability), next = 1 + Random.Next(PdaCondition.Breaks - 1);
+            part.MaxDurability = PdaCondition.Most(next != last ? next : next % (PdaCondition.Breaks - 1) + 1);
+            now = Math.Min(now, part.MaxDurability);
+        }
         part.Durability = now;
         if (PdaCondition.Stage(now) != PdaCondition.Stage(before)) Plugin.Logger.LogInfo($"PDA condition: {PdaCondition.Words(now)}");
     }
@@ -58,9 +69,9 @@ internal static class PdaWear
 
     private static void Read(Item item, UnparsedData? saved)
     {
-        if (Part(item) is not { } part || saved?.JToken?.TryCast<JObject>()?["Repairable"]?.TryCast<JObject>()?["Durability"] is not { } value) return;
-        part.MaxDurability = PdaCondition.New;
-        part.Durability = PdaCondition.Read((float)value);
+        if (Part(item) is not { } part || saved?.JToken?.TryCast<JObject>()?["Repairable"]?.TryCast<JObject>() is not { } wear || wear["Durability"] is not { } value) return;
+        part.MaxDurability = PdaCondition.Most(wear["MaxDurability"] is { } most ? PdaCondition.BreakOf((float)most) : 0);
+        part.Durability = Math.Min(part.MaxDurability, PdaCondition.Read((float)value));
     }
 
     /// <summary>For every item that the game makes, so everything else goes at once.</summary>

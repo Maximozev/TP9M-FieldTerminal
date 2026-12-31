@@ -131,7 +131,7 @@ internal sealed class PdaSounds
     /// <summary>Reads our own sounds, so that the first press does not have to.</summary>
     public void Prepare()
     {
-        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_usb_in1", "pda_usb_in2", "pda_usb_out1", "pda_usb_out2", "pda_usb_rub", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
+        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_snake_eat", "pda_snake_bonus", "pda_snake_crash", "pda_snake_record", "pda_usb_in1", "pda_usb_in2", "pda_usb_out1", "pda_usb_out2", "pda_usb_rub", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
         {
             try { if (!_own.ContainsKey(name)) _own[name] = Load(name); }
             catch (Exception e) { ReportOnce("error", $"A PDA sound failed: {e.Message}"); }
@@ -162,6 +162,12 @@ internal sealed class PdaSounds
         else if (stage == UpdateStage.Loads) Own("pda_usb_load");
         else if (stage is UpdateStage.Restarts or UpdateStage.Done) Own("pda_usb_done");
         else if (stage == UpdateStage.Stopped) Refused();
+    }
+
+    /// <summary>In the game: an apple, a golden one, the end, and the end with a new best.</summary>
+    public void Snake(SnakeCue cue)
+    {
+        if (cue != SnakeCue.None) Own(cue switch { SnakeCue.Eat => "pda_snake_eat", SnakeCue.Bonus => "pda_snake_bonus", SnakeCue.Record => "pda_snake_record", _ => "pda_snake_crash" });
     }
 
     /// <summary>Something new in the diary.</summary>

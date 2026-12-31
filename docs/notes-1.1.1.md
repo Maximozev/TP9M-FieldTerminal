@@ -8,16 +8,14 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Cracked glass looks real:** cracks spread from where the screen was hit, fork, and end at other cracks. The pieces between them lean a little, so they catch the light one by one. Set "Show wear" to "Damaged, 30" or "Broken, 10", then move and turn near a lamp or in the sun. (dev38)
-- ⬜ **The damage looks better.** The screen bleeds dark where it was hit and fades out at its rim, broken rows of dots come one after the other, and the cracks catch the light. On the case, broken places are real holes, paint wears off in patches, and not every PDA breaks in the same places. Try "Show wear" in the F12 menu. (dev37)
+- ⬜ **Snake:** buy the "USB drive with Snake" from Mechanic, plug it in and install it. That PDA then has Snake among its apps. The arrows steer, or click beside the snake. `Enter` pauses. Eat the apples, and be quick with the golden ones. You can pick the speed and turn the walls off, and your best score is kept. (dev39)
+- ⬜ **Snake waits for you:** it pauses when you lower the PDA, put it away or open your inventory. (dev39)
+- ⬜ **Every PDA breaks in its own way,** and after a full repair it breaks in a new way. To see it, set "Show wear" to "New, 100", then to "Damaged, 30", and do that again. (dev39)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
 
-- ⬜ **The text of a recording** no longer runs over itself. It could happen when you opened the list in the Player before you plugged in a drive. (dev36)
 - ⬜ **In a FIKA group** the cassettes in the Labs stay, because only you would see the folders. The one who takes a cassette has the drive after the raid. (dev34)
-- ⬜ **After the tutorial:** play it to its end. You keep a PDA. (dev29)
-- ⬜ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail. (dev29)
 
 **With a friend, FIKA (SPT 4.1 and 5.0)**
 
@@ -27,7 +25,16 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev35 on SPT 5.0
+### Tested in dev26 to dev38 on SPT 5.0
+
+**From dev37 and dev38 (SPT 4.1 and 5.0): damage and cracked glass**
+
+- ✅ **Cracked glass looks real:** cracks spread from where the screen was hit, fork, and end at other cracks. The pieces between them lean a little, so they catch the light one by one. Set "Show wear" to "Damaged, 30" or "Broken, 10", then move and turn near a lamp or in the sun.
+- ✅ **The damage looks better.** The screen bleeds dark where it was hit and fades out at its rim, broken rows of dots come one after the other, and the cracks catch the light. On the case, broken places are real holes, paint wears off in patches, and not every PDA breaks in the same places. Try "Show wear" in the F12 menu.
+
+**From dev36, SPT 5.0 only: the text of a recording**
+
+- ✅ **The text of a recording** no longer runs over itself. It could happen when you opened the list in the Player before you plugged in a drive.
 
 **From dev33 to dev35, SPT 5.0 only: the Labs, found cassettes, and the Player**
 
@@ -63,6 +70,8 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 - ✅ **New characters:** in the tutorial you have a Field PDA-7M with a rechargeable battery in your special slot, in place of the audio recorder. Mechanic still has the recorder.
 - ✅ **Tutorial skipped with Tutorial Tweaks:** your new character has the PDA too.
+- ✅ **After the tutorial:** play it to its end. You keep a PDA.
+- ✅ **Characters you already have** find one in a free special slot after the server starts, once, unless they own a PDA already. If all three slots are full, it comes by mail.
 
 **From dev28, SPT 5.0 only: a recording for your PDA**
 

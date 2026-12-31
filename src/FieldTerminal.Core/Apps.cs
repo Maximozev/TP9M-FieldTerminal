@@ -4,8 +4,8 @@ using System.Linq;
 
 namespace FieldTerminal.Core;
 
-/// <summary>What the fifth page shows: the apps, the list of the settings' sections, one section, or the player for recordings.</summary>
-public enum AppPlace { Home, List, Section, Player }
+/// <summary>What the fifth page shows: the apps, the list of the settings' sections, one section, the player for recordings, or the game.</summary>
+public enum AppPlace { Home, List, Section, Player, Snake }
 
 /// <summary>How large the apps are, and with that how many there are beside and below each other.</summary>
 public enum PdaAppSize { Automatic, Large, Normal, Small }
@@ -13,12 +13,12 @@ public enum PdaAppSize { Automatic, Large, Normal, Small }
 /// <summary>The names of what can be an app: the settings themselves, one section of them, or a single line.</summary>
 public static class AppNames
 {
-    public const string Settings = "Settings", Player = "Player", Camera = "Camera//Photo or video";
+    public const string Settings = "Settings", Player = "Player", Snake = "Snake", Camera = "Camera//Photo or video";
     /// <summary>What a new player has.</summary>
     public const string Usual = Camera + "|" + Settings;
 
-    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn.</summary>
-    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player] : [Settings];
+    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn, and Snake is seen on a PDA with that update.</summary>
+    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player, Snake] : [Settings];
     public static bool Stays(string name) => Fixed.Contains(name);
 
     public static string Of(PdaOption line) => Clean($"{line.Section}/{line.Group}/{line.Name}");

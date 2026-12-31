@@ -59,6 +59,9 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The other kind, when one of each is carried. Null: not, or it was not seen yet.</summary>
     public PdaUnit? Spare { get; private set; }
     public string SpareId { get; private set; } = "";
+    /// <summary>What decides how the PDA and the other one break, see PdaWear.BreakId.</summary>
+    public string BreakId { get; private set; } = "";
+    public string SpareBreakId { get; private set; } = "";
     public float SpareWear { get; private set; }
 
     /// <summary>The device that the player used last, also before the game was started.</summary>
@@ -109,10 +112,12 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             if (inHands != null && carried[best].Id != before[^1] && player.TryCast<HideoutPlayer>() == null) Plugin.Settings.LastPda.Value = $"{_pda.StringTemplateId} {_pda.Id}";
         }
         PdaId = _pda?.Id;
+        BreakId = PdaWear.BreakId(_pda);
         Wear = PdaCondition.Wear(PdaWear.Of(_pda) ?? PdaCondition.New);
         if (known == null)
         {
             int spare = best < 0 ? -1 : carried.FindIndex(one => one.Unit != carried[best].Unit);
+            SpareBreakId = spare < 0 ? "" : PdaWear.BreakId(found[spare].Item);
             (Spare, SpareId, SpareWear) = spare < 0 ? ((PdaUnit?)null, "", 0f) : (carried[spare].Unit, carried[spare].Id, PdaCondition.Wear(PdaWear.Of(found[spare].Item) ?? PdaCondition.New));
         }
         // Done once it is out, and forgotten when it is not carried any more.

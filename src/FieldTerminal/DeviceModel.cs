@@ -37,7 +37,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
     // The USB sticks in the order of UsbDrive, for the devices with a port for them.
-    private static readonly (string Mesh, string Pictures)[] Drives = [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider")];
+    private static readonly (string Mesh, string Pictures)[] Drives = [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider"), ("pda_usb_snake.mesh", "T_PDA_UsbSnake")];
     private readonly Mesh?[] _sticks = new Mesh?[Drives.Length];
     private readonly Texture2D?[] _stickMaps = new Texture2D?[3 * Drives.Length];
     private readonly Material?[] _stickMaterials = new Material?[Drives.Length];
@@ -185,7 +185,9 @@ internal sealed class DeviceModel(DeviceUnit unit)
         if (_batteryMaterial == null && _batteries.Count > 0 && _batteryMaps[0] is { } colour && _batteryMaps[1] is { } bumps && _batteryMaps[2] is { } shine) _batteryMaterial = Made(colour, bumps, shine);
         for (int i = 0; i < Drives.Length; i++)
             if (_stickMaterials[i] == null && _sticks[i] != null && _stickMaps[3 * i] is { } stickColour && _stickMaps[3 * i + 1] is { } stickBumps && _stickMaps[3 * i + 2] is { } stickShine) _stickMaterials[i] = Made(stickColour, stickBumps, stickShine);
-        if (unit.Usb != null) _driveLamps ??= [LampOf("pda_usb_key_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.09f, 0.03f)), LampOf("pda_usb_slider_light.mesh", new Color(0.16f, 0.55f, 1f), new Color(0.02f, 0.05f, 0.11f))];
+        if (unit.Usb != null) _driveLamps ??= [LampOf("pda_usb_key_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.09f, 0.03f)), LampOf("pda_usb_slider_light.mesh", new Color(0.16f, 0.55f, 1f), new Color(0.02f, 0.05f, 0.11f)),
+            // This one breathes, so it has steps in between.
+            LampOf("pda_usb_snake_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20)];
         _red ??= Lamp.Make(new Color(0.62f, 0.05f, 0.03f));
         _green ??= Lamp.Make(new Color(0.07f, 0.52f, 0.10f));
         _flash ??= Lamp.Make(Color.white);
@@ -226,10 +228,10 @@ internal sealed class DeviceModel(DeviceUnit unit)
                 Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLamps!));
     }
 
-    private static DriveLamp LampOf(string mesh, Color lit, Color dark)
+    private static DriveLamp LampOf(string mesh, Color lit, Color dark, int steps = 2)
     {
         Shape light = ReadShape(mesh);
-        return new DriveLamp(MakeMesh(light.Name, light.Points, light.Corners), Lamp.Make(lit), Lamp.Make(dark));
+        return new DriveLamp(MakeMesh(light.Name, light.Points, light.Corners), [.. Enumerable.Range(0, steps).Select(i => Lamp.Make(Color.Lerp(dark, lit, i / (steps - 1f))))]);
     }
 
     /// <summary>A drive for something that lies in the world. It has a material of its own, with the mark that the game gives to things.</summary>
@@ -400,14 +402,13 @@ internal sealed record Lamp(Material Lit)
     }
 }
 
-/// <summary>The light on a USB drive, lit and dark.</summary>
-internal sealed record DriveLamp(Mesh Shape, Lamp? Lit, Lamp? Dark)
+/// <summary>The light on a USB drive, from dark to lit.</summary>
+internal sealed record DriveLamp(Mesh Shape, Lamp?[] Steps)
 {
     public void Destroy()
     {
         UnityEngine.Object.Destroy(Shape);
-        Lit?.Destroy();
-        Dark?.Destroy();
+        foreach (Lamp? step in Steps) step?.Destroy();
     }
 }
 
@@ -490,7 +491,7 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
 {
     private MeshRenderer? _light;
     private MeshFilter? _lightShape;
-    private (UsbDrive, bool)? _lit;
+    private (UsbDrive, int)? _lit;
 
     private GameObject? _part;
     private MeshFilter? _mesh;
@@ -522,10 +523,10 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
         part.rotation = Quaternion.Slerp(part.rotation, carry.Palm.rotation * (toHand * turn), carry.Away);
     }
 
-    /// <param name="on">Null: it is not in a PDA with power, and looks as it is made.</param>
-    public void Light(bool? on)
+    /// <param name="level">0 to 1. Null: it is not in a PDA with power, and looks as it is made.</param>
+    public void Light(float? level)
     {
-        bool shows = on != null && _drawn != null && _part != null && _part.activeSelf;
+        bool shows = level != null && _drawn != null && _part != null && _part.activeSelf;
         if (_light == null)
         {
             if (!shows) return;
@@ -536,12 +537,14 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
             _lit = null;
         }
         if (_light.enabled != shows) _light.enabled = shows;
-        if (!shows || _lit == (_drawn!.Value, on == true)) return;
-        DriveLamp lamp = lamps[(int)_drawn.Value];
-        if ((on == true ? lamp.Lit : lamp.Dark) is not { } glows) { _light.enabled = false; return; }
+        if (!shows) return;
+        DriveLamp lamp = lamps[(int)_drawn!.Value];
+        int step = Mathf.RoundToInt(Mathf.Clamp01(level!.Value) * (lamp.Steps.Length - 1));
+        if (_lit == (_drawn.Value, step)) return;
+        if (lamp.Steps[step] is not { } glows) { _light.enabled = false; return; }
         _lightShape!.sharedMesh = lamp.Shape;
         _light.sharedMaterial = glows.Lit;
-        _lit = (_drawn.Value, on == true);
+        _lit = (_drawn.Value, step);
     }
 
     private Transform? Part(UsbDrive drive)

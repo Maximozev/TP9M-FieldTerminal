@@ -7,6 +7,10 @@
         {
             "key": "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle",
             "dependencyKeys": [ "shaders", "cubemaps" ]
+        },
+        {
+            "key": "assets/content/items/fieldterminal/item_fieldterminal_snake.bundle",
+            "dependencyKeys": [ "shaders", "cubemaps" ]
         }
     ]
 }

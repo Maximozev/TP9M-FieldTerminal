@@ -17,6 +17,8 @@ internal sealed class ScreenCracks
     private readonly RawImage? _over;
     private Texture2D? _page, _glass, _relief;
     private Task<Made>? _making;
+    // How the last one breaks. Only the task uses it, and there is never more than one.
+    private (string Id, ScreenDamage Damage)? _broken;
     private int _done;
     private Wanted _shown = new("", 0);
     private float _seen = -1f;
@@ -93,10 +95,9 @@ internal sealed class ScreenCracks
                 _done = 0;
                 _making = Task.Run(() =>
                 {
-                    DamageLook look = DamageLook.Of(wanted.Id);
-                    using var file = new MemoryStream(DeviceModel.Bytes($"screen_{look.Set}.bin"));
-                    var damage = new ScreenDamage(file);
-                    return new Made(wanted, damage.Page(wanted.Step, look), dust == null ? null : damage.Glass(wanted.Step, look, dust), dust == null ? null : damage.Relief(wanted.Step, look));
+                    if (_broken?.Id != wanted.Id) _broken = (wanted.Id, new ScreenDamage(wanted.Id));
+                    ScreenDamage damage = _broken!.Value.Damage;
+                    return new Made(wanted, damage.Page(wanted.Step), dust == null ? null : damage.Glass(wanted.Step, dust), dust == null ? null : damage.Relief(wanted.Step));
                 });
             }
         }

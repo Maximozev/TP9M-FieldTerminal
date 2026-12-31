@@ -72,6 +72,7 @@ internal sealed class PdaScreen
     /// <summary>The fifth page: the apps, and behind them the settings.</summary>
     public AppsView Apps { get; private set; } = null!;
     private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
+    internal bool HasSnake => _actions.HasSnake();
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
     public UpdateView Update { get; private set; } = null!;
@@ -106,6 +107,8 @@ internal sealed class PdaScreen
             _icons = DeviceModel.ReadTexture("icons.png", true, false);
             _signs = DeviceModel.ReadTexture("tabs.png", true, false);
             AppsView.Pictures = DeviceModel.ReadTexture("apps.png", true, false);
+            SnakeView.Spot = DeviceModel.ReadTexture("snake_spot.png", true, false);
+            SnakeView.Spot.wrapMode = TextureWrapMode.Repeat;
             // Like all the others without smaller copies of itself: with them these three were not to be seen in the game.
             Battery = DeviceModel.ReadTexture("battery.png", true, false);
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);
@@ -329,7 +332,10 @@ internal sealed class PdaScreen
         yield return true;
         RectTransform recordings = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
         var player = new PlayerView(this, recordings, Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Player, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Player);
-        Apps = new AppsView(this, fifth, lines.gameObject, recordings.gameObject, player, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
+        yield return true;
+        var snake = new SnakeView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Snake, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Snake, _actions.CanPlay, _actions.SnakeSound);
+        yield return true;
+        Apps = new AppsView(this, fifth, lines.gameObject, recordings.gameObject, player, snake, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
         yield return true;
         MakeFrame(_over);
         yield return true;

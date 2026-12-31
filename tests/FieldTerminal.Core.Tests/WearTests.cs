@@ -8,6 +8,18 @@ static class WearTests
 
     public static void Run(Action<string, Action> test)
     {
+        test("the way it breaks is saved in the most condition, and nobody sees it there", () =>
+        {
+            for (int i = 0; i < PdaCondition.Breaks; i++)
+            {
+                float most = PdaCondition.Most(i);
+                // 5.0 writes every digit and 4.1 seven of them.
+                foreach (string kind in new[] { "R", "G7" }) if (PdaCondition.BreakOf((float)double.Parse(most.ToString(kind, System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture)) != i) throw new Exception($"{i} is lost as {kind}");
+                if (PdaCondition.Number(most) != "100/100" || PdaCondition.Stage(most) != WearStage.New || ScreenDamage.StepOf(PdaCondition.Wear(most)) != 0 || CaseDamage.Step(PdaCondition.Wear(most)) != 0 || most.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) != "100.0") throw new Exception($"{i} is seen");
+            }
+            foreach (float other in new[] { 100f, 101f, 99.9f, 97.7f, 0f, float.NaN }) if (PdaCondition.BreakOf(other) != 0) throw new Exception($"{other} is no such number");
+            if (PdaCondition.BreakId("a", 0) != "a" || PdaCondition.BreakId("a", 3) == PdaCondition.BreakId("a", 4)) throw new Exception("ids");
+        });
         test("the line on the icon is as long as the condition, and red when the game's is", () => True(PdaCondition.Part(100f) == 1f && PdaCondition.Part(62f) == 0.62f && PdaCondition.Part(0f) > 0f && PdaCondition.Part(float.NaN) == 1f && PdaCondition.IsLow(15f) && !PdaCondition.IsLow(16f), "wrong"));
         test("a PDA wears evenly down to 10 and stays there", () =>
         {

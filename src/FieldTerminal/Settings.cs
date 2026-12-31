@@ -52,13 +52,28 @@ internal sealed class Settings(ConfigFile c)
         };
     }
 
+    private Task? _saving;
+
     public void Save(bool now = false)
     {
+        // On another thread: the disk can take longer than a frame may. At the end there is no other frame, so it is waited for.
+        if (_saving != null)
+        {
+            if (!now && !_saving.IsCompleted) return;
+            Saved(_saving.GetAwaiter().GetResult);
+            _saving = null;
+        }
         if (_saveAt < 0f || !now && Time.unscaledTime < _saveAt) return;
+        _saveAt = -1f; // what is changed meanwhile sets it again
+        if (now) Saved(c.Save);
+        else _saving = Task.Run(c.Save);
+    }
+
+    private void Saved(Action done)
+    {
         try
         {
-            c.Save();
-            _saveAt = -1f;
+            done();
             ActionLog.Did("settings saved");
         }
         catch (Exception e)
@@ -149,6 +164,8 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<bool> ShowDiary = c.Bind("Screen", "Show Diary tab", true, "Off: the PDA has no Diary page, and no signal when something new is in it.");
     public readonly ConfigEntry<bool> ShowStats = c.Bind("Screen", "Show Stats tab", true, "Off: the PDA has no Stats page.");
     public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Off: the PDA has neither. To get it back, switch this on here.");
+    /// <summary>The best points, the speed and the walls, see SnakeApp.</summary>
+    public readonly ConfigEntry<string> Snake = c.Bind("Apps", "Snake", "", Inside("Your best score in Snake, and how you play it."));
     /// <summary>The apps and their order, see AppBoard.</summary>
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
     public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));
@@ -230,7 +247,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<float> WearHours = c.Bind(Realism, "Hours until worn out", PdaCondition.UsualHours, new ConfigDescription("Only for the real item. How many hours in raids with a PDA on you it takes until that PDA is as worn as it gets. It always goes on working, and Mechanic repairs it. 0: PDAs do not wear.", new AcceptableValueRange<float>(0f, PdaCondition.MostHours), At(96)));
     public readonly ConfigEntry<bool> ScreenDamage = c.Bind(Realism, "Screen damage", true, new ConfigDescription("Only for the real item. A worn PDA gets scratches, cracks, dead pixels and dead lines on its screen. Off: the screen stays whole.", null, At(95)));
     public readonly ConfigEntry<bool> CaseDamage = c.Bind(Realism, "Case damage", true, new ConfigDescription("Only for the real item. The case of a worn PDA loses paint at its edges and gets scratches, dents, cracks and rust, and a badly worn one has lost the cover of its battery. Off: the case stays whole.", null, At(94)));
-    public readonly ConfigEntry<string> ShowWear = c.Bind(Realism, "Show wear", PdaCondition.Real, new ConfigDescription("Only to look at: shows both PDAs as worn as you choose here, with the screen, the case and the lost battery cover. The real condition of your PDA stays as it is. Hold the PDA while you change it.", new AcceptableValueList<string>(PdaCondition.Previews), At(93)));
+    public readonly ConfigEntry<string> ShowWear = c.Bind(Realism, "Show wear", PdaCondition.Real, new ConfigDescription("Only to look at: shows both PDAs as worn as you choose here, with the screen, the case and the lost battery cover. The real condition of your PDA stays as it is. Hold the PDA while you change it. Choose \"New, 100\" and then a worn one again, and it breaks in another way each time.", new AcceptableValueList<string>(PdaCondition.Previews), At(93)));
     public readonly ConfigEntry<float> BatteryLife = c.Bind(Realism, "Battery life", 1f, new ConfigDescription("How long all batteries last. 1 is normal, 2 is twice as long, 0.5 is half as long. How long each kind lasts is set below.", new AcceptableValueRange<float>(Batteries.LeastLife, Batteries.MostLife), At(97)));
     /// <summary>How many minutes a full one of this kind keeps the screen on, with everything the player has chosen.</summary>
     public float Lasts(string template) => Battery[template].Minutes.Value * BatteryLife.Value;
