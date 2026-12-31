@@ -12,7 +12,7 @@ using Shades = RenderStackStructure.ThermalVisionStructure.SelectablePalette;
 namespace FieldTerminal.Compat;
 
 /// <summary>
-/// The game's own thermal picture on the PDA's camera, with what the game's REAP-IR has: how far it sees, how warm things have to be, and white for hot. Without the
+/// The game's own thermal picture on the PDA's camera, with what the game's REAP-IR has: how far it sees, how warm things have to be, and white or black for hot. Without the
 /// faults of that scope: no stutter, no smear, no coarse points. The scopes themselves are never touched.
 /// </summary>
 internal sealed class HeatView
@@ -21,28 +21,29 @@ internal sealed class HeatView
     public const float Far = 250f;
     private const float Fades = 0.008f, Colours = 0.35f, Coldest = 0.59f, Shift = -0.49f, Noise = 0.07f, Radius = 4f, Bias = 0f;
 
-    private static Texture2D? _ramp;
+    private static readonly Texture2D?[] _ramps = new Texture2D?[2]; // white for hot, black for hot
 
-    /// <summary>From cold to hot: black to white, a little slower at both ends.</summary>
-    private static Texture2D Ramp()
+    /// <summary>From cold to hot: black to white, a little slower at both ends. Or the other way round.</summary>
+    private static Texture2D Ramp(bool black)
     {
-        if (_ramp != null) return _ramp;
+        int which = black ? 1 : 0;
+        if (_ramps[which] is { } made && made != null) return made;
         var points = new Color32[256];
         for (int i = 0; i < points.Length; i++)
         {
             float t = i / 255f, v = 0.5f * (t + t * t * (3f - 2f * t));
-            points[i] = new Color32((byte)(226f * v), (byte)(250f * v), (byte)(240f * v), 255);
+            points[black ? points.Length - 1 - i : i] = new Color32((byte)(226f * v), (byte)(250f * v), (byte)(240f * v), 255);
         }
-        _ramp = new Texture2D(points.Length, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave, name = "PDA heat" };
-        FullSize.Keep(_ramp);
-        _ramp.SetPixels32(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(points));
-        _ramp.Apply(false, true);
-        return _ramp;
+        var ramp = new Texture2D(points.Length, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave, name = "PDA heat" };
+        FullSize.Keep(ramp);
+        ramp.SetPixels32(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(points));
+        ramp.Apply(false, true);
+        return _ramps[which] = ramp;
     }
 
 #if NETFRAMEWORK
     /// <returns>Null: it is on, or off again. Else why it cannot be.</returns>
-    public string? Set(bool on, SecondView view, Camera camera)
+    public string? Set(bool on, bool black, SecondView view, Camera camera)
     {
         if (camera.GetComponent<ThermalVision>() is not { } heat || heat == null) return on ? "the game's scope camera has no thermal picture" : null;
         if (!on)
@@ -56,7 +57,7 @@ internal sealed class HeatView
         heat.ThermalVisionUtilities = new ThermalVisionUtilities
         {
             CurrentRampPalette = Shades.WhiteHot, DepthFade = Fades,
-            RampTexPalletteConnectors = [new RampTexPalletteConnector { SelectablePalette = Shades.WhiteHot, Texture = Ramp() }],
+            RampTexPalletteConnectors = [new RampTexPalletteConnector { SelectablePalette = Shades.WhiteHot, Texture = Ramp(black) }],
             ValuesCoefs = new ValuesCoefs { MainTexColorCoef = Colours, MinimumTemperatureValue = Coldest, RampShift = Shift },
             NoiseParameters = new Noise { NoiseTex = noise, NoiseIntensity = HeatView.Noise },
             MaskDescription = own?.MaskDescription ?? new MaskDescription(),
@@ -73,7 +74,7 @@ internal sealed class HeatView
     private ThermalVisionRenderer? _heat;
 
     /// <returns>Null: it is on, or off again. Else why it cannot be.</returns>
-    public string? Set(bool on, SecondView view, Camera camera)
+    public string? Set(bool on, bool black, SecondView view, Camera camera)
     {
         RenderStackStructure.Data.CameraType kind = RenderStackDataContainer.Instance.OpticCamera;
         if (!on)
@@ -94,17 +95,17 @@ internal sealed class HeatView
         // Told to this one alone: the game's own switch reaches the scopes too, they are cameras of the same kind.
         heat.OnStateApplied(kind, state);
         if (heat._runtimeSettings is null) return "the game's renderer did not take it";
-        Tune(heat);
+        Tune(heat, black);
         heat.OnActivated(kind);
-        Tune(heat); // in case it has looked them up again
+        Tune(heat, black); // in case it has looked them up again
         _heat = heat;
         return heat._isActive ? null : "the game's renderer did not switch it on";
     }
 
-    /// <summary>White for hot, and as sharp as the REAP-IR: the rest is what the game takes when nobody says anything.</summary>
-    private static void Tune(ThermalVisionRenderer heat)
+    /// <summary>White or black for hot, and as sharp as the REAP-IR: the rest is what the game takes when nobody says anything.</summary>
+    private static void Tune(ThermalVisionRenderer heat, bool black)
     {
-        if (heat._runtimeSettings is { } usual) heat._runtimeSettings = new ThermalVisionRuntimeSettings(usual.StuckFps, usual.MotionBlur, usual.Glitch, new UnsharpParameters(Radius, Bias), usual.Pixelation, Ramp());
+        if (heat._runtimeSettings is { } usual) heat._runtimeSettings = new ThermalVisionRuntimeSettings(usual.StuckFps, usual.MotionBlur, usual.Glitch, new UnsharpParameters(Radius, Bias), usual.Pixelation, Ramp(black));
     }
 
     private static ThermalVisionRenderer? Find(CameraRenderer own)

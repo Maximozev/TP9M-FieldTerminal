@@ -710,7 +710,7 @@ internal sealed class AppsView
         Skin.Show(cell.Name, !look.Lifted);
         Lay(cell.Value, l + 2f, top, d - 4f, d);
         Lay(cell.Name, 0f, top + d + (small ? 3.5f : d * 0.10f + 1f), a, small ? 25f : 30f);
-        (Color ground, Color sign) = look.Off ? (Palette.Line, Palette.Ash) : Colour(look.App.Sign, look.Shade);
+        (Color ground, Color sign) = look.Off ? (Palette.Line, Palette.Soft) : Colour(look.App.Sign, look.Shade);
         if (cell.Disc != null) cell.Disc.color = ground;
         // A number says itself how much it is. All others have the sign of their section.
         bool number = look.Value.Length > 0;

@@ -8,14 +8,11 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Your PDAs are called TP-9M and TP-9M2 again:** at Mechanic, on their icons, when they start and in the settings. They are the same items, so you keep yours, with the theme, colours and case you picked. (dev51)
-- ⬜ **New lettering on both PDAs:** the cases say ТП-9М and ТП-9М2, and below it "field terminal" in Russian. (dev51)
-- ⬜ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away. (dev48)
-- ⬜ **Games:** with one game on a PDA, that game is among your apps as before. With more than one there is a new app, Games, with all of them inside. The left arrow goes back, first to Games and then to your apps. (dev48)
-- ⬜ **Only firmware reboots the PDA.** Snake and Falling Blocks are ready as soon as they are downloaded. The thermal camera is firmware, so the PDA still reboots with it. (dev48)
-- ⬜ **The USB drive comes out by itself** once it is done, as soon as both hands are free. Its light goes out when the install is finished. The key for the USB drive still pulls it out earlier. (dev48)
-- ⬜ **The battery key with a USB drive in the PDA:** the drive comes out first, then the battery is changed. (dev48)
-- ⬜ **The line with the keys in the camera** is no longer cut off once thermal is installed. (dev48)
+- ⬜ **Thermal, white hot or black hot:** while thermal is on, the camera has a second button below "Thermal", and `PageDown` switches it too. Warm bodies are then black on white instead of white on black, as on the REAP-IR. Photos and videos show it as well, and your PDA remembers it. (dev52)
+- ⬜ **Unknown USB drives:** a drive with Snake, Falling Blocks or the thermal camera is an unknown item until you examine your first one, also at Mechanic. The PDA does not take a drive that you have not examined, and says so. If you have one already, you have to examine it once too. (dev52)
+- ⬜ **How far your tasks are:** every task in the list shows how much of it is done, such as "1/3" or "7/15", and "Done" in green once you have it all. The task above the map shows it too. (dev52)
+- ⬜ **The line at the bottom says the right keys:** `Enter` opens and closes a task, and while the PDA asks about a USB drive you see the keys for Install and Later. (dev52)
+- ⬜ **Easier to read:** the picked task in the Zone theme and the picked setting in Handheld and Console stand out more, and the tile "Mouse: off" can be seen better. Finished objectives take up less room. All of "Look" fits on one page in Command and Slate. Accent and Background say "not in use" while a colour preset is on. (dev52)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -30,10 +27,18 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev50 on SPT 5.0
+### Tested in dev26 to dev51 on SPT 5.0
 
-**From dev48 (SPT 4.1 and 5.0)**
+**From dev48 to dev51 (SPT 4.1 and 5.0)**
 
+- ✅ **Your PDAs are called TP-9M and TP-9M2 again:** at Mechanic, on their icons, when they start and in the settings. They are the same items, so you keep yours, with the theme, colours and case you picked.
+- ✅ **New lettering on both PDAs:** the cases say ТП-9М and ТП-9М2, and below it "field terminal" in Russian.
+- ✅ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away.
+- ✅ **Games:** with one game on a PDA, that game is among your apps as before. With more than one there is a new app, Games, with all of them inside. The left arrow goes back, first to Games and then to your apps.
+- ✅ **Only firmware reboots the PDA.** Snake and Falling Blocks are ready as soon as they are downloaded. The thermal camera is firmware, so the PDA still reboots with it.
+- ✅ **The USB drive comes out by itself** once it is done, as soon as both hands are free. Its light goes out when the install is finished. The key for the USB drive still pulls it out earlier.
+- ✅ **The battery key with a USB drive in the PDA:** the drive comes out first, then the battery is changed.
+- ✅ **The line with the keys in the camera** is no longer cut off once thermal is installed.
 - ✅ **No red "No space for this item"** when you drag a USB drive onto a PDA in your inventory.
 - ✅ **System update 1 and 2 are gone** from Mechanic. If you still have one, it is an "Empty USB drive" now, and you can sell it.
 

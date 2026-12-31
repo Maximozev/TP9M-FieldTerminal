@@ -198,7 +198,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.Prefab = new Prefab { Path = drive.Model, Rcid = "" };
         look.BackgroundColor = "orange";
         look.CanSellOnRagfair = false;
-        look.ExaminedByDefault = AreSold;
+        // What is on a drive with an update is unknown until the player has examined one. It is the game that remembers.
+        look.ExaminedByDefault = AreSold && (drive.IsGone || drive.Offer.Length == 0);
         look.DiscardLimit = -1;
         // One with a recording goes to the task items, as the game's own tapes do.
         look.QuestItem = drive.Offer.Length == 0;

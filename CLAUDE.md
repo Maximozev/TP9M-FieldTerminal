@@ -77,7 +77,7 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
-## Where we left off (2026-12-30)
+## Where we left off (2026-12-31)
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
@@ -120,10 +120,11 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 45 | both | The app "Map" is called "Map Type" | never posted, in build 46 | yes, on 5.0 |
 | 46 | both | Snake turns at once; Falling Blocks; thermal camera | pushed, its post is gone since build 47 is up | yes, on 5.0 |
 | 47 | both | The Falling Blocks and thermal drives have Joel's own look | pushed, its post is gone since build 48 is up | yes, on 5.0 |
-| 48 | both | An app Games; a drive comes out by itself and only firmware reboots; no System update 1 and 2; a tile for the mouse | installed for Joel, pushed, its post is gone since build 49 is up | on 5.0: no red "No space", no System update 1 and 2; the rest is open |
+| 48 | both | An app Games; a drive comes out by itself and only firmware reboots; no System update 1 and 2; a tile for the mouse | installed for Joel, pushed, its post is gone since build 49 is up | yes, on 5.0 |
 | 49 | both | New lettering on the cases, replaced in build 51 | installed for Joel, pushed, its post is gone since build 50 is up | not yet |
 | 50 | both | One name for the second PDA everywhere, replaced in build 51 | installed for Joel, pushed, its post is gone since build 51 is up | not yet |
-| 51 | both | The PDAs are the TP-9M and TP-9M2 everywhere, ТП-9М and ТП-9М2 on the cases | installed for Joel, **posted**, `v1.1.1-dev51`, the only dev post; pushed | not yet |
+| 51 | both | The PDAs are the TP-9M and TP-9M2 everywhere, ТП-9М and ТП-9М2 on the cases | installed for Joel, pushed, its post is gone since build 52 is up | yes, on 5.0 |
+| 52 | both | Thermal white hot or black hot; update drives have to be examined first; a pass over all pages and themes | installed for Joel; **posted**, `v1.1.1-dev52`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -159,7 +160,12 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, dev build 51** (2026-12-31, 4.1 and 5.0 alike; zips `-dev51-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev51`, the only dev post, not run in the game yet): the PDAs are the TP-9M and the TP-9M2 (Joel's wish, back to the name of the mod). Use no other names in anything people read.
+- **1.1.1, dev build 52** (2026-12-31, 4.1 and 5.0 alike; zips `-dev52-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev52`, the only dev post, not run in the game yet), all Joel's wish:
+  - **White hot or black hot:** the setting `Heat`, a button below "Thermal" and the level down key. `HeatView.Ramp(black)` is the same ramp turned round. For another one `BackCamera.Update` switches thermal off and on again in the next frame, the way that is known to work in both games; nothing is shown in between. A photo keeps what it began with (`_warmTaken`).
+  - **Drives with an update are unknown items at first** (`ExaminedByDefault` in `ItemSetup`), those with a recording and the empty ones are not. `CarriedPda.Drives` leaves out what the player has not examined (`IsKnown`), and `HasUnknownDrive` is for the message "Examine the USB drive first". They are still only sold by Mechanic: as raid loot they wait for Joel's yes to the numbers.
+  - **Pages:** `TaskPage.Progress` in each row of the tasks and above the map. `UpdateView.Hints`: the line at the bottom had the keys of the page behind the dialog. `Enter` is among the hints of the tasks. Accent and Background are noted "not in use" with a preset. The picked task in Zone has the colour of text, no longer the accent on itself. `LineHeight` of Command and Slate lets six settings fit.
+  - The preview is `.work/ui52` (`bash r.sh <name>` draws all six themes). It does not draw the "..." of names that are cut off, and its exception at the end is its own: the game leaves the bars alone while a page is made.
+- **1.1.1, dev build 51** (2026-12-31, 4.1 and 5.0 alike; zips `-dev51-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 52 is up, confirmed in game on 5.0): the PDAs are the TP-9M and the TP-9M2 (Joel's wish, back to the name of the mod). Use no other names in anything people read.
   - Items "TP-9M Field Terminal" (as in 1.0.0) and "TP-9M2 Field Terminal", on the icons "TP-9M" and "TP-9M2"; the same on the start screens, in the settings, the log and all texts. IDs stay.
   - The cases say "ТП-9М" and "ТП-9М2" in Russian, with "ТЕРМИНАЛ ПОЛЕВОЙ" (field terminal, what ТП is short for) below it (`build_pda.py`, `build_rugged.py`).
   - `Settings.KeepOldNames` reads the settings of the second PDA under its three older names. They stay in there, or players lose what they set. Code names stay too: `TemplateV2`, `LifeV2`, `item_fieldterminal_v2.bundle`, `make_v2.py`.
@@ -558,7 +564,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev51
+python tools/package.py dev52
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

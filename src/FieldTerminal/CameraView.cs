@@ -35,6 +35,8 @@ internal sealed class CameraView
     private readonly RectTransform _heat; // the switch for the thermal picture, only on a PDA that has it
     private readonly Image _heatOn;
     private readonly TextMeshProUGUI _heatName;
+    private readonly RectTransform _hot; // below it while it is on: whether warm is white or black
+    private readonly TextMeshProUGUI _hotName;
     private bool _videos, _over;
     private readonly List<ScreenButton> _buttons = [];
     private float _dark;
@@ -51,7 +53,8 @@ internal sealed class CameraView
     /// <param name="kind">Photos or videos.</param>
     /// <param name="steady">The stabilizer: off, on, strong.</param>
     /// <param name="heat">The thermal picture on or off.</param>
-    public CameraView(PdaScreen screen, Transform canvas, Action shoot, Action<float> zoom, Action close, Action flash, Action kind, Action steady, Action heat, CameraView? before)
+    /// <param name="hot">Warm is white or black in it.</param>
+    public CameraView(PdaScreen screen, Transform canvas, Action shoot, Action<float> zoom, Action close, Action flash, Action kind, Action steady, Action heat, Action hot, CameraView? before)
     {
         const float wide = PdaScreen.PageWidth, high = PdaScreen.PageHeight;
         _root = PdaScreen.Place(canvas, 0f, 0f, wide, high);
@@ -93,6 +96,12 @@ internal sealed class CameraView
         _heatName = screen.Text(_heat, 0f, 0f, heatWide, heatHigh, 11.5f, Sign, TextAlignmentOptions.Center, "Thermal");
         _buttons.Add(new ScreenButton(() => "thermal", hx, hy, heatWide, heatHigh, () => _heat.gameObject.activeSelf, heat) { Does = Deed.Camera, Hover = over => { _heatOver = over; PaintHeat(); } });
         _heat.gameObject.SetActive(false);
+        float under = hy + heatHigh + 3f;
+        _hot = PdaScreen.Place(_root, hx, under, heatWide, heatHigh);
+        Image hotBack = PdaScreen.Box(_hot, 0f, 0f, heatWide, heatHigh, Shade);
+        _hotName = screen.Text(_hot, 0f, 0f, heatWide, heatHigh, 11.5f, Sign, TextAlignmentOptions.Center, Name(Plugin.Settings.Heat.Value));
+        _buttons.Add(new ScreenButton(() => "white or black hot", hx, under, heatWide, heatHigh, () => _hot.gameObject.activeSelf, hot) { Does = Deed.Camera, Hover = over => { hotBack.color = over ? Lit : Shade; PdaScreen.Touched = true; } });
+        _hot.gameObject.SetActive(false);
 
         const float key = Bar - Edge, part = (key - 2f) / 2f;
         float left = wide - Bar;
@@ -150,6 +159,8 @@ internal sealed class CameraView
     }
 
     private static string Name(PdaFlash flash) => flash switch { PdaFlash.On => "On", PdaFlash.Automatic => "Auto", _ => "Off" };
+
+    private static string Name(PdaHeat heat) => heat == PdaHeat.BlackHot ? "Black hot" : "White hot";
 
     /// <summary>Asked for in every frame, so not with ToString.</summary>
     private static string Name(PdaSteady steady) => steady switch { PdaSteady.On => "On", PdaSteady.Strong => "Strong", _ => "Off" };
@@ -212,6 +223,8 @@ internal sealed class CameraView
         if (!IsOpen) return;
         if (_heat.gameObject.activeSelf != heats.HasValue) { _heat.gameObject.SetActive(heats.HasValue); PdaScreen.Touched = true; }
         if (_heats != (heats == true)) { _heats = heats == true; PaintHeat(); }
+        if (_hot.gameObject.activeSelf != _heats) { _hot.gameObject.SetActive(_heats); PdaScreen.Touched = true; }
+        if (_heats) PdaScreen.Set(_hotName, Name(Plugin.Settings.Heat.Value));
         PdaScreen.Set(_zoom, zoom);
         Say(note);
         if (_flash != null) PdaScreen.Set(_flash, Name(Plugin.Settings.Flash.Value));

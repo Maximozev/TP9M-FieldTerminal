@@ -239,7 +239,15 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     public bool HasDrive(string id) => Drives().Any(i => i.Id == id);
 
     /// <summary>Where a USB drive can be: in the gear, or for one with a recording among the task items, where the game puts its own tapes too.</summary>
-    private IEnumerable<Item> Drives()
+    /// <remarks>One that was never examined is an unknown item, and the PDA would give away what is on it.</remarks>
+    private IEnumerable<Item> Drives() => AllDrives().Where(i => IsKnown(player.InventoryController, i));
+
+    /// <summary>There is a USB drive that has to be examined first.</summary>
+    public bool HasUnknownDrive => AllDrives().Any(i => DriveUpdates.Of(i.StringTemplateId) != null && !IsKnown(player.InventoryController, i));
+
+    internal static bool IsKnown(InventoryController owner, Item drive) => owner.Examined(drive);
+
+    private IEnumerable<Item> AllDrives()
     {
         IEnumerable<Item> gear = ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Where(i => !IsSpent(i));
         return player.InventoryController.Inventory?.QuestRaidItems is { } tasks ? gear.Concat(Contents(tasks)) : gear;
@@ -485,7 +493,7 @@ internal static class PdaInInventory
     /// <summary>A USB drive of the player's own has a line that takes the PDA out and plugs it in.</summary>
     private static void OfferInstall(ItemContext at, EFT.UI.ContextInteractions<EItemInfoButton> menu)
     {
-        if (!(IsInInventory(at) || at.ViewType == EItemViewType.Quest) || OwnerOf(at.Item) == null || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText) || lines.ContainsKey(PlayText)) return;
+        if (!(IsInInventory(at) || at.ViewType == EItemViewType.Quest) || OwnerOf(at.Item) is not { } owner || !CarriedPda.IsKnown(owner, at.Item) || !CarriedPda.IsNeeded || menu._dynamicInteractions is not { } lines || lines.ContainsKey(InstallText) || lines.ContainsKey(PlayText)) return;
         string template = at.Item.StringTemplateId, says = DriveUpdates.Of(template) is Recording ? PlayText : InstallText;
         UnityEngine.Sprite? sign = null;
         try { sign = EFT.Utilities.ResourcesCache.Pop<UnityEngine.Sprite>("Characteristics/Icons/Install"); }
@@ -502,7 +510,7 @@ internal static class PdaInInventory
     /// <summary>A USB drive of the player's own over a PDA of the player's own.</summary>
     private static DriveUpdate? DriveOver(ItemContext? drive, ItemContext? pda) =>
         CarriedPda.IsNeeded && drive?.Item is { } held && DriveUpdates.Of(held.StringTemplateId) is { } update && pda?.Item is { } under && PdaItem.Is(under.StringTemplateId)
-            && IsInInventory(pda) && OwnerOf(held) != null && OwnerOf(under) != null ? update : null;
+            && IsInInventory(pda) && OwnerOf(held) is { } owner && CarriedPda.IsKnown(owner, held) && OwnerOf(under) != null ? update : null;
 
     /// <summary>A USB drive that is dropped on a PDA is plugged into it, by the player's hands. The game itself would only put it back.</summary>
     private static bool PlugIn(DragItemContext dragItemContext, UnityEngine.EventSystems.PointerEventData eventData)
