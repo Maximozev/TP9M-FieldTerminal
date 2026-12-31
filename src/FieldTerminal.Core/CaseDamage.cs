@@ -157,10 +157,6 @@ public sealed class CaseDamage
     /// <summary>The same number for the same PDA on every computer and in every raid.</summary>
     public static int Seed(string id) => (int)Dice.Seed(id);
 
-    /// <summary>Lays a sticker onto the pictures, worn as much as the case. Before Put, which has the same pictures.</summary>
-    public void Stick(CaseSticker sticker, CaseSticker.Spot spot, byte[] picture, byte[] relief, bool reliefHasTwo, byte[] gloss, Look look) =>
-        sticker.Put(_map, spot, picture, relief, reliefHasTwo, gloss, look, Largest, Smallest);
-
     /// <summary>Changes the pictures, each with all its smaller sizes.</summary>
     /// <param name="picture">DXT5, 2048 points wide: colour, and strength of the shine.</param>
     /// <param name="relief">Just as large. Of paint DXT5 with x in alpha and y in green, of metal BC5.</param>
