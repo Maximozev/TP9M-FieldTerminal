@@ -36,8 +36,9 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private readonly Dictionary<BatteryShape, Mesh> _batteries = [];
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
-    // The USB sticks that have a model, in the order of UsbDrive and as DriveLooks says, for the devices with a port for them.
-    private static readonly (string Mesh, string Pictures)[] Drives = [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider"), ("pda_usb_snake.mesh", "T_PDA_UsbSnake")];
+    // The USB sticks that have a model, in the order of UsbDrive, for the devices with a port for them.
+    private static readonly (string Mesh, string Pictures)[] Drives = [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider"), ("pda_usb_snake.mesh", "T_PDA_UsbSnake"),
+        ("pda_usb_blocks.mesh", "T_PDA_UsbBlocks"), ("pda_usb_thermal.mesh", "T_PDA_UsbThermal")];
     private readonly Mesh?[] _sticks = new Mesh?[Drives.Length];
     private readonly Texture2D?[] _stickMaps = new Texture2D?[3 * Drives.Length];
     private readonly Material?[] _stickMaterials = new Material?[Drives.Length];
@@ -185,8 +186,9 @@ internal sealed class DeviceModel(DeviceUnit unit)
         for (int i = 0; i < Drives.Length; i++)
             if (_stickMaterials[i] == null && _sticks[i] != null && _stickMaps[3 * i] is { } stickColour && _stickMaps[3 * i + 1] is { } stickBumps && _stickMaps[3 * i + 2] is { } stickShine) _stickMaterials[i] = Made(stickColour, stickBumps, stickShine);
         if (unit.Usb != null) _driveLamps ??= [LampOf("pda_usb_key_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.09f, 0.03f)), LampOf("pda_usb_slider_light.mesh", new Color(0.16f, 0.55f, 1f), new Color(0.02f, 0.05f, 0.11f)),
-            // This one breathes, so it has steps in between.
-            LampOf("pda_usb_snake_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20)];
+            // The two games breathe, so they have steps in between.
+            LampOf("pda_usb_snake_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20), LampOf("pda_usb_blocks_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20),
+            LampOf("pda_usb_thermal_light.mesh", new Color(0.70f, 0.15f, 0.17f), new Color(0.07f, 0.016f, 0.016f))];
         _red ??= Lamp.Make(new Color(0.62f, 0.05f, 0.03f));
         _green ??= Lamp.Make(new Color(0.07f, 0.52f, 0.10f));
         _flash ??= Lamp.Make(Color.white);
@@ -236,7 +238,6 @@ internal sealed class DeviceModel(DeviceUnit unit)
     /// <summary>A drive for something that lies in the world. It has a material of its own, with the mark that the game gives to things.</summary>
     public GameObject? LooseStick(UsbDrive drive)
     {
-        drive = DriveLooks.Of(drive);
         if (_sticks[(int)drive] is not { } shape || shape == null || _stickMaterials[(int)drive] is not { } material || material == null) return null;
         if (_looseMaterials[(int)drive] == null) _looseMaterials[(int)drive] = new Material(material) { hideFlags = HideFlags.DontUnloadUnusedAsset };
         _looseMaterials[(int)drive]!.SetFloat("_StencilType", 1f);
@@ -550,7 +551,6 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
     private Transform? Part(UsbDrive drive)
     {
         if (device == null) return null; // gone with the raid
-        drive = DriveLooks.Of(drive);
         if (_part == null)
         {
             _drawn = null;

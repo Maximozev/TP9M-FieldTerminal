@@ -8,6 +8,7 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **Two new looks:** the USB drives with Falling Blocks and with the thermal camera each have their own design, in your stash, in your hand and in the PDA. The first glows softly in green, the other blinks red. (dev47)
 - ⬜ **Thermal camera:** buy the "USB drive with thermal camera" from Mechanic and install it. That PDA's camera then has a "Thermal" button at the upper right, and `PageUp` switches it too. Warm bodies glow white, up to 250 m away like the REAP-IR. Photos and videos show it as well. (dev46)
 - ⬜ **The camera is as before** once thermal is off again, and scopes and thermal sights look the way they should after you used it. (dev46)
 - ⬜ **Falling Blocks:** a second game, on the "USB drive with Falling Blocks" from Mechanic. The left and right arrows move, the up arrow turns, the down arrow is faster, and `PageDown` drops. With the mouse, click beside the piece, on it, or below it. It pauses and keeps your best score like Snake. (dev46)

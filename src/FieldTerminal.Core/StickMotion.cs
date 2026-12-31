@@ -6,11 +6,10 @@ namespace FieldTerminal.Core;
 /// <summary>What is on a USB stick, one for each update. The first two are after the game's own Secure Flash drive and Sliderkey.</summary>
 public enum UsbDrive { Key, Slider, Snake, Blocks, Thermal }
 
-/// <summary>What each of them looks like.</summary>
-public static class DriveLooks
+/// <summary>There are two shapes, each with its own hold of the fingers. The others are one of them in new paint.</summary>
+public static class DriveShapes
 {
-    /// <summary>One without a model of its own has that of another: the first three have one.</summary>
-    public static UsbDrive Of(UsbDrive drive) => drive switch { UsbDrive.Blocks => UsbDrive.Key, UsbDrive.Thermal => UsbDrive.Slider, _ => drive };
+    public static bool IsSlider(UsbDrive drive) => drive is UsbDrive.Slider or UsbDrive.Thermal;
 }
 
 /// <summary>
