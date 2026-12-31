@@ -8,10 +8,6 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Hold `R` to choose a battery:** with the PDA in both hands, hold `R` and your batteries come up as magazines do for a weapon, each with its charge below it. Turn the wheel or use the arrow keys, and let go to take one. The last place is cancel. A short press still takes the fullest battery. (dev41)
-- ⬜ **USB drives are in there too:** pick one and it is plugged in. If another drive is in the PDA, it comes out first. (dev41)
-- ⬜ **No more light bars** on the icon of a PDA with updates. (dev41)
-- ⬜ **A duck sticker** is on the back of both PDAs. It wears with your PDA: it fades, gets dirty and tears off bit by bit, on every PDA in another way. A full repair brings a new one. Inspect your PDA to see its back, and try "Show wear" in the F12 menu. (dev40)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -26,7 +22,14 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev39 on SPT 5.0
+### Tested in dev26 to dev41 on SPT 5.0
+
+**From dev40 and dev41 (SPT 4.1 and 5.0): choosing a battery, and the duck**
+
+- ✅ **Hold `R` to choose a battery:** with the PDA in both hands, hold `R` and your batteries come up as magazines do for a weapon, each with its charge below it. Turn the wheel or use the arrow keys, and let go to take one. The last place is cancel. A short press still takes the fullest battery.
+- ✅ **USB drives are in there too:** pick one and it is plugged in. If another drive is in the PDA, it comes out first.
+- ✅ **No more light bars** on the icon of a PDA with updates.
+- ✅ **A duck sticker** is on the back of both PDAs. It wears with your PDA: it fades, gets dirty and tears off bit by bit, on every PDA in another way. A full repair brings a new one. Inspect your PDA to see its back, and try "Show wear" in the F12 menu.
 
 **From dev39 (SPT 4.1 and 5.0): Snake and random damage**
 

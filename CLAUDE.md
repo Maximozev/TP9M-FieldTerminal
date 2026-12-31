@@ -112,8 +112,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 37 | both | The damage on screen and case looks better | never posted, in 38 | yes, on 5.0 |
 | 38 | both | The glass breaks into pieces that catch the light one by one | pushed, its post is gone since build 39 is up | yes, on 5.0 |
 | 39 | both | Snake from a USB drive; every PDA breaks in its own way | pushed, its post is gone since build 40 is up | yes, on 5.0 |
-| 40 | both | A duck sticker on the back of both PDAs that wears with them | pushed, its post is gone since build 41 is up | not yet |
-| 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | **posted**, `v1.1.1-dev41`, the only dev post; pushed | not yet |
+| 40 | both | A duck sticker on the back of both PDAs that wears with them | pushed, its post is gone since build 41 is up | yes, on 5.0 |
+| 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | **posted**, `v1.1.1-dev41`, the only dev post; pushed | yes, on 5.0 |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -151,11 +151,11 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 41** (2026-12-30, 4.1 and 5.0 alike; zips `-dev41-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev41`, the only dev post; not run in the game yet): hold `R` to choose what goes into the PDA, as the game does it with magazines, and no bars for updates on the icon (both Joel's wish).
+- **1.1.1, dev build 41** (2026-12-30, 4.1 and 5.0 alike; zips `-dev41-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev41`, the only dev post; confirmed in game on 5.0): hold `R` to choose what goes into the PDA, as the game does it with magazines, and no bars for updates on the icon (both Joel's wish).
   - **The rules** are `Core/BatteryPick.cs`: batteries with a charge, the fullest first, then one drive of each kind, then "cancel". It starts at what a short press takes, so letting go at once never makes it worse. Held means 0.25 s, or the wheel turned while `R` is down.
   - **The window** is `PickWindow.cs`: a copy of the game's `AmmoSelector` from its quick access panel, with real item icons. It hangs under the canvas itself and not in the panel, because hidden quick slots would hide it, and there it hears none of the game's keys: `PdaController.ReadPicks` moves it. Ours are only the words below the icons, which follow them every frame. It has to be closed, or the icons never go back to the game.
   - **A drive that is in** comes out first, whether a battery or another drive was chosen (`_batteryNext`, `UpdateInstall`). A short press still only says to take it out.
-- **1.1.1, dev build 40** (2026-12-30, 4.1 and 5.0 alike; zips `-dev40-` in `dist`, installed for Joel; pushed, its post is gone since build 41 is up; not run in the game yet): a sticker with Joel's duck on the back of both PDAs (Joel's wish).
+- **1.1.1, dev build 40** (2026-12-30, 4.1 and 5.0 alike; zips `-dev40-` in `dist`, installed for Joel; pushed, its post is gone since build 41 is up; confirmed in game on 5.0): a sticker with Joel's duck on the back of both PDAs (Joel's wish).
   - `assets/sticker/duck.png` is cut out and gets a white rim in `tools/sticker/make_sticker.py`, which writes `assets/damage/sticker.bin`. `Core/CaseSticker.cs` lays it onto the pictures of the case before the damage: where and how large is in `On`, and it fades, gets dirty and creased and tears from its rim by `BreakId`, as the case. A full repair brings a new one.
   - **Dark cases:** the game multiplies the whole picture by the paint, so the duck was dark on black. `Darken` puts dark paint into the picture, and `DeviceFinish.Tint` says what is left for the material.
   - The case always has pictures of its own now, also a new grey one. They are made on another thread.
