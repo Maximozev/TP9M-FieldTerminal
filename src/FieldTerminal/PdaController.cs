@@ -121,6 +121,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private float _lastUse, _lastWipe = -100f;
     private float _eyeHeight;
     private readonly HoldDistance _dips = new(); // 1: carried low in a sprint
+    private readonly RunSwing _swing = new(); // sprinting with it in the left hand, and both arms swing
     private (ArmPoser Left, ArmPoser Right, IntPtr Of)? _arms;
     private bool _inventoryKey; // it was pressed, and puts the PDA away
     private float _looksUntil; // the mouse turns the head until then
@@ -506,6 +507,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool _glances; // with a long gun, until the PDA is away again: that counts as the gun in the right hand, as the pistol does
     private bool _glanceKey; // the PDA key counts in this frame
     private float _gunGone;
+    private float _gunWeight; // as the look began
 
     /// <summary>A quick look should be quick.</summary>
     private float Pace => _glances ? Mathf.Max(Plugin.Settings.Speed.Value, Mathf.Min(2f, Plugin.Settings.Speed.Value * 1.35f)) : Plugin.Settings.Speed.Value;
@@ -530,20 +532,27 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool menu = GamePlayerOwner.IgnoreInput, held = Input.GetKey(keys.Key.Value) && !menu, other = Input.GetKey(keys.HandsModifier.Value) || Input.GetKey(keys.TabModifier.Value);
         bool longGun = now.HoldingOtherItem && _hands!.HaveWeapon && !_hands.IsStationary, aims = _player!.ProceduralWeaponAnimation is { } sights && sights != null && sights.IsAiming;
         bool free = isAway && !_restoreWeapon && !aims && !now.LongAction && !now.ShortAction && _waiting == null && !_swap.IsOn && !_hands!.IsVaulting && !_player.IsSprintEnabled;
-        switch (_glance.Step(Input.GetKeyDown(keys.Key.Value) && !menu && !other, held || Input.GetKeyDown(keys.Key.Value) && !menu, longGun && isHidden, isAway, free, _rules.Mode == PdaMode.OneHanded, Time.time))
+        switch (_glance.Step(Input.GetKeyDown(keys.Key.Value) && !menu && !other, held || Input.GetKeyDown(keys.Key.Value) && !menu, longGun && isHidden, isAway, free, _rules.Mode == PdaMode.OneHanded, Time.time, longGun && _hands!.AreTired))
         {
             case Glance.Does.Press: _glanceKey = true; break;
             case Glance.Does.Begin:
-                (_glances, _glanceKey, _busyUntil, _gunGone) = (true, true, 0f, 0f);
+                (_glances, _glanceKey, _busyUntil, _gunGone, _gunWeight) = (true, true, 0f, 0f, _hands!.Weight);
                 ActionLog.Did("PDA key held, a quick look beside the gun");
                 break;
             case Glance.Does.End: EndGlance("the key is let go", false); break;
+            case Glance.Does.Refused:
+                _sounds.Refused();
+                Warn("Your arms are too tired");
+                ActionLog.Did("PDA key held, the arms are too tired for a quick look");
+                break;
         }
         if (!_glances) return now;
         if (longGun && aims && _rules.Mode == PdaMode.OneHanded) EndGlance("the player aims", true);
         // The gun is gone from the hands, and no other one comes.
         _gunGone = longGun || now.HoldingHandgun || _draws != null || _rules.Mode != PdaMode.OneHanded ? 0f : _gunGone + Time.deltaTime;
         if (_gunGone > 0.8f) EndGlance("the gun is gone", false);
+        // One hand holds the gun. While the PDA is down for something else, both do.
+        if (longGun && _rules.Mode == PdaMode.OneHanded && _poses.Phase is PosePhase.Drawing or PosePhase.Holding && !now.ShortAction && !now.LongAction && !_hands!.Strain(_gunWeight, Time.deltaTime)) EndGlance("the arms are too tired", false);
         return longGun ? now with { HasHandgun = true, HoldingHandgun = true, HoldingOtherItem = false, ShortAction = now.ShortAction || _hands!.IsVaulting } : now;
     }
 
@@ -678,13 +687,18 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         // Whatever else happens to the hands ends the rest.
         _resting = join && atEase && !HandsWork && !HandsAreAsked && holding && !_wipe.IsOn && !_inspect.IsOn && !_smokes && (_idle.FreesRight || _resting && _rightHand < 1f);
         if (_resting && _idle.FreesRight) join = false;
+        // In a sprint the right hand lets go and both arms swing. Over an obstacle as well: those are the game's hands too.
+        bool swings = mode == PdaMode.TwoHanded && holding && Plugin.Settings.LowerInSprint.Value && (_player!.IsSprintEnabled || _swing.IsOn && _hands.IsVaulting) && _hands.AreEmpty && _rules.Visible && _lowered <= 0f
+            && _vault <= 0f && !now.LongAction && !HandsWork && !HandsAreAsked && !_wipe.IsOn && !_inspect.IsOn && !Smokes && !_smoker.Busy && !_reach.IsOn && !_lens.IsOpen && _waiting == null;
+        if (_swing.Update(swings, dt)) ActionLog.Did(swings ? "sprints with the PDA in the left hand" : $"both hands on the PDA again after the sprint, it was {(_swing.Closest < 9f ? $"{_swing.Closest * 100f:F0} cm" : "never")} from the eyes");
+        if (swings) join = _resting = false;
         if ((_wipe.IsOn && !atEase || sinks) && !HandsWork) join = false;
         // What the right hand carries, it puts away as well: the left one is at a container. In a hurry the left one takes it back.
         bool takesDown = _inRightHand && _poses.Phase == PosePhase.PuttingAway && (_haste <= 1f || _smoke > 0f) && _hands.AreEmpty;
         join |= takesDown || _smoker.Busy; // the left hand brings the cigarette back to the lips first
         // It also keeps holding on until the left thumb has switched the PDA off.
         join |= _rightHand > 0f && !_wipe.IsOn && _hands.AreEmpty && _poses.Phase == PosePhase.PuttingAway && _poses.DeviceVisible && _poses.Seconds < DeviceTimes.Lower;
-        _rightHand = Mathf.MoveTowards(_rightHand, join ? 1f : 0f, dt / (join ? HandsAreAsked ? 0.40f : 0.55f : sinks ? 0.30f : mode == PdaMode.OneHanded ? 0.40f : _inspect.IsOn ? 0.50f : 0.60f / _haste));
+        _rightHand = Mathf.MoveTowards(_rightHand, join ? 1f : 0f, dt / (join ? HandsAreAsked ? 0.40f : 0.55f : sinks ? 0.30f : mode == PdaMode.OneHanded ? 0.40f : _inspect.IsOn ? 0.50f : swings ? 0.40f : 0.60f / _haste));
         bool goesDown = mode == PdaMode.Hidden ? sinks && !takesDown : !_rules.Visible;
         if (_downFor != Down.No && mode != PdaMode.Hidden && !goesDown && _waiting == null)
         {
@@ -1103,7 +1117,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     /// own mouse for a menu, and not while the PDA is out of view because the hands do something else.
     /// </summary>
     /// <remarks>Not while it is lowered either: then the player wants to see where they are going.</remarks>
-    internal bool HasMouse => !_low && !HandsWork && HasButtons;
+    internal bool HasMouse => !_low && !HandsWork && !_swing.IsOn && HasButtons;
 
     /// <summary>The mouse buttons do nothing in the game, also while the PDA is lowered.</summary>
     internal bool HasButtons => (Plugin.Settings.UsesPointer.Value || _lens.IsOpen) && _screen != null && _rules.Mode == PdaMode.TwoHanded && IsUp
@@ -1757,6 +1771,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private bool BothHandsWanted => _rules.Mode == PdaMode.TwoHanded && IsUp;
 
     /// <summary>There is no weapon to look at, so the game's own key for that belongs to the PDA.</summary>
+    /// <summary>The key for a look at the gun is the PDA's. Also while the PDA comes or goes and until the gun is back: the game would let the player look at their empty hands.</summary>
+    internal bool KeepsExamine => _rules.Mode == PdaMode.TwoHanded || (_restoreWeapon || _missing > 0 || _device != null || _poses.Phase != PosePhase.Hidden) && _hands is { AreEmpty: true };
+
     internal bool UsesBothHands => _screen != null && _rules.Mode == PdaMode.TwoHanded;
 
     private bool BothHandsReady => _rules.Mode == PdaMode.TwoHanded && IsUp && (_rightHand >= 1f || _resting) && (_vault <= 0f || Smokes) && !HandsWork;
@@ -2954,6 +2971,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _sway = _swaySpeed = Vector3.zero;
             _sprint = 0f;
             _dips.Set(0f);
+            _swing.Reset();
             _clearance.Reset();
             _held = null;
             _early = false;
@@ -3245,7 +3263,20 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _left.HoldLow(_device!.transform, lower, position, rotation, pose.Grip * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, 0f));
                 (_changed, _slid) = (true, 0f);
             }
-            else _left.Hold(position, rotation, pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), pose.Weight * (1f - freed) * (1f - vault), frame, elbow, ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping), slide);
+            else
+            {
+                float swing = _inRightHand ? 0f : _swing.Now, grip = pose.Grip * (1f - 0.55f * _idle.LeftLoose) * (1f - vault), own = pose.Weight * (1f - freed) * (1f - vault);
+                ArmPoser.ThumbPose thumb = ArmPoser.LeftThumb(_power.Thumb, _leftThumb, _idle.Tapping);
+                _left.Firm = swing > 0f ? own : 0f;
+                _left.Hold(position, rotation, grip, own * (1f - swing), frame, elbow, thumb, slide);
+                if (swing > 0f)
+                {
+                    // Wherever the game's run swings the hand, the case stays out of the player's face.
+                    Vector3 face = _device!.transform.InverseTransformPoint(eyes);
+                    float keeps = _swing.Keeps(face.x, face.y, face.z, ArmPoser.Unit);
+                    if (keeps > 0f) _left.Hold(position, rotation, grip, own * keeps, frame, elbow, thumb, slide);
+                }
+            }
             if (lower <= 0f && cradle <= 0f && slide != _slid) _left.Slid(_device!.transform, _slid = slide);
         }
         _smoker.Pose(_left, eyes + facing * new Vector3(-LowWrist.x, LowWrist.y, LowWrist.z) * scale, facing * LowLeftHand, Mathf.SmoothStep(0f, 1f, _smokeArm), facing * PdaPoses.HangingElbow);

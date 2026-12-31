@@ -181,7 +181,7 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>Changes when a page is switched on or off.</summary>
     public int ShownPages => (ShowTasks.Value ? 1 : 0) | (ShowDiary.Value ? 2 : 0) | (ShowStats.Value ? 4 : 0) | (ShowSettings.Value ? 8 : 0);
     public readonly ConfigEntry<bool> CanSprint = c.Bind("Sprinting", "Sprint with the PDA out", true, "Off: you cannot sprint until the PDA is away again.");
-    public readonly ConfigEntry<bool> LowerInSprint = c.Bind("Sprinting", "Lower the PDA while sprinting", true, "On: the PDA goes down to the chest while you sprint. Off: it stays up where you can read it.");
+    public readonly ConfigEntry<bool> LowerInSprint = c.Bind("Sprinting", "Lower the PDA while sprinting", true, "On: you run with the PDA in your left hand and swing your arms, and with a pistol out it goes down. Off: it stays up where you can read it.");
     public readonly ConfigEntry<float> Speed = c.Bind("Screen", "Take out and put away speed", 1f, new ConfigDescription("1 is normal, 2 is twice as fast.", new AcceptableValueRange<float>(0.7f, 2f)));
     public readonly ConfigEntry<PdaStart> OpenOn = c.Bind("Screen", "Open on", PdaStart.LastPage, Inside("The page the PDA shows when it is taken out."));
     public readonly ConfigEntry<bool> LongClock = c.Bind("Screen", "24 hour clock", true, Inside("Off: 2:07 PM instead of 14:07."));

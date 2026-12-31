@@ -83,6 +83,25 @@ internal sealed class Hands(Player player)
 
     public bool HaveWeapon => player.HandsController?.TryCast<Player.FirearmController>() != null;
 
+    /// <summary>The arms are used up, by whatever it was.</summary>
+    public bool AreTired => player.Physical?.HandsStamina is { ForceMode: false } arms && arms.Current < ArmStrain.Tired;
+
+    /// <summary>Of what is in the hands, with all that is on it.</summary>
+    public float Weight => Held()?.TotalWeight ?? 0f;
+
+    /// <summary>Takes from the game's own strength of the arms, so its sign shows it, the gun sways and it comes back as after aiming.</summary>
+    /// <returns>False: nothing is left.</returns>
+    public bool Strain(float weight, float dt)
+    {
+        // ForceMode: something keeps the player from getting tired at all.
+        if (player.Physical?.HandsStamina is not { ForceMode: false } arms) return true;
+        int before = (int)arms.Current;
+        arms.Current = Mathf.Max(0f, arms.Current - ArmStrain.PerSecond(weight, player.Pose == EPlayerPose.Duck, player.Pose == EPlayerPose.Prone) * arms.Multiplier * dt);
+        arms.DisableRestoration = Mathf.Max(arms.DisableRestoration, Time.time + 1f);
+        if ((int)arms.Current != before) arms.InvokeChangedAction();
+        return arms.Current > 0f;
+    }
+
     /// <summary>At a machine gun that stands there. It needs both hands.</summary>
     public bool IsStationary => player.CurrentStateName == EPlayerState.Stationary;
 

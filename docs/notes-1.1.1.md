@@ -8,10 +8,9 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Quick look:** hold `J` and the PDA comes up in your left hand while your gun stays in the right one, also a rifle. Let go and it is gone. Aiming or firing puts it away too. A short press of `J` works as before. To switch it off: "Quick look while the key is held", under Hold in the settings. Please look at how the PDA sits beside different rifles. (dev54)
-- ⬜ **Marks on the map:** press the right `Shift` key to mark the place you look at. With the mouse on the PDA it marks the point under the pointer. The mark shows how far it is, stays for 5 minutes, and each new one replaces the last. Hold the key to take it away. (dev54)
-- ⬜ **The screen is wiped sooner:** your character now wipes off rain and snow once a fifth of the glass is covered, not half. In normal snow that is about every 45 seconds, before it was every 2 minutes. If you picked a value of your own, you keep it: "Wipe when covered", under Weather in the settings. (dev53)
-- ⬜ **The TP-9M2 needs loyalty level 2** with Mechanic. The TP-9M, the batteries and the USB drives stay at level 1. If you have a TP-9M2 already, you keep it. (dev53)
+- ⬜ **Run with the PDA:** when you sprint with the PDA in both hands, your right hand lets go and you run as usual, swinging both arms, with the PDA in your left hand. When you stop, it comes back up into both hands. While the camera is open the PDA stays up. To always keep it up: "Lower it while sprinting", under Hold in the settings. Please look at whether the PDA ever gets in your view. (dev55)
+- ⬜ **A quick look tires your arms:** with a rifle in one hand your arm stamina drops fast, in about 7 seconds, faster with a heavy gun and slower when you crouch or lie down. When it is empty the PDA goes away, and you need a short rest before the next look. A pistol costs nothing. (dev55)
+- ⬜ **Fixed:** pressing `J` and `L` quickly one after the other no longer makes your character look at their empty hands. (dev55)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -22,12 +21,19 @@ The newest first. In brackets is the build that a line came with.
 
 You and your friend both need dev25 or newer for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
 
-- ⬜ **Your friends' marks:** mark a place with the right `Shift` key. Your friends get a message and see it on their map with your name, and you see theirs, each in a colour of its own. You both need dev54 for this one. (dev54)
+- ⬜ **Your friends' marks:** mark a place with the right `Shift` key. Your friends get a message and see it on their map with your name, and you see theirs, each in a colour of its own. You both need dev54 or newer for this one. (dev54)
 - ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean. (dev25)
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev52 on SPT 5.0
+### Tested in dev26 to dev54 on SPT 5.0
+
+**From dev53 to dev54 (SPT 4.1 and 5.0)**
+
+- ✅ **Quick look:** hold `J` and the PDA comes up in your left hand while your gun stays in the right one, also a rifle. Let go and it is gone. Aiming or firing puts it away too. A short press of `J` works as before. To switch it off: "Quick look while the key is held", under Hold in the settings.
+- ✅ **Marks on the map:** press the right `Shift` key to mark the place you look at. With the mouse on the PDA it marks the point under the pointer. The mark shows how far it is, stays for 5 minutes, and each new one replaces the last. Hold the key to take it away.
+- ✅ **The screen is wiped sooner:** your character now wipes off rain and snow once a fifth of the glass is covered, not half. In normal snow that is about every 45 seconds, before it was every 2 minutes. If you picked a value of your own, you keep it: "Wipe when covered", under Weather in the settings.
+- ✅ **The TP-9M2 needs loyalty level 2** with Mechanic. The TP-9M, the batteries and the USB drives stay at level 1. If you have a TP-9M2 already, you keep it.
 
 **From dev48 to dev52 (SPT 4.1 and 5.0)**
 
