@@ -50,6 +50,28 @@ public static class DriveUpdates
     }
 }
 
+/// <summary>
+/// The drives that were used up, each by the ID of its item. A raid that is never saved, as when the game is closed in it, brings the drive back while the
+/// PDA keeps the update: then it is the same item again, and it goes.
+/// </summary>
+public sealed class SpentDrives(string? saved)
+{
+    public const int Most = 60;
+
+    private readonly List<string> _all = [.. (saved ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Distinct()];
+
+    public string Text => string.Join(" ", _all);
+    public bool Has(string id) => _all.Contains(id);
+
+    /// <summary>The oldest are forgotten.</summary>
+    public void Add(string id)
+    {
+        if (id.Length == 0 || Has(id)) return;
+        _all.Add(id);
+        while (_all.Count > Most) _all.RemoveAt(0);
+    }
+}
+
 /// <summary>Which PDA has which updates. They belong to that one PDA: another one of the same kind does not have them.</summary>
 /// <param name="saved">From <see cref="Text"/>. What cannot be read is left out.</param>
 public sealed class InstalledUpdates(string? saved)

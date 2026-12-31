@@ -141,6 +141,13 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         if (Percent is 0 or 5 or 20 or 50) Plugin.Logger.LogInfo($"PDA battery: {Percent}%");
     }
 
+    /// <summary>Drives that are used up and came back. Nothing in the hideout is saved, so there they stay.</summary>
+    private void RemoveSpent()
+    {
+        if (Plugin.Settings.SpentDrives.Value.Length == 0 || player.TryCast<HideoutPlayer>() != null) return;
+        foreach (Item drive in ItemsIn(player.Equipment, Anywhere, null).Where(IsSpent).ToArray()) Remove(drive, "one that was used up before is gone again");
+    }
+
     private float _worn; // seconds since the last time
 
     /// <summary>Every frame of a raid. All PDAs in the gear wear, out or not. Not in the hideout: nothing of that is saved.</summary>
@@ -149,6 +156,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         _worn += seconds;
         if (_worn < 10f) return;
         (seconds, _worn) = (_worn, 0f);
+        RemoveSpent();
         if (!(Plugin.Settings.WearHours.Value > 0f) || player.TryCast<HideoutPlayer>() != null) return;
         foreach (Item item in ItemsIn(player.Equipment, Anywhere, null)) if (PdaItem.Is(item.StringTemplateId)) PdaWear.Carried(item, seconds);
     }
@@ -182,7 +190,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         (List<(Item Item, BatteryShape Shape)> found, List<BatteryLeft> left, BatteryLeft? inside) = AtHand();
         List<(Item Item, DriveUpdate What)> plugs = [];
         if (drives)
-            foreach (Item item in ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController))
+            foreach (Item item in Drives())
                 if (DriveUpdates.Of(item.StringTemplateId) is { } what) plugs.Add((item, what));
         if (plugged != null && plugs.FindIndex(d => d.What == plugged) is >= 0 and var there) plugs.RemoveAt(there);
         IReadOnlyList<Pick> all = BatteryPick.List(left, [.. plugs.Select(d => d.What)], installed);
@@ -217,7 +225,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The USB drive that should go in now, from anywhere in the gear, or null. It stays there until its update is installed.</summary>
     public DriveUpdate? DriveAtHand(Func<DriveUpdate, bool> installed)
     {
-        List<DriveUpdate> carried = [.. ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Select(i => DriveUpdates.Of(i.StringTemplateId)).OfType<DriveUpdate>()];
+        List<DriveUpdate> carried = [.. Drives().Select(i => DriveUpdates.Of(i.StringTemplateId)).OfType<DriveUpdate>()];
         int best = DriveUpdates.Choose(carried, installed);
         return best < 0 ? null : carried[best];
     }
@@ -225,7 +233,10 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>This one PDA is still somewhere in the gear.</summary>
     public bool Holds(string pda) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.Id == pda);
 
-    public bool Carries(DriveUpdate update) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Any(i => i.StringTemplateId == update.Template);
+    public bool Carries(DriveUpdate update) => Drives().Any(i => i.StringTemplateId == update.Template);
+
+    /// <summary>The USB drives in the gear, and other items.</summary>
+    private IEnumerable<Item> Drives() => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Where(i => !IsSpent(i));
 
     /// <summary>A PDA in the player's gear that this update is still missing in, or null.</summary>
     public Item? Without(DriveUpdate update, InstalledUpdates installed) => ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController)
@@ -234,14 +245,26 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>Its update is installed: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
     public bool UseUp(DriveUpdate update)
     {
+        if (Drives().FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
+        return Remove(drive, "used up");
+    }
+
+    /// <summary>Used up before, and back because that raid was not saved.</summary>
+    private static bool IsSpent(Item item) => DriveUpdates.Of(item.StringTemplateId) is not null && new SpentDrives(Plugin.Settings.SpentDrives.Value).Has(item.Id);
+
+    /// <summary>Through the game's own item moves. False: it is still there.</summary>
+    private bool Remove(Item drive, string done)
+    {
         ItemController controller = player.InventoryController;
-        if (ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
         // Only tried here: the transaction does it.
         var remove = ItemManipulator.Remove(drive, controller, true);
         if (remove.Failed) { Plugin.Logger.LogWarning($"USB drive: the game does not remove it: {remove.Error}"); return false; }
         IOperationResult change = remove.Value.Cast<IOperationResult>();
         if (!controller.CanExecute(change)) { Plugin.Logger.LogWarning("USB drive: cannot be removed right now"); return false; }
-        controller.RunNetworkTransaction(change, new Callback(result => Plugin.Logger.LogInfo($"USB drive: {(result.Succeed ? "used up" : $"stopped by the game: {result.Error}")}")));
+        var spent = new SpentDrives(Plugin.Settings.SpentDrives.Value);
+        spent.Add(drive.Id);
+        Plugin.Settings.SpentDrives.Value = spent.Text;
+        controller.RunNetworkTransaction(change, new Callback(result => Plugin.Logger.LogInfo($"USB drive: {(result.Succeed ? done : $"stopped by the game: {result.Error}")}")));
         return true;
     }
 

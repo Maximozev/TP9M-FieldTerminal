@@ -85,6 +85,13 @@ static class UpdateTests
             UpdateFlow f = Asked(); f.Yes = false; f.Press(); True(f.Stage == UpdateStage.None, "later");
             f.Plugged(One, true); True(f.Stage == UpdateStage.Known && f.Yes, "known"); f.Press(); True(f.Stage == UpdateStage.None, "closed");
         });
+        test("a used up drive is known again by its item, and the oldest are forgotten", () =>
+        {
+            var spent = new SpentDrives(null); True(spent.Text == "" && !spent.Has("a") && !spent.Has(""), "empty");
+            spent.Add("a"); spent.Add("a"); spent.Add(""); spent.Add("b"); True(spent.Text == "a b", spent.Text);
+            var again = new SpentDrives(" " + spent.Text + "  a "); True(again.Text == "a b" && again.Has("b") && !again.Has("c"), "read again");
+            for (int i = 0; i < SpentDrives.Most; i++) again.Add("n" + i); True(!again.Has("a") && !again.Has("b") && again.Has("n0"), "forgotten");
+        });
         test("updates belong to one PDA and are read again as they were written", () =>
         {
             var all = new InstalledUpdates(null); True(all.Text == "" && all.Version("a") == "", "as it came");
