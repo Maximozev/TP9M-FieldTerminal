@@ -13,8 +13,6 @@ namespace FieldTerminal;
 /// - From then on they must not have it. The page is light that the glass gives by itself, as a monitor on a wall does. Lighting
 ///   mods take the light of its own away from everything marked as held: TraceSix paints it black before the lamps (or dims
 ///   it to the light around it). Without a mark they leave it alone, whatever they are called and however they are set.
-/// Snow and drops on the case do not glow. They keep the mark and are lit as the case and the hands are, or they would stay
-/// bright on a case that such a mod makes darker.
 /// Only the mark is written there, no colour and no depth. The game's own lighting does not ask for it.
 /// The third thing is the player's own dark shape in the glass, see GlassShadow. It takes the shine away for lamps too, but
 /// only where he stands between them and the glass.
@@ -29,7 +27,7 @@ internal sealed class GlassPasses : MonoBehaviour
 
     private static bool _told;
 
-    private readonly List<(MeshRenderer Renderer, MeshFilter Filter, bool Glows)> _wet = [];
+    private readonly List<(MeshRenderer Renderer, MeshFilter Filter)> _wet = [];
     private CommandBuffer? _snow, _light;
     private Material? _hands, _none, _dark;
     private Camera? _camera;
@@ -88,8 +86,7 @@ internal sealed class GlassPasses : MonoBehaviour
             _snow!.Clear();
             if (winter) Mark(_snow, closer, _hands!);
             _light!.Clear();
-            bool mirrors = Mark(_light, closer, _none!, true);
-            Mark(_light, closer, _hands!, false); // after it: they lie on the glass
+            bool mirrors = Mark(_light, closer, _none!);
             if (!mirrors || Shadow?.Mesh is not { } shape || shape == null || Shadow.Glass is not { } glass || glass == null) return;
             _light.SetRenderTarget(BuiltinRenderTextureType.GBuffer1, BuiltinRenderTextureType.CameraTarget); // how strongly everything mirrors
             _light.DrawMesh(shape, closer * glass.localToWorldMatrix, _dark, 0, 0);
@@ -101,12 +98,11 @@ internal sealed class GlassPasses : MonoBehaviour
         }
     }
 
-    private bool Mark(CommandBuffer buffer, Matrix4x4 closer, Material mark, bool? glows = null)
+    private bool Mark(CommandBuffer buffer, Matrix4x4 closer, Material mark)
     {
         bool any = false;
-        foreach ((MeshRenderer renderer, MeshFilter filter, bool lights) in _wet)
+        foreach ((MeshRenderer renderer, MeshFilter filter) in _wet)
         {
-            if (glows is { } only && only != lights) continue;
             if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy || filter.sharedMesh is not { } mesh || mesh == null) continue;
             if (!any) buffer.SetRenderTarget(BuiltinRenderTextureType.GBuffer0, BuiltinRenderTextureType.CameraTarget);
             any = true;
@@ -121,10 +117,10 @@ internal sealed class GlassPasses : MonoBehaviour
         _nextLook = Time.unscaledTime + 1f;
         _wet.Clear();
         foreach (MeshRenderer renderer in GetComponentsInChildren<MeshRenderer>(true))
-            if (renderer.sharedMaterial is { } material && material != null && material.renderQueue is Glass.Queue or Glass.WaterQueue or Glass.LitQueue && renderer.TryGetComponent(out MeshFilter filter)) _wet.Add((renderer, filter, material.renderQueue != Glass.LitQueue));
+            if (renderer.sharedMaterial is { } material && material != null && material.renderQueue is Glass.Queue or Glass.WaterQueue && renderer.TryGetComponent(out MeshFilter filter)) _wet.Add((renderer, filter));
         if (_told || _wet.Count == 0) return;
         _told = true;
-        Plugin.Logger.LogInfo($"Glass: {_wet.Count(w => w.Glows)} parts are lit as a screen and {_wet.Count(w => !w.Glows)} as something held{(_winter ? ", and the game's snow is kept off them" : "")}");
+        Plugin.Logger.LogInfo($"Glass: {_wet.Count} parts are lit as a screen and not as something held{(_winter ? ", and the game's snow is kept off them" : "")}");
     }
 
     private void Ready()

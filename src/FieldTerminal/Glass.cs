@@ -12,7 +12,7 @@ namespace FieldTerminal;
 /// </summary>
 internal sealed class Glass
 {
-    public const int Queue = 2010, WaterQueue = 2011, LitQueue = 2012; // the last: what lies on the PDA and does not glow, see GlassPasses
+    public const int Queue = 2010, WaterQueue = 2011;
     private const string ShaderName = "p0/Reflective/Bumped Emissive Specular SMap";
 
     // How strongly it mirrors. Bare glass would be 0.22, but the page is dim for the game's light and has to stay readable.
