@@ -256,6 +256,7 @@ public sealed partial class PdaController : MonoBehaviour
     private void UpdateSwap(PlayerContext now)
     {
         bool hidden = _poses.Phase == PosePhase.Hidden && _device == null, still = !now.LongAction && !now.ShortAction && _waiting == null;
+        bool called = _swap.IsCalled; // by the key: else it comes back the way it was held
         SwapStep step = _swap.Step(Wanted, hidden, held: _rules.Mode != PdaMode.Hidden && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _rules.Mode == _lastMode && still,
             ready: _nextModel is { IsReady: true } && _warm == 0, free: still && (_swap.IsCalled || !now.HoldingOtherItem) && !_hands!.IsVaulting, Time.deltaTime);
         switch (step)
@@ -268,7 +269,7 @@ public sealed partial class PdaController : MonoBehaviour
             case SwapStep.Change: ChangeUnit(); break;
             case SwapStep.TakeOut:
                 _comesBack = true;
-                _rules.ToggleDraw(now);
+                _rules.ToggleDraw(now, called && PutsPistolAway);
                 ActionLog.Did($"taking out the {_model.Unit.Name}, {_rules.Mode}");
                 break;
             case SwapStep.GiveUp: GiveBack("the hands are busy"); break;
@@ -305,7 +306,8 @@ public sealed partial class PdaController : MonoBehaviour
         if (!OtherPlayers.IsOn || _player is not { } player || player == null || player.ProfileId is not { Length: > 0 } who) return;
         bool isOut = _device != null && IsUp && _poses.DeviceVisible && player.HealthController is { IsAlive: true };
         HeldHow hands = !isOut ? HeldHow.Away : _rules.Mode != PdaMode.OneHanded ? HeldHow.Both : _lowered < OutOfView && _vault <= 0f ? HeldHow.Beside : HeldHow.Away;
-        OtherPlayers.Tell(new PdaNews(who, hands, _model.Unit.Kind, hands != HeldHow.Away && _shines ? Plugin.Settings.TorchLook : null));
+        bool runs = hands == HeldHow.Both ? _swing.IsOn : hands == HeldHow.Beside && player.IsSprintEnabled && Plugin.Settings.LowerInSprint.Value && !_lens.IsOpen;
+        OtherPlayers.Tell(new PdaNews(who, hands, _model.Unit.Kind, hands != HeldHow.Away && _shines ? Plugin.Settings.TorchLook : null, runs));
     }
 
     private void LateUpdate()
@@ -482,21 +484,25 @@ public sealed partial class PdaController : MonoBehaviour
     {
         _rules.Reset();
         _glance.Cancel();
-        _glances = false;
+        _glances = _glanceLate = false;
         _swap.Cancel();
         _lastMode = PdaMode.Hidden;
         _comesBack = false;
     }
 
     /// <summary>The PDA is away and nobody asks for it, so there is nothing to find out about the player's hands.</summary>
-    private bool IsIdle => _device == null && _installs == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _missing == 0 && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits && !_glances && !_glance.IsOn && !_glance.Waits
+    private bool IsIdle => _device == null && _installs == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _missing == 0 && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits && !_glances && !_glanceLate && !_glance.IsOn && !_glance.Waits
         && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Wanted && !Input.GetKeyDown(Plugin.Settings.Key.Value);
 
     private readonly Glance _glance = new();
     private bool _glances; // with a long gun, until the PDA is away again: that counts as the gun in the right hand, as the pistol does
     private bool _glanceKey; // the PDA key counts in this frame
+    private bool _glanceLate; // it was tapped while the PDA still went down after a look: that counts once it is away
     private float _gunGone;
     private float _gunWeight; // as the look began
+
+    /// <summary>The player wants both hands on the PDA with a pistol too. A quick look still comes beside it.</summary>
+    private bool PutsPistolAway => !Plugin.Settings.KeepsPistol.Value && !_glance.IsOn;
 
     /// <summary>A quick look should be quick.</summary>
     private float Pace => _glances ? Mathf.Max(Plugin.Settings.Speed.Value, Mathf.Min(2f, Plugin.Settings.Speed.Value * 1.35f)) : Plugin.Settings.Speed.Value;
@@ -516,16 +522,23 @@ public sealed partial class PdaController : MonoBehaviour
             _glances = false;
             if (_glance.IsOn) _glance.Cancel(); // nothing came of it, or it stays out now
         }
+        if (_glanceLate && (isAway || !isHidden) && !_swap.IsOn)
+        {
+            if (isAway && !_glance.Waits) _glanceKey = true; // pressed once more already: that one decides
+            _glanceLate = false;
+        }
         if (!keys.Glance.Value && !_glances) { _glance.Cancel(); return now; }
 
         bool menu = GamePlayerOwner.IgnoreInput, held = Input.GetKey(keys.Key.Value) && !menu, other = Input.GetKey(keys.HandsModifier.Value) || Input.GetKey(keys.TabModifier.Value);
         bool longGun = now.HoldingOtherItem && _hands!.HaveWeapon && !_hands.IsStationary, aims = _player!.ProceduralWeaponAnimation is { } sights && sights != null && sights.IsAiming;
         bool free = isAway && !_restoreWeapon && !aims && !now.LongAction && !now.ShortAction && _waiting == null && !_swap.IsOn && !_hands!.IsVaulting && !_player.IsSprintEnabled;
-        switch (_glance.Step(Input.GetKeyDown(keys.Key.Value) && !menu && !other, held || Input.GetKeyDown(keys.Key.Value) && !menu, longGun && isHidden, isAway, free, _rules.Mode == PdaMode.OneHanded, Time.time, longGun && _hands!.AreTired))
+        bool pistol = now.HoldingHandgun && _hands!.HaveWeapon && !keys.KeepsPistol.Value; // a short press puts it away, as it does with a long gun
+        switch (_glance.Step(Input.GetKeyDown(keys.Key.Value) && !menu && !other, held || Input.GetKeyDown(keys.Key.Value) && !menu, (longGun || pistol) && isHidden, isAway, free, _rules.Mode == PdaMode.OneHanded, Time.time, longGun && _hands!.AreTired))
         {
-            case Glance.Does.Press: _glanceKey = true; break;
+            // Until the PDA is away the long gun still counts as a pistol, and it would come up beside it with no key held to end that.
+            case Glance.Does.Press: if (_glances || pistol && !isAway) _glanceLate = true; else _glanceKey = true; break;
             case Glance.Does.Begin:
-                (_glances, _glanceKey, _busyUntil, _gunGone, _gunWeight) = (true, true, 0f, 0f, _hands!.Weight);
+                (_glances, _glanceKey, _busyUntil, _gunGone, _gunWeight) = (longGun, true, 0f, 0f, _hands!.Weight);
                 ActionLog.Did("PDA key held, a quick look beside the gun");
                 break;
             case Glance.Does.End: EndGlance("the key is let go", false); break;
@@ -536,6 +549,7 @@ public sealed partial class PdaController : MonoBehaviour
                 break;
         }
         if (!_glances) return now;
+        if (longGun && !_glance.IsOn && _rules.Mode == PdaMode.OneHanded) EndGlance("no key holds it", false); // it never stays beside a long gun by itself
         if (longGun && aims && _rules.Mode == PdaMode.OneHanded) EndGlance("the player aims", true);
         // The gun is gone from the hands, and no other one comes.
         _gunGone = longGun || now.HoldingHandgun || _draws != null || _rules.Mode != PdaMode.OneHanded ? 0f : _gunGone + Time.deltaTime;
@@ -889,7 +903,7 @@ public sealed partial class PdaController : MonoBehaviour
             else if (Time.time >= _busyUntil || (_rules.Mode == PdaMode.Hidden ? _poses.Phase == PosePhase.Hidden && !_restoreWeapon : _poses.Phase == PosePhase.Holding))
             {
                 PdaMode before = _rules.Mode;
-                _rules.ToggleDraw(now);
+                _rules.ToggleDraw(now, PutsPistolAway);
                 ActionLog.Did($"{key}, {(before == _rules.Mode ? $"nothing to do in {before}" : before == PdaMode.Hidden ? $"taking it out, {_rules.Mode}" : "putting it away")}{(_rules.Message.Length > 0 ? $": {_rules.Message}" : "")}");
                 _busyUntil = Time.time + 4.5f; // in case it gets stuck half way
             }
@@ -1743,7 +1757,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (view.LastShown != _lens.Last) view.Last(_lens.Last);
             Settings keys = Plugin.Settings;
             string note = _lens.Note;
-            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close{(heat ? $"   {FootBar.Name(keys.LevelUp.Value)}: thermal" : "")}{(heat && _lens.Heats ? $"   {FootBar.Name(keys.LevelDown.Value)}: {(keys.Heat.Value == PdaHeat.BlackHot ? "white" : "black")} hot" : "")}";
+            if (note.Length == 0 && (keys.Hints.Value || Time.time < _cameraHintUntil)) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.IsFilming ? "stop" : _lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? _lens.IsFilming ? $"{FootBar.Name(keys.Up.Value)} / {FootBar.Name(keys.Down.Value)}: zoom" : $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close{(heat ? $"   {FootBar.Name(keys.LevelUp.Value)}: thermal" : "")}{(heat && _lens.Heats ? $"   {FootBar.Name(keys.LevelDown.Value)}: {(keys.Heat.Value == PdaHeat.BlackHot ? "white" : "black")} hot" : "")}";
             if (_zoomText.Of != _lens.Zoom) _zoomText = (_lens.Zoom, $"{_lens.Zoom:F1} x");
             view.Update(_zoomText.Text, note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, heat ? _lens.Heats : null, dt);
         }

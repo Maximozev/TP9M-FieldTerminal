@@ -89,6 +89,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 | `Tab` | One step back: out of the camera, or from a setting to the app screen. From there, and from the other pages, it puts the PDA away. You can switch that off. |
 
 - Most of these need both hands on the PDA. With the pistol out, `R` reloads it as usual.
+- With a pistol in your hand the PDA comes up beside it. Switch off **Pistol stays out with the PDA** in the F12 menu, and the pistol goes away for it.
 - The inventory stays closed until the PDA is away. `Tab` stands for the key you use for the inventory.
 - You can change the keys in the F12 menu, and set one there for wiping the screen yourself.
 

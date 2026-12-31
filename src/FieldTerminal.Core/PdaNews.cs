@@ -16,7 +16,8 @@ public readonly record struct TorchLook(PdaTorch Colour, float Power, float Rang
 /// </summary>
 /// <param name="Who">The profile's ID.</param>
 /// <param name="Light">Null: it is off.</param>
-public readonly record struct PdaNews(string Who, HeldHow Hands, PdaUnit Unit, TorchLook? Light)
+/// <param name="Runs">Sprints and lets the arms swing with it. Null: a build that does not say so.</param>
+public readonly record struct PdaNews(string Who, HeldHow Hands, PdaUnit Unit, TorchLook? Light, bool? Runs = null)
 {
     /// <summary>FIKA numbers its own kinds of messages from 0 and leaves out those that it does not know.</summary>
     public const byte Kind = 0xD7;
@@ -31,7 +32,7 @@ public readonly record struct PdaNews(string Who, HeldHow Hands, PdaUnit Unit, T
         TorchLook light = Light ?? default;
         static byte Small(float value, float most) => (byte)Math.Round(Math.Clamp(value / most, 0f, 1f) * 255f);
         return [Kind, .. Mark, Version, (byte)who.Length, .. who, (byte)Hands, (byte)(Unit == PdaUnit.RuggedTablet ? 1 : 0), (byte)(Light == null ? 0 : 1), (byte)light.Colour,
-            Small(light.Power, 3f), Small(light.Range, 40f), Small(light.Angle, 120f), Small(light.Soft, 1f)];
+            Small(light.Power, 3f), Small(light.Range, 40f), Small(light.Angle, 120f), Small(light.Soft, 1f), (byte)(Runs == true ? 1 : 0)];
     }
 
     /// <summary>Null: it is something else, or broken. A later version may have more at its end.</summary>
@@ -45,7 +46,7 @@ public readonly record struct PdaNews(string Who, HeldHow Hands, PdaUnit Unit, T
         if (hands > (byte)HeldHow.Beside || unit > 1 || lit > 1 || colour > (byte)PdaTorch.Blue) return null;
         float Of(int i, float least, float most) => Math.Clamp(data[rest + i] / 255f * most, least, most);
         TorchLook? light = lit == 0 ? null : new TorchLook((PdaTorch)colour, Of(4, 0.2f, 3f), Of(5, 4f, 40f), Of(6, 20f, 120f), Of(7, 0f, 1f));
-        return new PdaNews(Encoding.ASCII.GetString(data, at + 6, length), (HeldHow)hands, unit == 1 ? PdaUnit.RuggedTablet : PdaUnit.FieldPda, light);
+        return new PdaNews(Encoding.ASCII.GetString(data, at + 6, length), (HeldHow)hands, unit == 1 ? PdaUnit.RuggedTablet : PdaUnit.FieldPda, light, count < 6 + length + 9 ? null : (data[rest + 8] & 1) != 0);
     }
 }
 

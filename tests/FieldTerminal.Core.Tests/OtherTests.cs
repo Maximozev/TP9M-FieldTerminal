@@ -32,16 +32,16 @@ static class OtherTests
         test("what a player tells about the PDA arrives as it was sent, and nothing broken is taken", () =>
         {
             const string who = "66f0c1d2e84b0012ab34cd56"; var light = new TorchLook(PdaTorch.Red, 1f, 16f, 70f, 0.7f);
-            foreach (HeldHow how in new[] { HeldHow.Away, HeldHow.Both, HeldHow.Beside }) foreach (PdaUnit unit in new[] { First, V2 }) foreach (TorchLook? lit in new TorchLook?[] { null, light })
+            foreach (HeldHow how in new[] { HeldHow.Away, HeldHow.Both, HeldHow.Beside }) foreach (PdaUnit unit in new[] { First, V2 }) foreach (TorchLook? lit in new TorchLook?[] { null, light }) foreach (bool runs in new[] { false, true })
             {
-                byte[] sent = new PdaNews(who, how, unit, lit).Bytes(), at = [9, 9, .. sent, 7, 7, 7];
+                byte[] sent = new PdaNews(who, how, unit, lit, runs).Bytes(), at = [9, 9, .. sent, 7, 7, 7];
                 foreach (int more in new[] { 0, 3 })
                 {
                     PdaNews got = PdaNews.Read(at, 2, sent.Length + more) ?? throw new Exception("not read");
-                    Eq((who, how, unit, lit != null), (got.Who, got.Hands, got.Unit, got.Light != null), "arrives");
+                    Eq(runs, got.Runs, "runs"); Eq((who, how, unit, lit != null), (got.Who, got.Hands, got.Unit, got.Light != null), "arrives");
                     if (got.Light is { } l && (l.Colour != PdaTorch.Red || Math.Abs(l.Power - 1f) > 0.01f || Math.Abs(l.Range - 16f) > 0.1f || Math.Abs(l.Angle - 70f) > 0.3f || Math.Abs(l.Soft - 0.7f) > 0.01f)) throw new Exception($"another light: {l}");
                 }
-                for (int n = 0; n < sent.Length; n++) Eq(null, PdaNews.Read(sent, 0, n), $"cut off after {n}");
+                for (int n = 0; n < sent.Length - 1; n++) Eq(null, PdaNews.Read(sent, 0, n), $"cut off after {n}"); Eq(null, PdaNews.Read(sent, 0, sent.Length - 1)!.Value.Runs, "from an older build");
             }
             var dice = new Random(5); byte[] good = new PdaNews(who, HeldHow.Beside, V2, light).Bytes();
             for (int i = 0; i < 200000; i++)
@@ -82,6 +82,14 @@ static class OtherTests
             Run(1f, true, HeldHow.Both); Eq((1f, 0f, 1f), (hands.Up, hands.Side, hands.RightWeight), "in both hands"); Run(1f, false, HeldHow.Beside); Eq(1f, hands.Side, "back again");
             Run(0.1f, false, HeldHow.Away); Eq(1f, hands.Side, "it goes down where it is"); Run(1f, false, HeldHow.Away); Eq(null, hands.Unit, "gone"); Run(3f, true, HeldHow.Away); Eq(null, hands.Unit, "empty hands, but it is away");
             foreach (float prone in new[] { 0f, 1f }) for (float up = 0f; up <= 1f; up += 0.25f) { var a = OtherHands.Place(up, prone); var b = OtherHands.Place(up, prone, 0f); Eq((0f, a.Y, a.Z, a.Pitch, 0f, 0f), b, "both hands as before"); }
+        });
+        test("another player who sprints lets the arms swing with it, and beside the pistol it only sinks", () =>
+        {
+            const float dt = 1f / 60f; var hands = new OtherHands(); float left = 0f; bool had = false;
+            void Run(float seconds, HeldHow told, bool runs) { for (float t = 0f; t < seconds; t += dt) { hands.Step(dt, told == HeldHow.Both, V2, told, runs); if (hands.Weight >= 1f && had && Math.Abs(hands.LeftWeight - left) > 0.12f) throw new Exception($"the left arm jumps, {left} to {hands.LeftWeight}"); (left, had) = (hands.LeftWeight, hands.Weight >= 1f); } }
+            Run(1f, HeldHow.Both, false); Eq((1f, 1f), (hands.LeftWeight, hands.RightWeight), "stands"); Run(0.5f, HeldHow.Both, true); Eq((0f, 0f, 1f, true), (hands.LeftWeight, hands.RightWeight, hands.Weight, hands.IsSeen), "runs, and it is still in the hand");
+            Run(0.6f, HeldHow.Both, false); Eq((1f, 1f), (hands.LeftWeight, hands.RightWeight), "stops"); Run(1f, HeldHow.Beside, true); Eq((1f, 0f, true), (hands.LeftWeight, hands.RightWeight, hands.Height < 0.5f), "beside the pistol");
+            Run(0.6f, HeldHow.Beside, false); Eq(1f, hands.Height, "up again"); Run(0.2f, HeldHow.Both, true); Run(1f, HeldHow.Away, true); Eq((null, 0f, false), (hands.Unit, hands.Run, hands.IsSeen), "away in a run");
         });
         test("which PDA another player has is what is carried, and without the item only who could hold a weapon has one", () =>
         {
