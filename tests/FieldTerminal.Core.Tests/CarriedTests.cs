@@ -82,6 +82,9 @@ static class CarriedTests
             Eq(string.Join(" ", DriveUpdates.All.Concat(Recordings.All).Select(u => u.Template)), string.Join(" ", drives.Select(d => d.Groups[1].Value)), "the drives"); Eq(string.Join(" ", DriveUpdates.All.Select(_ => true).Concat(Recordings.All.Select(_ => false))), string.Join(" ", drives.Select(d => d.Groups[2].Length > 0)), "only the updates are sold");
             Eq(string.Join(" ", DriveUpdates.All.Select(_ => "").Concat(Recordings.All.Select(r => r.Tape))), string.Join(" ", drives.Select(d => d.Groups[8].Value)), "their cassettes");
             foreach (Match drive in drives) if (!drive.Groups[6].Value.StartsWith("assets/content/items/infosubject/item_flash_card_") && !Text("src/FieldTerminal.Server/bundles.json").Contains($"\"{drive.Groups[6].Value}\"")) throw new Exception($"{drive.Groups[6].Value} is not one of the game's flash drives");
+            // The two that had an update on them that did nothing: still made, or a profile with one could not be loaded, and not sold.
+            foreach (string gone in new[] { "6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d031" }) if (!Regex.IsMatch(server, $"new\\(\"{gone}\".*EmptyText, IsGone: true\\),")) throw new Exception($"{gone} is sold, or missing");
+            if (!server.Contains("if (!AreSold || drive.IsGone")) throw new Exception("the empty ones are sold");
             string bundles = Text("src/FieldTerminal.Server/bundles.json"), pack = Text("tools/package.py");
             foreach (Match row in rows) if (!bundles.Contains($"\"{row.Groups[8].Value}\"")) throw new Exception($"{row.Groups[8].Value} is not in bundles.json");
             if (!pack.Contains("(\"\", \"_v2\", \"_snake\", \"_blocks\", \"_thermal\")")) throw new Exception("the zip has no bundle for the v2");

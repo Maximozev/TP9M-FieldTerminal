@@ -8,12 +8,14 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Two new looks:** the USB drives with Falling Blocks and with the thermal camera each have their own design, in your stash, in your hand and in the PDA. The first glows softly in green, the other blinks red. (dev47)
-- ⬜ **Thermal camera:** buy the "USB drive with thermal camera" from Mechanic and install it. That PDA's camera then has a "Thermal" button at the upper right, and `PageUp` switches it too. Warm bodies glow white, up to 250 m away like the REAP-IR. Photos and videos show it as well. (dev46)
-- ⬜ **The camera is as before** once thermal is off again, and scopes and thermal sights look the way they should after you used it. (dev46)
-- ⬜ **Falling Blocks:** a second game, on the "USB drive with Falling Blocks" from Mechanic. The left and right arrows move, the up arrow turns, the down arrow is faster, and `PageDown` drops. With the mouse, click beside the piece, on it, or below it. It pauses and keeps your best score like Snake. (dev46)
-- ⬜ **Snake turns at once** when you press a key, where you see its head. It is no quicker than before. (dev46)
-- ⬜ **"Map from" is called "Map Type"** when you have that setting pinned among your apps. It opens the choice of map mod. (dev45)
+- ⬜ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away. (dev48)
+- ⬜ **Games:** with one game on a PDA, that game is among your apps as before. With more than one there is a new app, Games, with all of them inside. The left arrow goes back, first to Games and then to your apps. (dev48)
+- ⬜ **Only firmware reboots the PDA.** Snake and Falling Blocks are ready as soon as they are downloaded. The thermal camera is firmware, so the PDA still reboots with it. (dev48)
+- ⬜ **The USB drive comes out by itself** once it is done, as soon as both hands are free. Its light goes out when the install is finished. The key for the USB drive still pulls it out earlier. (dev48)
+- ⬜ **The battery key with a USB drive in the PDA:** the drive comes out first, then the battery is changed. (dev48)
+- ⬜ **No red "No space for this item"** when you drag a USB drive onto a PDA in your inventory. (dev48)
+- ⬜ **The line with the keys in the camera** is no longer cut off once thermal is installed. (dev48)
+- ⬜ **System update 1 and 2 are gone** from Mechanic. If you still have one, it is an "Empty USB drive" now, and you can sell it. (dev48)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -28,7 +30,16 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev44 on SPT 5.0
+### Tested in dev26 to dev47 on SPT 5.0
+
+**From dev45 to dev47 (SPT 4.1 and 5.0): the thermal camera and Falling Blocks**
+
+- ✅ **Two new looks:** the USB drives with Falling Blocks and with the thermal camera each have their own design, in your stash, in your hand and in the PDA. The first glows softly in green, the other blinks red.
+- ✅ **Thermal camera:** buy the "USB drive with thermal camera" from Mechanic and install it. That PDA's camera then has a "Thermal" button at the upper right, and `PageUp` switches it too. Warm bodies glow white, up to 250 m away like the REAP-IR. Photos and videos show it as well.
+- ✅ **The camera is as before** once thermal is off again, and scopes and thermal sights look the way they should after you used it.
+- ✅ **Falling Blocks:** a second game, on the "USB drive with Falling Blocks" from Mechanic. The left and right arrows move, the up arrow turns, the down arrow is faster, and `PageDown` drops. With the mouse, click beside the piece, on it, or below it. It pauses and keeps your best score like Snake.
+- ✅ **Snake turns at once** when you press a key, where you see its head. It is no quicker than before.
+- ✅ **"Map from" is called "Map Type"** when you have that setting pinned among your apps. It opens the choice of map mod.
 
 **From dev42 to dev44 (SPT 4.1 and 5.0): transits, the light and used drives**
 

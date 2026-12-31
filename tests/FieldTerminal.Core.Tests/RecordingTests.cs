@@ -65,7 +65,7 @@ internal static class RecordingTests
                 var kept = new InstalledUpdates(""); True(!kept.Move(from, "a"), "from nothing");
                 kept.Add(from, Day); kept.Add("a", other); kept = new InstalledUpdates(kept.Text);
                 True(kept.Move(from, "a") && kept.Has("a", Day) && kept.Has("a", other) && !kept.Has(from, Day), kept.Text); True(!kept.Move(from, "a"), "twice"); True(!kept.Move("a", "a") && kept.Has("a", Day), "onto itself");
-                kept.Add(from, Day); True(kept.Move(from, "a") && kept.Count("a") == 2, "the same again"); kept.Add(from, Day); True(kept.Move(from, "b") && kept.Has("b", Day), "onto one with nothing");
+                kept.Add(from, Day); True(kept.Move(from, "a") && kept.Text.Split(';').Single(t => t.StartsWith("a=")).Split('+').Length == 2, "the same again"); kept.Add(from, Day); True(kept.Move(from, "b") && kept.Has("b", Day), "onto one with nothing");
             }
             finally { DriveUpdates.AreIn = dev; }
         });

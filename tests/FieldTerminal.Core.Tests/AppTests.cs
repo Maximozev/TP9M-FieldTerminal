@@ -13,15 +13,15 @@ internal static class AppTests
         {
             string text = AppNames.Usual;
             var board = new AppBoard(() => text, t => text = t);
-            Same("Camera//Photo or video,Settings,Player,Snake,Falling Blocks", string.Join(",", board.All));
+            Same("Camera//Photo or video,Settings,Mouse//Mouse on the PDA,Player,Snake,Falling Blocks,Games", string.Join(",", board.All));
             string sound = AppNames.Of("Sound"), ink = AppNames.Of(Line("General", "ink").In("Map"));
             Same("Sound/", sound); Same("Map/General/ink", ink);
-            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|Player|Snake|Falling Blocks|Sound/|Map/General/ink", text);
+            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|{AppNames.Mouse}|Player|Snake|Falling Blocks|Games|Sound/|Map/General/ink", text);
             True(board.Move(ink, AppNames.Camera), "to the front"); Same("Map/General/ink", board.All[0]); Same(AppNames.Camera, board.All[1]);
-            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[6]); Same(sound, board.All[5]);
+            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[8]); Same(sound, board.All[7]);
             True(!board.Move(ink, ink) && !board.Move("x", ink), "nothing to move");
-            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 6, "gone");
-            True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay");
+            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 8, "gone");
+            True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay"); True(board.Toggle(AppNames.Mouse) && board.Has(AppNames.Mouse), "the switch for the mouse too");
         });
         test("the player is in every layout, can be moved and not taken away, and a release has none", () =>
         {
@@ -30,8 +30,8 @@ internal static class AppTests
             {
                 DriveUpdates.AreIn = true;
                 string text = "Settings|Sound/"; var board = new AppBoard(() => text, t => text = t); // from before there was a player
-                Same("Settings,Sound/,Player,Snake,Falling Blocks", string.Join(",", board.All));
-                True(board.Toggle(AppNames.Player) && board.Has(AppNames.Player), "it stays"); True(board.Move(AppNames.Player, AppNames.Settings), "moved"); Same("Player|Settings|Sound/|Snake|Falling Blocks", text);
+                Same("Settings,Mouse//Mouse on the PDA,Sound/,Player,Snake,Falling Blocks,Games", string.Join(",", board.All));
+                True(board.Toggle(AppNames.Player) && board.Has(AppNames.Player), "it stays"); True(board.Move(AppNames.Player, AppNames.Settings), "moved"); Same("Player|Settings|Mouse//Mouse on the PDA|Sound/|Snake|Falling Blocks|Games", text);
                 DriveUpdates.AreIn = false; text = "Settings|Sound/";
                 True(!board.Has(AppNames.Player) && !AppNames.Stays(AppNames.Player) && AppNames.Stays(AppNames.Settings), "a release");
             }

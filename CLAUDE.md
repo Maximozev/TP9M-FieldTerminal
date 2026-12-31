@@ -117,9 +117,10 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 42 | both | A used drive that comes back after an unsaved raid goes away | pushed, its post is gone since build 44 is up | yes, on 5.0 |
 | 43 | both | The lights go out while the PDA is down for a reload | never posted, in 44 | yes, on 5.0 |
 | 44 | both | Transits say where they go; the app "Map from" is called "Map" | pushed, its post is gone since build 46 is up | yes, on 5.0 |
-| 45 | both | The app "Map" is called "Map Type" | never posted, in build 46 | not yet |
-| 46 | both | Snake turns at once; Falling Blocks; thermal camera | pushed, its post is gone since build 47 is up | not yet |
-| 47 | both | The Falling Blocks and thermal drives have Joel's own look | **posted**, `v1.1.1-dev47`, the only dev post; pushed | not yet |
+| 45 | both | The app "Map" is called "Map Type" | never posted, in build 46 | yes, on 5.0 |
+| 46 | both | Snake turns at once; Falling Blocks; thermal camera | pushed, its post is gone since build 47 is up | yes, on 5.0 |
+| 47 | both | The Falling Blocks and thermal drives have Joel's own look | pushed, its post is gone since build 48 is up | yes, on 5.0 |
+| 48 | both | An app Games; a drive comes out by itself and only firmware reboots; no System update 1 and 2; a tile for the mouse | installed for Joel, **posted**, `v1.1.1-dev48`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -145,8 +146,6 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 **FIKA, built but not tried:** a player reported on 2026-12-29 that friends see somebody who has the PDA out in the knife pose with empty hands. Build 14 shows the PDA in their hands (`OtherPlayers`, both versions). None of Joel's installs has FIKA, so only somebody with a FIKA group can try it. One did on 2026-12-29, on SPT 5.0.1 with a build before 17: with both hands it works, but beside the pistol neither the PDA nor its light is seen. Build 25 shows both, with a message between the players. **Next:** two players with build 25 have to try it. The entries of builds 14 and 25 under "State" say how it works.
 
-The price (50,000) and the names ("System update 1" and "2") stay as they are for now: Joel does not want to be asked about them.
-
 **What the USB updates do (open again, Joel, 2026-12-29):** each drive carries an upgrade for that one PDA, from something small (a new game on the tablet) to something super rare (x-ray vision). Joel asked for 100 ideas and picks from them. Build none before Joel has picked. The drives stay in dev builds.
 
 **Tylevo's idea** (another modder, 2026-12-29): a shared framework for devices in the raid, with apps by anyone. Nothing to do until Tylevo's draft of the API is there.
@@ -157,7 +156,14 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 47** (2026-12-31, 4.1 and 5.0 alike; zips `-dev47-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev47`, the only dev post; not run in the game yet): the drives with Falling Blocks and the thermal camera have Joel's own paint.
+- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev48`, the only dev post; not run in the game yet), all Joel's wish:
+  - **System update 1 and 2 are gone.** `DriveUpdates.All` does not know them, and `ItemSetup` still makes both items (`IsGone`, "Empty USB drive", not sold): the server cannot load a profile with an item it does not know. "one" and "two" may still be noted down in the settings and are ignored.
+  - **`DriveUpdate.IsFirmware`** decides whether the PDA reboots: only thermal. A game goes from Loads straight to Done.
+  - **A drive comes out by itself:** `PdaController.PullOut`, once `UpdateFlow.IsThrough` (its light goes out then) and `LetsGo`. Nothing is counted: as long as a finished drive is in, it is tried whenever both hands are free. No text may tell the player to take it out.
+  - **Games:** with more than one game, `AppsView` shows `AppPlace.Games`, the same page of signs with only the games in it. It cannot be taken away, like the Player. A third game: `Read`, `GamesTogether`, `AppNames.Fixed`.
+  - **The switch between mouse and keys** is an app that is always there (`AppNames.Mouse`, the same id as the pinned line of the settings, so nobody has it twice). `AppBoard.All` puts it right after Settings where a saved order lacks it. Its name says the state: "Mouse: on" or "Mouse: off".
+  - The game said "No space for this item" over a PDA in a special slot, because `SlotView` shows that error and the grid does not. `NoRedText` closes it.
+- **1.1.1, dev build 47** (2026-12-31, 4.1 and 5.0 alike; zips `-dev47-` in `dist`, installed for Joel; pushed, its post is gone since build 48 is up; Joel ticked its six lines on 5.0): the drives with Falling Blocks and the thermal camera have Joel's own paint.
   - Two shapes, `DriveShapes.IsSlider` says which hold of the fingers one has. All else is by `UsbDrive`: mesh and textures in `DeviceModel.Drives`, light in `_driveLamps`, how it glows in `DriveLight.Level` (Falling Blocks breathes, thermal blinks).
   - A new drive: export into `assets/model/build` as `pda_usb_<name>.mesh`, `pda_usb_<name>_light.mesh` and `T_PDA_Usb<Name>_*`, a row in each of those, `make_item_bundle.py --device <name>` for each version of the game, `bundles.json`, `ItemSetup.Drives` and `tools/package.py`.
   - **The screen stays as it is** (Joel, 2026-12-31, after asking how to make it crisper). Its picture is 1480x976. By calculation, not measured, it covers about 820 pixels of a 3440x1440 display at the usual hold and 1530 at Closeness 1, and with DLSS Quality the game draws two thirds of that. So a larger picture alone would only help up close.
@@ -541,7 +547,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev47
+python tools/package.py dev48
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

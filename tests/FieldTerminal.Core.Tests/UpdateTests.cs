@@ -7,7 +7,7 @@ using FieldTerminal.Core;
 static class UpdateTests
 {
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
-    private static readonly DriveUpdate One = DriveUpdates.All[0], Two = DriveUpdates.All[1];
+    private static readonly DriveUpdate One = DriveUpdates.Thermal, Two = DriveUpdates.Snake;
 
     private static UpdateFlow Until(UpdateFlow f, UpdateStage stage, float most = 30f)
     {
@@ -26,14 +26,14 @@ static class UpdateTests
             try
             {
                 DriveUpdate one = DriveUpdates.All[0]; DriveUpdates.AreIn = true; var saved = new InstalledUpdates($"pda={one.Id}"); string text = saved.Text;
-                if (DriveUpdates.Of(one.Template) != one || !saved.Has("pda", one) || saved.Version("pda") != "System 1.1") throw new Exception("a dev build has none");
+                if (DriveUpdates.Of(one.Template) != one || !saved.Has("pda", one) ) throw new Exception("a dev build has none");
                 DriveUpdates.AreIn = false;
-                if (DriveUpdates.Of(one.Template) != null || saved.Has("pda", one) || saved.Count("pda") != 0 || saved.Version("pda") != "") throw new Exception("a release has them");
+                if (DriveUpdates.Of(one.Template) != null || saved.Has("pda", one)) throw new Exception("a release has them");
                 if (saved.Text != text) throw new Exception("forgotten");
             }
             finally { DriveUpdates.AreIn = dev; }
         });
-        test("an update asks, loads, restarts once and is there", () =>
+        test("firmware asks, loads, restarts once and is there", () =>
         {
             UpdateFlow f = Asked();
             for (int i = 0; i < 3000; i++) f.Step(0.02f, true);
@@ -47,6 +47,19 @@ static class UpdateTests
             }
             True(restarts == 1 && f.Stage == UpdateStage.Done && f.Shows && shown == 1, $"{restarts} restarts, {f.Stage}, {shown}");
             Until(f, UpdateStage.None); True(f.What == null, "nothing left");
+        });
+        test("a game asks, loads and is there, without a restart, and the drive has nothing to do from then on", () =>
+        {
+            True(DriveUpdates.All.Where(u => u.IsFirmware).SequenceEqual([DriveUpdates.Thermal]), "only the camera has firmware");
+            foreach (DriveUpdate game in DriveUpdates.All.Where(u => !u.IsFirmware))
+            {
+                var f = new UpdateFlow(); f.Plugged(game, false); True(!f.IsThrough && !f.LetsGo, "asks"); f.Press(); int installed = 0;
+                for (int i = 0; i < 1000 && f.Stage != UpdateStage.Done; i++) { True(f.Stage == UpdateStage.Loads && f.NeedsDrive && !f.IsThrough && !f.LetsGo, $"{f.Stage}"); if (f.Step(0.02f, true)) installed++; }
+                True(installed == 1 && f.What == game && f.Shows && f.IsThrough && f.LetsGo, $"{installed} {f.Stage}");
+                f.LostPower(); f.Unplugged(); True(f.Stage == UpdateStage.Done, "stays"); True(!f.Step(1f, true) && f.Press() && f.Stage == UpdateStage.None && f.IsThrough && f.LetsGo, "closed");
+            }
+            UpdateFlow known = new(); known.Plugged(Two, true); True(known.IsThrough && !known.LetsGo, "one it has: the light is out, and it stays until that was read"); known.Press(); True(known.LetsGo, "read");
+            UpdateFlow firm = Until(Loads(), UpdateStage.Restarts); True(!firm.IsThrough && !firm.LetsGo, "firmware needs it until the restart"); while (!firm.Step(0.02f, true)) { } True(firm.IsThrough && !firm.LetsGo, "during the restart"); firm.Step(0.02f, true); True(firm.LetsGo, "after it");
         });
         test("the download never stops, never goes back, and reaches both ends", () =>
         {
@@ -94,13 +107,14 @@ static class UpdateTests
         });
         test("updates belong to one PDA and are read again as they were written", () =>
         {
-            var all = new InstalledUpdates(null); True(all.Text == "" && all.Version("a") == "", "as it came");
+            var all = new InstalledUpdates(null); True(all.Text == "" && all.About("a") == "Nothing yet. Missing: Snake, Falling Blocks, Thermal camera", all.About("a"));
             all.Add("a", One); all.Add("a", One); all.Add("b", Two); all.Add("a", Two);
             var read = new InstalledUpdates(all.Text);
             True(read.Text == all.Text && read.Has("a", One) && read.Has("a", Two) && read.Has("b", Two) && !read.Has("b", One) && !read.Has("c", One), read.Text);
-            True(read.Version("a") == "System 1.2" && read.Version("b") == "System 1.1", "the version");
-            foreach (string odd in new[] { ";;=", "a", "a=", "=one", "a=b=c", " ; a = one + ;" }) _ = new InstalledUpdates(odd).Text;
-            True(new InstalledUpdates(" a = one + ;x").Has("a", One), "spaces do not matter");
+            True(read.About("a") == "Snake, Thermal camera. Missing: Falling Blocks" && read.About("b") == "Snake. Missing: Falling Blocks, Thermal camera", read.About("a"));
+            read = new InstalledUpdates("a=one+snake+two;b=one"); True(read.About("a") == "Snake. Missing: Falling Blocks, Thermal camera" && read.About("b").StartsWith("Nothing yet"), "the two that are gone are not told"); True(new InstalledUpdates("a=snake+blocks+thermal").About("a") == "Snake, Falling Blocks, Thermal camera", "all");
+            foreach (string odd in new[] { ";;=", "a", "a=", "=thermal", "a=b=c", " ; a = thermal + ;" }) _ = new InstalledUpdates(odd).Text;
+            True(new InstalledUpdates(" a = thermal + ;x").Has("a", One), "spaces do not matter");
         });
         test("updates of lost PDAs are forgotten, the latest are kept", () =>
         {
@@ -122,10 +136,10 @@ static class UpdateTests
             True(DriveUpdates.Choose([], _ => false) == -1, "none"); True(DriveUpdates.Choose([One, Two], u => u == One) == 1, "the new one");
             True(DriveUpdates.Choose([Two, One], _ => true) == 0, "any"); True(DriveUpdates.Choose([Two, One], _ => false) == 0, "the first");
         });
-        test("every drive has its own item, and both kinds are there", () =>
+        test("every drive has its own item, and none has the item of one that is gone", () =>
         {
-            True(DriveUpdates.All.Select(u => u.Template).Distinct().Count() == DriveUpdates.All.Count && DriveUpdates.All.All(u => u.Template.Length == 24), "the items");
-            foreach (UsbDrive drive in Enum.GetValues(typeof(UsbDrive))) True(DriveUpdates.All.Count(u => u.Drive == drive) == 1, drive.ToString());
+            True(DriveUpdates.All.Select(u => u.Template).Distinct().Count() == DriveUpdates.All.Count && DriveUpdates.All.All(u => u.Template.Length == 24), "the items"); True(DriveUpdates.Of("6b2fa3d45e81c07b92f4d021") == null && DriveUpdates.Of("6b2fa3d45e81c07b92f4d031") == null, "the empty ones");
+            True(DriveUpdates.All.Select(u => u.Drive).SequenceEqual([UsbDrive.Snake, UsbDrive.Blocks, UsbDrive.Thermal]), "the kinds");
             True(DriveUpdates.Of(null) == null && DriveUpdates.Of("x") == null && DriveUpdates.All.All(u => u.Id.IndexOfAny([';', '=', '+']) < 0), "others are not");
         });
     }

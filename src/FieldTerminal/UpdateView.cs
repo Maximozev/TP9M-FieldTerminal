@@ -123,17 +123,17 @@ internal sealed class UpdateView
             case UpdateStage.Known:
                 Say(46f, 22f, 17f, Palette.Text, "Already installed");
                 Say(69f, 18f, 13f, Palette.Accent, what.Name);
-                Say(88f, 16f, 11.5f, Palette.Ash, "This PDA has it. Take the USB drive out.");
+                Say(88f, 16f, 11.5f, Palette.Ash, "This PDA has it, and the USB drive is not used up.");
                 Button(on, left, top, "OK", (Wide - Key) / 2f, true);
                 break;
             case UpdateStage.Done:
-                Say(46f, 22f, 17f, Palette.Text, "Update installed");
+                Say(46f, 22f, 17f, Palette.Text, "Installed");
                 Say(69f, 18f, 13f, Palette.Accent, what.Name);
-                Say(88f, 16f, 11.5f, Palette.Ash, "The USB drive is used up. Take it out.");
+                Say(88f, 16f, 11.5f, Palette.Ash, what == DriveUpdates.Thermal ? "The camera has a button for it." : _screen.HasSnake && _screen.HasBlocks ? "It is in Games, among your apps." : "It is among your apps.");
                 Button(on, left, top, "OK", (Wide - Key) / 2f, true);
                 break;
             case UpdateStage.Stopped:
-                Say(46f, 22f, 17f, Palette.Rust, what is Recording ? "Download stopped" : "Update stopped");
+                Say(46f, 22f, 17f, Palette.Rust, what is Recording ? "Download stopped" : "Install stopped");
                 Say(69f, 18f, 13f, Palette.Text, "The USB drive was taken out too early.");
                 Say(88f, 16f, 11.5f, Palette.Ash, what is Recording ? "Nothing was saved. Plug it in again." : "Nothing was installed. Plug it in again.");
                 Button(on, left, top, "OK", (Wide - Key) / 2f, true);

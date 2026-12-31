@@ -20,6 +20,13 @@ internal sealed class CameraView
     private readonly RawImage _picture, _last;
     private readonly Image _blink;
     private readonly TextMeshProUGUI _zoom, _note, _time;
+    private readonly List<Image> _corners = []; // the lower ones: two lines need their place
+    private readonly PdaScreen _screen;
+    private readonly RectTransform _strip; // the dark ground of the line at the bottom
+    private readonly float _low, _room;
+    private string _said = "";
+    private const float NoteSize = 11.5f;
+    private const string Between = "   "; // the parts of the hint
     private readonly TextMeshProUGUI? _flash, _kind, _steady;
     private readonly GameObject _photos, _calm; // the last photo, or in its place the stabilizer while the shutter takes videos
     private readonly RectTransform _films; // the red sign and the time, while a video is taken
@@ -57,8 +64,8 @@ internal sealed class CameraView
         foreach (bool low in new[] { false, true })
         {
             float cx = right ? x + across - 12f : x + 12f, cy = low ? y + height - 22f : y + 12f;
-            PdaScreen.Box(_root, right ? cx - 14f : cx, low ? cy - 1f : cy, 14f, 1f, Sign);
-            PdaScreen.Box(_root, right ? cx - 1f : cx, low ? cy - 14f : cy, 1f, 14f, Sign);
+            Image flat = PdaScreen.Box(_root, right ? cx - 14f : cx, low ? cy - 1f : cy, 14f, 1f, Sign), up = PdaScreen.Box(_root, right ? cx - 1f : cx, low ? cy - 14f : cy, 1f, 14f, Sign);
+            if (low) _corners.AddRange([flat, up]);
         }
         float mx = x + across / 2f, my = y + height / 2f;
         (MiddleX, MiddleY) = (mx, my);
@@ -67,9 +74,9 @@ internal sealed class CameraView
         _blink = PdaScreen.Box(_root, x, y, across, height, Color.black);
         _blink.enabled = false;
         // On a dark strip, or it could not be read in front of snow.
-        PdaScreen.Box(_root, x, y + height - 17f, across, 17f, new Color(0f, 0f, 0f, 0.45f));
+        _strip = PdaScreen.Box(_root, x, y + height - 17f, across, 17f, new Color(0f, 0f, 0f, 0.45f)).rectTransform;
+        (_screen, _low, _room) = (screen, y + height, across - 60f);
         _note = screen.Text(_root, x + 8f, y + height - 16f, across - 60f, 15f, 11.5f, Sign, TextAlignmentOptions.Left);
-        _note.overflowMode = TextOverflowModes.Ellipsis;
         _zoom = screen.Text(_root, x + across - 52f, y + height - 16f, 44f, 15f, 11.5f, Sign, TextAlignmentOptions.Right);
 
         _films = PdaScreen.Place(_root, x + 20f, y + 18f, 88f, 17f);
@@ -171,6 +178,24 @@ internal sealed class CameraView
         PdaScreen.Touched = true;
     }
 
+    /// <summary>The line at the bottom. Keys can have long names: what would only fit with small letters goes on in a second line.</summary>
+    private void Say(string note)
+    {
+        if (note == _said) return;
+        _said = note;
+        _screen.Fit(_note, note, NoteSize, _room, false);
+        int cut = -1;
+        if (_note.fontSize < 0.92f * NoteSize * _screen.Skin.LetterSize)
+            for (int at = note.IndexOf(Between, StringComparison.Ordinal); at >= 0; at = note.IndexOf(Between, at + 1, StringComparison.Ordinal))
+                if (cut < 0 || Math.Abs(2 * at - note.Length) < Math.Abs(2 * cut - note.Length)) cut = at;
+        if (cut >= 0) _screen.Fit(_note, note[..cut] + "\n" + note[(cut + Between.Length)..], NoteSize, _room, false);
+        foreach (Image corner in _corners) corner.enabled = cut < 0;
+        float high = cut >= 0 ? 32f : 17f;
+        (_strip.sizeDelta, _strip.anchoredPosition) = (new Vector2(_strip.sizeDelta.x, high), new Vector2(_strip.anchoredPosition.x, high - _low));
+        RectTransform words = _note.rectTransform;
+        (words.sizeDelta, words.anchoredPosition) = (new Vector2(words.sizeDelta.x, high - 2f), new Vector2(words.anchoredPosition.x, high - 1f - _low));
+    }
+
     public Texture? LastShown => _last.texture;
 
     /// <summary>The small picture of the last photo.</summary>
@@ -188,7 +213,7 @@ internal sealed class CameraView
         if (_heat.gameObject.activeSelf != heats.HasValue) { _heat.gameObject.SetActive(heats.HasValue); PdaScreen.Touched = true; }
         if (_heats != (heats == true)) { _heats = heats == true; PaintHeat(); }
         PdaScreen.Set(_zoom, zoom);
-        PdaScreen.Set(_note, note);
+        Say(note);
         if (_flash != null) PdaScreen.Set(_flash, Name(Plugin.Settings.Flash.Value));
         if (_kind != null) PdaScreen.Set(_kind, videos ? "Video" : "Photo");
         if (_films.gameObject.activeSelf != filmed.HasValue) { _films.gameObject.SetActive(filmed.HasValue); PdaScreen.Touched = true; }

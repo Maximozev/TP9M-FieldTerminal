@@ -19,7 +19,6 @@ internal sealed class PdaActions
     /// <summary>For an update from a USB drive: its button was clicked, or the pointer came to it. True for Install.</summary>
     public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
     /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
-    public Func<string> Version = () => "";
     /// <summary>The games, which go on where they were when the page is made anew. Each app is only on a PDA with its update.</summary>
     public SnakeApp Snake = new(() => "", _ => { });
     public BlocksApp Blocks = new(() => "", _ => { });

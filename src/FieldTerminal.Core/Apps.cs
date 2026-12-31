@@ -4,8 +4,8 @@ using System.Linq;
 
 namespace FieldTerminal.Core;
 
-/// <summary>What the fifth page shows: the apps, the list of the settings' sections, one section, the player for recordings, or a game.</summary>
-public enum AppPlace { Home, List, Section, Player, Snake, Blocks }
+/// <summary>What the fifth page shows: the apps, the list of the settings' sections, one section, the player for recordings, a game, or the games together.</summary>
+public enum AppPlace { Home, List, Section, Player, Snake, Blocks, Games }
 
 /// <summary>How large the apps are, and with that how many there are beside and below each other.</summary>
 public enum PdaAppSize { Automatic, Large, Normal, Small }
@@ -13,12 +13,13 @@ public enum PdaAppSize { Automatic, Large, Normal, Small }
 /// <summary>The names of what can be an app: the settings themselves, one section of them, or a single line.</summary>
 public static class AppNames
 {
-    public const string Settings = "Settings", Player = "Player", Snake = "Snake", Blocks = "Falling Blocks", Camera = "Camera//Photo or video", MapFrom = "Map/General/Map from";
+    public const string Settings = "Settings", Player = "Player", Snake = "Snake", Blocks = "Falling Blocks", Camera = "Camera//Photo or video", MapFrom = "Map/General/Map from", Games = "Games", Mouse = "Mouse//Mouse on the PDA";
     /// <summary>What a new player has.</summary>
     public const string Usual = Camera + "|" + Settings;
 
-    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn, and each game is seen on a PDA with its update.</summary>
-    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player, Snake, Blocks] : [Settings];
+    /// <summary>Those that are always there. They can be moved, but not taken away. The player comes with the USB drives, see DriveUpdates.AreIn, and each game is seen on a PDA with its update. More than one of them are together in Games.</summary>
+    /// <remarks>The switch between the mouse and the keys is one too, so that nobody has to look for it in the settings.</remarks>
+    public static IReadOnlyList<string> Fixed => DriveUpdates.AreIn ? [Settings, Player, Snake, Blocks, Games, Mouse] : [Settings, Mouse];
     public static bool Stays(string name) => Fixed.Contains(name);
 
     public static string Of(PdaOption line) => Clean($"{line.Section}/{line.Group}/{line.Name}");
@@ -45,7 +46,8 @@ public sealed class AppBoard
             if (text == _read) return _all;
             _read = text;
             _all = text.Split('|').Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
-            _all.AddRange(AppNames.Fixed.Where(f => !_all.Contains(f)).ToList());
+            _all.AddRange(AppNames.Fixed.Where(f => f != AppNames.Mouse && !_all.Contains(f)).ToList());
+            if (!_all.Contains(AppNames.Mouse)) _all.Insert(_all.IndexOf(AppNames.Settings) + 1, AppNames.Mouse); // where it is seen at once
             return _all;
         }
     }
