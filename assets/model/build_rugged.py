@@ -1,4 +1,4 @@
-"""Builds the PDA-7M v2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
+"""Builds the PDA-7M2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *

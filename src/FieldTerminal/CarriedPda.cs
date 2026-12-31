@@ -122,7 +122,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         }
         // Done once it is out, and forgotten when it is not carried any more.
         if (_asked is { } asked && (inHands == asked.Unit || carried.All(one => one.Id != asked.Id))) _asked = null;
-        string state = _pda == null ? "not carried" : $"{(Unit == PdaUnit.RuggedTablet ? "v2 " : "")}carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
+        string state = _pda == null ? "not carried" : $"{(Unit == PdaUnit.RuggedTablet ? "PDA-7M2 " : "")}carried, battery: {(_battery == null ? "none" : Batteries.Of(_battery.StringTemplateId)?.Name ?? "unknown")}, {Source}";
         if (state == _reported) return;
         _reported = state;
         Plugin.Logger.LogInfo($"PDA item: {state}{(_charge == null ? "" : $", {_charge.Value:F1} of {_charge.MaxResource:F0}")}");

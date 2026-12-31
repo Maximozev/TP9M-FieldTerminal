@@ -446,7 +446,7 @@ internal sealed class PdaScreen
 
     private static void Outline(Transform on, float x, float y, float width, float height, Color first, float thick, Color? second = null) => Skin.Lines(Place(on, x, y, width, height), first, second ?? first, thick);
 
-    /// <summary>The five pages: slanted on top, as cards at the bottom, or as signs on the left. On the v2 as wide keys, in a dock, or on the status line.</summary>
+    /// <summary>The five pages: slanted on top, as cards at the bottom, or as signs on the left. On the PDA-7M2 as wide keys, in a dock, or on the status line.</summary>
     private void MakeTabs(RectTransform on)
     {
         const float slant = 8f;

@@ -70,7 +70,7 @@ internal static class PowerTests
             True(p.At(2) > 0.99f && p.X > 0.3f, "over the touch pad"); p.Start(ThumbSpot.Ok, 0); p.Steer(1f, 0f); Same(0, p.Key);
             for (int i = 0; i < 40; i++) p.Update(Dt, true); True(p.IsDown && p.At(0) > 0.99f, "a press goes first"); p.Steer(0f, 0f); p.Update(Dt); Same(0, p.Key);
         });
-        test("on the v2 the arrows and OK are keys, and the rest is done on its touch pad", () =>
+        test("on the PDA-7M2 the arrows and OK are keys, and the rest is done on its touch pad", () =>
         {
             DeviceUnit v2 = DeviceUnit.Rugged; Same("Touch", v2.Keys[v2.Steers].Part); Same(v2.Steers, v2.Swipes);
             foreach (Deed deed in Enum.GetValues(typeof(Deed))) Same(deed is Deed.Ok or Deed.Up or Deed.Down or Deed.Left or Deed.Right ? -1 : v2.Swipes, v2.Button(deed).Key);
@@ -378,7 +378,7 @@ internal static class PowerTests
             var other = new InspectMotion(5); for (int i = 0; i < 5; i++) { other.Start(); Same(InspectWay.Plain, other.Way); other.Reset(); }
             True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip != null && DeviceUnit.Console.LowGrip == null, "both PDAs have a lower grip");
             other.Use(DeviceUnit.Rugged); var seen = new HashSet<InspectWay>(); for (int i = 0; i < 60; i++) { other.Start(); seen.Add(other.Way); other.Reset(); }
-            Same(3, seen.Count); True(!seen.Contains(InspectWay.Plain), "the v2 has the same three ways");
+            Same(3, seen.Count); True(!seen.Contains(InspectWay.Plain), "the PDA-7M2 has the same three ways");
         });
         test("idle hands move a little, smoothly, and rest while the player works", () =>
         {

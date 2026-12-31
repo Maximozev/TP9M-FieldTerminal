@@ -85,7 +85,7 @@ static class OtherTests
         });
         test("which PDA another player has is what is carried, and without the item only who could hold a weapon has one", () =>
         {
-            Eq(null, OtherHands.Has(null, true, First, true), "carries none"); Eq(V2, OtherHands.Has(V2, true, First, false), "carries the v2");
+            Eq(null, OtherHands.Has(null, true, First, true), "carries none"); Eq(V2, OtherHands.Has(V2, true, First, false), "carries the PDA-7M2");
             Eq(First, OtherHands.Has(null, false, First, true), "no item needed"); Eq(null, OtherHands.Has(null, false, First, false), "nothing to put away: the hands are just empty");
         });
         test("another player holds it between the chest and the eyes, also across north", () =>
