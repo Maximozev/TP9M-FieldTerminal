@@ -90,7 +90,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev48`, the only dev post; not run in the game yet): an app Games, a drive comes out by itself, only firmware reboots the PDA, System update 1 and 2 are gone, the switch between mouse and keys is a tile among the apps. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 49** (2026-12-31, 4.1 and 5.0 alike; zips `-dev49-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev49`, the only dev post, not run in the game yet): the cases say "ПНК-7М" and "ПНК-7М2", only lettering. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, its post is gone since build 49 is up; not run in the game yet): an app Games, a drive comes out by itself, only firmware reboots the PDA, System update 1 and 2 are gone, the switch between mouse and keys is a tile among the apps. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 47** (2026-12-31, 4.1 and 5.0 alike; zips `-dev47-` in `dist`, installed for Joel; pushed, its post is gone since build 48 is up; Joel ticked its six lines on 5.0): the drives with Falling Blocks and the thermal camera have Joel's own paint. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 46** (2026-12-30, 4.1 and 5.0 alike; zips `-dev46-` in `dist`, installed for Joel; pushed, its post is gone since build 47 is up; not run in the game yet; holds build 45 too): Snake answers at once, the game Falling Blocks, the thermal camera (all Joel's wish). How is in the CLAUDE.md of `dev`.
   - **Sweep of the code of both versions** (2026-12-31, Joel's wish; in the zips of build 46), what it fixed: a game drew a key press only at the next look, ten times a second, when nothing else moved (`Apps.IsPlaying` in `UpdateScreen`; test in part 51); a photo taken right after thermal was switched had the other picture (`BackCamera`, `_heated` against `_shoots ? _heats : Heats`); a dot in the "next" box of Falling Blocks before the first round; `CarriedPda.Look` searched the gear each time when PDAs need no batteries. Garbage a frame while the PDA is away: 208 to 72 bytes (part 33): no `ToString` of an enum and no capturing lambda in anything that runs each frame.
@@ -158,7 +159,7 @@ Read this first when you pick the work up again, and keep it current: change it 
   - **Less work while it is away:** the copy of the player on the character page stands still (`CharacterView.Stand`), the stats count every 10 s after the first minute and at once when they are shown. The report line in the log comes every 30 s.
   - No time was measured in the game for any of this.
 - **1.1.1, dev build 21** (2026-12-29, 4.1 and 5.0 alike; zips `-dev21-` in `dist`; pushed, its post is gone since build 22 is up; not run in a raid): all of build 20, and what Joel found in it. 353 tests, 370 runs in each simulation and all checks pass.
-  - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПДА-7М v2" with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
+  - **The second PDA is the "Field PDA-7M v2"** (Joel, 2026-12-29; "TP-9M v2" was his mistake), short "PDA-7M v2" on the screen and in the settings. The case says "ПНК-7М2" (since build 49, before "ПДА-7М v2") with Russian lettering and stickers (`build_rugged.py`). The four settings with the old name are read under the new one (`Settings.KeepOldNames`). The letters are drawn with Arial: Blender's own font fills Р, Ь and Я with holes.
   - **The left hand's hold while a drive goes in** (`Cradle*` in `Units.cs`, `Tilted`, `InTheAir`): the v2's numbers were made from the first PDA's grip, so the fingers went 13 mm through the front. The wrist now bends 32 degrees at most (it was 53). `StickTests` keeps fingertips behind the case and the thumb on its front. The tools in `.work/stick` read the mod's own numbers now, not a copy.
   - **Lowered, the download goes on** (`UpdateFlow.Step` with `runs`); the restart waits until it is seen. Put away it waits, as Joel ticked.
   - **The weapon comes back with the inventory open** (`Hands.MayRestore`), but not while climbing or loading a magazine.
@@ -416,7 +417,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev48
+python tools/package.py dev49
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.
