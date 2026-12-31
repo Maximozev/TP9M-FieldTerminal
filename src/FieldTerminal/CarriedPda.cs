@@ -164,6 +164,37 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The battery from the pockets, the rig or the backpack that should go in now, or null.</summary>
     public (Item Item, BatteryShape Shape)? BestAtHand()
     {
+        (List<(Item Item, BatteryShape Shape)> found, List<BatteryLeft> left, BatteryLeft? inside) = AtHand();
+        int best = Batteries.Choose(inside, left);
+        Plugin.Logger.LogInfo($"Batteries at hand: {string.Join(", ", left.Select((b, i) => found[i].Shape + " " + b.Part.ToString("P0")))}; inside {inside?.Part.ToString("P0") ?? "none"}, takes {(best < 0 ? "none" : (best + 1).ToString())}");
+        return best < 0 ? null : found[best];
+    }
+
+    /// <summary>The PDA itself.</summary>
+    public Item? Pda => _pda;
+
+    /// <summary>What there is to choose from while the battery key is held, with its items.</summary>
+    /// <param name="drives">USB drives as well.</param>
+    /// <param name="plugged">This one is in the port already.</param>
+    /// <param name="start">What is chosen first.</param>
+    public IReadOnlyList<(Pick Pick, Item Item)> Picks(bool drives, DriveUpdate? plugged, Func<DriveUpdate, bool> installed, out int start)
+    {
+        (List<(Item Item, BatteryShape Shape)> found, List<BatteryLeft> left, BatteryLeft? inside) = AtHand();
+        List<(Item Item, DriveUpdate What)> plugs = [];
+        if (drives)
+            foreach (Item item in Drives())
+                if (DriveUpdates.Of(item.StringTemplateId) is { } what) plugs.Add((item, what));
+        if (plugged != null && plugs.FindIndex(d => d.What == plugged) is >= 0 and var there) plugs.RemoveAt(there);
+        IReadOnlyList<Pick> all = BatteryPick.List(left, [.. plugs.Select(d => d.What)], installed);
+        start = BatteryPick.Start(all, inside, left, installed);
+        return [.. all.Select(p => (p, p.Drive == null ? found[p.At].Item : plugs[p.At].Item))];
+    }
+
+    /// <summary>What a chosen battery looks like, or null when it is not at hand any more.</summary>
+    public BatteryShape? ShapeOf(Item battery) => ItemsCarried().Any(i => i.Pointer == battery.Pointer) ? Batteries.Of(battery.StringTemplateId)?.Shape : null;
+
+    private (List<(Item Item, BatteryShape Shape)> Found, List<BatteryLeft> Left, BatteryLeft? Inside) AtHand()
+    {
         Look(true);
         var found = new List<(Item Item, BatteryShape Shape)>();
         var left = new List<BatteryLeft>();
@@ -174,10 +205,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             found.Add((item, type.Shape));
             left.Add(Left(type.Template, charge));
         }
-        BatteryLeft? inside = Source == PowerSource.Charged && _battery != null && _charge != null ? Left(_battery.StringTemplateId, _charge) : null;
-        int best = Batteries.Choose(inside, left);
-        Plugin.Logger.LogInfo($"Batteries at hand: {string.Join(", ", left.Select((b, i) => found[i].Shape + " " + b.Part.ToString("P0")))}; inside {inside?.Part.ToString("P0") ?? "none"}, takes {(best < 0 ? "none" : (best + 1).ToString())}");
-        return best < 0 ? null : found[best];
+        return (found, left, Source == PowerSource.Charged && _battery != null && _charge != null ? Left(_battery.StringTemplateId, _charge) : null);
 
         BatteryLeft Left(string template, ResourceComponent charge)
         {

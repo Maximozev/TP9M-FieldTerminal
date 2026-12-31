@@ -40,7 +40,6 @@ internal static class PdaWearLine
         try
         {
             int id = __instance.GetInstanceID();
-            Mark(__instance, id);
             bool has = Lines.TryGetValue(id, out var line) && line.All != null;
             float? now = Shown(__instance.Item);
             if (now is not { } condition || !__instance.Examined || !__instance.IsSearched)
@@ -57,48 +56,6 @@ internal static class PdaWearLine
             if (Told.Add("icon")) Plugin.Logger.LogInfo($"The PDA's icon shows its condition: {PdaCondition.Words(condition)}");
         }
         catch (Exception e) { Tell("The PDA's icon does not show its condition", e); }
-    }
-
-    private static readonly Color Installed = new(0.82f, 0.84f, 0.82f, 1f);
-    private static readonly Dictionary<int, (RectTransform All, int Count)> Marks = [];
-
-    /// <summary>One small bar for each update this PDA has, above the line.</summary>
-    private static void Mark(GridItemView icon, int id)
-    {
-        bool has = Marks.TryGetValue(id, out var marks) && marks.All != null;
-        int count = icon.Item is { } item && PdaItem.Is(item.StringTemplateId) && CarriedPda.IsNeeded && icon.Examined && icon.IsSearched ? new InstalledUpdates(Plugin.Settings.Updates.Value).Count(item.Id) : 0;
-        if (has && marks.Count != count)
-        {
-            UnityEngine.Object.Destroy(marks.All!.gameObject);
-            Marks.Remove(id);
-            has = false;
-        }
-        if (count == 0) return;
-        if (!has)
-        {
-            foreach (int old in Marks.Where(m => m.Value.All == null).Select(m => m.Key).ToArray()) Marks.Remove(old);
-            // A dark edge around each, so that they can be seen on a light case as well.
-            var made = new GameObject("PDA updates") { layer = icon.gameObject.layer };
-            var all = made.AddComponent<RectTransform>();
-            all.SetParent(icon.transform, false);
-            made.AddComponent<LayoutElement>().ignoreLayout = true;
-            (all.anchorMin, all.anchorMax, all.pivot) = (Vector2.zero, Vector2.zero, Vector2.zero);
-            (all.anchoredPosition, all.sizeDelta) = (new Vector2(Edge + 2f, Edge + Thick + 3f), new Vector2(UpdateMarks.Room, UpdateMarks.Height));
-            foreach ((float x, float width) in UpdateMarks.Lay(count))
-            {
-                Lay(Bar("Edge", all, Empty).Item1, x - 1f, -1f, width + 2f, UpdateMarks.Height + 2f);
-                Lay(Bar("Update", all, Installed).Item1, x, 0f, width, UpdateMarks.Height);
-            }
-            Marks[id] = (all, count);
-            if (Told.Add("updates")) Plugin.Logger.LogInfo($"The PDA's icon shows its updates: {count}");
-        }
-        Marks[id].All!.SetAsLastSibling();
-    }
-
-    private static void Lay(RectTransform bar, float x, float y, float width, float height)
-    {
-        (bar.anchorMin, bar.anchorMax, bar.pivot) = (Vector2.zero, Vector2.zero, Vector2.zero);
-        (bar.anchoredPosition, bar.sizeDelta) = (new Vector2(x, y), new Vector2(width, height));
     }
 
     private static (RectTransform, RectTransform, Image) Make(Transform icon)

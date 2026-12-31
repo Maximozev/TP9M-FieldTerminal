@@ -8,10 +8,10 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **Hold `R` to choose a battery:** with the PDA in both hands, hold `R` and your batteries come up as magazines do for a weapon, each with its charge below it. Turn the wheel or use the arrow keys, and let go to take one. The last place is cancel. A short press still takes the fullest battery. (dev41)
+- ⬜ **USB drives are in there too:** pick one and it is plugged in. If another drive is in the PDA, it comes out first. (dev41)
+- ⬜ **No more light bars** on the icon of a PDA with updates. (dev41)
 - ⬜ **A duck sticker** is on the back of both PDAs. It wears with your PDA: it fades, gets dirty and tears off bit by bit, on every PDA in another way. A full repair brings a new one. Inspect your PDA to see its back, and try "Show wear" in the F12 menu. (dev40)
-- ⬜ **Snake:** buy the "USB drive with Snake" from Mechanic, plug it in and install it. That PDA then has Snake among its apps. The arrows steer, or click beside the snake. `Enter` pauses. Eat the apples, and be quick with the golden ones. You can pick the speed and turn the walls off, and your best score is kept. (dev39)
-- ⬜ **Snake waits for you:** it pauses when you lower the PDA, put it away or open your inventory. (dev39)
-- ⬜ **Every PDA breaks in its own way,** and after a full repair it breaks in a new way. To see it, set "Show wear" to "New, 100", then to "Damaged, 30", and do that again. (dev39)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -26,7 +26,13 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev38 on SPT 5.0
+### Tested in dev26 to dev39 on SPT 5.0
+
+**From dev39 (SPT 4.1 and 5.0): Snake and random damage**
+
+- ✅ **Snake:** buy the "USB drive with Snake" from Mechanic, plug it in and install it. That PDA then has Snake among its apps. The arrows steer, or click beside the snake. `Enter` pauses. Eat the apples, and be quick with the golden ones. You can pick the speed and turn the walls off, and your best score is kept.
+- ✅ **Snake waits for you:** it pauses when you lower the PDA, put it away or open your inventory.
+- ✅ **Every PDA breaks in its own way,** and after a full repair it breaks in a new way. To see it, set "Show wear" to "New, 100", then to "Damaged, 30", and do that again.
 
 **From dev37 and dev38 (SPT 4.1 and 5.0): damage and cracked glass**
 
@@ -82,7 +88,6 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 **From dev24 to dev28 (SPT 4.1 and 5.0)**
 
-- ✅ **Is my PDA updated?** Its icon has a small light bar for each installed update, at the lower left. The coloured name and the 1.1 are gone.
 - ✅ **Your weapon after the PDA:** your left hand is on the handguard as the weapon comes up. Try a rifle, one with a foregrip, and a pistol.
 - ✅ **Taking the PDA out with a rifle in your hands:** it comes up only when the weapon is out of the way. Try a long rifle, a pistol and a knife. It should follow right after, without a pause.
 - ✅ **Snow on metal cases** stays white. In dev23 the flakes could get rainbow colours.
