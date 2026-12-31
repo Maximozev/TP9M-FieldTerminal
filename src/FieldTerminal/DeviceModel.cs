@@ -167,7 +167,8 @@ internal sealed class DeviceModel(DeviceUnit unit)
     {
         if (_material == null) return;
         _finish.Put(_material, _color!, _gloss!, _normal!);
-        _colour = _finish.Tint(Plugin.Settings.CaseOf(unit.Kind).Value);
+        (float red, float green, float blue) = _finish.IsMetal ? (1f, 1f, 1f) : Themes.Paint(Plugin.Settings.CaseOf(unit.Kind).Value);
+        _colour = new Color(red, green, blue);
         Wet(_wet);
     }
 

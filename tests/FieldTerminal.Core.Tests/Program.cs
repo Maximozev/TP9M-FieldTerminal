@@ -416,7 +416,6 @@ UpdateTests.Run(Test);
 WearTests.Run(Test);
 ScreenDamageTests.Run(Test);
 CaseDamageTests.Run(Test);
-StickerTests.Run(Test);
 OtherTests.Run(Test);
 PingTests.Run(Test);
 CarriedTests.Run(Test);

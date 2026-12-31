@@ -83,7 +83,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - **Shorter F12 menu,** about half as long. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. The keys and the case paints are still in F12, and rarely used ones show up with "Advanced settings".
 - Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices
 - The first PDA is called TP-9M. It is the same item, so you keep yours.
-- New Russian lettering on the case, and a duck sticker on the back that wears with your PDA
+- New Russian lettering on the case
 - The camera's lens and its lamp are in the middle of the back, where your hands leave them free
 - Rain and snow are wiped off the screen once a fifth of it is covered, not half
 - The PDA's light goes out while you reload and comes back afterwards

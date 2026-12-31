@@ -13,7 +13,7 @@ internal sealed class DeviceFinish(DeviceUnit unit)
 {
     /// <summary>What it should look like. Which PDA it is only matters once it is damaged.</summary>
     private readonly record struct Look(PdaCase Paint, int Seed, int Step);
-    private sealed record Made(Look Of, Finish? Finish, System.Numerics.Vector3 Tint, DeviceModel.Picture Picture, DeviceModel.Picture Gloss, DeviceModel.Picture? Relief, Color32[][]? Room);
+    private sealed record Made(Look Of, Finish? Finish, DeviceModel.Picture Picture, DeviceModel.Picture Gloss, DeviceModel.Picture? Relief, Color32[][]? Room);
 
     // The same for all devices.
     private static readonly Dictionary<Mirrored.Room, RenderTexture> Rooms = [];
@@ -23,22 +23,12 @@ internal sealed class DeviceFinish(DeviceUnit unit)
     private Look? _wanted, _shown;
     private int _seed, _step;
     private Finish? _finish;
-    private System.Numerics.Vector3 _tint;
     private Texture2D? _picture, _gloss, _relief;
     private Material? _case;
     private float _strength = -1f, _light = 0.3f;
     private bool _failed;
 
     public bool IsMetal => _finish != null;
-    /// <summary>What the game multiplies the picture by.</summary>
-    public Color Tint(PdaCase paint)
-    {
-        if (_finish != null) return Color.white;
-        if (_picture != null) return new Color(_tint.X, _tint.Y, _tint.Z);
-        (float red, float green, float blue) = Themes.Paint(paint);
-        return new Color(red, green, blue);
-    }
-
     /// <summary>Of a metal or a damaged case. Null: it has the picture of the model.</summary>
     public Texture2D? Picture => _picture;
 
@@ -54,9 +44,6 @@ internal sealed class DeviceFinish(DeviceUnit unit)
 
     private CaseDamage? _damage; // keeps how the last PDA broke
     private string _id = "";
-
-    private static CaseSticker? _sticker;
-    private CaseSticker.Spot? Spot { get; } = CaseSticker.On(unit.Kind);
 
     /// <summary>The devices that are not shipped have none.</summary>
     private string? DamageFile { get; } = unit.Kind switch { PdaUnit.FieldPda => "case_pda.bin", PdaUnit.RuggedTablet => "case_rugged.bin", _ => null };
@@ -91,7 +78,7 @@ internal sealed class DeviceFinish(DeviceUnit unit)
             // One that is still being made for the case before is left alone, nobody waits for it.
             DropNew();
             _making = null;
-            if (Finish.Of(paint) == null && look.Step == 0 && Spot == null) { Bare(); _shown = look; return true; }
+            if (Finish.Of(paint) == null && look.Step == 0) { Bare(); _shown = look; return true; }
             _making = Task.Run(() => Make(look));
         }
         if (_making is not { IsCompleted: true } done || _shown == look) return false;
@@ -104,7 +91,7 @@ internal sealed class DeviceFinish(DeviceUnit unit)
         if (_newRelief == null && made.Relief != null) { _newRelief = DeviceModel.Make(made.Relief, true); return false; }
         if (made.Finish != null) Keep(RoomOf(made.Finish), made.Room);
         (Texture2D? picture, Texture2D? gloss, Texture2D? relief) = (_picture, _gloss, _relief);
-        (_picture, _gloss, _relief, _finish, _tint, _strength) = (_newPicture, _newGloss, _newRelief, made.Finish, made.Tint, -1f);
+        (_picture, _gloss, _relief, _finish, _strength) = (_newPicture, _newGloss, _newRelief, made.Finish, -1f);
         (_making, _shown, _newPicture, _newGloss, _newRelief) = (null, look, null, null, null);
         // The material gets the new ones right after this, in the same frame.
         Drop(picture, gloss, relief);
@@ -145,17 +132,12 @@ internal sealed class DeviceFinish(DeviceUnit unit)
             (picture, gloss) = (picture with { Data = metal }, gloss with { Kind = TextureFormat.BC4, Data = sharp });
             relief = own ? DeviceModel.ReadPicture(unit.Pictures + "_MetalRelief.tex") : null;
         }
-        (float red, float green, float blue) = finish != null ? (1f, 1f, 1f) : Themes.Paint(look.Paint);
-        var tint = new System.Numerics.Vector3(red, green, blue);
-        if ((look.Step > 0 || Spot != null) && relief != null && DamageFile is { } file)
+        if (look.Step > 0 && relief != null && DamageFile is { } file)
         {
-            _damage ??= new CaseDamage(new MemoryStream(DeviceModel.Bytes(file)));
-            if (Spot != null && finish == null) tint = CaseSticker.Darken(picture.Data, tint);
-            var worn = new CaseDamage.Look(tint, finish != null, look.Seed, look.Step);
-            if (Spot is { } spot) _damage.Stick(_sticker ??= new CaseSticker(new MemoryStream(DeviceModel.Bytes("sticker.bin"))), spot, picture.Data, relief.Data, finish != null, gloss.Data, worn);
-            _damage.Put(picture.Data, relief.Data, finish != null, gloss.Data, worn);
+            (float red, float green, float blue) = finish != null ? (1f, 1f, 1f) : Themes.Paint(look.Paint);
+            (_damage ??= new CaseDamage(new MemoryStream(DeviceModel.Bytes(file)))).Put(picture.Data, relief.Data, finish != null, gloss.Data, new(new(red, green, blue), finish != null, look.Seed, look.Step));
         }
-        return new Made(look, finish, tint, picture with { Name = "FieldTerminal case" }, gloss with { Name = "FieldTerminal case gloss" }, relief, finish == null ? null : Faces(RoomOf(finish)));
+        return new Made(look, finish, picture with { Name = "FieldTerminal case" }, gloss with { Name = "FieldTerminal case gloss" }, relief, finish == null ? null : Faces(RoomOf(finish)));
     }
 
     /// <summary>Gives the material of the case what belongs to it now.</summary>
