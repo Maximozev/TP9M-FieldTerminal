@@ -162,7 +162,7 @@ internal static class LookTests
             var old = Enum.GetValues<PdaTheme>().Select(t => Themes.Page(t, PdaAccent.Teal, PdaTone.Charcoal)).ToList();
             True(v2.All(s => !old.Contains(Themes.Page(s, PdaTheme.Phosphor, default, default))), "its own colours");
         });
-        test("the PDA-7M2 has colours of its own for each of its themes: none is on the first PDA, none is green, all can be read", () =>
+        test("the TP-9M2 has colours of its own for each of its themes: none is on the first PDA, none is green, all can be read", () =>
         {
             float Light(int c) { float P(int s) { float v = (c >> s & 255) / 255f; return v <= 0.04045f ? v / 12.92f : MathF.Pow((v + 0.055f) / 1.055f, 2.4f); } return 0.2126f * P(16) + 0.7152f * P(8) + 0.0722f * P(0); }
             float Contrast(int a, int b) { float x = Light(a) + 0.05f, y = Light(b) + 0.05f; return MathF.Max(x, y) / MathF.Min(x, y); }

@@ -1,4 +1,4 @@
-"""Builds the PDA-7M2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
+"""Builds the TP-9M2, called Rugged in all files: a flat dark case with thick rubber corners, black glass around the display, and a column with a touch pad and keys
 on the right. Run: blender -b --factory-startup -P build_rugged.py -- <output folder> [texture size] [shape]"""
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit; from kit import *
@@ -14,14 +14,14 @@ BACK = [(-.088, .050, .2), (.088, .050, .9), (-.088, -.050, .5), (.088, -.050, 1
 KEYS = dict(Up=(PAD[0], PAD[1] + STEP), Down=(PAD[0], PAD[1] - STEP), Left=(PAD[0] - STEP, PAD[1]), Right=(PAD[0] + STEP, PAD[1]))
 keys = list(KEYS.values())
 def front(text, shape, bar, arc):
-    text("ПНК-7М2", .1010, -.0598, .0033, ink="pale"); text("ПИТ", POWER[0] + .0009, POWER[1] - .0118, .0026, ink="pale")
+    text("ТП-9М2", .1010, -.0598, .0033, ink="pale"); text("ПИТ", POWER[0] + .0009, POWER[1] - .0118, .0026, ink="pale")
     x, z = READER[:2]                                            # the touch pad: only its corners are marked
     for sx in (-1, 1):
         for sz in (-1, 1): bar(x + sx*.0106, z + sz*.0180, .0030, .0004, "pale"); bar(x + sx*.0119, z + sz*.0167, .0004, .0030, "pale")
     for n, (x, z) in KEYS.items():                               # an arrow on each key
         c, q = dict(Up=(1, 0), Right=(0, -1), Down=(-1, 0), Left=(0, 1))[n]; shape([(x + u*c - v*q, z + u*q + v*c) for u, v in ((-.0025, -.0014), (.0025, -.0014), (0, .0022))], "pale")
 def back(text, shape, bar, arc):
-    text("ПНК-7М2", 0, .0374, .0110, ink="pale"); text("ПОЛЕВОЙ НАЛАДОННЫЙ КОМПЬЮТЕР", 0, .0236, .0036, ink="pale"); text("ИЗГОТОВЛЕНО В СССР   3,6 В", 0, .0168, .0032, ink="pale")
+    text("ТП-9М2", 0, .0374, .0110, ink="pale"); text("ТЕРМИНАЛ ПОЛЕВОЙ", 0, .0236, .0036, ink="pale"); text("ИЗГОТОВЛЕНО В СССР   3,6 В", 0, .0168, .0032, ink="pale")
     # stickers: the radiation sign of the first PDA, a number somebody put on it by hand, and the mark of the last inspection. x runs from the left as the back is seen.
     x, z = .0800, .0235; three = lambda r: [(x + r*math.cos(math.radians(90 + 120*i)), z + r*math.sin(math.radians(90 + 120*i))) for i in range(3)]
     shape(three(.0165), "black", -.002); shape(three(.0140), "yellow", -.001); arc(x, z, 0, .0011, 0, 360, "black"); [arc(x, z, .0017, .0056, 60 + 120*i, 120 + 120*i, "black", 10) for i in range(3)]

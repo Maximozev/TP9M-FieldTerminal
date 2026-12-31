@@ -16,7 +16,7 @@ internal sealed class Settings(ConfigFile c)
     internal static ConfigDescription Inside(string text, AcceptableValueBase? range = null) => new(text, range, new ConfigurationManagerAttributes { Browsable = false });
 
     /// <summary>
-    /// The PDA-7M2 had two other names before dev build 50, also in the names of its settings. What a player chose under the old names is read under the new ones.
+    /// The TP-9M2 had three other names before dev build 51, also in the names of its settings. What a player chose under the old names is read under the new ones.
     /// To be called before the settings are made.
     /// </summary>
     public static void KeepOldNames(ConfigFile file)
@@ -24,15 +24,15 @@ internal sealed class Settings(ConfigFile c)
         try
         {
             if (HarmonyLib.AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(file) is not Dictionary<ConfigDefinition, string> unread) return;
-            foreach (string name in new[] { "PDA-7M v2", "TP-9M v2" })               // the later one first: it counts when a file has both
+            foreach (string name in new[] { "PDA-7M2", "PDA-7M v2", "TP-9M v2" })    // the latest one first: it counts when a file has more
             foreach (ConfigDefinition old in unread.Keys.Where(k => k.Key.EndsWith(name, StringComparison.Ordinal)).ToArray())
             {
-                var now = new ConfigDefinition(old.Section, old.Key.Replace(name, "PDA-7M2"));
+                var now = new ConfigDefinition(old.Section, old.Key.Replace(name, "TP-9M2"));
                 if (!unread.ContainsKey(now)) unread[now] = unread[old];
                 unread.Remove(old);
             }
         }
-        catch (Exception e) { Plugin.Logger.LogWarning($"The settings of the PDA-7M2 could not be taken over from their old names: {e.Message}"); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The settings of the TP-9M2 could not be taken over from their old names: {e.Message}"); }
     }
 
     /// <summary>
@@ -97,7 +97,7 @@ internal sealed class Settings(ConfigFile c)
 
     /// <summary>The colours chosen for the interface that is on: each one keeps its own.</summary>
     public ConfigEntry<PdaTheme> Theme => Interface.Value switch { PdaInterface.Handheld => HandheldColours, PdaInterface.Field => FieldColours, _ => ZoneColours };
-    /// <summary>The same for the themes of the PDA-7M2.</summary>
+    /// <summary>The same for the themes of the TP-9M2.</summary>
     public ConfigEntry<PdaShade> Shade => SecondLook.Value switch { PdaSystem.Slate => SlateColours, PdaSystem.Console => ConsoleColours, _ => CommandColours };
     /// <summary>What the case of this device is made of. Each of the two PDAs has its own.</summary>
     public ConfigEntry<PdaCase> CaseOf(PdaUnit unit) => unit == PdaUnit.RuggedTablet ? SecondCase : Case;
@@ -196,21 +196,21 @@ internal sealed class Settings(ConfigFile c)
     public readonly (PdaUnit Value, bool IsFixed) Device = (PdaUnit.FieldPda, true);
 #endif
     public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, "How the whole screen of the first PDA looks and is laid out. The PDA restarts when you change it, and comes back to where you were.");
-    public readonly ConfigEntry<PdaSystem> SecondLook = c.Bind("Look", "Interface, PDA-7M2", PdaSystem.Command, "How the whole screen of the PDA-7M2 looks and is laid out. It has its own themes. It restarts when you change it, and comes back to where you were.");
+    public readonly ConfigEntry<PdaSystem> SecondLook = c.Bind("Look", "Interface, TP-9M2", PdaSystem.Command, "How the whole screen of the TP-9M2 looks and is laid out. It has its own themes. It restarts when you change it, and comes back to where you were.");
     public readonly ConfigEntry<PdaTheme> ZoneColours = c.Bind("Look", "Theme", PdaTheme.Own, "The colours of the Zone interface. Own: the accent and the background below. Original: as it was made."),
         HandheldColours = c.Bind("Look", "Colours, Handheld", PdaTheme.Original, Tuning("The colours of the Handheld interface.")),
         FieldColours = c.Bind("Look", "Colours, Field", PdaTheme.Original, Tuning("The colours of the Field interface."));
     public readonly ConfigEntry<PdaAccent> Accent = c.Bind("Look", "Accent", PdaAccent.Teal, "The colour of what is chosen on the screen. Changing it goes back to your own colours.");
     public readonly ConfigEntry<PdaTone> Tone = c.Bind("Look", "Background", PdaTone.Charcoal, "The dark colours of the screen. Changing it goes back to your own colours.");
-    public readonly ConfigEntry<PdaShade> CommandColours = c.Bind("Look", "Colours, Command", PdaShade.Original, Tuning("The colours of the Command theme of the PDA-7M2. Own: its accent and its background. Original: as it was made.")),
-        SlateColours = c.Bind("Look", "Colours, Slate", PdaShade.Original, Tuning("The colours of the Slate theme of the PDA-7M2.")),
-        ConsoleColours = c.Bind("Look", "Colours, Console", PdaShade.Original, Tuning("The colours of the Console theme of the PDA-7M2."));
-    public readonly ConfigEntry<PdaAccent> SecondAccent = c.Bind("Look", "Accent, PDA-7M2", PdaAccent.Amber, "The colour of what is chosen on the screen of the PDA-7M2. Changing it goes to your own colours.");
-    public readonly ConfigEntry<PdaTone> SecondTone = c.Bind("Look", "Background, PDA-7M2", PdaTone.Black, "The dark colours of the screen of the PDA-7M2. Changing it goes to your own colours.");
+    public readonly ConfigEntry<PdaShade> CommandColours = c.Bind("Look", "Colours, Command", PdaShade.Original, Tuning("The colours of the Command theme of the TP-9M2. Own: its accent and its background. Original: as it was made.")),
+        SlateColours = c.Bind("Look", "Colours, Slate", PdaShade.Original, Tuning("The colours of the Slate theme of the TP-9M2.")),
+        ConsoleColours = c.Bind("Look", "Colours, Console", PdaShade.Original, Tuning("The colours of the Console theme of the TP-9M2."));
+    public readonly ConfigEntry<PdaAccent> SecondAccent = c.Bind("Look", "Accent, TP-9M2", PdaAccent.Amber, "The colour of what is chosen on the screen of the TP-9M2. Changing it goes to your own colours.");
+    public readonly ConfigEntry<PdaTone> SecondTone = c.Bind("Look", "Background, TP-9M2", PdaTone.Black, "The dark colours of the screen of the TP-9M2. Changing it goes to your own colours.");
     public readonly ConfigEntry<PdaMapFrom> MapFrom = c.Bind("Map", "Map from", PdaMapFrom.DynamicMaps, "Which mod the map on the PDA comes from. Automatic: Satellite when it is installed, else Dynamic Maps. You can change it during a raid. When the chosen one is missing or does not work, the other one is used.");
     public readonly ConfigEntry<bool> MapColours = c.Bind("Look", "Map in theme colours", true, Inside("Draws the map on the PDA in the colours of the theme. Off: the map's own colours. Your own map screen always keeps those."));
     public readonly ConfigEntry<PdaCase> Case = c.Bind("Look", "Case paint", PdaCase.Grey, "What the case of the first PDA looks like. Gold, Silver, RoseGold, Copper, BlackChrome, Cobalt, Crimson, Jade, Violet and OilSlick are metal and mirror the light around you, the others are paint.");
-    public readonly ConfigEntry<PdaCase> SecondCase = c.Bind("Look", "Case paint, PDA-7M2", PdaCase.Grey, "The same for the case of the PDA-7M2.");
+    public readonly ConfigEntry<PdaCase> SecondCase = c.Bind("Look", "Case paint, TP-9M2", PdaCase.Grey, "The same for the case of the TP-9M2.");
     public readonly ConfigEntry<bool> Lines = c.Bind("Look", "Screen lines", true, Tuning("The faint rows of an older display."));
     public readonly ConfigEntry<float> Wear = c.Bind("Look", "Glass wear", 1f,
         Tuning("Dust and finger marks that show where light falls on the glass. 1 is normal, 0 is clean.", new AcceptableValueRange<float>(0f, 2f)));
@@ -294,7 +294,7 @@ internal sealed class Settings(ConfigFile c)
         return
         [
 #if ALL_DEVICES
-            Choice(look, "Device", Device, d => d switch { PdaUnit.RuggedTablet => "Rugged tablet", PdaUnit.HandheldConsole => "Handheld console", _ => "Field PDA" }),
+            Choice(look, "Device", Device, d => d switch { PdaUnit.RuggedTablet => "TP-9M2", PdaUnit.HandheldConsole => "Handheld console", _ => "TP-9M" }),
 #endif
             .. (PdaOption[])(Themes.IsV2(Style) ? [Choice(look, "Theme", SecondLook), PdaOption.Choice(look, "Colours", () => Shade.Value, v => Shade.Value = v, Themes.Name), Choice(look, "Accent", SecondAccent), Choice(look, "Background", SecondTone)]
                 : [Choice(look, "Theme", Interface), PdaOption.Choice(look, "Colours", () => Theme.Value, v => Theme.Value = v, Themes.Name), Choice(look, "Accent", Accent), Choice(look, "Background", Tone)]),

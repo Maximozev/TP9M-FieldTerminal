@@ -39,7 +39,7 @@ public class FirstPda(ISptLogger<FirstPda> logger, TemplateTable templates, Save
             {
                 Gift given = Give(profile, templates.Items);
                 if (given == Gift.NoRoom)
-                    mail.SendSystemMessageToPlayer(id, "Here is your Field PDA-7M. Your special slots are full, so it comes by mail.", New(new MongoId().ToString(), "main"), MailStays);
+                    mail.SendSystemMessageToPlayer(id, "Here is your TP-9M. Your special slots are full, so it comes by mail.", New(new MongoId().ToString(), "main"), MailStays);
                 if (given is Gift.InSlot or Gift.NoRoom) logger.Success($"[FieldTerminal] {name} got a PDA {(given == Gift.InSlot ? "in a special slot" : "by mail, the special slots are full")}");
                 if (given is Gift.OwnsOne or Gift.InSlot or Gift.NoRoom) (profile.SptData!.ReceivedGifts ??= []).Add(new ReceivedGift { GiftId = Mark, Current = 1, TimestampLastAccepted = DateTimeOffset.UtcNow.ToUnixTimeSeconds() });
             }

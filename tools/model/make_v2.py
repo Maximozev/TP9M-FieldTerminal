@@ -1,4 +1,4 @@
-"""Makes the model of the PDA-7M2 from build_rugged.py to the inventory bundle: three bakes one after the other, pictures, bundle, check.
+"""Makes the model of the TP-9M2 from build_rugged.py to the inventory bundle: three bakes one after the other, pictures, bundle, check.
 
     python -I tools/model/make_v2.py --blender <blender.exe> --game <SPT folder> --unitypy <folder> [--size 2048] [--cpu] [--threads 8] [--work <folder>] [--baked]
 

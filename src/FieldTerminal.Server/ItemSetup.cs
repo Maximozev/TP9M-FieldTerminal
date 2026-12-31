@@ -26,9 +26,9 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     // Never change the IDs: they are in the profiles of everyone who owns a PDA. The client part knows the first one of each too, see PdaItem.
     public static readonly Device[] Pdas =
     [
-        new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "Field PDA-7M", "PDA", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000,
+        new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "TP-9M Field Terminal", "TP-9M", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000,
             "A worn field PDA with a live map, your tasks, messages and raid statistics. It runs on one battery, which goes inside. It works from anywhere in your gear."),
-        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "Field PDA-7M2", "PDA-7M2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
+        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M2 Field Terminal", "TP-9M2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
             "The second version of the field PDA, in a rugged case. It does all that the first one does, and the same battery lasts 50% longer. It runs on one battery, which goes inside. It works from anywhere in your gear."),
     ];
 
@@ -67,9 +67,9 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         new("6b2fa3d45e81c07b92f4d045", "", "item_fieldterminal_recording5", "USB drive with recording A.P. meeting, part 2", "A.P. 2", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, RecordingText, "68889263ea36baf84d085540"),
     ];
     private const string RecordingText = "A USB drive with an old voice recording. Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA saves the recording and plays it, and the drive is used up.";
-    private const string SnakeText = "A USB drive with a game for one PDA, the Field PDA-7M or the Field PDA-7M2. Somebody has put tape around it and written SNAKE on that. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
-    private const string GameText = "A USB drive with a game for one PDA, the Field PDA-7M or the Field PDA-7M2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
-    private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the Field PDA-7M or the Field PDA-7M2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA reboots with it, and the drive is used up, so each PDA needs one of its own.";
+    private const string SnakeText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Somebody has put tape around it and written SNAKE on that. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
+    private const string GameText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
+    private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the TP-9M or the TP-9M2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA reboots with it, and the drive is used up, so each PDA needs one of its own.";
     private const string EmptyText = "A USB drive with nothing on it any more. The PDA has no use for it, so you can sell it.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 

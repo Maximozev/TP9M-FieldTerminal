@@ -8,8 +8,8 @@ namespace FieldTerminal.Core;
 /// <summary>The devices to choose from. All of them show the same pages.</summary>
 public enum PdaUnit
 {
-    [Description("Field PDA")] FieldPda,
-    [Description("Rugged tablet")] RuggedTablet,
+    [Description("TP-9M")] FieldPda,
+    [Description("TP-9M2")] RuggedTablet,
     [Description("Handheld console")] HandheldConsole,
 }
 

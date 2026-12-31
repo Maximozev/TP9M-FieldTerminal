@@ -783,7 +783,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 _afterLips = 0f;
                 ActionLog.Did("PDA key, the player carries no PDA");
                 _sounds.Refused();
-                Warn("You have no Field PDA with you");
+                Warn("You have no PDA with you");
             }
             else if (_item.Wanted != _swap.Shown && !_swap.IsOn && !now.LongAction)
             {
@@ -2064,7 +2064,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (not == null)
         {
             _item!.Look(true);
-            if (!_item.IsCarried) not = "You have no Field PDA with you";
+            if (!_item.IsCarried) not = "You have no PDA with you";
             else if (onto != null && !_item.Holds(onto.Id)) not = "Take the PDA with you first";
             else if (onto != null && update is not Recording && Installed.Has(onto.Id, update)) not = "This PDA has that already";
         }

@@ -30,7 +30,7 @@ public sealed class InspectMotion(int? seed = null)
         Pda = new(1f, 0f, At(0.016f, 0.012f, 0.006f, -148f, -80f, -6f, 1f), At(0.020f, 0.006f, 0.004f, -141f, -86f, -3f, 1f),
             At(0.010f, -0.030f, -0.028f, -29f, 3f, 1f), At(0.022f, 0.005f, -0.014f, -10f, -15f, -7f), At(-0.022f, -0.026f, -0.010f, -12f, 20f, 13f),
             At(-0.010f, -0.016f, -0.010f, 5f, 0f, 5f), At(0.020f, 0.006f, 0.004f, -153f, -83f, -10f, 1f), At(0.013f, 0.010f, 0.010f, -146f, -82f, 7f, 1f)),
-        // The PDA-7M2 is wider and its hands lie further round it, so the same turns would twist the forearm too far. It is heavier too.
+        // The TP-9M2 is wider and its hands lie further round it, so the same turns would twist the forearm too far. It is heavier too.
         Rugged = new(0.95f, 0.16f, At(0.014f, 0.018f, 0.020f, -147f, -64f, -18f, 1f), At(0.018f, 0.013f, 0.019f, -140f, -68f, -20f, 1f),
             At(0.002f, -0.012f, -0.026f, -20f, -2f, 4f), At(0.010f, 0.002f, -0.008f, -6f, -16f, -5f), At(-0.010f, -0.012f, -0.006f, -5f, 21f, 7f),
             At(-0.008f, -0.012f, -0.008f, 5f, 0f, 4f), At(0.018f, 0.013f, 0.019f, -150f, -65f, -22f, 1f), At(0.012f, 0.016f, 0.022f, -145f, -65f, -9f, 1f));
