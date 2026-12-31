@@ -8,7 +8,7 @@ namespace FieldTerminal;
 /// <summary>
 /// The player's own dark shape on the glass. The game shades the sun's glint with his head, but the sky that the glass
 /// mirrors is a picture (ours, the game's or that of a mod like ReflectSix), and the sun in it went through his head.
-/// Our own sky is taken back while he hides the sun in it. For the others GlassPasses takes the shine away where he hides the sun, and only while it shines on him: anywhere else he would be a black shape in ray-traced reflections.
+/// Our own sky is taken back while he hides the sun in it. For the others GlassPasses takes the shine away: all of it where he hides the sun, and half of it elsewhere, or he would be a black hole in ray-traced reflections.
 /// </summary>
 internal sealed class GlassShadow
 {

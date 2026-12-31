@@ -121,10 +121,8 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 
 ### No item, no batteries?
 
-Press `F12` and open **Realism**:
-
-- **Without both:** set **PDA type** to **Original**. You always have the PDA, as in 1.0.0.
-- **The item without batteries:** switch **Needs batteries** off.
+- **The item without batteries:** press `F12`, open **Realism** and switch **Needs batteries** off.
+- **Without both:** close the game, open `BepInEx/config/com.maximozev.fieldterminal.cfg` and write `PDA type = Original`. You always have the PDA, as in 1.0.0.
 
 ## What it does
 
@@ -212,7 +210,6 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 
 | Setting | What it does |
 |---|---|
-| **PDA type** | **Real item**: you buy the PDA and carry it. **Original**: no item and no batteries. |
 | **Needs batteries** | Off: the item works without a battery |
 | **Hours until worn out** | How many hours in raids it takes until a PDA is as worn as it gets. 0: PDAs do not wear. |
 | **Screen damage** | Off: the screen of a worn PDA stays whole |
@@ -237,7 +234,7 @@ You need none of these.
 
 ## If something does not work
 
-- **`J` says you have no PDA:** buy one from Mechanic and put it in your gear, or set **PDA type** to **Original**.
+- **`J` says you have no PDA:** buy one from Mechanic and put it in your gear, or play without the item, see [No item, no batteries?](#no-item-no-batteries)
 - **The map page is empty:** install Dynamic Maps or Satellite for your SPT.
 - **`R` does nothing for the battery:** you need both hands on the PDA and a fuller battery in your pockets, rig or backpack.
 - **Anything else:** look in `BepInEx/LogOutput.log` for lines with `Maximozev-FieldTerminal`. Send that file along and say what you were doing.

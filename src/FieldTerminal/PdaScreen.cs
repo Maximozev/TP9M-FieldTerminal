@@ -596,12 +596,10 @@ internal sealed class PdaScreen
     }
 
     private readonly MeshRenderer[] _panes = new MeshRenderer[2];
-    private bool _mirrors;
 
-    /// <summary>Without reflections the glass is a plain, unlit one, which is another material.</summary>
+    /// <summary>The same glass whatever the reflections are set to: a plain one leaves no surface in the game's picture, and ReflectSix then paints reflections of the case over the page.</summary>
     private void MakeGlass()
     {
-        _mirrors = Plugin.Settings.Reflections.Value > 0f;
         for (int i = 0; i < 2; i++)
         {
             Glass? before = _surface[i];
@@ -630,7 +628,7 @@ internal sealed class PdaScreen
     public void UpdateGlass(Camera camera, Quaternion body, float dt)
     {
         _room.Update(camera, _picked, dt);
-        float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, _room.Sunshine, dt) : 0f;
+        float hidden = Plugin.Settings.Reflections.Value > 0f ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, _room.Sunshine, dt) : 0f;
         foreach (Glass surface in _surface) surface.Update(camera, hidden, dt);
     }
 
@@ -806,7 +804,6 @@ internal sealed class PdaScreen
     {
         bool changed = built = _late;
         _late = false;
-        if (_mirrors != settings.Reflections.Value > 0f) { MakeGlass(); changed = true; }
         if (_rows != null && _rows.enabled != settings.Lines.Value) { _rows.enabled = settings.Lines.Value; changed = true; }
         Tasks.Filter(settings.TasksHere.Value, settings.TasksAny.Value, settings.TasksOther.Value);
         if (settings.Style != Skin.Kind && !_boot.IsOn)
