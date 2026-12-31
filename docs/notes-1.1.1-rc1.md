@@ -55,6 +55,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 - **Quick look:** hold `J` and the PDA comes up in your left hand while your gun stays in the right one, also a rifle. Let go and it is gone. With a rifle it tires your arms fast. A pistol costs nothing.
 - **Run with it:** you swing your arms as usual, with the PDA in your left hand
+- **Pistol out or away:** "Pistol stays out with the PDA" in the F12 menu. Off: your pistol goes away and you hold the PDA in both hands.
 - **Beside your pistol:** the arrow keys, `Enter`, `PgUp`, `PgDn` and the camera work there too
 - **Choose a battery:** hold `R` and pick one with the wheel or the arrow keys. A short press still takes the fullest one.
 - **New movements** for changing the battery, with a cover that clicks shut, and three for looking the PDA over (`L`), picked at random
@@ -72,11 +73,12 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - **Mouse or arrow keys:** a tile among your apps switches between them
 - **Compact settings** fit more on a page
 - **0.5x zoom** for photos and videos
+- **The keys for the camera** stay at the bottom of the picture
 - **Calmer filming** beside your pistol. It only gets shaky in a gunfight.
 
 ### New: FIKA
 
-- **You see your friends' PDA** in their hands, and its light. The switch is "PDAs of other players" in the F12 menu.
+- **You see your friends' PDA** in their hands, also while they run, and its light. The switch is "PDAs of other players" in the F12 menu.
 
 ### Changed
 
@@ -131,6 +133,8 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
 - ⬜ **Both, coming from 1.1.0:** your PDA, its battery and your settings are still there
+- ⬜ **Both, quick look with a rifle:** hold `J`, let go, and tap it again right away. The PDA should never stay up beside the rifle.
+- ⬜ **Both, "Pistol stays out with the PDA" switched off:** your pistol goes away for the PDA and comes back afterwards
 - ⬜ **Both, `Tab` goes back one step,** most of all out of the camera, and while you film a video
 - ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
-- ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol, and their light
+- ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol and while they run, and their light

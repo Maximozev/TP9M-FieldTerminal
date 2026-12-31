@@ -8,6 +8,9 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **Pistol stays out with the PDA:** switch it off in the F12 menu, take your pistol and press `J`. The pistol should go away, the PDA come up in both hands, and the pistol come back afterwards. (RC1)
+- ⬜ **Keys in the camera:** the line at the bottom should stay, and come back after a photo or a video. (RC1)
+- ⬜ **Quick look with a rifle:** hold `J`, let go, and tap `J` again right away, a few times. The PDA should come up in both hands or go away. It should never stay up beside the rifle. (RC1)
 - ⬜ **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there, and from the other pages, it puts the PDA away. Press it while you film, too: the video should be saved. (RC1)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
@@ -21,6 +24,7 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 - ⬜ **Your friends' marks:** mark a place with the right `Shift` key. Your friends get a message and see it on their map with your name, and you see theirs, each in a colour of its own. You both need dev54 or newer for this one. (dev54)
 - ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean. (dev25)
+- ⬜ **A friend who runs with the PDA:** their arms should swing, with the PDA in their left hand. When they stop, it comes back up into both hands. You both need this build. (RC1)
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 

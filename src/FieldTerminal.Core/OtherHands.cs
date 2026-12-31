@@ -18,7 +18,7 @@ public sealed class OtherHands
     /// <summary>From both hands to the left one beside the pistol, and back.</summary>
     public const float Joins = 0.45f;
 
-    private float _empty, _up, _side;
+    private float _empty, _up, _side, _run;
 
     /// <summary>What is in the hands, also while it goes down. Null: nothing of ours.</summary>
     public PdaUnit? Unit { get; private set; }
@@ -32,8 +32,17 @@ public sealed class OtherHands
     /// <summary>0: in both hands, 1: in the left one, beside the pistol.</summary>
     public float Side => _side * _side * (3f - 2f * _side);
 
+    /// <summary>1: sprinting. With it in both hands the right one lets go and the game swings both arms, see RunSwing.</summary>
+    public float Run => _run * _run * (3f - 2f * _run);
+    private float Swings => Run * (1f - Side);
+
+    /// <summary>How much of the left arm is held up by us. The rest is the game's run, and the hand stays closed around the case.</summary>
+    public float LeftWeight => Weight * (1f - Swings);
+    /// <summary>Beside the pistol the arm stays ours in a sprint, and only sinks.</summary>
+    public float Height => Up * (1f - 0.6f * Run * Side);
+
     /// <summary>The right arm belongs to the pistol then.</summary>
-    public float RightWeight => Weight * (1f - Side);
+    public float RightWeight => Weight * (1f - Side) * (1f - Run);
 
     /// <summary>It is drawn once the hands are around it.</summary>
     public bool IsSeen => Unit != null && Weight > 0.6f;
@@ -41,7 +50,8 @@ public sealed class OtherHands
     /// <param name="empty">Nothing is in the hands.</param>
     /// <param name="has">The PDA this player would take out, or null.</param>
     /// <param name="told">What this player says about it. Null: nothing.</param>
-    public void Step(float seconds, bool empty, PdaUnit? has, HeldHow? told = null)
+    /// <param name="runs">Sprints with it.</param>
+    public void Step(float seconds, bool empty, PdaUnit? has, HeldHow? told = null, bool runs = false)
     {
         _empty = empty ? _empty + seconds : 0f;
         bool now = told switch { null => _empty >= Waits, HeldHow.Both => empty, HeldHow.Beside => true, _ => false }, holds = now && has != null && (Unit == null || Unit == has);
@@ -52,6 +62,7 @@ public sealed class OtherHands
         if (holds) Unit = has;
         _up = Math.Clamp(_up + (holds ? seconds / Comes : -seconds / Goes), 0f, 1f);
         if (!holds && _up <= 0f) Unit = null;
+        _run = _up <= 0f ? 0f : Math.Clamp(_run + seconds / (runs && holds ? RunSwing.Lets : -RunSwing.Brings), 0f, 1f);
     }
 
     /// <summary>Which PDA it is.</summary>

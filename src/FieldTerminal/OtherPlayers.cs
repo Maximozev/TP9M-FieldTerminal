@@ -186,7 +186,7 @@ internal sealed class OtherPlayers
         // Looking through the bags takes time, so only while it matters.
         else if (p.News == null && empty && Time.time >= p.NextLook) { p.NextLook = Time.time + 1f; p.Has = CarriedPda.Of(p.Player); }
         bool near = Camera.main is { } camera && camera != null && Vector3.Distance(camera.transform.position, p.Player.Position) < OtherHands.Far;
-        p.Hands.Step(seconds, empty && near, p.Has, near ? p.News?.Hands : HeldHow.Away);
+        p.Hands.Step(seconds, empty && near, p.Has, near ? p.News?.Hands : HeldHow.Away, p.News is { } says ? says.Runs ?? says.Hands == HeldHow.Both && p.Player.IsSprintEnabled : p.Player.IsSprintEnabled);
         p.Prone = Mathf.MoveTowards(p.Prone, p.Player.IsInPronePose ? 1f : 0f, seconds * 2f);
         if (p.Hands.Unit is not { } unit) { if (p.Holds != null) p.Let(); return; }
         if (!_models.TryGetValue(unit, out DeviceModel? model)) _models[unit] = model = new DeviceModel(DeviceUnit.Of(unit));
@@ -240,15 +240,17 @@ internal sealed class OtherPlayers
             }
             else if (!p.Known) (p.Known, p.Middle) = (true, new Vector3(0f, Shoulders, 0f));
             Quaternion frame = Quaternion.Euler(0f, eyes + p.Off, 0f);
-            (float x, float y, float z, float pitch, float yaw, float roll) = OtherHands.Place(p.Hands.Up, p.Prone, p.Hands.Side);
+            (float x, float y, float z, float pitch, float yaw, float roll) = OtherHands.Place(p.Hands.Height, p.Prone, p.Hands.Side);
             Vector3 at = feet + frame * (p.Middle + new Vector3(x, y, z));
             Quaternion lies = frame * Quaternion.Euler(pitch, yaw, roll);
             if (seen)
             {
-                left.Hold(at, lies, 1f, p.Hands.Weight, frame, Elbow, left.Resting);
+                left.Firm = p.Hands.LeftWeight < p.Hands.Weight ? p.Hands.Weight : 0f; // in a run the arm swings, and the fingers stay around the case
+                left.Hold(at, lies, 1f, p.Hands.LeftWeight, frame, Elbow, left.Resting);
                 if (alone) right.Release();
                 else right.Hold(at, lies, 1f, p.Hands.RightWeight, frame, Elbow, right.Resting);
             }
+            if (seen && p.Hands.LeftWeight < p.Hands.Weight && p.Device != null) at = Vector3.Lerp(at, p.Device.transform.position, p.Hands.Run); // the light goes along with the hand
             Shine(p, at, lies, again ? 0f : Time.deltaTime);
             p.Frame = Time.frameCount;
         }
