@@ -408,8 +408,8 @@ internal static class PdaInInventory
         Try(harmony, typeof(EFT.UI.ItemUiContext), nameof(EFT.UI.ItemUiContext.GetItemContextInteractions), null, new HarmonyMethod(typeof(PdaInInventory), nameof(OfferUnload)) { priority = Priority.Last }); // Flogger has added its line by then
         Try(harmony, typeof(EFT.UI.DragAndDrop.GridItemView), nameof(EFT.UI.DragAndDrop.GridItemView.UpdateTag), null, new HarmonyMethod(typeof(PdaInInventory), nameof(NameStays)));
         Try(harmony, typeof(EFT.UI.DragAndDrop.ItemView), nameof(EFT.UI.DragAndDrop.ItemView.ProcessItem), new HarmonyMethod(typeof(PdaInInventory), nameof(PlugIn)), null);
-        Try(harmony, typeof(EFT.UI.DragAndDrop.GridView), nameof(EFT.UI.DragAndDrop.GridView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInGrid)));
-        Try(harmony, typeof(EFT.UI.DragAndDrop.SlotView), nameof(EFT.UI.DragAndDrop.SlotView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInSlot)));
+        Try(harmony, typeof(EFT.UI.DragAndDrop.GridView), nameof(EFT.UI.DragAndDrop.GridView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInGrid)) { priority = Priority.Last });
+        Try(harmony, typeof(EFT.UI.DragAndDrop.SlotView), nameof(EFT.UI.DragAndDrop.SlotView.HighlightItemViewPosition), null, new HarmonyMethod(typeof(PdaInInventory), nameof(GreenInSlot)) { priority = Priority.Last });
     }
 
     internal static void Try(Harmony harmony, Type type, string method, HarmonyMethod? before, HarmonyMethod? after)
@@ -451,7 +451,7 @@ internal static class PdaInInventory
         }
     }
 
-    private const string UnloadText = "Unload battery", InstallText = "Install update";
+    private const string UnloadText = "Unload battery", InstallText = "Install";
 
     /// <summary>The menu of the right mouse button has a line to take the battery out, for a PDA of the player's own with one inside.</summary>
     private static void OfferUnload(ItemContext itemContext, EFT.UI.ContextInteractions<EItemInfoButton> __result)
@@ -518,8 +518,14 @@ internal static class PdaInInventory
     /// <summary>The place under the drive is green over a PDA, not red.</summary>
     private static void GreenInGrid(EFT.UI.DragAndDrop.GridView __instance, DragItemContext itemContext, ItemContext targetItemContext)
     {
-        try { if (DriveOver(itemContext, targetItemContext) != null && __instance._highlightPanel is { } panel && panel != null) panel.color = new UnityEngine.Color(0.06f, 0.38f, 0.06f, 0.57f); }
+        try { if (DriveOver(itemContext, targetItemContext) != null && __instance._highlightPanel is { } panel && panel != null) panel.color = new UnityEngine.Color(0.06f, 0.38f, 0.06f, 0.57f); if (DriveOver(itemContext, targetItemContext) != null) NoRedText(); }
         catch (Exception e) { Tell("The place under a USB drive stays red", e); }
+    }
+
+    /// <summary>The game says "No space for this item" there, because it would only put the drive into the PDA.</summary>
+    private static void NoRedText()
+    {
+        if (EFT.UI.ItemUiContext.Instance is { } inventory && inventory != null && inventory.Tooltip is { } tip && tip != null && tip.Displayed) tip.Close();
     }
 
     private static void GreenInSlot(EFT.UI.DragAndDrop.SlotView __instance, DragItemContext itemContext, ItemContext targetItemContext)
@@ -527,6 +533,7 @@ internal static class PdaInInventory
         try
         {
             if (DriveOver(itemContext, targetItemContext) == null) return;
+            NoRedText();
             foreach (UnityEngine.UI.Graphic? edge in new UnityEngine.UI.Graphic?[] { __instance._emptyBorder, __instance.FullBorder, __instance._selectedBorder }) if (edge != null) edge.color = UnityEngine.Color.green;
         }
         catch (Exception e) { Tell("The place under a USB drive stays red", e); }
@@ -704,9 +711,9 @@ internal static class PdaInInventory
         catch (Exception e) { Tell("The PDA is not marked as special", e); }
     }
 
-    private const string SystemFrom = "\n\n<color=#8fd16a>System</color>\n";
+    private const string SystemFrom = "\n\n<color=#8fd16a>Installed</color>\n";
 
-    /// <summary>The window that Inspect opens says at the end of the description which updates this PDA has. How worn it is, the bar above says.</summary>
+    /// <summary>The window that Inspect opens says at the end of the description what is installed on this PDA. How worn it is, the bar above says.</summary>
     private static void TellUpdates(EFT.UI.ItemSpecificationPanel __instance)
     {
         try

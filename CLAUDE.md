@@ -90,7 +90,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 47** (2026-12-31, 4.1 and 5.0 alike; zips `-dev47-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev47`, the only dev post; not run in the game yet): the drives with Falling Blocks and the thermal camera have Joel's own paint. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev48`, the only dev post; not run in the game yet): an app Games, a drive comes out by itself, only firmware reboots the PDA, System update 1 and 2 are gone, the switch between mouse and keys is a tile among the apps. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 47** (2026-12-31, 4.1 and 5.0 alike; zips `-dev47-` in `dist`, installed for Joel; pushed, its post is gone since build 48 is up; Joel ticked its six lines on 5.0): the drives with Falling Blocks and the thermal camera have Joel's own paint. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 46** (2026-12-30, 4.1 and 5.0 alike; zips `-dev46-` in `dist`, installed for Joel; pushed, its post is gone since build 47 is up; not run in the game yet; holds build 45 too): Snake answers at once, the game Falling Blocks, the thermal camera (all Joel's wish). How is in the CLAUDE.md of `dev`.
   - **Sweep of the code of both versions** (2026-12-31, Joel's wish; in the zips of build 46), what it fixed: a game drew a key press only at the next look, ten times a second, when nothing else moved (`Apps.IsPlaying` in `UpdateScreen`; test in part 51); a photo taken right after thermal was switched had the other picture (`BackCamera`, `_heated` against `_shoots ? _heats : Heats`); a dot in the "next" box of Falling Blocks before the first round; `CarriedPda.Look` searched the gear each time when PDAs need no batteries. Garbage a frame while the PDA is away: 208 to 72 bytes (part 33): no `ToString` of an enum and no capturing lambda in anything that runs each frame.
 - **1.1.1, dev build 45** (2026-12-30, 4.1 and 5.0 alike; zips `-dev45-` in `dist`, installed for Joel; never posted, in build 46; not run in the game yet): the pinned setting "Map from" is called "Map Type" among the apps, no longer "Map" (Joel's wish: it opens the choice of map mod, not the map).
@@ -415,7 +416,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev47
+python tools/package.py dev48
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

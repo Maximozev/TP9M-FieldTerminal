@@ -33,7 +33,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     ];
 
     /// <param name="Model">One of the game's own flash drives.</param>
-    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description);
+    /// <param name="IsGone">It is not sold any more. It is still made, for those who have one.</param>
+    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description, bool IsGone = false);
 
     /// <summary>
     /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
@@ -48,19 +49,19 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     private const string Kind = "";
 #endif
 
-    // The same goes for these IDs. The client part knows the first one of each, see DriveUpdates.
+    // The same goes for these IDs, also for the first two, which had an update on them that did nothing: they may be in a profile. The client part knows the first one of each, see DriveUpdates.
     public static readonly Drive[] Drives =
     [
-        new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "USB drive with system update 1", "Update 1", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, DriveText),
-        new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "USB drive with system update 2", "Update 2", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, DriveText),
+        new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, EmptyText, IsGone: true),
+        new("6b2fa3d45e81c07b92f4d031", "6b2fa3d45e81c07b92f4d0d1", "item_fieldterminal_update2", "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_slider.bundle", 50_000, EmptyText, IsGone: true),
         new("6b2fa3d45e81c07b92f4d051", "6b2fa3d45e81c07b92f4d0e1", "item_fieldterminal_snake", "USB drive with Snake", "Snake", "assets/content/items/fieldterminal/item_fieldterminal_snake.bundle", 25_000, SnakeText),
         new("6b2fa3d45e81c07b92f4d061", "6b2fa3d45e81c07b92f4d0f1", "item_fieldterminal_blocks", "USB drive with Falling Blocks", "Blocks", "assets/content/items/fieldterminal/item_fieldterminal_blocks.bundle", 25_000, GameText),
         new("6b2fa3d45e81c07b92f4d071", "6b2fa3d45e81c07b92f4d0f2", "item_fieldterminal_thermal", "USB drive with thermal camera", "Thermal", "assets/content/items/fieldterminal/item_fieldterminal_thermal.bundle", 450_000, ThermalText),
     ];
     private const string SnakeText = "A USB drive with a game for one PDA, the Field PDA-7M or the Field PDA-7M v2. Somebody has put tape around it and written SNAKE on that. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
     private const string GameText = "A USB drive with a game for one PDA, the Field PDA-7M or the Field PDA-7M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
-    private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the Field PDA-7M or the Field PDA-7M v2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. Once it is installed the drive is used up, so each PDA needs one of its own.";
-    private const string DriveText = "A USB drive with an update for one PDA, the Field PDA-7M or the Field PDA-7M v2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the update is installed the drive is used up, so each PDA needs one of its own.";
+    private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the Field PDA-7M or the Field PDA-7M v2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA reboots with it, and the drive is used up, so each PDA needs one of its own.";
+    private const string EmptyText = "A USB drive with nothing on it any more. The PDA has no use for it, so you can sell it.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 
     private const string BatteryOffer = "6b2fa3d45e81c07b92f4d0a3";
@@ -193,7 +194,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);
         loot.LootableItemBlacklist.Add(drive.Id);
-        if (!AreSold) return $"{drive.ShortName} not sold";
+        if (!AreSold || drive.IsGone) return $"{drive.ShortName} not sold";
         return $"{drive.ShortName} sold by Mechanic {mechanic != null && Sell(mechanic, drive.Offer, drive.Id, drive.Price)}";
     }
 

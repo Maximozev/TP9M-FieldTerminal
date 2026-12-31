@@ -11,7 +11,7 @@ static class BatteryPickTests
 
     public static void Run(Action<string, Action> test)
     {
-        DriveUpdate one = DriveUpdates.All[0], two = DriveUpdates.All[1];
+        DriveUpdate one = DriveUpdates.Snake, two = DriveUpdates.Blocks;
         BatteryLeft B(float part, float minutes = 20f) => new(part, part * minutes);
         string Words(IReadOnlyList<Pick> all) => string.Join(" ", all.Select(p => p.Text));
 

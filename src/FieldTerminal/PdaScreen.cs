@@ -235,8 +235,6 @@ internal sealed class PdaScreen
         _bootView.Show(_boot, this);
     }
 
-    public string Version => _actions.Version();
-
     /// <summary>The power is gone in the middle of it.</summary>
     public void EndBoot()
     {

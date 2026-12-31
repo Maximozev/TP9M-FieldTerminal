@@ -57,7 +57,10 @@ def snake(d):
 def blocks(d):
     def one(x,y): d.rounded_rectangle(P((10+x*19.5,18+y*19.5),(27+x*19.5,35+y*19.5)),2.5*U,fill=255)
     for x,y in ((1,0),(0,1),(1,1),(2,1),(0,2.6),(1,2.6),(2,2.6),(3,2.6),(3,1.6)): one(x,y-.35)
+def games(d): # a joystick
+    disc(d,48,24,14); disc(d,43.5,19.5,4,0); path(d,((48,34),(48,62)),9)
+    d.rounded_rectangle(P((16,60),(80,82)),8*U,fill=255); path(d,((62,71),(69,71)),6,0)
 def save(m,n): Image.merge("RGBA",[Image.new("L",m.size,255)]*3+[m]).save(A/n)
-save(make([camera,light,look,screen,hold,sound,weather,mouse,map_,reset,gear,full,halo,pin,cross,play,snake,blocks]),"apps.png")
+save(make([camera,light,look,screen,hold,sound,weather,mouse,map_,reset,gear,full,halo,pin,cross,play,snake,blocks,games]),"apps.png")
 t=Image.open(A/"tabs.png").split()[3]; t.paste(make([grid]).crop((0,0,S,S)).resize((96,96),Image.LANCZOS),(4*96,0)); save(t,"tabs.png")
 spot=make([lambda d: disc(d,48,48,48*.78*.34)]); spot=spot.crop((0,0,S,S)).resize((64,64),Image.LANCZOS); save(spot,"snake_spot.png") # SnakePicture.SpotWide of a cell

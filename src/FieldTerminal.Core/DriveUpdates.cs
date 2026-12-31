@@ -9,23 +9,22 @@ namespace FieldTerminal.Core;
 /// <param name="Template">The item made by the server part. Never change it either: it is in the profiles.</param>
 /// <param name="Megabytes">What the screen counts up to.</param>
 /// <param name="About">One line for the player.</param>
-public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
+/// <param name="IsFirmware">It changes the PDA itself, so the PDA restarts with it. A game is just there.</param>
+public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About, bool IsFirmware = false);
 
 /// <summary>
-/// The updates there are, one for each kind of drive. Two are apps, one is for the camera, and what the first two add is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
+/// What can be installed, one for each kind of drive: games, and firmware for the camera. Two earlier ones, "one" and "two", did nothing and are gone. They may still be noted down for a PDA.
 /// </summary>
 public static class DriveUpdates
 {
     // One drive, one PDA, however many the player carries.
-    private const string OnePda = "Only for this PDA. It uses up the USB drive.", NewApp = "A new app, only for this PDA. It uses up the USB drive.";
+    private const string NewApp = "A new app, only for this PDA. It uses up the USB drive.";
 
     public static readonly IReadOnlyList<DriveUpdate> All =
     [
-        new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, OnePda),
-        new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, OnePda),
         new("snake", UsbDrive.Snake, "6b2fa3d45e81c07b92f4d051", "Snake", 36, NewApp),
         new("blocks", UsbDrive.Blocks, "6b2fa3d45e81c07b92f4d061", "Falling Blocks", 52, NewApp),
-        new("thermal", UsbDrive.Thermal, "6b2fa3d45e81c07b92f4d071", "Thermal camera", 890, "For the camera of this PDA. It uses up the USB drive."),
+        new("thermal", UsbDrive.Thermal, "6b2fa3d45e81c07b92f4d071", "Thermal camera", 890, "Firmware for the camera of this PDA. The PDA reboots.", true),
     ];
 
     /// <summary>
@@ -98,18 +97,13 @@ public sealed class InstalledUpdates(string? saved)
     }
 
     public bool Has(string pda, DriveUpdate update) => DriveUpdates.AreIn && _all.Any(a => a.Pda == pda && a.Updates.Contains(update.Id));
-    public int Count(string pda) => !DriveUpdates.AreIn ? 0 : _all.Where(a => a.Pda == pda).Sum(a => a.Updates.Count);
 
-    /// <summary>What the start-up screen says. Empty: it is as it came.</summary>
-    public string Version(string pda) => Count(pda) is > 0 and var count ? $"System 1.{count}" : "";
-
-    /// <summary>For the window of the item in the inventory: its version, and which updates it has and which it does not.</summary>
+    /// <summary>For the window of the item in the inventory: what is on it, and what is not.</summary>
     public string About(string pda)
     {
         string Names(bool has) => string.Join(", ", DriveUpdates.All.Where(u => Has(pda, u) == has).Select(u => u.Name));
-        if (Count(pda) == 0) return $"No updates installed. Missing: {Names(false)}";
-        string missing = Names(false);
-        return $"{Version(pda)}. Installed: {Names(true)}{(missing.Length > 0 ? $". Missing: {missing}" : "")}";
+        string has = Names(true), missing = Names(false);
+        return $"{(has.Length > 0 ? has : "Nothing yet")}{(missing.Length > 0 ? $". Missing: {missing}" : "")}";
     }
 
     public void Add(string pda, DriveUpdate update)
@@ -145,11 +139,11 @@ public static class DriveLight
     }
 }
 
-/// <summary>None: the page is free. Ask: install it? Known: it is installed already. Loads, then Restarts counts down to the restart. Done, and Stopped before it was.</summary>
+/// <summary>None: the page is free. Ask: install it? Known: it is installed already. Loads, then for firmware Restarts counts down to the restart. Done, and Stopped before it was.</summary>
 public enum UpdateStage { None, Ask, Known, Loads, Restarts, Done, Stopped }
 
 /// <summary>
-/// An update from a USB drive: the PDA asks, loads it, and restarts with it. The drive has to stay in until it is loaded. It also loads while the PDA is
+/// What is installed from a USB drive: the PDA asks, loads it, and restarts when it is firmware. The drive has to stay in until it is loaded. It also loads while the PDA is
 /// lowered. All else only goes on while the player has the lit screen in front of them, so nothing of it is missed.
 /// </summary>
 public sealed class UpdateFlow
@@ -198,7 +192,12 @@ public sealed class UpdateFlow
     /// <summary>It is being installed. Not any more once that is done and the PDA restarts: the drive is used up then.</summary>
     public bool NeedsDrive => Stage is UpdateStage.Loads or UpdateStage.Restarts && !_restarted;
 
-    /// <summary>The drive is not carried any more. Until the PDA restarts nothing is installed.</summary>
+    /// <summary>The drive has nothing more to do: its light goes out.</summary>
+    public bool IsThrough => !NeedsDrive && Stage != UpdateStage.Ask;
+    /// <summary>And the player has read all that needs an answer, so it can be pulled out.</summary>
+    public bool LetsGo => Stage is UpdateStage.None or UpdateStage.Done;
+
+    /// <summary>The drive is not carried any more. Until it is loaded, and with firmware until the PDA restarts, nothing is installed.</summary>
     public void Lost()
     {
         _in = false;
@@ -222,7 +221,7 @@ public sealed class UpdateFlow
 
     /// <param name="seen">The screen is on and in front of the player, and the PDA is not restarting.</param>
     /// <param name="runs">It is in the hands and has power, wherever they hold it: enough to load.</param>
-    /// <returns>True in the step in which the update is installed and the PDA has to restart.</returns>
+    /// <returns>True in the step in which it is installed. With firmware the PDA has to restart then.</returns>
     public bool Step(float seconds, bool seen, bool runs = false)
     {
         if (Stage == UpdateStage.None || !(seen || runs && Stage == UpdateStage.Loads)) return false;
@@ -230,7 +229,7 @@ public sealed class UpdateFlow
         _time += seconds;
         switch (Stage)
         {
-            case UpdateStage.Loads when _time >= Loading: Enter(UpdateStage.Restarts); break;
+            case UpdateStage.Loads when _time >= Loading: Enter(What!.IsFirmware ? UpdateStage.Restarts : UpdateStage.Done); return !What!.IsFirmware;
             case UpdateStage.Restarts when _time >= Countdown: return _restarted = true;
             case UpdateStage.Known or UpdateStage.Done or UpdateStage.Stopped when _time >= Reading: Enter(UpdateStage.None); break;
         }

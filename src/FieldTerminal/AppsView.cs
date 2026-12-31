@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace FieldTerminal;
 
 /// <summary>The pictures in apps.png, in this order. The first ten belong to the sections of the settings.</summary>
-internal enum AppSign { Camera, Light, Look, Screen, Hold, Sound, Weather, Mouse, Map, Reset, Gear, Disc, Ring, Pin, Cross, Snake = 16, Blocks }
+internal enum AppSign { Camera, Light, Look, Screen, Hold, Sound, Weather, Mouse, Map, Reset, Gear, Disc, Ring, Pin, Cross, Snake = 16, Blocks, Games }
 
 /// <summary>
 /// The fifth page. First the apps: round signs that the player pins and arranges. Behind one of them are the settings: a list of their
@@ -21,7 +21,7 @@ internal sealed class AppsView
     /// <summary>With the original colours each has its own. With a theme they are shades of that one's.</summary>
     private static readonly int[] Colours = [0x46566A, 0xE0A21B, 0x8E5BD0, 0x2F7FE0, 0x1FA58F, 0xE0457B, 0x38A9D8, 0x5A5FD6, 0x3FA652, 0xD8483C, 0x7C838C];
 
-    private const int SnakeColour = 0x2E8B45, BlocksColour = 0x3D55B8;
+    private const int SnakeColour = 0x2E8B45, BlocksColour = 0x3D55B8, GamesColour = 0xA63D8F;
 
     private readonly record struct App(string Id, string Name, AppSign Sign, PdaOption? Line, string? Section);
 
@@ -84,11 +84,17 @@ internal sealed class AppsView
     private float _keysX = float.NaN, _keysY; // where the pointer was then
     private bool _byKeys; // the last one was picked with the keys, so it has the ring without the pointer
     private readonly GameView _snake, _blocks;
-    private (bool, bool) _hasGames;
+    private (bool Snake, bool Blocks) _hasGames;
+    private bool _inGames, _readGames, _readMouse; // the apps are the ones in Games, and _app and _first count among those
+    private (int App, int First) _other; // the same for the apps that are not seen now
     private bool _fromHome; // the section was opened by an app of its own
     private string _state = "";
 
     public AppPlace Place { get; private set; }
+    /// <summary>Round signs are seen: all apps, or the games.</summary>
+    public bool IsGrid => Place is AppPlace.Home or AppPlace.Games;
+    /// <summary>With more than one game they are together in an app of their own.</summary>
+    private bool GamesTogether => _screen.HasSnake && _screen.HasBlocks;
     /// <summary>The apps can be moved and taken away.</summary>
     public bool IsArranging { get; private set; }
 
@@ -112,6 +118,7 @@ internal sealed class AppsView
         (_screen, _skin, _lines, _board, _options, _changed) = (screen, screen.Skin, lines, board, options, changed);
         (_snake, _blocks) = (snake, blocks);
         if (before != null) (Place, _app, _entry, _first, _fromHome) = (before.Place, before._app, before._entry, before._first, before._fromHome);
+        if (before != null) (_inGames, _other) = (before._inGames, before._other);
         _seen = _first;
         float wide = _skin.Wide, high = _skin.High;
 
@@ -142,7 +149,7 @@ internal sealed class AppsView
     {
         RectTransform root = PdaScreen.Place(_home, 0f, 0f, 10f, 10f);
         Cell cell = null!;
-        var button = new ScreenButton(() => $"app {(cell.Index < _apps.Count ? _apps[cell.Index].Name : "")}", 0f, 0f, 10f, 10f, () => shown() && Place == AppPlace.Home && root.gameObject.activeSelf, () => { })
+        var button = new ScreenButton(() => $"app {(cell.Index < _apps.Count ? _apps[cell.Index].Name : "")}", 0f, 0f, 10f, 10f, () => shown() && IsGrid && root.gameObject.activeSelf, () => { })
         {
             Shape = (x, y) => IsOn(cell, x, y),
             Does = Deed.Click, Carry = (x, y, seconds) => Hold(cell.Index, x - _skin.Left, y - _skin.Top, seconds), Release = LetGo,
@@ -207,13 +214,13 @@ internal sealed class AppsView
     // ---- where the player is
 
     /// <summary>What the line under the tabs says.</summary>
-    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", AppPlace.Snake => AppNames.Snake, AppPlace.Blocks => AppNames.Blocks, _ => _screen.Options.Cursor.Section };
+    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", AppPlace.Snake => AppNames.Snake, AppPlace.Blocks => AppNames.Blocks, AppPlace.Games => IsArranging ? "Arrange games" : AppNames.Games, _ => _screen.Options.Cursor.Section };
     /// <summary>Where the way back leads. Null: nowhere.</summary>
-    public string? Before => Place == AppPlace.Home ? null : Place is AppPlace.List or AppPlace.Snake or AppPlace.Blocks || _fromHome ? "Apps" : "Settings";
+    public string? Before => Place == AppPlace.Home ? null : Place is AppPlace.List or AppPlace.Games || Game != null || _fromHome ? Game != null && GamesTogether ? AppNames.Games : "Apps" : "Settings";
 
     public string Where => Place switch
     {
-        AppPlace.Home => $"on the app {Picked?.Name}{(IsArranging ? ", arranging" : "")}", AppPlace.List => $"on the list, {(_entry == 0 ? "mouse" : Sections.ElementAtOrDefault(_entry - 1))}",
+        AppPlace.Home or AppPlace.Games => $"on the app {Picked?.Name}{(IsArranging ? ", arranging" : "")}", AppPlace.List => $"on the list, {(_entry == 0 ? "mouse" : Sections.ElementAtOrDefault(_entry - 1))}",
         AppPlace.Snake or AppPlace.Blocks => Game!.Where,
         _ => $"on {_screen.Options.Cursor.Section} / {_screen.Options.Cursor.Selected.Name}",
     };
@@ -224,11 +231,12 @@ internal sealed class AppsView
     private void Go(AppPlace place)
     {
         Place = place;
-        IsArranging &= place == AppPlace.Home;
+        IsArranging &= IsGrid;
+        if (IsGrid && _inGames != (place == AppPlace.Games)) (_inGames, _app, _first, _other) = (!_inGames, _other.App, _other.First, (_app, _first));
         (_holds, _drags, _slides) = (-1, false, false);
         _drawn.Clear();
         (_seen, _fits) = (_first, default);
-        _home.gameObject.SetActive(place == AppPlace.Home);
+        _home.gameObject.SetActive(IsGrid);
         _list.gameObject.SetActive(place == AppPlace.List);
         foreach ((GameView game, AppPlace at) in ((GameView, AppPlace)[])[(_snake, AppPlace.Snake), (_blocks, AppPlace.Blocks)]) if (game.Page.activeSelf != (place == at)) game.Page.SetActive(place == at);
         Game?.Open();
@@ -257,14 +265,14 @@ internal sealed class AppsView
     {
         if (Place == AppPlace.Home) return;
         if (Game is { } game && game.Back()) return;
-        Go(Place is AppPlace.List or AppPlace.Snake or AppPlace.Blocks || _fromHome ? AppPlace.Home : AppPlace.List);
+        Go(Place is AppPlace.List or AppPlace.Games || Game != null || _fromHome ? Game != null && GamesTogether ? AppPlace.Games : AppPlace.Home : AppPlace.List);
         ActionLog.Did($"back, {Where}");
     }
 
     public void Arrange(bool on)
     {
         if (IsArranging == on) return;
-        IsArranging = on && Place == AppPlace.Home;
+        IsArranging = on && IsGrid;
         ActionLog.Did(IsArranging ? "arranging the apps" : "apps arranged");
         _state = "";
         Fill();
@@ -284,7 +292,7 @@ internal sealed class AppsView
     /// <summary>The pointer went from one place to another. Once it is used again, the ring that the keys have shown goes.</summary>
     public void PointerWent(float fromX, float fromY, float x, float y)
     {
-        if (!_byKeys || Place != AppPlace.Home) return;
+        if (!_byKeys || !IsGrid) return;
         if (float.IsNaN(_keysX)) (_keysX, _keysY) = (fromX, fromY);
         if (Math.Abs(x - _keysX) + Math.Abs(y - _keysY) < Slack) return;
         _byKeys = false;
@@ -294,7 +302,8 @@ internal sealed class AppsView
     public bool Turn(int side)
     {
         ByKeys();
-        if (Place == AppPlace.Home) return Step(side, 0);
+        if (Place == AppPlace.Games && side < 0 && !IsArranging && _app % Grid.Columns == 0) { Back(); return true; }
+        if (IsGrid) return Step(side, 0);
         // The mouse is as wide as the whole list.
         if (Place is AppPlace.Section or AppPlace.Snake or AppPlace.Blocks || side < 0 && (_entry == 0 || _entry % 2 == 1)) { if (side < 0) Back(); return side < 0; }
         return _entry > 0 && _entry % 2 == 1 && _entry < Sections.Count && Enter(_entry + 1) || side < 0 && Enter(_entry - 1);
@@ -303,14 +312,14 @@ internal sealed class AppsView
     /// <summary>The keys up and down.</summary>
     public bool Move(int direction) => Place switch
     {
-        AppPlace.Home => Step(0, direction),
+        AppPlace.Home or AppPlace.Games => Step(0, direction),
         AppPlace.List => Enter(direction > 0 ? _entry == 0 ? 1 : _entry + 2 <= Sections.Count ? _entry + 2 : (_entry + 1) / 2 < (Sections.Count + 1) / 2 ? Sections.Count : _entry : Math.Max(0, _entry - 2)),
         AppPlace.Snake or AppPlace.Blocks => Game!.Move(direction),
         _ => _screen.Options.Cursor.Move(direction),
     };
 
     /// <summary>The wheel: one after the other. With the pointer the page itself goes up and down, as pages do, and what it points at is picked.</summary>
-    public bool Roll(int direction) => Place switch { AppPlace.Home => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => !Plugin.Settings.UsesPointer.Value && Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), AppPlace.Snake or AppPlace.Blocks => Game!.Move(direction), _ => _screen.Options.Roll(direction) };
+    public bool Roll(int direction) => Place switch { AppPlace.Home or AppPlace.Games => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => !Plugin.Settings.UsesPointer.Value && Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), AppPlace.Snake or AppPlace.Blocks => Game!.Move(direction), _ => _screen.Options.Roll(direction) };
 
     private bool Enter(int entry)
     {
@@ -382,6 +391,7 @@ internal sealed class AppsView
         if (Picked is not { } app) return;
         ActionLog.Did($"app {app.Name}");
         if (app.Section != null) Open(app.Section, true);
+        else if (app.Id == AppNames.Games) Go(AppPlace.Games);
         else if (app.Id == AppNames.Snake) Go(AppPlace.Snake);
         else if (app.Id == AppNames.Blocks) Go(AppPlace.Blocks);
         else if (app.Line == null) Go(AppPlace.List);
@@ -397,7 +407,7 @@ internal sealed class AppsView
     /// <summary>The OK key was held: arranging begins, or takes the picked app away. On a setting: it becomes an app.</summary>
     public void PressLong()
     {
-        if (Place == AppPlace.Home)
+        if (IsGrid)
         {
             ByKeys();
             if (!IsArranging) Arrange(true);
@@ -406,7 +416,7 @@ internal sealed class AppsView
         }
         if (Game != null) return;
         string? name = Place == AppPlace.Section ? _screen.Options.Cursor.Selected.Name : _entry == 0 ? "Mouse pointer" : Sections.ElementAtOrDefault(_entry - 1);
-        bool? pinned = Place == AppPlace.Section ? _screen.Options.Pin() : _entry == 0 ? _options.FirstOrDefault(IsMouse) is { } mouse ? _board.Toggle(AppNames.Of(mouse)) : null : name is null or "Reset" ? null : _board.Toggle(AppNames.Of(name));
+        bool? pinned = Place == AppPlace.Section ? _screen.Options.Pin() : _entry == 0 ? null : name is null or "Reset" ? null : _board.Toggle(AppNames.Of(name));
         if (pinned is { } on) ActionLog.Did($"{name} {(on ? "pinned to" : "taken from")} the apps");
         _state = "";
         Fill();
@@ -431,28 +441,29 @@ internal sealed class AppsView
         if (IsArranging) return [(keys.Up.Value == KeyCode.UpArrow ? "Arrows" : FootBar.Name(keys.Down.Value), "Move"), (ok, "Done"), ($"Hold {ok}", "Remove")];
         return Place switch
         {
-            AppPlace.Home => [(ok, "Open"), ($"Hold {ok}", "Arrange")],
+            AppPlace.Home => [(ok, Picked?.Line is { } line && IsMouse(line) ? "Switch" : "Open"), ($"Hold {ok}", "Arrange")],
+            AppPlace.Games => [(ok, "Open"), ($"Hold {ok}", "Arrange"), (left, "Back")],
             AppPlace.Blocks when _blocks.Steers => [(keys.Up.Value == KeyCode.UpArrow ? "Arrows" : "Direction keys", "Move, turn"), (FootBar.Name(keys.LevelDown.Value), "Drop"), (ok, "Pause")],
             AppPlace.Snake when _snake.Steers => [(keys.Up.Value == KeyCode.UpArrow ? "Arrows" : "Direction keys", "Steer"), (ok, "Pause")],
             AppPlace.Snake or AppPlace.Blocks => [(ok, "Choose"), (left, "Back")],
-            AppPlace.List => [(ok, _entry == 0 ? "Switch" : "Open"), ($"Hold {ok}", "Pin"), (left, "Back")],
+            AppPlace.List => _entry == 0 ? [(ok, "Switch"), (left, "Back")] : [(ok, "Open"), ($"Hold {ok}", "Pin"), (left, "Back")],
             _ => [(ok, "Change"), ($"Hold {ok}", "Pin"), (left, "Back")],
         };
     }
 
     /// <summary>Changes with what Hints says.</summary>
-    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, IsPlaying);
+    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, Place == AppPlace.Home && Picked?.Id == AppNames.Mouse, IsPlaying);
 
     // ---- the bar beside the window
 
     private int AllRows => (_apps.Count + Grid.Columns - 1) / Grid.Columns;
-    public float Scrolled => Place == AppPlace.Section ? _screen.Options.Cursor.Place : Place == AppPlace.Home && AllRows > Grid.Rows ? Mathf.Clamp01(_seen / (AllRows - Grid.Rows)) : 0f;
-    public float Part => Place == AppPlace.Section ? _screen.Options.Cursor.Size : Place == AppPlace.Home && AllRows > Grid.Rows ? Grid.Rows / (float)AllRows : 1f;
+    public float Scrolled => Place == AppPlace.Section ? _screen.Options.Cursor.Place : IsGrid && AllRows > Grid.Rows ? Mathf.Clamp01(_seen / (AllRows - Grid.Rows)) : 0f;
+    public float Part => Place == AppPlace.Section ? _screen.Options.Cursor.Size : IsGrid && AllRows > Grid.Rows ? Grid.Rows / (float)AllRows : 1f;
 
     public void ScrollTo(float part)
     {
         if (Place == AppPlace.Section) { _screen.Options.Cursor.ScrollTo(part); return; }
-        if (Place != AppPlace.Home || AllRows <= Grid.Rows) return;
+        if (!IsGrid || AllRows <= Grid.Rows) return;
         if (!Scroll(Mathf.RoundToInt(part * (AllRows - Grid.Rows)))) return;
         Follow();
         Fill();
@@ -464,7 +475,7 @@ internal sealed class AppsView
     /// <param name="seconds">0 for the click itself.</param>
     private void Hold(int app, float x, float y, float seconds)
     {
-        if (Place != AppPlace.Home) return;
+        if (!IsGrid) return;
         (int columns, int rows) = Grid;
         if (seconds <= 0f)
         {
@@ -519,7 +530,7 @@ internal sealed class AppsView
     {
         if (Place == AppPlace.Section) return _screen.Options.Update();
         // The app belongs to one PDA, and this may be another.
-        if (Place == AppPlace.Snake && !_screen.HasSnake || Place == AppPlace.Blocks && !_screen.HasBlocks) Go(AppPlace.Home);
+        if (Place == AppPlace.Snake && !_screen.HasSnake || Place == AppPlace.Blocks && !_screen.HasBlocks || Place == AppPlace.Games && !GamesTogether) Go(AppPlace.Home);
         if (Game is { } game) return game.Update();
         _step = Time.deltaTime;
         bool changed = Fill();
@@ -532,15 +543,18 @@ internal sealed class AppsView
     {
         IReadOnlyList<string> board = _board.All;
         (bool Snake, bool Blocks) games = (_screen.HasSnake, _screen.HasBlocks);
-        if (ReferenceEquals(board, _readFrom) && ReferenceEquals(_options, _readOf) && games == _hasGames) return;
-        (_readFrom, _readOf, _hasGames) = (board, _options, games);
+        if (ReferenceEquals(board, _readFrom) && ReferenceEquals(_options, _readOf) && games == _hasGames && _inGames == _readGames && Plugin.Settings.UsesPointer.Value == _readMouse) return;
+        (_readFrom, _readOf, _hasGames, _readGames, _readMouse) = (board, _options, games, _inGames, Plugin.Settings.UsesPointer.Value);
+        bool seen = _inGames || !GamesTogether; // a game of its own
         var all = new List<App>();
         foreach (string id in board)
         {
+            if (_inGames && id is not (AppNames.Snake or AppNames.Blocks)) continue;
+            if (id == AppNames.Games && AppNames.Stays(id)) { if (!seen) all.Add(new(id, "Games", AppSign.Games, null, null)); continue; }
             if (id == AppNames.Settings) { all.Add(new(id, "Settings", AppSign.Gear, null, null)); continue; }
-            if (id == AppNames.Snake && AppNames.Stays(id)) { if (games.Snake) all.Add(new(id, "Snake", AppSign.Snake, null, null)); continue; }
-            if (id == AppNames.Blocks && AppNames.Stays(id)) { if (games.Blocks) all.Add(new(id, AppNames.Blocks, AppSign.Blocks, null, null)); continue; }
-            if (_options.FirstOrDefault(o => AppNames.Of(o) == id) is { } line) all.Add(new(id, id == AppNames.Camera ? "Camera" : id == AppNames.MapFrom ? "Map Type" : IsMouse(line) ? "Mouse pointer" : line.Name, SignOf(line.Section), line, null));
+            if (id == AppNames.Snake && AppNames.Stays(id)) { if (games.Snake && seen) all.Add(new(id, "Snake", AppSign.Snake, null, null)); continue; }
+            if (id == AppNames.Blocks && AppNames.Stays(id)) { if (games.Blocks && seen) all.Add(new(id, AppNames.Blocks, AppSign.Blocks, null, null)); continue; }
+            if (_options.FirstOrDefault(o => AppNames.Of(o) == id) is { } line) all.Add(new(id, id == AppNames.Camera ? "Camera" : id == AppNames.MapFrom ? "Map Type" : IsMouse(line) ? _readMouse ? "Mouse: on" : "Mouse: off" : line.Name, SignOf(line.Section), line, null));
             else if (_options.FirstOrDefault(o => AppNames.Of(o.Section) == id) is { } first) all.Add(new(id, first.Section, SignOf(first.Section), null, first.Section));
         }
         _apps = all;
@@ -562,7 +576,7 @@ internal sealed class AppsView
     /// <summary>The ground of a sign and what is drawn on it.</summary>
     private (Color Ground, Color Sign) Colour(AppSign sign, int place)
     {
-        if (Plugin.Settings.ColoursApps) return (Palette.Seen(sign == AppSign.Snake ? SnakeColour : sign == AppSign.Blocks ? BlocksColour : Colours[(int)sign]), Palette.Seen(0xF7F7F7));
+        if (Plugin.Settings.ColoursApps) return (Palette.Seen(sign == AppSign.Snake ? SnakeColour : sign == AppSign.Blocks ? BlocksColour : sign == AppSign.Games ? GamesColour : Colours[(int)sign]), Palette.Seen(0xF7F7F7));
         int accent = _screen.Colours.Accent;
         bool dark = (accent >> 16 & 255) * 0.3f + (accent >> 8 & 255) * 0.59f + (accent & 255) * 0.11f > 128f;
         return (Palette.Seen(Mix(accent, 0x0D0D0D, dark ? 0.09f * place : 0.06f + 0.13f * place)), Palette.Seen(dark ? 0x0D0D0D : 0xF7F7F7));
@@ -581,7 +595,7 @@ internal sealed class AppsView
         if (Place is AppPlace.Section or AppPlace.Snake or AppPlace.Blocks) return false;
         Settings set = Plugin.Settings;
         _entry = Math.Clamp(_entry, 0, Sections.Count);
-        if (Place == AppPlace.Home)
+        if (IsGrid)
         {
             Read();
             _app = Math.Clamp(_app, 0, Math.Max(0, _apps.Count - 1));
@@ -595,12 +609,12 @@ internal sealed class AppsView
             }
         }
         string state = $"{Place}{_app}{_entry}{_first}{IsArranging}{RingShows}{set.ColourChoice}{Palette.Accent}{Size}{set.UsesPointer.Value}{set.AppLayout.Value}{set.Select.Value}"
-            + (Place == AppPlace.Home ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
+            + (IsGrid ? string.Concat(_apps.Select(a => a.Name + a.Line?.Value())) + (_drags ? $"{_liftX:F1} {_liftY:F1}" : "") + string.Concat(_cells.Select(c => c.Over ? '1' : '0')) : string.Concat(_entries.Select(e => e.Over ? '1' : '0')) + string.Concat(Sections));
         if (state == _state && !((_slides || _fades || _seen != _first) && _step > 0f)) return false;
         if (_state.Length == 0) foreach (Cell cell in _cells) cell.Drawn = null;
         _state = state;
         PdaScreen.Touched = true;
-        if (Place == AppPlace.Home) FillHome(); else FillList();
+        if (IsGrid) FillHome(); else FillList();
         return true;
     }
 
@@ -654,7 +668,7 @@ internal sealed class AppsView
             var look = new Look(app, app.Line?.Part() != null ? app.Line.Value() : "", app.Line?.IsOn() == false, lit, lifted, IsArranging && !AppNames.Stays(app.Id), (n % columns + n / columns) % 4, Size, Plugin.Settings.ColourChoice, Palette.Accent);
             if (look != cell.Drawn) Dress(cell, look, a);
         }
-        bool room = _apps.Count <= columns && !IsArranging;
+        bool room = _apps.Count <= columns && !IsArranging && !_inGames;
         Skin.Show(_hint, room);
         if (room) PdaScreen.Set(_hint, Plugin.Settings.UsesPointer.Value ? "Pin a setting to have it here. Drag the apps to move them." : $"Hold {FootBar.Name(Plugin.Settings.Select.Value)} on a setting to pin it here");
     }

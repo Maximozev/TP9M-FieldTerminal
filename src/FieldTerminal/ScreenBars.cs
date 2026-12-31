@@ -146,7 +146,7 @@ internal sealed class ContextBar
                 title = apps.Title;
                 _segments.Show("apps", apps.Before is { } before ? [new SegmentBar.Item($"<  {before}", null, false, () => apps.Back())] : []);
                 // The buttons are for the pointer. The keys have their own way to both.
-                _end.Show("apps", set.UsesPointer.Value && apps.Place == AppPlace.Home ? [new SegmentBar.Item(apps.IsArranging ? "Done" : "Edit", null, apps.IsArranging, () => apps.Arrange(!apps.IsArranging))] : []);
+                _end.Show("apps", set.UsesPointer.Value && apps.IsGrid ? [new SegmentBar.Item(apps.IsArranging ? "Done" : "Edit", null, apps.IsArranging, () => apps.Arrange(!apps.IsArranging))] : []);
                 break;
         }
         if (screen.Page != PdaPage.Settings) _end.Show("none");

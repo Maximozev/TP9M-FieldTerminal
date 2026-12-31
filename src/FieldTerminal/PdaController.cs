@@ -1143,7 +1143,6 @@ public sealed partial class PdaController : MonoBehaviour
         Heat = ChangeHeat,
         AnswerUpdate = yes => AnswerUpdate(yes),
         PickUpdate = PickUpdate,
-        Version = () => Installed.Version(PdaId),
         Snake = _snake,
         Blocks = _blocks,
         Has = Has,
@@ -1415,7 +1414,7 @@ public sealed partial class PdaController : MonoBehaviour
     {
         if (_screen == null || !IsOut) return;
         if (_model.Unit.Lens == null) return; // the console has none
-        if (UpdateShows) Refuse("The update comes first");
+        if (UpdateShows) Refuse("The install comes first");
         else if (!Plugin.Settings.HasCamera.Value) Refuse("The camera is off in the F12 menu");
         else if (ScopeNeedsIt()) Refuse("Not with a scope on the pistol");
         else if (CanFilm && _poses.Phase == PosePhase.Holding) Press(Deed.Camera, why, OpenCamera);
@@ -1856,7 +1855,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (does != HoldKey.Does.Nothing)
         {
             // It would be in the way of the hand when the back is up.
-            if (StickIsHere) { ActionLog.Did("battery key, the USB stick is in"); _sounds.Refused(); Warn("Take the USB drive out first"); return; }
+            if (StickIsHere && _update.NeedsDrive) { ActionLog.Did("battery key, something is being installed"); _sounds.Refused(); Warn("The install comes first"); return; }
             if (_item!.BestAtHand() == null)
             {
                 bool fine = _item.Source == PowerSource.Charged;
@@ -1866,7 +1865,15 @@ public sealed partial class PdaController : MonoBehaviour
                 return;
             }
             ActionLog.Did("battery key");
-            AskBattery(null);
+            if (StickIsHere)
+            {
+                // It would be in the way of the hand when the back is up, so it comes out first.
+                (_batteryPick, _batteryNext, _stickAsked, _stickWaits, _lastUse) = (_item.BestAtHand()!.Value.Item, true, Time.time, true, Time.time);
+                CloseCamera("the battery is changed");
+                Lower(false, "battery key");
+                _inspect.End();
+            }
+            else AskBattery(null);
         }
         if (HandsWork) return;
         if (_batteryNext && !StickIsAsked)
@@ -1995,7 +2002,8 @@ public sealed partial class PdaController : MonoBehaviour
             Lower(false, "USB stick key");
             _inspect.End();
         }
-        if (HandsWork) return;
+        if (HandsWork) { _neededAt = Time.time; return; }
+        PullOut(now);
         if (!StickIsAsked)
         {
             if (!_stickWaits) return;
@@ -2021,18 +2029,34 @@ public sealed partial class PdaController : MonoBehaviour
         ActionLog.Did($"USB stick ({_stick.Drive}): {(_stick.GoesIn ? "in" : "out")}, {_stick.Style}, {_stick.Seconds:F1} s");
     }
 
-    /// <summary>"Install update" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>
+    /// <summary>The drive in the PDA has done what it was plugged in for.</summary>
+    private bool StickIsThrough => _update.IsThrough;
+    private const float LeavesAfter = 1.2f;
+    private float _neededAt; // the last time that the drive was needed, or the hands were at it
+
+    /// <summary>A drive that has nothing more to do is pulled out by itself, as soon as both hands are free. When something comes between, it is tried again.</summary>
+    private void PullOut(PlayerContext now)
+    {
+        if (!StickIsHere || !StickIsThrough || !_update.LetsGo) { _neededAt = Time.time; return; }
+        if (StickIsAsked || BatteryIsAsked || _installs != null || Time.time - _neededAt < LeavesAfter || _picks.IsOpen || _lens.IsOpen || _player!.IsInventoryOpened || _screen!.Apps.IsPlaying) return;
+        if (_resting && !_low && _rules.Mode == PdaMode.TwoHanded) _lastUse = Time.time; // the right hand comes back for it
+        if (!HandsCanBegin(now)) return;
+        ActionLog.Did("the USB stick is not needed any more");
+        (_stickAsked, _stickWaits, _stickPick) = (Time.time, true, null);
+    }
+
+    /// <summary>"Install" in the menu of a USB drive in the inventory, or the drive was dragged onto a PDA.</summary>
     /// <param name="onto">That PDA. Null: the one that needs it.</param>
     internal void AskToInstall(DriveUpdate update, Item? onto = null)
     {
         ForgetLostStick();
-        string? not = _player == null || _item == null || InHideout ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? "Take the USB drive with you first" : _stickIn != null ? "Take the USB drive out of your PDA first" : null;
+        string? not = _player == null || _item == null || InHideout ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? "Take the USB drive with you first" : _stickIn != null && !GivesWay(onto) ? _update.NeedsDrive ? "The install comes first" : "The USB drive is in your other tablet" : null;
         if (not == null)
         {
             _item!.Look(true);
             if (!_item.IsCarried) not = "You have no Field PDA with you";
             else if (onto != null && !_item.Holds(onto.Id)) not = "Take the PDA with you first";
-            else if (onto != null && Installed.Has(onto.Id, update)) not = "This PDA has that update already";
+            else if (onto != null && Installed.Has(onto.Id, update)) not = "This PDA has that already";
         }
         ActionLog.Did($"update {(onto == null ? "chosen" : "dragged onto a PDA")} in the inventory, {update.Name}{(not == null ? "" : $", not possible: {not}")}");
         if (not != null) { _sounds.Refused(); Warn(not); return; }
@@ -2041,6 +2065,9 @@ public sealed partial class PdaController : MonoBehaviour
         else if (_item!.PdaId is { } id && Installed.Has(id, update) && _item.Without(update, Installed) is { } other) { _item.Ask(other); _item.Look(true); }
         (_installs, _installUntil) = (update, Time.time + 8f);
     }
+
+    /// <summary>The drive that is in there now comes out by itself for the next one, unless it is being read.</summary>
+    private bool GivesWay(Item? onto) => !_update.NeedsDrive && _stickPda == (onto?.Id ?? _item?.PdaId);
 
     /// <summary>Until the PDA is out in both hands: closes the inventory, takes it out, and leaves a handgun out of it. Then the drive goes in as with its key.</summary>
     private void UpdateInstall(PlayerContext now)
@@ -2261,7 +2288,7 @@ public sealed partial class PdaController : MonoBehaviour
 
     private bool HasPower => !CarriedPda.NeedsBatteries || _item!.Source == PowerSource.Charged && !_change.IsOut;
 
-    /// <summary>Goes on with an update, and restarts the PDA once it is loaded and the player can see it.</summary>
+    /// <summary>Goes on with what is installed. For firmware the PDA restarts, once it is loaded and the player can see it.</summary>
     private void UpdateUpdate(float dt)
     {
         if (_update.Stage == UpdateStage.None && !_screen!.Update.IsOpen) return;
@@ -2280,14 +2307,15 @@ public sealed partial class PdaController : MonoBehaviour
         }
         if (_update.Step(Math.Min(dt, 0.1f), seen, runs))
         {
-            // Kept before the restart: whatever happens during it, the update is there.
+            // Kept before a restart: whatever happens during it, it is there.
             InstalledUpdates installed = Installed;
             installed.Add(_updateOf, _update.What!);
             Plugin.Settings.Updates.Value = installed.Text;
-            ActionLog.Did($"update: {_update.What!.Name} is installed, the PDA restarts");
+            ActionLog.Did($"update: {_update.What!.Name} is installed{(_update.What.IsFirmware ? ", the PDA restarts" : "")}");
+            bool restarts = _update.What.IsFirmware;
             _spent = _update.What;
             UseUp();
-            _screen!.RestartNow();
+            if (restarts) _screen!.RestartNow();
         }
         if (_update.Stage != before)
         {
@@ -2940,7 +2968,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (stick is { } alone_) _body?.Stick?.Show(alone_, null);
         }
         if (stick == null) _body?.Stick?.Rest(StickIsHere, _stick.Drive);
-        _body?.Stick?.Light(StickIsHere && HasPower ? DriveLight.Level(_stick.Drive, _update.Stage == UpdateStage.Loads && _updateOf == PdaId, Time.time) : null);
+        _body?.Stick?.Light(StickIsHere && HasPower && !StickIsThrough ? DriveLight.Level(_stick.Drive, _update.Stage == UpdateStage.Loads && _updateOf == PdaId, Time.time) : null);
         UpdateCamera(eye, dt);
         UpdateTorch(eye, dt);
 

@@ -13,15 +13,15 @@ internal static class AppTests
         {
             string text = AppNames.Usual;
             var board = new AppBoard(() => text, t => text = t);
-            Same("Camera//Photo or video,Settings,Snake,Falling Blocks", string.Join(",", board.All));
+            Same("Camera//Photo or video,Settings,Mouse//Mouse on the PDA,Snake,Falling Blocks,Games", string.Join(",", board.All));
             string sound = AppNames.Of("Sound"), ink = AppNames.Of(Line("General", "ink").In("Map"));
             Same("Sound/", sound); Same("Map/General/ink", ink);
-            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|Snake|Falling Blocks|Sound/|Map/General/ink", text);
+            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|{AppNames.Mouse}|Snake|Falling Blocks|Games|Sound/|Map/General/ink", text);
             True(board.Move(ink, AppNames.Camera), "to the front"); Same("Map/General/ink", board.All[0]); Same(AppNames.Camera, board.All[1]);
-            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[5]); Same(sound, board.All[4]);
+            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[7]); Same(sound, board.All[6]);
             True(!board.Move(ink, ink) && !board.Move("x", ink), "nothing to move");
-            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 5, "gone");
-            True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay");
+            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 7, "gone");
+            True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay"); True(board.Toggle(AppNames.Mouse) && board.Has(AppNames.Mouse), "the switch for the mouse too");
         });
         test("a layout from the file that is empty, doubled or without the settings still has the settings once", () =>
         {
