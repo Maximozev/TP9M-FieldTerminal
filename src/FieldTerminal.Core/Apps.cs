@@ -13,7 +13,7 @@ public enum PdaAppSize { Automatic, Large, Normal, Small }
 /// <summary>The names of what can be an app: the settings themselves, one section of them, or a single line.</summary>
 public static class AppNames
 {
-    public const string Settings = "Settings", Snake = "Snake", Camera = "Camera//Photo or video";
+    public const string Settings = "Settings", Snake = "Snake", Camera = "Camera//Photo or video", MapFrom = "Map/General/Map from";
     /// <summary>What a new player has.</summary>
     public const string Usual = Camera + "|" + Settings;
 

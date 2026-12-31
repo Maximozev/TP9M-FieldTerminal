@@ -532,7 +532,7 @@ internal sealed class AppsView
         {
             if (id == AppNames.Settings) { all.Add(new(id, "Settings", AppSign.Gear, null, null)); continue; }
             if (id == AppNames.Snake && AppNames.Stays(id)) { if (snake) all.Add(new(id, "Snake", AppSign.Snake, null, null)); continue; }
-            if (_options.FirstOrDefault(o => AppNames.Of(o) == id) is { } line) all.Add(new(id, id == AppNames.Camera ? "Camera" : IsMouse(line) ? "Mouse pointer" : line.Name, SignOf(line.Section), line, null));
+            if (_options.FirstOrDefault(o => AppNames.Of(o) == id) is { } line) all.Add(new(id, id == AppNames.Camera ? "Camera" : id == AppNames.MapFrom ? "Map" : IsMouse(line) ? "Mouse pointer" : line.Name, SignOf(line.Section), line, null));
             else if (_options.FirstOrDefault(o => AppNames.Of(o.Section) == id) is { } first) all.Add(new(id, first.Section, SignOf(first.Section), null, first.Section));
         }
         _apps = all;

@@ -1315,8 +1315,10 @@ public sealed partial class PdaController : MonoBehaviour
     /// <summary>After the PDA has been placed: where the lamp is now, and where it shines. With both hands it is the light for videos, and shines where the lens looks.</summary>
     private void UpdateTorch(Transform eye, float dt)
     {
-        bool on = _torch && Plugin.Settings.HasTorch.Value && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && IsUp && _poses.DeviceVisible && _oneHand > 0.6f && _lowered < OutOfView * 0.5f && HasPower;
-        bool films = _lens.Shines && _poses.DeviceVisible;
+        // On its way down for a reload, and back up, the beam would sweep over the floor and the weapon.
+        bool stays = _lowered < 0.08f && (_downFor == Down.No || _comesUp);
+        bool on = _torch && Plugin.Settings.HasTorch.Value && _model.Unit.Lamp != null && _rules.Mode == PdaMode.OneHanded && IsUp && _poses.DeviceVisible && _oneHand > 0.6f && stays && HasPower;
+        bool films = _lens.Shines && _poses.DeviceVisible && stays;
         if (films != _filmLight) ActionLog.Did($"light for videos {((_filmLight = films) ? "on" : "off")}");
         if (_model.Unit.Lamp is { } lamp) _lamp.Update(on || films, _device!.transform.TransformPoint(At(lamp)), films ? _lensWay : Beam(5f, -3f), Plugin.Settings.TorchLook, dt);
         _body?.Flash(_shines = on || films);

@@ -90,7 +90,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 42** (2026-12-30; zips `-dev42-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev42`, the only dev post; not run in the game yet): a used drive that comes back after an unsaved raid goes away, the same as on 5.0. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev44`, the only dev post; not run in the game yet; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
+- **1.1.1, dev build 43** (2026-12-30, 4.1 and 5.0 alike; zips `-dev43-` in `dist`, installed for Joel; never posted, in build 44; not run in the game yet): the flashlight and the light for videos go out as soon as the PDA goes down for a reload, or anything else that takes both hands, and come back when it is in its place (`stays` in `UpdateTorch`). Before, the first one went out half way down and the second one never (Joel: it looked janky).
+- **1.1.1, dev build 42** (2026-12-30; zips `-dev42-` in `dist`, installed for Joel; pushed, its post is gone since build 44 is up; not run in the game yet): a used drive that comes back after an unsaved raid goes away, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 41** (2026-12-30; zips `-dev41-` in `dist`, installed for Joel; pushed, its post is gone since build 42 is up; confirmed in game on 5.0): hold `R` to choose a battery or a USB drive, and no bars for updates on the icon, the same as on 5.0. A drive from the inventory now also makes the one in the port come out first. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 40** (2026-12-30; zips `-dev40-` in `dist`, installed for Joel; pushed, its post is gone since build 41 is up; confirmed in game on 5.0): a duck sticker on the back of both PDAs that wears with them, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 39** (2026-12-30; zips `-dev39-` in `dist`, installed for Joel; pushed, its post is gone since build 40 is up; not run in the game yet): the game Snake from a USB drive, and every PDA breaks in its own way, the same as on 5.0. How is in the CLAUDE.md of `dev`.
@@ -409,7 +411,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev42
+python tools/package.py dev44
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.
