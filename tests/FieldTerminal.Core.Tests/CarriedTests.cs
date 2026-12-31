@@ -74,6 +74,7 @@ static class CarriedTests
             Eq(2, rows.Count, "items"); Eq(PdaItem.Template, rows[0].Groups[1].Value, "first"); Eq(PdaItem.TemplateV2, rows[1].Groups[1].Value, "v2");
             Eq("TP-9M Field Terminal", rows[0].Groups[6].Value, "name"); Eq("TP-9M2 Field Terminal", rows[1].Groups[6].Value, "name");
             Eq("100_000", rows[0].Groups[9].Value, "price"); Eq("200_000", rows[1].Groups[9].Value, "price");
+            Eq(true, server.Contains("item_fieldterminal.bundle\", 100_000, 1,") && server.Contains("item_fieldterminal_v2.bundle\", 200_000, 2,") && server.Contains("LoyalLevelItems[id] = level;"), "the TP-9M2 from loyalty level 2");
             // These are in the profiles.
             Eq("6b2fa3d45e81c07b92f4d001 6b2fa3d45e81c07b92f4d002 6b2fa3d45e81c07b92f4d0a1 6b2fa3d45e81c07b92f4d0a4", string.Join(" ", Enumerable.Range(1, 4).Select(i => rows[0].Groups[i].Value)), "the first PDA's own");
             var ids = Regex.Matches(server, "\"(6b2fa3d45e81c07b92f4d[0-9a-f]{3})\"").Cast<Match>().Select(m => m.Value).ToList(); Eq(19, ids.Count, "own IDs"); Eq(19, ids.Distinct().Count(), "different ones");

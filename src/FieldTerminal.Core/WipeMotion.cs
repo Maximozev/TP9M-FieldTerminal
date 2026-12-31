@@ -194,7 +194,7 @@ public sealed class WipeMotion(int seed = 0)
     /// <param name="pause">The player's choice: so many seconds lie between two wipes at least.</param>
     public static bool IsDue(float cover, float idle, float since, float at = UsualAt, float pause = UsualPause) =>
         since > pause && (cover >= at && idle > 1.5f || cover > at + 0.7f * (1f - at) && idle > 0.6f || cover > 0.76f * at && idle > 1.5f && since > 4.5f * pause);
-    public const float UsualAt = 0.5f, UsualPause = 20f;
+    public const float UsualAt = 0.2f, UsualPause = 20f;
 
     private static float Ease(float t) { t = Math.Clamp(t, 0f, 1f); return t * t * t * (10f + t * (-15f + 6f * t)); }
 

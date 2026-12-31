@@ -64,6 +64,8 @@ internal sealed class PdaScreen
     private ScreenButton? _hovered;
 
     public RectTransform Host { get; }
+    /// <summary>The marks of the players, over the map.</summary>
+    public PingView? Pings { get; private set; }
 
     public TaskListView Tasks { get; private set; } = null!;
     public NoticeListView Notices { get; private set; } = null!;
@@ -311,6 +313,8 @@ internal sealed class PdaScreen
         _under.SetSiblingIndex(0);
         Host.SetSiblingIndex(1);
         _over.SetSiblingIndex(2);
+
+        Pings = new PingView(this, _over); // below all other pages
 
         // The other pages cover the map instead of replacing it, so Dynamic Maps keeps following the player.
         RectTransform Panel(PdaPage page)

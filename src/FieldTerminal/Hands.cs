@@ -83,6 +83,9 @@ internal sealed class Hands(Player player)
 
     public bool HaveWeapon => player.HandsController?.TryCast<Player.FirearmController>() != null;
 
+    /// <summary>At a machine gun that stands there. It needs both hands.</summary>
+    public bool IsStationary => player.CurrentStateName == EPlayerState.Stationary;
+
     /// <summary>Going over something, with the left hand on it.</summary>
     public bool IsVaulting => player.CurrentStateName == EPlayerState.ClimbOver;
 

@@ -21,14 +21,15 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 {
     /// <param name="Model">The bundle that it looks like.</param>
     /// <param name="Inside">The battery that a new one comes with.</param>
-    public sealed record Device(string Id, string Grid, string Offer, string Inside, string ItemName, string Name, string ShortName, string Model, double Price, string Description);
+    /// <param name="Level">The loyalty level at which Mechanic sells it.</param>
+    public sealed record Device(string Id, string Grid, string Offer, string Inside, string ItemName, string Name, string ShortName, string Model, double Price, int Level, string Description);
 
     // Never change the IDs: they are in the profiles of everyone who owns a PDA. The client part knows the first one of each too, see PdaItem.
     public static readonly Device[] Pdas =
     [
-        new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "TP-9M Field Terminal", "TP-9M", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000,
+        new("6b2fa3d45e81c07b92f4d001", "6b2fa3d45e81c07b92f4d002", "6b2fa3d45e81c07b92f4d0a1", "6b2fa3d45e81c07b92f4d0a4", "item_fieldterminal", "TP-9M Field Terminal", "TP-9M", "assets/content/items/fieldterminal/item_fieldterminal.bundle", 100_000, 1,
             "A worn field PDA with a live map, your tasks, messages and raid statistics. It runs on one battery, which goes inside. It works from anywhere in your gear."),
-        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M2 Field Terminal", "TP-9M2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000,
+        new("6b2fa3d45e81c07b92f4d011", "6b2fa3d45e81c07b92f4d012", "6b2fa3d45e81c07b92f4d0b1", "6b2fa3d45e81c07b92f4d0b4", "item_fieldterminal_v2", "TP-9M2 Field Terminal", "TP-9M2", "assets/content/items/fieldterminal/item_fieldterminal_v2.bundle", 200_000, 2,
             "The second version of the field PDA, in a rugged case. It does all that the first one does, and the same battery lasts 50% longer. It runs on one battery, which goes inside. It works from anywhere in your gear."),
     ];
 
@@ -95,7 +96,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         string[] ready = [.. Pdas.Select(pda => Safe(pda.Name, () => Make(pda, mechanic)))];
         string[] drives = [.. Drives.Select(drive => Safe(drive.Name, () => Make(drive, mechanic)))];
         bool sold = false;
-        Safe("battery offer", () => (sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice)).ToString());
+        Safe("battery offer", () => (sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice, 1)).ToString());
         string told = $"[FieldTerminal] {Kind}{string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
@@ -165,8 +166,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         loot.RewardItemBlacklist.Add(device.Id);
         loot.LootableItemBlacklist.Add(device.Id);
 
-        bool sold = mechanic != null && Sell(mechanic, device.Offer, device.Id, device.Price, device.Inside);
-        return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Mechanic {sold}, ready";
+        bool sold = mechanic != null && Sell(mechanic, device.Offer, device.Id, device.Price, device.Level, device.Inside);
+        return $"{device.Name}: own model {modelled}, {slots} special slots, sold by Mechanic {sold} at level {device.Level}, ready";
     }
 
     private string Make(Drive drive, Trader? mechanic)
@@ -196,10 +197,10 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         loot.RewardItemBlacklist.Add(drive.Id);
         loot.LootableItemBlacklist.Add(drive.Id);
         if (!AreSold || drive.IsGone) return $"{drive.ShortName} not sold";
-        return $"{drive.ShortName} sold by Mechanic {mechanic != null && Sell(mechanic, drive.Offer, drive.Id, drive.Price)}";
+        return $"{drive.ShortName} sold by Mechanic {mechanic != null && Sell(mechanic, drive.Offer, drive.Id, drive.Price, 1)}";
     }
 
-    private static bool Sell(Trader trader, string offer, string item, double price, string? inside = null)
+    private static bool Sell(Trader trader, string offer, string item, double price, int level, string? inside = null)
     {
         if (trader.Assort is not { } shop) return false;
         MongoId id = offer;
@@ -209,7 +210,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         if (inside != null)
             shop.Items.Add(new Item { Id = inside, Template = Cells, ParentId = offer, SlotId = "main", Location = new ItemLocation { X = 0, Y = 0, R = ItemRotation.Horizontal } });
         shop.BarterScheme[id] = [[new BarterScheme { Count = price, Template = Money.ROUBLES }]];
-        shop.LoyalLevelItems[id] = 1;
+        shop.LoyalLevelItems[id] = level;
         return true;
     }
 }
