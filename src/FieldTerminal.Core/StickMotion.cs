@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace FieldTerminal.Core;
 
 /// <summary>The two USB sticks, after the game's own Secure Flash drive and Sliderkey.</summary>
-public enum UsbDrive { Key, Slider }
+public enum UsbDrive { Key, Slider, Snake }
 
 /// <summary>
 /// How it goes this time. In: straight in; it touches the rim first and finds the port at the second try; the player looks at the drive on the way; it goes in with two pushes.

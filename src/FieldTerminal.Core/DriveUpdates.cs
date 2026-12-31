@@ -12,7 +12,7 @@ namespace FieldTerminal.Core;
 public sealed record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
 
 /// <summary>
-/// The updates there are, one for each kind of drive. What they add to a PDA is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
+/// The updates there are, one for each kind of drive. Snake is an app, and what the other two add is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
 /// </summary>
 public static class DriveUpdates
 {
@@ -23,6 +23,7 @@ public static class DriveUpdates
     [
         new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, OnePda),
         new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, OnePda),
+        new("snake", UsbDrive.Snake, "6b2fa3d45e81c07b92f4d051", "Snake", 36, "A new app, only for this PDA. It uses up the USB drive."),
     ];
 
     /// <summary>
@@ -36,6 +37,7 @@ public static class DriveUpdates
         false;
 #endif
 
+    public static DriveUpdate Snake => For(UsbDrive.Snake);
     public static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
     public static DriveUpdate? Of(string? template) => AreIn ? All.FirstOrDefault(u => u.Template == template) : null;
 
@@ -120,7 +122,14 @@ public static class UpdateMarks
 public static class DriveLight
 {
     /// <summary>A calm blink, and a quick, uneven one while it is read.</summary>
-    public static bool IsLit(bool loads, float time)
+    public static float Level(UsbDrive drive, bool loads, float time)
+    {
+        // Snake was drawn with a light that breathes. While it is read it flickers like the others.
+        if (drive == UsbDrive.Snake && !loads) return 0.5f - 0.5f * MathF.Cos(time * 4.5f);
+        return IsLit(loads, time) ? 1f : 0f;
+    }
+
+    private static bool IsLit(bool loads, float time)
     {
         if (!loads) return time % 1.2f < 0.6f;
         float at = time % 0.9f;

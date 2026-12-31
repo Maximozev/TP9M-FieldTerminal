@@ -360,11 +360,11 @@ public sealed partial class PdaController : MonoBehaviour
         {
             if (CarriedPda.IsNeeded) _item!.WearOut(Time.deltaTime);
             bool shows = Plugin.Settings.CaseDamage.Value;
-            if (!shows || !CarriedPda.IsNeeded || _item!.Unit == _model.Unit.Kind) _model.Damage(PdaId, shows ? ShownWear : 0f);
+            if (!shows || !CarriedPda.IsNeeded || _item!.Unit == _model.Unit.Kind) _model.Damage(Broken(CarriedPda.IsNeeded ? _item!.BreakId : PdaId), shows ? ShownWear : 0f);
             // The other one gets it while it lies ready.
-            if (_nextModel != null && _item?.Spare == _nextModel.Unit.Kind) _nextModel.Damage(_item.SpareId, !shows ? 0f : PdaCondition.Preview(Plugin.Settings.ShowWear.Value) ?? _item.SpareWear);
+            if (_nextModel != null && _item?.Spare == _nextModel.Unit.Kind) _nextModel.Damage(Broken(_item.SpareBreakId), !shows ? 0f : PdaCondition.Preview(Plugin.Settings.ShowWear.Value) ?? _item.SpareWear);
             // While it is put away too, so that it comes out with its cracks.
-            if ((_screen ?? _kept?.Screen) is { IsAlive: true } worn && worn.Damage(PdaId, ShownWear)) _contentMoves = 3;
+            if ((_screen ?? _kept?.Screen) is { IsAlive: true } worn && worn.Damage(Broken(CarriedPda.IsNeeded ? _item!.BreakId : PdaId), ShownWear)) _contentMoves = 3;
         }
         catch (Exception e)
         {
@@ -812,6 +812,7 @@ public sealed partial class PdaController : MonoBehaviour
             else ActionLog.Did($"{key}, ignored while it is still moving ({_poses.Phase})");
         }
         else if (pressed || inventory) ActionLog.Did($"{(pressed ? "PDA" : "inventory")} key, not possible during a longer action");
+        _longAction = now.LongAction;
         ReadLight();
         ReadTorch();
         ReadMouse(now);
@@ -848,6 +849,25 @@ public sealed partial class PdaController : MonoBehaviour
             // It lies over the page, so the keys are for it alone.
             if (turn != 0 && _update.Stage == UpdateStage.Ask) Press(turn > 0 ? Deed.Right : Deed.Left, turn > 0 ? "right key" : "left key", () => PickUpdate(turn < 0));
             else if (OkDown(keys)) Press(Deed.Ok, "OK key", () => AnswerUpdate(null));
+            return;
+        }
+        if (_page == PdaPage.Settings && _screen.Apps.IsPlaying)
+        {
+            // A game cannot wait for a thumb: it turns at once, and the thumb follows as well as it can, as with the wheel.
+            SnakeWay? across = turn > 0 ? SnakeWay.Right : turn < 0 ? SnakeWay.Left : null, along = Input.GetKeyDown(keys.Up.Value) ? SnakeWay.Up : Input.GetKeyDown(keys.Down.Value) ? SnakeWay.Down : null, way = across ?? along;
+            if (across is { } x && along is { } y)
+            {
+                // Two in one frame: first the one that is a turn now, and then the other.
+                if (_screen.Apps.Steer(y)) _screen.Apps.Steer(x);
+                else if (_screen.Apps.Steer(x)) _screen.Apps.Steer(y);
+            }
+            else if (way is { } to) _screen.Apps.Steer(to);
+            else if (OkDown(keys)) { _screen.Apps.Press(); _sounds.Pad(); _contentMoves = 3; }
+            else return;
+            _lastUse = Time.time;
+            if (!CanPress) return;
+            Push(way switch { SnakeWay.Right => Deed.Right, SnakeWay.Left => Deed.Left, SnakeWay.Up => Deed.Up, SnakeWay.Down => Deed.Down, _ => Deed.Ok }, true);
+            _byWheel = true;
             return;
         }
         bool layers = _page == PdaPage.Map && _screen.Layers.IsOpen;
@@ -937,7 +957,7 @@ public sealed partial class PdaController : MonoBehaviour
     {
         Settings keys = Plugin.Settings;
         bool asked = keys.Wipe.Value != KeyCode.None && Input.GetKeyDown(keys.Wipe.Value), can = !now.LongAction && CanPress && !Smokes && _poses.Phase == PosePhase.Holding && !_inspect.IsOn && !HandsAreAsked && _held == null && !_dragging && !_thumb.IsOnItsWay && !_thumb.IsDown;
-        if (!asked && !(can && keys.WipeAlone.Value && (!_looking || _lens.IsOpen) && !_low && WipeMotion.IsDue(_weather!.Cover, Time.time - _lastUse, Time.time - _lastWipe, keys.WipeAt.Value, keys.WipePause.Value))) return;
+        if (!asked && !(can && keys.WipeAlone.Value && !(_page == PdaPage.Settings && _screen!.Apps.IsPlaying) && (!_looking || _lens.IsOpen) && !_low && WipeMotion.IsDue(_weather!.Cover, Time.time - _lastUse, Time.time - _lastWipe, keys.WipeAt.Value, keys.WipePause.Value))) return;
         if (!can || _wipe.IsOn) { ActionLog.Did($"wipe key, not possible now ({_rules.Mode}, {_poses.Phase})"); return; }
         _wipe.Start(_weather!.Cover);
         _sounds.Wipe(_wipe);
@@ -1059,7 +1079,14 @@ public sealed partial class PdaController : MonoBehaviour
             _whenPressed = () => Click(button, task, x, y);
             _deed = button?.Does ?? (task != null ? Deed.Choose : Deed.Click);
             (_byClick, _byWheel) = (true, false);
-            if (_wipe.IsOn || _resting) { _early = false; RunPressed(); } // the thumb is busy, and nobody should wait for it
+            if (_page == PdaPage.Settings && _screen.Apps.IsPlaying && (CanUse || BesideReady))
+            {
+                // As with the keys: a game does not wait for the thumb.
+                _early = false;
+                RunPressed();
+                if (CanPress) { Push(_deed); _byWheel = true; }
+            }
+            else if (_wipe.IsOn || _resting) { _early = false; RunPressed(); } // the thumb is busy, and nobody should wait for it
             else if (!(_early = !CanPress)) Push(_deed);
         }
         _dragging &= Input.GetMouseButton(0) && _page == PdaPage.Map;
@@ -1106,6 +1133,10 @@ public sealed partial class PdaController : MonoBehaviour
         AnswerUpdate = yes => AnswerUpdate(yes),
         PickUpdate = PickUpdate,
         Version = () => Installed.Version(PdaId),
+        Snake = _snake,
+        HasSnake = HasSnake,
+        CanPlay = () => !_longAction && (CanUse || BesideReady) && !_low && !UpdateShows && !_lens.IsOpen && !Cursor.visible && !GamePlayerOwner.IgnoreInput,
+        SnakeSound = cue => _sounds.Snake(cue),
     };
 
     /// <summary>For the log: what the page shows now.</summary>
@@ -2035,6 +2066,19 @@ public sealed partial class PdaController : MonoBehaviour
     private bool _dropFailed;
 
     private static InstalledUpdates Installed => new(Plugin.Settings.Updates.Value);
+    // Kept for as long as the raid: a game that waits is still there when the PDA comes out again.
+    private readonly SnakeApp _snake = new(() => Plugin.Settings.Snake.Value, text => Plugin.Settings.Snake.Value = text);
+    private bool _longAction; // as of the last look at the keys
+    private (string Text, string Pda, bool Has) _snakeOn = ("", "", false);
+
+    /// <summary>The page asks this in every frame, so the text is only read when it is another one.</summary>
+    private bool HasSnake()
+    {
+        (string text, string pda) = (Plugin.Settings.Updates.Value, PdaId);
+        if (_snakeOn.Text != text || _snakeOn.Pda != pda) _snakeOn = (text, pda, Installed.Has(pda, DriveUpdates.Snake));
+        return _snakeOn.Has;
+    }
+
     /// <summary>The update has something on the screen that is out.</summary>
     private bool UpdateShows => _update.Shows && _updateOf == PdaId && IsFound;
     /// <summary>The PDA takes a moment to notice the drive. Its beep would else begin in the same instant as the click of the plug, and the two together were a pop.</summary>
@@ -2457,6 +2501,19 @@ public sealed partial class PdaController : MonoBehaviour
     /// <summary>How worn the PDA looks, 0 to 1: as it is, or as chosen in the settings.</summary>
     private float ShownWear => PdaCondition.Preview(Plugin.Settings.ShowWear.Value) ?? (CarriedPda.IsNeeded ? _item?.Wear ?? 0f : 0f);
 
+    private int _tries;
+    private bool _looksNew;
+
+    /// <summary>What decides how it breaks. With "Show wear" on, every time it is set to new it breaks in another way after that, so that they can be looked at one by one.</summary>
+    private string Broken(string id)
+    {
+        float? shown = PdaCondition.Preview(Plugin.Settings.ShowWear.Value);
+        if (shown == null) (_tries, _looksNew) = (0, false);
+        else if (shown > 0f) _looksNew = false;
+        else if (!_looksNew) (_tries, _looksNew) = (_chance.Next(1, int.MaxValue), true);
+        return _tries == 0 ? id : $"{id}/shown {_tries}";
+    }
+
     private bool CoverIsLost => Plugin.Settings.CaseDamage.Value && PdaCondition.HasLostCover(ShownWear);
 
     /// <summary>What is to be seen of the battery while no hand is at it.</summary>
@@ -2739,7 +2796,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (stick is { } alone_) _body?.Stick?.Show(alone_, null);
         }
         if (stick == null) _body?.Stick?.Rest(StickIsHere, _stick.Drive);
-        _body?.Stick?.Light(StickIsHere && HasPower ? DriveLight.IsLit(_update.Stage == UpdateStage.Loads && _updateOf == PdaId, Time.time) : null);
+        _body?.Stick?.Light(StickIsHere && HasPower ? DriveLight.Level(_stick.Drive, _update.Stage == UpdateStage.Loads && _updateOf == PdaId, Time.time) : null);
         UpdateCamera(eye, dt);
         UpdateTorch(eye, dt);
 

@@ -90,7 +90,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 38** (2026-12-30; zips `-dev38-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev38`, the only dev post; not run in the game yet): the glass breaks into pieces that catch the light one by one, the same as on 5.0. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 39** (2026-12-30; zips `-dev39-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev39`, the only dev post; not run in the game yet): the game Snake from a USB drive, and every PDA breaks in its own way, the same as on 5.0. How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 38** (2026-12-30; zips `-dev38-` in `dist`, installed for Joel; pushed, its post is gone since build 39 is up; not run in the game yet): the glass breaks into pieces that catch the light one by one, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 37** (2026-12-30; zips `-dev37-` in `dist`, installed for Joel; pushed with build 38, never posted; not run in the game yet): the damage on screen and case looks better, the same as on 5.0. What was changed is in the CLAUDE.md of `dev`.
 - **1.1.1, dev builds 29 to 36** (2026-12-30): the same as build 28 here. What is new is for SPT 5.0 only: recordings count for quests, their drives are used up, and everyone gets a PDA. Pushed, their posts are gone since build 38 is up.
 - **1.1.1, dev build 28** (2026-12-30; zips `-dev28-` in `dist`, installed for Joel; pushed, its post is gone since build 29 is up; not run in the game yet): the left hand on the weapon, no pop from the USB drive.
@@ -132,7 +133,7 @@ Read this first when you pick the work up again, and keep it current: change it 
   - The blue drive flashes blue (`pda_usb_slider_light.mesh`, `DriveLamp`).
 - **1.1.1, dev build 23** (2026-12-29, 4.1 and 5.0 alike; zips `-dev23-` in `dist`, installed for Joel; pushed, its post is gone since build 24 is up; played by Joel, see the table): the first half of the durability, and what Joel found while playing build 22. 363 tests, 454 runs in each simulation (`Main43.cs` has the new ones; build 22 fails 14 of them) and all checks pass. Both servers were started with it.
   - **Condition:** the PDA has the game's own `RepairableComponent` (`PdaWear`), because its class has none: four patches add it, read it, write it and guard the repair window. `CarriedPda.WearOut` wears every carried PDA in a raid, `PdaCondition` has the numbers, `Settings.WearHours` the 30 hours. The server part lets only Mechanic repair it (`RepairSetup`). **FIKA: everyone needs the same build,** without the first patch an item with a condition throws while it is unpacked.
-  - **Screen damage:** four drawn sets (`tools/damage/make_screen_damage.py` to `assets/damage`), each mirrored and turned over, so 16 looks, picked by the PDA's ID (`DamageLook`). `ScreenDamage` makes the picture over the page and the glass, `ScreenCracks` does that in the background and only when it got worse (90 steps). It lies under the rows of keys and is hidden while the screen is dark; the cracks in the glass stay.
+  - **Screen damage:** made at run time and at random (`Core/ScreenBreak.cs`, `Dice.cs`) from the PDA's break ID, see dev build 39. Up to dev build 38 it was drawn beforehand. `ScreenDamage` makes the picture over the page and the glass, `ScreenCracks` does that in the background and only when it got worse (90 steps). It lies under the rows of keys and is hidden while the screen is dark; the cracks in the glass stay.
   - **Empty hands:** the weapon was asked back while the game still changed hands, and the game loses that. The next time the PDA came out nothing was held, so nothing was given back for good. `Hands.Restore` waits for `ProcessStatus`, `Hands.Empty` remembers the last weapon when nothing is held, and `CheckWeapon` asks again, up to five times, until something is in the hands.
   - **White on the ground:** the game's snow covers everything whose material has `_StencilType` 0. The game's items have 1, so ours do too (`make_item_bundle.py`, checked by `check_item_bundle.py`). Any new item bundle needs it.
   - **Drive in a dropped PDA:** `DroppedStick` puts one on the thing on the ground and takes it off again: the game uses that object once more for the next PDA.
@@ -405,7 +406,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev38
+python tools/package.py dev39
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

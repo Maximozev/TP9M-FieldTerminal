@@ -17,6 +17,20 @@ public static class PdaCondition
     /// <summary>What is read from a profile, whatever is in there. A repair can leave a little less than the whole.</summary>
     public static float Read(float saved) => float.IsNaN(saved) || saved >= 99.5f ? New : Math.Max(0f, saved);
 
+    // Every repair brings new glass and new paint, and they wear and break in another way than the ones before. Which way is a number that has to be saved with the
+    // item, and all the game saves is the condition and its most. So it is in the last digits of the most: 100 less a few hundredths, which nobody sees.
+    private const float Digit = 0.00004f;
+    public const int Breaks = 1000;
+    /// <summary>The most condition a PDA has that breaks in this way.</summary>
+    /// <param name="number">0, for one that was never repaired, up to but not Breaks.</param>
+    public static float Most(int number) => New - Math.Clamp(number, 0, Breaks - 1) * Digit;
+
+    /// <summary>In which way it breaks.</summary>
+    public static int BreakOf(float most) => most < Most(Breaks - 1) - Digit / 2f || !(most <= New) ? 0 : (int)Math.Round((New - most) / Digit);
+
+    /// <summary>What decides all the damage of one PDA.</summary>
+    public static string BreakId(string id, int number) => number == 0 ? id : $"{id}/{number}";
+
     public static WearStage Stage(float now) => now > 88f ? WearStage.New : now > 70f ? WearStage.Used : now > CoverLost ? WearStage.Worn : now > 20f ? WearStage.Damaged : WearStage.Broken;
 
     /// <summary>0 is new, 1 as worn as it gets. The damage pictures say at which of these each mark appears.</summary>

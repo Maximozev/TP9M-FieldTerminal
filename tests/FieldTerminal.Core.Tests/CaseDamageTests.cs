@@ -52,37 +52,22 @@ static class CaseDamageTests
             True(CaseDamage.Step(0f) == 0 && CaseDamage.Step(-1f) == 0 && CaseDamage.Step(float.NaN) is >= 0 and <= CaseDamage.Steps && CaseDamage.Step(1f) == CaseDamage.Steps && CaseDamage.Step(9f) == CaseDamage.Steps, "ends");
             int last = 0; for (float w = 0f; w <= 1f; w += 0.001f) { int s = CaseDamage.Step(w); True(s >= last && s - last <= 1, $"one after the other at {w}"); last = s; }
         });
-        test("a broken place has its rim and its hole or neither, and not every PDA has the same ones", () =>
+        foreach (string name in new[] { "pda", "rugged" })
         {
-            // The largest size of the file, see the tool: edges first, then cracks.
-            string at = AppContext.BaseDirectory;
-            while (!Directory.Exists(Path.Combine(at, "assets", "damage"))) at = Path.GetDirectoryName(at.TrimEnd(Path.DirectorySeparatorChar)) ?? throw new DirectoryNotFoundException("assets");
-            using var all = new MemoryStream();
-            using (var unpacked = new System.IO.Compression.DeflateStream(File.OpenRead(Path.Combine(at, "assets", "damage", "case_pda.bin")), System.IO.Compression.CompressionMode.Decompress)) unpacked.CopyTo(all);
-            byte[] data = all.ToArray(); int from = 0;
-            Dictionary<int, byte[][]> Layer()
+            string device = name;
+            test($"every case ({device}) has cracks of its own, also after a repair", () =>
             {
-                int count = BitConverter.ToInt32(data, from), bytes = from + 4 + count * 4; var blocks = new Dictionary<int, byte[][]>();
-                for (int n = 0; n < count; n++) blocks[BitConverter.ToInt32(data, from + 4 + n * 4)] = Enumerable.Range(0, 4).Select(plane => data.AsSpan(bytes + plane * count * 16 + n * 16, 16).ToArray()).ToArray();
-                from = bytes + count * 64; return blocks;
-            }
-            Dictionary<int, byte[][]> edges = Layer(), cracks = Layer(); var rims = new Dictionary<int, List<int>>(); var holes = new Dictionary<int, List<int>>();
-            foreach ((int block, byte[][] e) in edges)
-            {
-                int number = e[3][0]; if (!e[0].All(b => b >= 128) || !e[3].All(b => b == number) || !e[2].All(b => b < 255)) continue;
-                bool any = cracks.TryGetValue(block, out byte[][]? c); var to = !any || c![0].All(b => b == 0) && c[1].All(b => b == 0) ? rims : c![0].All(b => b == 255) && c[3].All(b => b == number) ? holes : null;
-                if (to == null) continue; if (!to.TryGetValue(number, out List<int>? list)) to[number] = list = []; list.Add(block);
-            }
-            int[] both = rims.Keys.Where(n => rims[n].Count >= 4 && holes.TryGetValue(n, out List<int>? h) && h.Count >= 3).ToArray(); True(both.Length >= 8, $"only {both.Length} places");
-            CaseDamage damage = Load("pda"); var texel = new Vector4[16]; int with = 0, without = 0;
-            foreach (int seed in Enumerable.Range(0, 6).Select(i => CaseDamage.Seed($"6771a{i}")))
-            {
-                byte[] picture = Blocks(Picture, 16, new(0.95f, 0.95f, 0.95f, 0.1f)); damage.Put(picture, Blocks(Picture, 16, new(1f, 0.5f, 1f, 0.5f)), false, Blocks(Gloss, 8, new(0.3f, 0.3f, 0.3f, 1f)), new(Vector3.One, false, seed, CaseDamage.Steps));
-                double Share(List<int> blocks, float below) => blocks.Average(b => { FinishPaint.Read(picture, b * 16, 16, texel); return texel.Average(t => t.X) < below ? 1.0 : 0.0; });
-                foreach (int n in both) { bool rim = Share(rims[n], 0.55f) > 0.5, hole = Share(holes[n], 0.15f) > 0.5; True(rim == hole, $"place {n} of {seed}: rim {rim}, hole {hole}"); if (rim) with++; else without++; }
-            }
-            True(with > without / 2 && without > with / 5, $"{with} there, {without} not");
-        });
+                // On white paint only cracks and holes are nearly black.
+                CaseDamage damage = Load(device); var texel = new Vector4[16]; var all = new List<HashSet<int>>();
+                foreach (string id in new[] { "6771a1", "6771a2", "6771a3", PdaCondition.BreakId("6771a1", 1), PdaCondition.BreakId("6771a1", 2), PdaCondition.BreakId("6771a1", 700) })
+                {
+                    byte[] picture = Blocks(Picture, 16, new(0.95f, 0.95f, 0.95f, 0.1f)); damage.Put(picture, Blocks(Picture, 16, new(1f, 0.5f, 1f, 0.5f)), false, Blocks(Gloss, 8, new(0.3f, 0.3f, 0.3f, 1f)), new(Vector3.One, false, CaseDamage.Seed(id), CaseDamage.Steps));
+                    var dark = new HashSet<int>(); for (int b = 0; b < 512 * 512; b++) { FinishPaint.Read(picture, b * 16, 16, texel); if (texel.Any(t => t.X < 0.12f)) dark.Add(b); }
+                    True(dark.Count > 150, $"{id}: only {dark.Count} blocks with a crack"); all.Add(dark);
+                }
+                for (int a = 0; a < all.Count; a++) for (int b = 0; b < a; b++) { double share = (double)all[a].Count(all[b].Contains) / Math.Min(all[a].Count, all[b].Count); True(share < 0.35, $"{a} and {b} share {share:P0} of their cracks"); }
+            });
+        }
         foreach (string name in new[] { "pda", "rugged" })
         {
             string device = name;

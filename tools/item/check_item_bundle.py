@@ -2,9 +2,9 @@
 
     python -I tools/item/check_item_bundle.py <bundle> --game <SPT folder> [--unitypy <folder>] [--picture icon.png]"""
 import argparse, hashlib, math, pathlib, struct, sys, zlib
-arguments = argparse.ArgumentParser(); arguments.add_argument("bundle"); arguments.add_argument("--game", required=True); arguments.add_argument("--unitypy"); arguments.add_argument("--picture"); arguments.add_argument("--device", choices=("pda", "rugged"), default="pda"); arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
+arguments = argparse.ArgumentParser(); arguments.add_argument("bundle"); arguments.add_argument("--game", required=True); arguments.add_argument("--unitypy"); arguments.add_argument("--picture"); arguments.add_argument("--device", choices=("pda", "rugged", "snake"), default="pda"); arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 options = arguments.parse_args()
-MESH, PICTURES, BUILD = {"pda": ("pda.mesh", "T_PDA_", "build"), "rugged": ("rugged.mesh", "T_Rugged_", "build_rugged")}[options.device]
+MESH, PICTURES, BUILD = {"pda": ("pda.mesh", "T_PDA_", "build"), "rugged": ("rugged.mesh", "T_Rugged_", "build_rugged"), "snake": ("pda_usb_snake.mesh", "T_PDA_UsbSnake_", "build")}[options.device]
 if options.unitypy: sys.path.insert(0, options.unitypy)
 import numpy as np
 import UnityPy
@@ -67,6 +67,7 @@ for name, p in pictures.items(): print(f"      {name}: {p.m_Width}x{p.m_Height},
 # Is it our own model? The same points, faces and pictures as in the build folder, turned with the front to +z.
 model = pathlib.Path(options.model) if options.model else pathlib.Path(__file__).resolve().parents[2] / "assets/model" / BUILD
 data, at, ours, faces, names = (model / MESH).read_bytes(), 4, [], [], []
+if options.device == "snake": data = struct.pack("<ii5s3f", 1, 5, b"Drive", 0, 0, 0) + data
 for _ in range(struct.unpack_from("<i", data)[0]):
     length = struct.unpack_from("<i", data, at)[0]; at += 4; names.append(data[at:at + length].decode()); at += length; pivot = np.frombuffer(data, "<f4", 3, at); at += 12
     count, corners = struct.unpack_from("<ii", data, at); at += 8; q = np.frombuffer(data, "<f4", count * 8, at).reshape(count, 8).copy(); at += count * 32; q[:, :3] += pivot

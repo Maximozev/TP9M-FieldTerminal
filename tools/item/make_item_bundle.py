@@ -1,6 +1,6 @@
 """Makes the bundle with the inventory model of a PDA, without the Unity editor.
 
-    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged]
+    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged | snake]
 
 A bundle has to be written the way the game's own version of Unity reads it. So a small item of the installed game is opened for
 its layout, everything in it is replaced by our model, pictures and names, and nothing of its content is kept.
@@ -9,7 +9,7 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
-arguments.add_argument("--device", choices=("pda", "rugged"), default="pda", help="the first PDA, or the v2")
+arguments.add_argument("--device", choices=("pda", "rugged", "snake"), default="pda", help="the first PDA, the v2, or the USB drive with Snake")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
 arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")
@@ -20,8 +20,9 @@ import UnityPy
 from UnityPy.enums import ArchiveFlags
 
 root = pathlib.Path(__file__).resolve().parents[2]
-model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(pda="build", rugged="build_rugged")[options.device]
-MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"))[options.device]
+model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(pda="build", rugged="build_rugged", snake="build")[options.device]
+MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"), snake=("pda_usb_snake.mesh", "T_PDA_UsbSnake", "item_fieldterminal_snake"))[options.device]
+HAS_SCREEN = options.device != "snake"
 KEY = f"assets/content/items/fieldterminal/{NAME}.bundle"
 out = pathlib.Path(options.out) if options.out else root / "src/FieldTerminal.Server/bundles" / KEY
 ASSET = f"Assets/FieldTerminal/{NAME}.prefab"
@@ -33,6 +34,8 @@ LAYOUT = windows / "assets/content/items/barter/item_barter_electr_lcd/item_bart
 # The model: all parts at rest, the battery cover closed. The mod holds the PDA with its screen towards -z, an item shows its front at +z.
 def read_model(path):
     data, at = path.read_bytes(), 4
+    # The USB drives have one part, and their files only its numbers.
+    if not HAS_SCREEN: data = struct.pack("<ii5s3f", 1, 5, b"Drive", 0, 0, 0) + data
     points, corners, names, count = [], [], [], 0
     for _ in range(struct.unpack_from("<i", data)[0]):
         length = struct.unpack_from("<i", data, at)[0]; at += 4
@@ -121,8 +124,14 @@ def around(x, y):
     return dict(x=math.sin(x) * math.cos(y), y=math.cos(x) * math.sin(y), z=math.sin(x) * math.sin(y), w=math.cos(x) * math.cos(y))
 
 
+def rolled(q, by):
+    """The same, turned in the picture: a long thing fills its square better from corner to corner."""
+    s, c = math.sin(math.radians(by) / 2), math.cos(math.radians(by) / 2)
+    return dict(x=c * q["x"] - s * q["y"], y=c * q["y"] + s * q["x"], z=c * q["z"] + s * q["w"], w=c * q["w"] - s * q["z"])
+
+
 names, p, corners = read_model(model / MESH)
-p, corners, spot = dark_glass(p, corners)
+if HAS_SCREEN: p, corners, spot = dark_glass(p, corners)
 if len(p) > 65535: sys.exit("Too many points for one part")
 low, high = p[:, :3].min(0).astype(float), p[:, :3].max(0).astype(float)
 xyz = lambda v: dict(zip("xyz", map(float, v)))
@@ -167,7 +176,7 @@ changes = {
     "script": {},
     # The front, turned a little to the side and seen from slightly above.
     "preview": dict(m_GameObject=here("root"), m_Enabled=1, m_Script=here("script"), m_Name="", pivotPosition=centre, pivotRotation=around(0, 180), scale=xyz((1, 1, 1)),
-                    SpawnPosition=xyz((0, 0, 0)), Icon=dict(position=xyz((0, 0, 0)), hasOffset=1, rotation=around(-14, 204), boundsScale=.95, perspective=15., orthographic=0,
+                    SpawnPosition=xyz((0, 0, 0)), Icon=dict(position=xyz((0, 0, 0)), hasOffset=1, rotation=around(-14, 204) if HAS_SCREEN else rolled(around(-14, 204), 38), boundsScale=.95, perspective=15., orthographic=0,
                                                             orthographicSize=10., overrideIcon=nothing)),
     "filter": dict(m_GameObject=here("part"), m_Mesh=here("mesh")),
     "renderer": dict(m_GameObject=here("part"), m_Enabled=True, m_CastShadows=1, m_ReceiveShadows=1, m_LightProbeUsage=1, m_ReflectionProbeUsage=1, m_Materials=[here("material")]),
@@ -193,8 +202,8 @@ changes = {
 }
 for use, name in pictures.items():
     width, height, kind, pixels = picture(name)
-    if use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
-    if use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
+    if HAS_SCREEN and use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
+    if HAS_SCREEN and use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
     changes[use] = {"m_Name": name, "m_IsAlphaChannelOptional": False, "m_Width": width, "m_Height": height, "m_CompleteImageSize": len(pixels), "m_TextureFormat": kind,
                     "m_MipCount": int(math.log2(max(width, height))) + 1, "m_IsReadable": False, "m_StreamingMipmaps": False, "m_ImageCount": 1, "m_TextureDimension": 2,
                     "m_TextureSettings": dict(m_FilterMode=1, m_Aniso=4, m_MipBias=0., m_WrapU=0, m_WrapV=0, m_WrapW=0), "m_LightmapFormat": 3 if use == "normal" else 0,

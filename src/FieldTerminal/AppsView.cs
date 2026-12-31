@@ -6,11 +6,11 @@ using UnityEngine.UI;
 namespace FieldTerminal;
 
 /// <summary>The pictures in apps.png, in this order. The first ten belong to the sections of the settings.</summary>
-internal enum AppSign { Camera, Light, Look, Screen, Hold, Sound, Weather, Mouse, Map, Reset, Gear, Disc, Ring, Pin, Cross }
+internal enum AppSign { Camera, Light, Look, Screen, Hold, Sound, Weather, Mouse, Map, Reset, Gear, Disc, Ring, Pin, Cross, Snake = 16 }
 
 /// <summary>
 /// The fifth page. First the apps: round signs that the player pins and arranges. Behind one of them are the settings: a list of their
-/// sections, with the mouse on top, and behind each its lines, see SettingsView.
+/// sections, with the mouse on top, and behind each its lines, see SettingsView. Another one may be a game, see SnakeView.
 /// </summary>
 internal sealed class AppsView
 {
@@ -20,6 +20,8 @@ internal sealed class AppsView
 
     /// <summary>With the original colours each has its own. With a theme they are shades of that one's.</summary>
     private static readonly int[] Colours = [0x46566A, 0xE0A21B, 0x8E5BD0, 0x2F7FE0, 0x1FA58F, 0xE0457B, 0x38A9D8, 0x5A5FD6, 0x3FA652, 0xD8483C, 0x7C838C];
+
+    private const int SnakeColour = 0x2E8B45;
 
     private readonly record struct App(string Id, string Name, AppSign Sign, PdaOption? Line, string? Section);
 
@@ -81,6 +83,8 @@ internal sealed class AppsView
     private float _step;
     private float _keysX = float.NaN, _keysY; // where the pointer was then
     private bool _byKeys; // the last one was picked with the keys, so it has the ring without the pointer
+    private readonly SnakeView _snake;
+    private bool _hasSnake;
     private bool _fromHome; // the section was opened by an app of its own
     private string _state = "";
 
@@ -95,14 +99,18 @@ internal sealed class AppsView
         return image;
     }
 
-    private static void Set(RawImage image, AppSign sign) => image.uvRect = new Rect((int)sign % 8 / 8f, (int)sign < 8 ? 0.5f : 0f, 1f / 8f, 0.5f);
+    private static void Set(RawImage image, AppSign sign) => image.uvRect = new Rect((int)sign % 8 / 8f, 1f - ((int)sign / 8 + 1) / 3f, 1f / 8f, 1f / 3f);
+
+    /// <summary>The disc in the pictures, as large as it is and without the edge around it.</summary>
+    internal static Rect DiscPart { get; } = new((int)AppSign.Disc % 8 / 8f + 1f / 8f / 96f, 1f - ((int)AppSign.Disc / 8 + 1) / 3f + 1f / 3f / 96f, 94f / 96f / 8f, 94f / 96f / 3f);
 
     /// <param name="lines">What shows one section. It is there only while one is open.</param>
     /// <param name="shown">Whether the page is open.</param>
     /// <param name="before">The same page before it was made anew: what was open and picked stays so.</param>
-    public AppsView(PdaScreen screen, RectTransform panel, GameObject lines, AppBoard board, IReadOnlyList<PdaOption> options, Func<bool> shown, Action changed, AppsView? before)
+    public AppsView(PdaScreen screen, RectTransform panel, GameObject lines, SnakeView snake, AppBoard board, IReadOnlyList<PdaOption> options, Func<bool> shown, Action changed, AppsView? before)
     {
         (_screen, _skin, _lines, _board, _options, _changed) = (screen, screen.Skin, lines, board, options, changed);
+        _snake = snake;
         if (before != null) (Place, _app, _entry, _first, _fromHome) = (before.Place, before._app, before._entry, before._first, before._fromHome);
         _seen = _first;
         float wide = _skin.Wide, high = _skin.High;
@@ -199,13 +207,14 @@ internal sealed class AppsView
     // ---- where the player is
 
     /// <summary>What the line under the tabs says.</summary>
-    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", _ => _screen.Options.Cursor.Section };
+    public string Title => Place switch { AppPlace.Home => IsArranging ? "Arrange apps" : "Apps", AppPlace.List => "Settings", AppPlace.Snake => AppNames.Snake, _ => _screen.Options.Cursor.Section };
     /// <summary>Where the way back leads. Null: nowhere.</summary>
-    public string? Before => Place == AppPlace.Home ? null : Place == AppPlace.List || _fromHome ? "Apps" : "Settings";
+    public string? Before => Place == AppPlace.Home ? null : Place is AppPlace.List or AppPlace.Snake || _fromHome ? "Apps" : "Settings";
 
     public string Where => Place switch
     {
         AppPlace.Home => $"on the app {Picked?.Name}{(IsArranging ? ", arranging" : "")}", AppPlace.List => $"on the list, {(_entry == 0 ? "mouse" : Sections.ElementAtOrDefault(_entry - 1))}",
+        AppPlace.Snake => _snake.Where,
         _ => $"on {_screen.Options.Cursor.Section} / {_screen.Options.Cursor.Selected.Name}",
     };
 
@@ -221,6 +230,8 @@ internal sealed class AppsView
         (_seen, _fits) = (_first, default);
         _home.gameObject.SetActive(place == AppPlace.Home);
         _list.gameObject.SetActive(place == AppPlace.List);
+        if (_snake.Page.activeSelf != (place == AppPlace.Snake)) _snake.Page.SetActive(place == AppPlace.Snake);
+        if (place == AppPlace.Snake) _snake.Open();
         if (_lines.activeSelf != (place == AppPlace.Section)) _lines.SetActive(place == AppPlace.Section);
         PdaScreen.Touched = true;
         _state = "";
@@ -245,7 +256,8 @@ internal sealed class AppsView
     public void Back()
     {
         if (Place == AppPlace.Home) return;
-        Go(Place == AppPlace.List || _fromHome ? AppPlace.Home : AppPlace.List);
+        if (Place == AppPlace.Snake && _snake.Back()) return;
+        Go(Place is AppPlace.List or AppPlace.Snake || _fromHome ? AppPlace.Home : AppPlace.List);
         ActionLog.Did($"back, {Where}");
     }
 
@@ -284,7 +296,7 @@ internal sealed class AppsView
         ByKeys();
         if (Place == AppPlace.Home) return Step(side, 0);
         // The mouse is as wide as the whole list.
-        if (Place == AppPlace.Section || side < 0 && (_entry == 0 || _entry % 2 == 1)) { if (side < 0) Back(); return side < 0; }
+        if (Place is AppPlace.Section or AppPlace.Snake || side < 0 && (_entry == 0 || _entry % 2 == 1)) { if (side < 0) Back(); return side < 0; }
         return _entry > 0 && _entry % 2 == 1 && _entry < Sections.Count && Enter(_entry + 1) || side < 0 && Enter(_entry - 1);
     }
 
@@ -293,11 +305,12 @@ internal sealed class AppsView
     {
         AppPlace.Home => Step(0, direction),
         AppPlace.List => Enter(direction > 0 ? _entry == 0 ? 1 : _entry + 2 <= Sections.Count ? _entry + 2 : (_entry + 1) / 2 < (Sections.Count + 1) / 2 ? Sections.Count : _entry : Math.Max(0, _entry - 2)),
+        AppPlace.Snake => _snake.Move(direction),
         _ => _screen.Options.Cursor.Move(direction),
     };
 
     /// <summary>The wheel: one after the other. With the pointer the page itself goes up and down, as pages do, and what it points at is picked.</summary>
-    public bool Roll(int direction) => Place switch { AppPlace.Home => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => !Plugin.Settings.UsesPointer.Value && Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), _ => _screen.Options.Roll(direction) };
+    public bool Roll(int direction) => Place switch { AppPlace.Home => Plugin.Settings.UsesPointer.Value ? Scroll(_first + direction) : Step(direction, 0, true), AppPlace.List => !Plugin.Settings.UsesPointer.Value && Enter(Math.Clamp(_entry + direction, 0, Sections.Count)), AppPlace.Snake => _snake.Move(direction), _ => _screen.Options.Roll(direction) };
 
     private bool Enter(int entry)
     {
@@ -324,6 +337,10 @@ internal sealed class AppsView
         return true;
     }
 
+    /// <summary>A game is going on: the keys steer it, and do nothing else.</summary>
+    public bool IsPlaying => Place == AppPlace.Snake && _snake.Steers;
+    public bool Steer(SnakeWay way) => IsPlaying && _snake.Steer(way);
+
     private void Reveal() => _first = AppGrid.Reveal(_first, _app, _apps.Count, Grid.Columns, Grid.Rows);
 
     private bool Scroll(int first)
@@ -345,6 +362,7 @@ internal sealed class AppsView
     public void Press()
     {
         if (Place == AppPlace.Section) { _screen.Options.Step(1, true); return; }
+        if (Place == AppPlace.Snake) { _snake.Press(); return; }
         if (Place == AppPlace.List)
         {
             if (_entry == 0) { Plugin.Settings.UsesPointer.Value = !Plugin.Settings.UsesPointer.Value; _changed(); Fill(); }
@@ -357,6 +375,7 @@ internal sealed class AppsView
         if (Picked is not { } app) return;
         ActionLog.Did($"app {app.Name}");
         if (app.Section != null) Open(app.Section, true);
+        else if (app.Id == AppNames.Snake) Go(AppPlace.Snake);
         else if (app.Line == null) Go(AppPlace.List);
         else if (app.Line.IsButton || app.Line.IsOn() != null) { if (app.Line.Step(1, true) && !app.Line.IsButton) _changed(); Fill(); }
         else
@@ -377,6 +396,7 @@ internal sealed class AppsView
             else Remove(_app);
             return;
         }
+        if (Place == AppPlace.Snake) return;
         string? name = Place == AppPlace.Section ? _screen.Options.Cursor.Selected.Name : _entry == 0 ? "Mouse pointer" : Sections.ElementAtOrDefault(_entry - 1);
         bool? pinned = Place == AppPlace.Section ? _screen.Options.Pin() : _entry == 0 ? _options.FirstOrDefault(IsMouse) is { } mouse ? _board.Toggle(AppNames.Of(mouse)) : null : name is null or "Reset" ? null : _board.Toggle(AppNames.Of(name));
         if (pinned is { } on) ActionLog.Did($"{name} {(on ? "pinned to" : "taken from")} the apps");
@@ -386,7 +406,7 @@ internal sealed class AppsView
 
     private void Remove(int at)
     {
-        if (at < 0 || at >= _apps.Count || _apps[at].Id == AppNames.Settings) return;
+        if (at < 0 || at >= _apps.Count || AppNames.Stays(_apps[at].Id)) return;
         ActionLog.Did($"{_apps[at].Name} taken from the apps");
         _board.Toggle(_apps[at].Id);
         _app = at; // or the page would go to the one that was picked before
@@ -404,13 +424,15 @@ internal sealed class AppsView
         return Place switch
         {
             AppPlace.Home => [(ok, "Open"), ($"Hold {ok}", "Arrange")],
+            AppPlace.Snake when _snake.Steers => [(keys.Up.Value == KeyCode.UpArrow ? "Arrows" : "Direction keys", "Steer"), (ok, "Pause")],
+            AppPlace.Snake => [(ok, "Choose"), (left, "Back")],
             AppPlace.List => [(ok, _entry == 0 ? "Switch" : "Open"), ($"Hold {ok}", "Pin"), (left, "Back")],
             _ => [(ok, "Change"), ($"Hold {ok}", "Pin"), (left, "Back")],
         };
     }
 
     /// <summary>Changes with what Hints says.</summary>
-    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0);
+    public int HintState => HashCode.Combine(Place, IsArranging, Place == AppPlace.List && _entry == 0, Place == AppPlace.Snake && _snake.Steers);
 
     // ---- the bar beside the window
 
@@ -442,7 +464,7 @@ internal sealed class AppsView
             Vector2 corner = _cells[app % _cells.Count].Root.anchoredPosition, badge = BadgeAt;
             (_grabX, _grabY) = (x - corner.x, y + corner.y);
             float dx = _grabX - badge.x, dy = _grabY - badge.y;
-            if (IsArranging && dx * dx + dy * dy < BadgeSize * BadgeSize * 0.6f && _apps[app].Id != AppNames.Settings) { Remove(app); return; }
+            if (IsArranging && dx * dx + dy * dy < BadgeSize * BadgeSize * 0.6f && !AppNames.Stays(_apps[app].Id)) { Remove(app); return; }
             _app = _holds = app;
             Fill();
             return;
@@ -487,6 +509,9 @@ internal sealed class AppsView
     public bool Update()
     {
         if (Place == AppPlace.Section) return _screen.Options.Update();
+        // The app belongs to one PDA, and this may be another.
+        if (Place == AppPlace.Snake && !_screen.HasSnake) Go(AppPlace.Home);
+        if (Place == AppPlace.Snake) return _snake.Update();
         _step = Time.deltaTime;
         bool changed = Fill();
         _step = 0f;
@@ -497,12 +522,14 @@ internal sealed class AppsView
     private void Read()
     {
         IReadOnlyList<string> board = _board.All;
-        if (ReferenceEquals(board, _readFrom) && ReferenceEquals(_options, _readOf)) return;
-        (_readFrom, _readOf) = (board, _options);
+        bool snake = _screen.HasSnake;
+        if (ReferenceEquals(board, _readFrom) && ReferenceEquals(_options, _readOf) && snake == _hasSnake) return;
+        (_readFrom, _readOf, _hasSnake) = (board, _options, snake);
         var all = new List<App>();
         foreach (string id in board)
         {
             if (id == AppNames.Settings) { all.Add(new(id, "Settings", AppSign.Gear, null, null)); continue; }
+            if (id == AppNames.Snake && AppNames.Stays(id)) { if (snake) all.Add(new(id, "Snake", AppSign.Snake, null, null)); continue; }
             if (_options.FirstOrDefault(o => AppNames.Of(o) == id) is { } line) all.Add(new(id, id == AppNames.Camera ? "Camera" : IsMouse(line) ? "Mouse pointer" : line.Name, SignOf(line.Section), line, null));
             else if (_options.FirstOrDefault(o => AppNames.Of(o.Section) == id) is { } first) all.Add(new(id, first.Section, SignOf(first.Section), null, first.Section));
         }
@@ -525,7 +552,7 @@ internal sealed class AppsView
     /// <summary>The ground of a sign and what is drawn on it.</summary>
     private (Color Ground, Color Sign) Colour(AppSign sign, int place)
     {
-        if (Plugin.Settings.ColoursApps) return (Palette.Seen(Colours[(int)sign]), Palette.Seen(0xF7F7F7));
+        if (Plugin.Settings.ColoursApps) return (Palette.Seen(sign == AppSign.Snake ? SnakeColour : Colours[(int)sign]), Palette.Seen(0xF7F7F7));
         int accent = _screen.Colours.Accent;
         bool dark = (accent >> 16 & 255) * 0.3f + (accent >> 8 & 255) * 0.59f + (accent & 255) * 0.11f > 128f;
         return (Palette.Seen(Mix(accent, 0x0D0D0D, dark ? 0.09f * place : 0.06f + 0.13f * place)), Palette.Seen(dark ? 0x0D0D0D : 0xF7F7F7));
@@ -541,7 +568,7 @@ internal sealed class AppsView
     /// <summary>Draws what is different now. The page follows everything that may have been changed elsewhere, too.</summary>
     public bool Fill()
     {
-        if (Place == AppPlace.Section) return false;
+        if (Place is AppPlace.Section or AppPlace.Snake) return false;
         Settings set = Plugin.Settings;
         _entry = Math.Clamp(_entry, 0, Sections.Count);
         if (Place == AppPlace.Home)
@@ -614,7 +641,7 @@ internal sealed class AppsView
             if (lit) cell.RingColour = (IsArranging || _drags) && picked ? Palette.Accent : picked ? Palette.Text : Palette.Ash;
             if (cell.Ring != null) { cell.Ring.enabled = cell.Glow > 0f; cell.Ring.color = new Color(cell.RingColour.r, cell.RingColour.g, cell.RingColour.b, cell.Glow); }
 
-            var look = new Look(app, app.Line?.Part() != null ? app.Line.Value() : "", app.Line?.IsOn() == false, lit, lifted, IsArranging && app.Id != AppNames.Settings, (n % columns + n / columns) % 4, Size, Plugin.Settings.ColourChoice, Palette.Accent);
+            var look = new Look(app, app.Line?.Part() != null ? app.Line.Value() : "", app.Line?.IsOn() == false, lit, lifted, IsArranging && !AppNames.Stays(app.Id), (n % columns + n / columns) % 4, Size, Plugin.Settings.ColourChoice, Palette.Accent);
             if (look != cell.Drawn) Dress(cell, look, a);
         }
         bool room = _apps.Count <= columns && !IsArranging;

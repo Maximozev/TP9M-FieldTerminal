@@ -13,14 +13,14 @@ internal static class AppTests
         {
             string text = AppNames.Usual;
             var board = new AppBoard(() => text, t => text = t);
-            Same("Camera//Photo or video,Settings", string.Join(",", board.All));
+            Same("Camera//Photo or video,Settings,Snake", string.Join(",", board.All));
             string sound = AppNames.Of("Sound"), ink = AppNames.Of(Line("General", "ink").In("Map"));
             Same("Sound/", sound); Same("Map/General/ink", ink);
-            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|Sound/|Map/General/ink", text);
+            True(board.Toggle(sound), "pinned"); True(board.Toggle(ink), "pinned too"); Same($"{AppNames.Usual}|Snake|Sound/|Map/General/ink", text);
             True(board.Move(ink, AppNames.Camera), "to the front"); Same("Map/General/ink", board.All[0]); Same(AppNames.Camera, board.All[1]);
-            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[3]); Same(sound, board.All[2]);
+            True(board.Move(ink, sound), "to the end"); Same("Map/General/ink", board.All[4]); Same(sound, board.All[3]);
             True(!board.Move(ink, ink) && !board.Move("x", ink), "nothing to move");
-            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 3, "gone");
+            True(!board.Toggle(sound), "taken away"); True(!board.Has(sound) && board.All.Count == 4, "gone");
             True(board.Toggle(AppNames.Settings) && board.Has(AppNames.Settings), "the settings stay");
         });
         test("a layout from the file that is empty, doubled or without the settings still has the settings once", () =>

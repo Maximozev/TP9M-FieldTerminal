@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using FieldTerminal.Core;
 
 /// <summary>The damage on the screen.</summary>
@@ -8,73 +7,62 @@ static class ScreenDamageTests
 {
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
 
-    private static ScreenDamage Load(int set)
-    {
-        string at = AppContext.BaseDirectory;
-        while (!Directory.Exists(Path.Combine(at, "assets", "damage"))) at = Path.GetDirectoryName(at.TrimEnd(Path.DirectorySeparatorChar)) ?? throw new DirectoryNotFoundException("assets");
-        using var file = File.OpenRead(Path.Combine(at, "assets", "damage", $"screen_{set}.bin"));
-        return new ScreenDamage(file);
-    }
+    private static string Id(int i) => $"6771a{i:x8}3bc";
 
     private static double Seen(byte[] page) { long all = 0; for (int i = 3; i < page.Length; i += 4) all += page[i]; return all / 255.0 / (page.Length / 4); }
 
     public static void Run(Action<string, Action> test)
     {
-        test("the same PDA always has the same damage, and all looks are used", () =>
+        test("the same PDA always breaks the same way, and no two alike", () =>
         {
-            True(DamageLook.Of("66f0c1") == DamageLook.Of("66f0c1"), "the same");
-            var all = new Dictionary<DamageLook, int>();
-            for (int i = 0; i < 1600; i++) { DamageLook l = DamageLook.Of($"6771a{i:x8}3bc"); True(l.Set >= 0 && l.Set < DamageLook.Sets, "a set there is"); all[l] = all.TryGetValue(l, out int n) ? n + 1 : 1; }
-            True(all.Count == 16, $"{all.Count} looks"); foreach (int n in all.Values) True(n > 40, $"one has only {n}");
+            byte[] one = new ScreenDamage(Id(1)).Page(90), again = new ScreenDamage(Id(1)).Page(90);
+            True(one.AsSpan().SequenceEqual(again), "the same");
+            // Where the page is covered: two screens share no more than chance would give them.
+            var dark = new List<bool[]>();
+            for (int i = 0; i < 14; i++) { byte[] page = new ScreenDamage(i < 7 ? Id(i) : PdaCondition.BreakId(Id(0), i)).Page(90); var at = new bool[page.Length / 4]; for (int k = 0; k < at.Length; k++) at[k] = page[k * 4 + 3] > 128; dark.Add(at); }
+            double most = 0;
+            for (int a = 0; a < dark.Count; a++) for (int b = 0; b < a; b++) { int both = 0, any = 0; for (int k = 0; k < dark[a].Length; k += 3) { if (dark[a][k] && dark[b][k]) both++; if (dark[a][k] || dark[b][k]) any++; } most = Math.Max(most, (double)both / any); }
+            True(most < 0.6, $"two share {most:P0}");
+        });
+        test("chance is spread evenly, and the same in every version of .NET", () =>
+        {
+            var dice = new Dice(7); double sum = 0, square = 0; for (int i = 0; i < 20000; i++) { double n = dice.Normal(); sum += n; square += n * n; }
+            True(Math.Abs(sum / 20000) < 0.03 && Math.Abs(square / 20000 - 1) < 0.05, $"{sum / 20000}, {square / 20000}");
+            dice = new Dice(Dice.Seed("66f0c1")); string first = $"{dice.Of(1000000)} {dice.Of(1000000)} {dice.Of(1000000)}"; True(first == "512607 465798 649878", first);
         });
         test("a whole screen has step 0, a worn out one the last", () =>
         {
             True(ScreenDamage.StepOf(0f) == 0 && ScreenDamage.StepOf(-1f) == 0 && ScreenDamage.StepOf(float.NaN) == 0 && ScreenDamage.StepOf(1f) == ScreenDamage.Steps && ScreenDamage.StepOf(9f) == ScreenDamage.Steps, "ends");
             int last = 0; for (float w = 0f; w <= 1f; w += 0.001f) { int s = ScreenDamage.StepOf(w); True(s >= last && s - last <= 1, "one after the other"); last = s; }
         });
-        test("each set gets worse and worse, and most of the page stays readable", () =>
+        test("every screen gets worse and worse, and most of the page stays readable", () =>
         {
-            for (int set = 0; set < DamageLook.Sets; set++)
+            var failed = new List<string>();
+            System.Threading.Tasks.Parallel.For(0, 60, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
             {
-                ScreenDamage damage = Load(set); double last = -1;
-                True(Seen(damage.Page(0, new(set, false, false))) == 0, "a whole one");
-                foreach (int step in new[] { 15, 45, 70, 90 }) { double now = Seen(damage.Page(step, new(set, false, false))); True(now > last, $"set {set}, step {step}: {now:F4} after {last:F4}"); last = now; }
-                True(last > 0.2 && last < 0.5, $"set {set}: {last:P1} covered at the end"); True(Seen(damage.Page(70, new(set, false, false))) < 0.12, "easy to read until late");
-            }
+                var damage = new ScreenDamage(Id(i)); double last = -1; string bad = Seen(damage.Page(0)) == 0 ? "" : "not whole at first";
+                foreach (int step in new[] { 15, 45, 70, 90 }) { double now = Seen(damage.Page(step)); if (now <= last) bad += $" step {step}: {now:F4} after {last:F4}"; if (step == 70 && now > 0.13) bad += $" {now:P1} covered at 70"; last = now; }
+                if (last is < 0.10 or > 0.55) bad += $" {last:P1} covered at the end";
+                if (bad != "") lock (failed) failed.Add($"{i}:{bad}");
+            });
+            True(failed.Count == 0, string.Join("; ", failed));
         });
-        test("mirrored and turned over it is the same damage", () =>
-        {
-            ScreenDamage damage = Load(1); const int W = ScreenDamage.Wide, H = ScreenDamage.High;
-            byte[] a = damage.Page(80, new(1, false, false)), b = damage.Page(80, new(1, true, true));
-            // The light always comes from the same side, so a piece that was a little bright can be a little dark there. The marks themselves are the same.
-            int marks = 0;
-            for (int y = 0; y < H; y += 7) for (int x = 0; x < W; x += 5)
-            {
-                int one = a[(y * W + x) * 4 + 3], two = b[((H - 1 - y) * W + W - 1 - x) * 4 + 3]; if (one > 128) marks++;
-                True(Math.Abs(one - two) <= 0.24f * 255f + 1f, $"{x}, {y}: {one} and {two}");
-            }
-            True(marks > 1000, $"only {marks} marks");
-        });
-        test("whole glass is flat, and its pieces lean more and more ways, also mirrored and turned over", () =>
+        test("whole glass is flat, and its pieces lean more and more ways", () =>
         {
             const int W = ScreenDamage.GlassWide, H = ScreenDamage.GlassHigh;
-            for (int set = 0; set < DamageLook.Sets; set++)
+            for (int i = 0; i < 6; i++)
             {
-                ScreenDamage damage = Load(set); byte[] whole = damage.Relief(0, new(set, false, false)); True(whole.Length == ScreenDamage.Bytes(W, H), "length");
-                for (int i = 0; i < whole.Length; i += 4) True(whole[i] == 255 && whole[i + 1] == 128 && whole[i + 2] == 255 && whole[i + 3] == 128, "not flat");
-                int Ways(byte[] relief) { var ways = new HashSet<int>(); for (int y = 3; y < H; y += 6) for (int x = 3; x < W; x += 6) { int i = (y * W + x) * 4; ways.Add(relief[i + 1] << 8 | relief[i + 3]); } return ways.Count; }
-                byte[] worn = damage.Relief(90, new(set, false, false)); int early = Ways(damage.Relief(50, new(set, false, false))), late = Ways(worn);
-                True(late > 80 && late > early, $"set {set}: {early} ways, then {late}");
-                byte[] turned = damage.Relief(90, new(set, true, true)); int off = 0, all = 0;
-                for (int y = 2; y < H - 2; y += 5) for (int x = 2; x < W - 2; x += 5) for (int k = 1; k < 4; k += 2) { all++; if (Math.Abs(worn[(y * W + x) * 4 + k] + turned[((H - 1 - y) * W + W - 1 - x) * 4 + k] - 255) > 2) off++; }
-                True(off == 0, $"set {set}: {off} of {all} lean the wrong way when it is turned over");
+                var damage = new ScreenDamage(Id(i)); byte[] whole = damage.Relief(0); True(whole.Length == ScreenDamage.Bytes(W, H), "length");
+                for (int k = 0; k < whole.Length; k += 4) True(whole[k] == 255 && whole[k + 1] == 128 && whole[k + 2] == 255 && whole[k + 3] == 128, "not flat");
+                int Ways(byte[] relief) { var ways = new HashSet<int>(); for (int y = 3; y < H; y += 6) for (int x = 3; x < W; x += 6) { int k = (y * W + x) * 4; ways.Add(relief[k + 1] << 8 | relief[k + 3]); } return ways.Count; }
+                int early = Ways(damage.Relief(50)), late = Ways(damage.Relief(90)); True(late > 60 && late > early, $"{i}: {early} ways, then {late}");
             }
         });
         test("the glass keeps its dust, and has all smaller copies", () =>
         {
             const int W = ScreenDamage.GlassWide, H = ScreenDamage.GlassHigh;
             var dust = new byte[W * H * 2]; for (int i = 0; i < dust.Length; i++) dust[i] = (byte)(i % 2 == 0 ? 40 : 90);
-            ScreenDamage damage = Load(2); byte[] whole = damage.Glass(0, new(2, false, false), dust), worn = damage.Glass(90, new(2, false, false), dust);
+            var damage = new ScreenDamage(Id(2)); byte[] whole = damage.Glass(0, dust), worn = damage.Glass(90, dust);
             True(whole.Length == ScreenDamage.Bytes(W, H) && ScreenDamage.Bytes(1, 1) == 4 && ScreenDamage.Bytes(4, 2) == 32 + 8 + 4, "length");
             for (int i = 0; i < whole.Length; i += 4) True(whole[i] == 40 && whole[i + 3] == 90, "only dust");
             int marks = 0; for (int i = 0; i < W * H * 4; i += 4) { True(worn[i] >= 40 && worn[i + 3] >= 90, "less than the dust"); if (worn[i] > 60) marks++; }
