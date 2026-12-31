@@ -128,7 +128,7 @@ internal sealed class Settings(ConfigFile c)
     // A letter, so it works on small keyboards without an F row and on any layout.
     public readonly ConfigEntry<KeyCode> Key = c.Bind("Keys", "PDA key", KeyCode.J, "Take the PDA out or put it away.");
     public readonly ConfigEntry<bool> TabCloses = c.Bind("Keys", "Inventory key closes the PDA", true,
-        Inside("The game's inventory key (Tab) puts the PDA away, like the PDA key. Off: that key does nothing while the PDA is out."));
+        Inside("The game's inventory key (Tab) goes back one step on the PDA, also out of the camera, and puts it away from the main screen. Off: it only goes back."));
     public readonly ConfigEntry<bool> Glance = c.Bind("Screen", "Quick look while the key is held", true, "Hold the PDA key and the PDA comes up in your left hand, with your gun in the right one, also a rifle. It goes away when you let go of the key, aim or fire. A short press takes it out as before.");
     public readonly ConfigEntry<bool> Pinging = c.Bind("Map", "Marks on the map", true, Inside("Mark places on the map with the key for it. In a FIKA raid your friends see your mark on their PDA and you see theirs. Off: you see none, and hear of none."));
     public readonly ConfigEntry<KeyCode> Ping = c.Bind("Keys", "Mark a place", KeyCode.RightShift, "Marks the place that you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. Works with one hand on the PDA too.");

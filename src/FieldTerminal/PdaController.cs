@@ -825,6 +825,8 @@ public sealed partial class PdaController : MonoBehaviour
         }
         bool inventory = _inventoryKey, number = _numberKey, pressed = Input.GetKeyDown(keys.Key.Value) && !_glance.Waits || _glanceKey || number || _installDraws;
         _inventoryKey = false;
+        if (inventory && !pressed && GoesBack(now)) inventory = false;
+        else if (inventory && !Plugin.Settings.TabCloses.Value) { inventory = false; RefuseInventory(); }
         if (WeaponComes && !_installDraws)
         {
             // The game would bring the weapon up over the PDA. So the weapon arrives first, and then the PDA comes; pressed once more it stays away.
@@ -1301,11 +1303,38 @@ public sealed partial class PdaController : MonoBehaviour
     internal bool TakesInventoryKey()
     {
         if (_rules.Mode == PdaMode.Hidden || !IsOut) { KeepAway("inventory key"); return false; }
-        if (Plugin.Settings.TabCloses.Value) { _inventoryKey = true; return true; }
+        _inventoryKey = true; // ReadKeys goes a step back with it, or puts the PDA away
+        return true;
+    }
+
+    private void RefuseInventory()
+    {
+        if (_rules.Mode == PdaMode.Hidden) return;
         ActionLog.Did("inventory key, refused: the PDA is out");
         _rules.Refuse("Put the PDA away first");
         _sounds.Refused();
         _nextStatus = 0f;
+    }
+
+    /// <summary>The inventory key goes one step back first: out of the camera, a question, the layers list, a page of the apps.</summary>
+    /// <returns>False: there is nothing to go back from, so the key puts the PDA away.</returns>
+    private bool GoesBack(PlayerContext now)
+    {
+        if (_screen == null || _low || _picks.IsOpen) return false;
+        bool ready = _lens.IsOpen ? CanFilm && (!now.LongAction || IsBeside) : !now.LongAction && (CanUse || BesideReady);
+        if (!ready) return false;
+        RunPressed(); // pressed faster than a thumb: this key counts from where the one before leads
+        if (_screen == null) return false;
+        const string key = "inventory key";
+        if (_lens.IsOpen) Press(Deed.Back, key, () => CloseCamera(key)); // a video ends and is saved
+        else if (UpdateShows)
+        {
+            if (_update.Stage != UpdateStage.Ask) return false;
+            Press(Deed.Back, key, () => AnswerUpdate(false));
+        }
+        else if (_page == PdaPage.Map && _screen.Layers.IsOpen) Press(Deed.Back, key, () => { _screen?.Layers.Close(key); _contentMoves = 3; });
+        else if (_page == PdaPage.Settings && _screen.Apps.HasBack) Press(Deed.Back, key, () => { if (_page == PdaPage.Settings) _screen?.Apps.StepBack(); _contentMoves = 3; });
+        else return false;
         return true;
     }
 

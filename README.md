@@ -86,7 +86,7 @@ The [release](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/tag/v1.1
 | `]` | Camera. Left click or `Enter`: photo, or start and stop a video. Wheel: zoom. Hold the right mouse button for the pointer. |
 | `[` | Light on the back, with the pistol out |
 | `-` / `=` | Screen darker or brighter |
-| `Tab` | Put it away. You can switch this off. |
+| `Tab` | One step back: out of the camera, or from a setting to the app screen. From there, and from the other pages, it puts the PDA away. You can switch that off. |
 
 - Most of these need both hands on the PDA. With the pistol out, `R` reloads it as usual.
 - The inventory stays closed until the PDA is away. `Tab` stands for the key you use for the inventory.
