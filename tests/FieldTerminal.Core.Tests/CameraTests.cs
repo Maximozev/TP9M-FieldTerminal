@@ -254,6 +254,9 @@ internal static class CameraTests
                 True(photo[0] > photo[photo.Length - 1], $"{light} is upside down"); if (light >= 0.02f) True(photo.Average(b => (int)b) is > 60 and < 215, $"{light}: {photo.Average(b => (int)b)}");
             }
             True(Darkroom.Develop(Seen(48, 32, (_, _) => 0f), 48, 32) == null, "nothing seen at all");
+            // A thermal picture is as bright as it was made: neither a cold nor a hot one is lifted or lowered.
+            byte[] cold = Darkroom.Develop(Seen(48, 32, (_, y) => y >= 16 ? 0.02f : 0.9f), 48, 32, null, Darkroom.Heat)!, hot = Darkroom.Develop(Seen(48, 32, (_, y) => y >= 16 ? 0.9f : 0.9f), 48, 32, null, Darkroom.Heat)!;
+            True(cold[48 * 31 * 3] == hot[48 * 31 * 3] && hot[0] is > 225 and < 255 && cold[0] < 70, $"{cold[0]} {cold[48 * 31 * 3]} {hot[0]}");
             for (float x = 0f, before = -1f; x < 4f; x += 0.01f) { float y = Darkroom.Curve(x); True(y >= before && y is >= 0f and <= 1f, $"curve at {x}"); before = y; }
         });
         test("the file is a right PNG, and never takes the place of another", () =>

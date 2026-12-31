@@ -164,10 +164,11 @@ internal sealed partial class PdaSounds
         else if (stage == UpdateStage.Stopped) Refused();
     }
 
-    /// <summary>In the game: an apple, a golden one, the end, and the end with a new best.</summary>
-    public void Snake(SnakeCue cue)
+    /// <summary>In a game: an apple or full rows, a golden one or four rows, a piece that lies, the end, and the end with a new best.</summary>
+    public void Game(GameCue cue)
     {
-        if (cue != SnakeCue.None) Own(cue switch { SnakeCue.Eat => "pda_snake_eat", SnakeCue.Bonus => "pda_snake_bonus", SnakeCue.Record => "pda_snake_record", _ => "pda_snake_crash" });
+        if (cue == GameCue.Set) Scroll();
+        else if (cue != GameCue.None) Own(cue switch { GameCue.Eat => "pda_snake_eat", GameCue.Bonus => "pda_snake_bonus", GameCue.Record => "pda_snake_record", _ => "pda_snake_crash" });
     }
 
     /// <summary>Something new in the diary.</summary>

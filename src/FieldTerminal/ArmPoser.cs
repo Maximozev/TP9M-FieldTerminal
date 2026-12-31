@@ -421,7 +421,7 @@ internal sealed class ArmPoser
     {
         float sunk = Mathf.Max(next.Near, now.Sunk);
         (float x, float y, float z) = On.Unit.JoinsFrom;
-        (Shape stick, Vector3 atPort) = Sticks[now.Drive == UsbDrive.Slider ? 1 : 0];
+        (Shape stick, Vector3 atPort) = Sticks[DriveLooks.Of(now.Drive) == UsbDrive.Slider ? 1 : 0];
         // The stick turns around the fingertips, with the hand.
         Quaternion lies = device.rotation, turned = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll), hand = turned * Mirrored(stick.Hand);
         Vector3 wrist = new Vector3(now.X, now.Y, now.Z) + turned * new Vector3(-stick.Wrist.x, stick.Wrist.y, stick.Wrist.z);

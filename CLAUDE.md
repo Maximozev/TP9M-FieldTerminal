@@ -90,7 +90,10 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev44`, the only dev post; confirmed in game on 5.0; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
+- **1.1.1, dev build 46** (2026-12-30, 4.1 and 5.0 alike; zips `-dev46-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev46`, the only dev post; not run in the game yet; holds build 45 too): Snake answers at once, the game Falling Blocks, the thermal camera (all Joel's wish). How is in the CLAUDE.md of `dev`.
+  - **Sweep of the code of both versions** (2026-12-31, Joel's wish; in the zips of build 46), what it fixed: a game drew a key press only at the next look, ten times a second, when nothing else moved (`Apps.IsPlaying` in `UpdateScreen`; test in part 51); a photo taken right after thermal was switched had the other picture (`BackCamera`, `_heated` against `_shoots ? _heats : Heats`); a dot in the "next" box of Falling Blocks before the first round; `CarriedPda.Look` searched the gear each time when PDAs need no batteries. Garbage a frame while the PDA is away: 208 to 72 bytes (part 33): no `ToString` of an enum and no capturing lambda in anything that runs each frame.
+- **1.1.1, dev build 45** (2026-12-30, 4.1 and 5.0 alike; zips `-dev45-` in `dist`, installed for Joel; never posted, in build 46; not run in the game yet): the pinned setting "Map from" is called "Map Type" among the apps, no longer "Map" (Joel's wish: it opens the choice of map mod, not the map).
+- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, its post is gone since build 46 is up; confirmed in game on 5.0; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
 - **1.1.1, dev build 43** (2026-12-30, 4.1 and 5.0 alike; zips `-dev43-` in `dist`, installed for Joel; never posted, in build 44; confirmed in game on 5.0): the flashlight and the light for videos go out as soon as the PDA goes down for a reload, or anything else that takes both hands, and come back when it is in its place (`stays` in `UpdateTorch`). Before, the first one went out half way down and the second one never (Joel: it looked janky).
 - **1.1.1, dev build 42** (2026-12-30; zips `-dev42-` in `dist`, installed for Joel; pushed, its post is gone since build 44 is up; confirmed in game on 5.0): a used drive that comes back after an unsaved raid goes away, the same as on 5.0. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 41** (2026-12-30; zips `-dev41-` in `dist`, installed for Joel; pushed, its post is gone since build 42 is up; confirmed in game on 5.0): hold `R` to choose a battery or a USB drive, and no bars for updates on the icon, the same as on 5.0. A drive from the inventory now also makes the one in the port come out first. How is in the CLAUDE.md of `dev`.
@@ -411,7 +414,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev44
+python tools/package.py dev46
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

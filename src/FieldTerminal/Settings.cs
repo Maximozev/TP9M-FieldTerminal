@@ -166,6 +166,8 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Off: the PDA has neither. To get it back, switch this on here.");
     /// <summary>The best points, the speed and the walls, see SnakeApp.</summary>
     public readonly ConfigEntry<string> Snake = c.Bind("Apps", "Snake", "", Inside("Your best score in Snake, and how you play it."));
+    /// <summary>The best points, the speed and the shadow, see BlocksApp.</summary>
+    public readonly ConfigEntry<string> Blocks = c.Bind("Apps", "Falling Blocks", "", Inside("Your best score in Falling Blocks, and how you play it."));
     /// <summary>The apps and their order, see AppBoard.</summary>
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
     public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));

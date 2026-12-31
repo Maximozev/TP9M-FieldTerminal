@@ -72,7 +72,8 @@ internal sealed class PdaScreen
     /// <summary>The fifth page: the apps, and behind them the settings.</summary>
     public AppsView Apps { get; private set; } = null!;
     private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
-    internal bool HasSnake => _actions.HasSnake();
+    internal bool HasSnake => _actions.Has(DriveUpdates.Snake);
+    internal bool HasBlocks => _actions.Has(DriveUpdates.Blocks);
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
     public UpdateView Update { get; private set; } = null!;
@@ -331,9 +332,11 @@ internal sealed class PdaScreen
         Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, Lines, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
         yield return true;
         yield return true;
-        var snake = new SnakeView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Snake, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Snake, _actions.CanPlay, _actions.SnakeSound);
+        var snake = new SnakeView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Snake, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Snake, _actions.CanPlay, _actions.GameSound);
         yield return true;
-        Apps = new AppsView(this, fifth, lines.gameObject, snake, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
+        var blocks = new BlocksView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Blocks, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Blocks, _actions.CanPlay, _actions.GameSound);
+        yield return true;
+        Apps = new AppsView(this, fifth, lines.gameObject, snake, blocks, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
         yield return true;
         MakeFrame(_over);
         yield return true;
@@ -346,7 +349,7 @@ internal sealed class PdaScreen
         _foot = new FootBar(this, _over, Skin.Foot);
         yield return true;
         // Over all of it.
-        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, Viewfinder);
+        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, _actions.Heat, Viewfinder);
         yield return true;
         Update = new UpdateView(this, _over, _actions.AnswerUpdate, _actions.PickUpdate);
         Show(_page);

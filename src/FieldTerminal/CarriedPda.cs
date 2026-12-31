@@ -90,7 +90,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         PdaUnit? inHands = held();
         _nextLook = UnityEngine.Time.time + 0.5f;
         // Looking through a full backpack twice a second is not needed while the one in use works and is still there.
-        Item? known = !now && Source == PowerSource.Charged && _asked == null && (inHands == null || Unit == inHands) && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;
+        Item? known = !now && (Source == PowerSource.Charged || !NeedsBatteries) && _asked == null && (inHands == null || Unit == inHands) && _pda is { } last && IsOn(player.Equipment, last) ? _pda : null;
         _pda = _battery = null;
         _charge = null;
         Source = PowerSource.None;

@@ -862,6 +862,8 @@ public sealed partial class PdaController : MonoBehaviour
         if (_page == PdaPage.Settings && _screen.Apps.IsPlaying)
         {
             // A game cannot wait for a thumb: it turns at once, and the thumb follows as well as it can, as with the wheel.
+            _screen.Apps.Hold(Input.GetKey(keys.Left.Value), Input.GetKey(keys.Right.Value), Input.GetKey(keys.Down.Value));
+            bool thrown = Input.GetKeyDown(keys.LevelDown.Value) && _screen.Apps.Throw();
             SnakeWay? across = turn > 0 ? SnakeWay.Right : turn < 0 ? SnakeWay.Left : null, along = Input.GetKeyDown(keys.Up.Value) ? SnakeWay.Up : Input.GetKeyDown(keys.Down.Value) ? SnakeWay.Down : null, way = across ?? along;
             if (across is { } x && along is { } y)
             {
@@ -871,10 +873,10 @@ public sealed partial class PdaController : MonoBehaviour
             }
             else if (way is { } to) _screen.Apps.Steer(to);
             else if (OkDown(keys)) { _screen.Apps.Press(); _sounds.Pad(); _contentMoves = 3; }
-            else return;
+            else if (!thrown) return;
             _lastUse = Time.time;
             if (!CanPress) return;
-            Push(way switch { SnakeWay.Right => Deed.Right, SnakeWay.Left => Deed.Left, SnakeWay.Up => Deed.Up, SnakeWay.Down => Deed.Down, _ => Deed.Ok }, true);
+            Push(way switch { SnakeWay.Right => Deed.Right, SnakeWay.Left => Deed.Left, SnakeWay.Up => Deed.Up, SnakeWay.Down => Deed.Down, _ => thrown ? Deed.Down : Deed.Ok }, true);
             _byWheel = true;
             return;
         }
@@ -1138,13 +1140,15 @@ public sealed partial class PdaController : MonoBehaviour
         Flash = NextFlash,
         CameraKind = ChangeCameraKind,
         Steady = NextSteady,
+        Heat = ChangeHeat,
         AnswerUpdate = yes => AnswerUpdate(yes),
         PickUpdate = PickUpdate,
         Version = () => Installed.Version(PdaId),
         Snake = _snake,
-        HasSnake = HasSnake,
+        Blocks = _blocks,
+        Has = Has,
         CanPlay = () => !_longAction && (CanUse || BesideReady) && !_low && !UpdateShows && !_lens.IsOpen && !Cursor.visible && !GamePlayerOwner.IgnoreInput,
-        SnakeSound = cue => _sounds.Snake(cue),
+        GameSound = cue => _sounds.Game(cue),
     };
 
     /// <summary>For the log: what the page shows now.</summary>
@@ -1396,6 +1400,7 @@ public sealed partial class PdaController : MonoBehaviour
         int step = (Input.GetKeyDown(keys.Up.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Down.Value) ? 1 : 0);
         if (step != 0) Press(step > 0 ? Deed.Up : Deed.Down, step > 0 ? "up key" : "down key", () => ZoomCamera(step));
         if (Input.GetKeyDown(keys.Right.Value) && !_lens.IsFilming) Press(Deed.Right, "right key", ChangeCameraKind);
+        if (Input.GetKeyDown(keys.LevelUp.Value) && Has(DriveUpdates.Thermal)) Press(Deed.Up, "map level up key", ChangeHeat);
         if (wheel != 0f && !IsBeside) // there it belongs to the game
         {
             ZoomCamera(wheel * (keys.InvertScroll.Value ? -1f : 1f));
@@ -1451,6 +1456,15 @@ public sealed partial class PdaController : MonoBehaviour
         ActionLog.Did($"camera closed, {why}");
     }
 
+    /// <summary>The thermal picture, on a PDA with that update.</summary>
+    private void ChangeHeat()
+    {
+        if (!_lens.IsOpen || !Has(DriveUpdates.Thermal)) return;
+        _lens.Heat(!_lens.Heats);
+        _contentMoves = 3;
+        ActionLog.Did(_lens.Heats ? "thermal picture on" : "thermal picture off");
+    }
+
     private void ChangeCameraKind()
     {
         _lens.ChangeKind();
@@ -1495,6 +1509,8 @@ public sealed partial class PdaController : MonoBehaviour
         ActionLog.Goes("camera zoomed", () => $"{_lens.Zoom:F1} x");
     }
 
+    private (float Of, string Text) _zoomText = (-1f, "");
+
     /// <summary>After the PDA has been placed. It closes as soon as the hands or the screen are needed for something else.</summary>
     private void UpdateCamera(Transform eye, float dt)
     {
@@ -1509,14 +1525,17 @@ public sealed partial class PdaController : MonoBehaviour
                 if (why != null) CloseCamera(why);
             }
             if (_rules.Mode != PdaMode.TwoHanded || _poses.Phase != PosePhase.Holding) _lens.GiveBack();
+            bool heat = Has(DriveUpdates.Thermal);
+            if (_lens.Heats && !heat) _lens.Heat(false); // another PDA
             if (_lens.Update(eye.position, _device!.transform.TransformPoint(At(lens)), _lensWay = LensWay(eye, dt), IsBeside && _fight.Level > 0f, dt)) _contentMoves = 3;
             if (!_lens.IsOpen) return;
             CameraView view = _screen!.Viewfinder;
             if (view.LastShown != _lens.Last) view.Last(_lens.Last);
             Settings keys = Plugin.Settings;
             string note = _lens.Note;
-            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close";
-            view.Update($"{_lens.Zoom:F1} x", note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, dt);
+            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close{(heat ? $"   {FootBar.Name(keys.LevelUp.Value)}: thermal" : "")}";
+            if (_zoomText.Of != _lens.Zoom) _zoomText = (_lens.Zoom, $"{_lens.Zoom:F1} x");
+            view.Update(_zoomText.Text, note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, heat ? _lens.Heats : null, dt);
         }
         catch (Exception e)
         {
@@ -2129,7 +2148,10 @@ public sealed partial class PdaController : MonoBehaviour
     }
 
     /// <summary>The PDA that is out: the item itself, or without items the kind of device.</summary>
-    private string PdaId => CarriedPda.IsNeeded ? _item?.PdaId ?? "" : _model.Unit.Kind.ToString();
+    private string PdaId => CarriedPda.IsNeeded ? _item?.PdaId ?? "" : KindName;
+    private (PdaUnit Kind, string Name) _kindName = (PdaUnit.FieldPda, nameof(PdaUnit.FieldPda));
+    /// <summary>Asked for in every frame, so it is not made anew each time.</summary>
+    private string KindName => _kindName.Kind == _model.Unit.Kind ? _kindName.Name : (_kindName = (_model.Unit.Kind, _model.Unit.Kind.ToString())).Name;
     /// <summary>The drive is in the PDA that is out, and not in another one of its kind. A PDA that is on its way out of the gear has no ID.</summary>
     private bool StickIsHere => _stickIn == _model.Unit.Kind && (_stickPda == PdaId || PdaId.Length == 0);
     /// <summary>The shooting range works with copies of all items: what is installed there would be lost.</summary>
@@ -2175,15 +2197,23 @@ public sealed partial class PdaController : MonoBehaviour
     private static InstalledUpdates Installed => new(Plugin.Settings.Updates.Value);
     // Kept for as long as the raid: a game that waits is still there when the PDA comes out again.
     private readonly SnakeApp _snake = new(() => Plugin.Settings.Snake.Value, text => Plugin.Settings.Snake.Value = text);
+    private readonly BlocksApp _blocks = new(() => Plugin.Settings.Blocks.Value, text => Plugin.Settings.Blocks.Value = text);
     private bool _longAction; // as of the last look at the keys
-    private (string Text, string Pda, bool Has) _snakeOn = ("", "", false);
+    private readonly bool[] _has = new bool[DriveUpdates.All.Count];
+    private (string Text, string Pda) _hasFor = ("", "");
 
-    /// <summary>The page asks this in every frame, so the text is only read when it is another one.</summary>
-    private bool HasSnake()
+    /// <summary>The pages ask this in every frame, so the text is only read when it is another one.</summary>
+    private bool Has(DriveUpdate update)
     {
         (string text, string pda) = (Plugin.Settings.Updates.Value, PdaId);
-        if (_snakeOn.Text != text || _snakeOn.Pda != pda) _snakeOn = (text, pda, Installed.Has(pda, DriveUpdates.Snake));
-        return _snakeOn.Has;
+        if (_hasFor.Text != text || _hasFor.Pda != pda)
+        {
+            _hasFor = (text, pda);
+            InstalledUpdates installed = Installed;
+            for (int i = 0; i < _has.Length; i++) _has[i] = installed.Has(pda, DriveUpdates.All[i]);
+        }
+        for (int i = 0; i < _has.Length; i++) if (ReferenceEquals(DriveUpdates.All[i], update)) return _has[i];
+        return false;
     }
 
     /// <summary>The update has something on the screen that is out.</summary>
@@ -2478,7 +2508,7 @@ public sealed partial class PdaController : MonoBehaviour
                 if (_poses.Phase == PosePhase.Holding && _power.State == ScreenState.On) _watch.Notices.MarkRead(Plugin.Settings.DiaryObjectives.Value, Plugin.Settings.DiaryAchievements.Value);
                 break;
             case PdaPage.Stats: moving = _screen!.Stats.Update(_stats!.Page, _player!, dt); break;
-            case PdaPage.Settings: moving = look && _screen!.Apps.Update(); break;
+            case PdaPage.Settings: moving = (look || _screen!.Apps.IsPlaying) && _screen!.Apps.Update(); break; // a game answers a key in the very frame
         }
         if (_page != PdaPage.Stats) _screen!.Stats.Pause();
         _work.Note("page");
