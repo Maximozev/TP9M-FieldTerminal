@@ -8,7 +8,8 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. There should be no black shape in the middle of the glass any more, and snow on it should be as dark as the case. (RC1)
+- ⬜ **Ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. You should see yourself in the glass as a soft shape, not a black one, and snow on it should be as dark as the case. (RC1)
+- ⬜ **Reflections and Glass wear** under Screen in the PDA's settings: at 0% reflections the page should be clean, without splotches. More wear should mean less reflection. (RC1)
 - ⬜ **The F12 menu is in order:** four groups, Keys, In your hands, The PDA and Realism. Everything you changed before should still be set. (RC1)
 - ⬜ **Keys in the camera:** the line at the bottom should stay, and come back after a photo or a video. (RC1)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.

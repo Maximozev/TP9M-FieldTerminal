@@ -84,6 +84,8 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 - **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there it puts the PDA away. A video you are filming is saved.
 - **Shorter F12 menu,** about half as long and in four groups: Keys, In your hands, The PDA and Realism. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. Rarely used ones show up with "Advanced settings".
+- **"PDA type" is only in the settings file now,** `BepInEx/config/com.maximozev.fieldterminal.cfg`. If you play as "Original", without the item, that stays.
+- **Glass wear** takes away reflections too: clean glass mirrors the most
 - Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices
 - The first PDA is called TP-9M. It is the same item, so you keep yours.
 - New Russian lettering on the case
@@ -119,6 +121,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - Rain and snow were not wiped off while the camera was open
 - A PDA dropped in the snow turned white
 - With ray tracing (TraceSix and ReflectSix) there was a black shape in the middle of the glass, and snow on the PDA glowed
+- "Reflections" at 0% made the screen splotchy with ReflectSix
 - Metal cases had lines all over them
 - The light started a little in front of the PDA, not at its lamp
 - The rechargeable battery looked as if it was put in the wrong way round
@@ -129,7 +132,8 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 # Please try
 
-- ⬜ **Both, with ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. There should be no black shape in the middle of the glass, and snow on it should be as dark as the case.
+- ⬜ **Both, with ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. You should see yourself in the glass as a soft shape, not a black one, and snow on it should be as dark as the case.
+- ⬜ **Both, Reflections and Glass wear** under Screen in the PDA's settings: at 0% reflections the page should be clean, and more wear should mean less reflection
 - ⬜ **Both, the F12 menu:** four groups, Keys, In your hands, The PDA and Realism. Everything you changed before should still be set.
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one

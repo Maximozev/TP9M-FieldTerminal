@@ -68,7 +68,7 @@ internal sealed class Glass
 
     public Glass(Texture page, Shader plain)
     {
-        Shader? shader = Plugin.Settings.Reflections.Value > 0f && _dust != null && _gloss != null ? Shader.Find(ShaderName) : null;
+        Shader? shader = _dust != null && _gloss != null ? Shader.Find(ShaderName) : null;
         _mirrors = shader != null && shader.isSupported;
         if (!_reported) Plugin.Logger.LogInfo($"Screen glass: {(_mirrors ? "mirrors the light" : $"plain, {plain.name}")}");
         _reported = true;
@@ -140,7 +140,7 @@ internal sealed class Glass
         (_outside, _hidden) = (eased, hidden);
         SetStrength(strength, wear);
         // It says that something is new, so it comes last.
-        SetSky(Sky * strength * eased * (1f - hidden));
+        SetSky(Sky * Worn(strength, wear) * eased * (1f - hidden));
     }
 
     /// <summary>With cracks in it. Null: it is whole.</summary>
@@ -177,12 +177,17 @@ internal sealed class Glass
         }
     }
 
+    /// <summary>Dust and finger marks take from what the glass mirrors: all of it when clean, about 60% at normal wear, less than half at the most.</summary>
+    private static float Worn(float strength, float wear) => strength / (1f + 0.6f * wear);
+
     private void SetStrength(float strength, float wear)
     {
         (_strength, _wear) = (strength, wear);
         float dust = strength * wear / 8f; // the picture is drawn eight times brighter, because dark greys do not survive its compression
         _material.SetColor("_Color", new Color(dust, dust, dust, 1f));
-        _material.SetColor("_SpecColor", new Color(Mirrors * strength, Mirrors * strength, Mirrors * 1.06f * strength, 1f));
+        // Never quite nothing: what others work out from it stays a number.
+        float mirrors = Mirrors * Mathf.Max(Worn(strength, wear), 0.02f);
+        _material.SetColor("_SpecColor", new Color(mirrors, mirrors, mirrors * 1.06f, 1f));
     }
 
     /// <summary>The shader mixes the sky and the page, half and half, so both are doubled to be right again.</summary>

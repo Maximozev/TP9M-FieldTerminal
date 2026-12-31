@@ -223,7 +223,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaCase> SecondCase = c.Bind("Look", "Case paint, TP-9M2", PdaCase.Grey, Shown("The same for the case of the TP-9M2."));
     public readonly ConfigEntry<bool> Lines = c.Bind("Look", "Screen lines", true, Inside("The faint rows of an older display."));
     public readonly ConfigEntry<float> Wear = c.Bind("Look", "Glass wear", 1f,
-        Inside("Dust and finger marks that show where light falls on the glass. 1 is normal, 0 is clean.", new AcceptableValueRange<float>(0f, 2f)));
+        Inside("Dust and finger marks that show where light falls on the glass. The more of them, the less it mirrors. 1 is normal, 0 is clean.", new AcceptableValueRange<float>(0f, 2f)));
     public readonly ConfigEntry<bool> TasksHere = c.Bind("Pages", "Tasks on this map", true, Inside("Show them on the tasks page."));
     public readonly ConfigEntry<bool> TasksAny = c.Bind("Pages", "Tasks on any map", true, Inside("Show them on the tasks page."));
     public readonly ConfigEntry<bool> TasksOther = c.Bind("Pages", "Tasks on other maps", true, Inside("Show them on the tasks page."));
@@ -254,9 +254,10 @@ internal sealed class Settings(ConfigFile c)
     private const string Realism = "Realism";
     public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, Shown("Pressed: puts the fullest battery from your pockets, rig or backpack into the PDA. Held: shows your batteries" + (DriveUpdates.Any ? " and USB drives" : "") + ", the wheel or the arrow keys choose, letting go takes it. The old battery goes where the new one was. Needs both hands on the PDA."));
     public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, Shown(!DriveUpdates.AreIn ? "Plugs in a USB drive with a recording. It comes out by itself when it is done, or when you press the key again. Needs both hands on the PDA." : "Plugs in a USB drive with a game or with firmware, which you buy from Mechanic, or with a recording. It comes out by itself when it is done, or when you press the key again. Needs both hands on the PDA."));
-    public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
-        new AcceptableValueList<string>(Original, RealItem), At(100)));
-    public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));
+    /// <summary>Only in the file, not in the menu: Joel, 2026-12-31.</summary>
+    public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, Inside("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
+        new AcceptableValueList<string>(Original, RealItem)));
+    public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it there is no item to buy and no batteries, and you always have the PDA.", null, At(99, true)));
     public readonly ConfigEntry<bool> NeedsBatteries = c.Bind(Realism, "Needs batteries", true, new ConfigDescription("Only for the real item. On: the PDA runs on one battery, which you put inside it. It is used up only while the PDA is in front of you with its screen on.", null, At(98)));
     public readonly ConfigEntry<float> WearHours = c.Bind(Realism, "Hours until worn out", PdaCondition.UsualHours, new ConfigDescription("Only for the real item. How many hours in raids with a PDA on you it takes until that PDA is as worn as it gets. It always goes on working, and Mechanic repairs it. 0: PDAs do not wear.", new AcceptableValueRange<float>(0f, PdaCondition.MostHours), At(96)));
     public readonly ConfigEntry<bool> ScreenDamage = c.Bind(Realism, "Screen damage", true, new ConfigDescription("Only for the real item. A worn PDA gets scratches, cracks, dead pixels and dead lines on its screen. Off: the screen stays whole.", null, At(95)));
@@ -284,7 +285,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<float> PlayerVolume = c.Bind("Sound", "Player volume", 0.8f, DriveUpdates.HasRecordings ? Inside("Volume of the recordings in the PDA's player. 0 is off.", new AcceptableValueRange<float>(0f, 1f)) : Inside("Only in dev builds."));
     public readonly ConfigEntry<KeyCode> SpawnKey = OfDrives(c).Bind("Keys", "Test: folder with a recording", KeyCode.F4, DriveUpdates.AreIn ? new("Only to try it out: puts a folder with a USB drive on it where you look. Take the drive and plug it into your PDA.") : Inside("Only in dev builds."));
     public bool IsRealItem => PdaType.Value == RealItem;
-    public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
+    public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: no item and no batteries";
     private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null, bool advanced = false) => new() { Order = order, ReadOnly = readOnly, DispName = name, IsAdvanced = advanced };
 
     /// <summary>
