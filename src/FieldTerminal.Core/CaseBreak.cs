@@ -263,7 +263,7 @@ internal sealed class CaseBreak
     }
 
     /// <summary>Soft hills from about -1 to 1, one apart.</summary>
-    private static float Hills(double x, double y, uint seed)
+    internal static float Hills(double x, double y, uint seed)
     {
         int kx = (int)Math.Floor(x), ky = (int)Math.Floor(y);
         float fx = (float)(x - kx), fy = (float)(y - ky);
