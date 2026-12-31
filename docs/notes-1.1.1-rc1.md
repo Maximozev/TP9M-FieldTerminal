@@ -49,7 +49,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - **Case:** worn edges, scratches, dents and rust, then holes. A badly worn PDA loses its battery cover.
 - Every PDA breaks in its own way
 - Mechanic repairs it. Inspect the PDA to read its condition.
-- "Show wear" in the F12 menu shows every state at once. "Screen damage" and "Case damage" turn the looks off.
+- "Screen damage" and "Case damage" in the F12 menu turn the looks off.
 
 ### New: in your hands
 
@@ -80,6 +80,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 ### Changed
 
+- **Shorter F12 menu,** about half as long. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. The keys and the case paints are still in F12, and rarely used ones show up with "Advanced settings".
 - Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices
 - The first PDA is called TP-9M. It is the same item, so you keep yours.
 - New Russian lettering on the case, and a duck sticker on the back that wears with your PDA

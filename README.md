@@ -189,7 +189,7 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 | **Camera** | On or off, flash, stabilizer, size of photos (up to 2048 x 1536) and videos (up to 1920 x 1440), 60, 90 or 120 frames per second. A video cannot have more than your game shows. |
 | **Light** | On or off, strength, range, width, edge, colour, shadows, and whether it comes on by itself with the pistol |
 
-**In the F12 menu:** the keys, and everything about the item and its batteries under **Realism**:
+**In the F12 menu:** the keys, the case paints, the switches for the light, the camera and the **Settings** tab, and everything about the item and its batteries under **Realism**. Each kind of battery, the start-up time and the less used keys show up when you tick **Advanced settings** at the top of the menu:
 
 | Setting | What it does |
 |---|---|
@@ -198,7 +198,6 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 | **Hours until worn out** | How many hours in raids it takes until a PDA is as worn as it gets. 0: PDAs do not wear. |
 | **Screen damage** | Off: the screen of a worn PDA stays whole |
 | **Case damage** | Off: the case of a worn PDA stays whole and keeps its battery cover |
-| **Show wear** | Shows the PDA in any state, from new to broken. It only changes its look, not its condition. |
 | **Battery life** | Makes all batteries last from a quarter to ten times as long |
 | **AA**, **Rechargeable**, **GreenBat** | For each one: whether the PDA runs on it, and for how many minutes |
 | **Start-up screen** | Off: the PDA is on at once |

@@ -30,7 +30,7 @@ internal sealed class SatelliteOptions
     public SatelliteOptions(ConfigFile c)
     {
         static AcceptableValueRange<float> Range(float least, float most) => new(least, most);
-        _show = c.Bind(Main, "Show", SatellitePreset.Navigation, "What is on the map. Navigation: you, your team, exits, transits, quests and airdrops. Loot: also loot, containers and doors you have keys for. Everything: all of it, enemies too. Own: what you switch on and off yourself. Changing a single switch goes to Own.");
+        _show = c.Bind(Main, "Show", SatellitePreset.Navigation, Settings.Inside("What is on the map. Navigation: you, your team, exits, transits, quests and airdrops. Loot: also loot, containers and doors you have keys for. Everything: all of it, enemies too. Own: what you switch on and off yourself. Changing a single switch goes to Own."));
         Turn = c.Bind(Main, "Which way is up", SatelliteTurn.NorthUp, Settings.Inside("North up: the map stays still and your arrow turns. With me: the map turns, and up is where you look."));
         ZoomIndoors = c.Bind(Main, "Closer indoors", true, Settings.Inside("Zooms in when you go into a building and back out when you leave it."));
         Floor = c.Bind(Main, "Floor", SatelliteFloor.MyFloor, Settings.Inside("Which floor of the building you are in is shown. When you are outside, a chosen floor is that of the building in the middle of the map."));

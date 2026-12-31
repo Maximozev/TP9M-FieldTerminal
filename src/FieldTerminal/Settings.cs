@@ -16,7 +16,7 @@ internal sealed class Settings(ConfigFile c)
     internal static ConfigDescription Inside(string text, AcceptableValueBase? range = null) => new(text, range, new ConfigurationManagerAttributes { Browsable = false });
 
     private static ConfigFile? _nowhere;
-    /// <summary>For what belongs to the games and the firmware on USB drives. A release has none, so these settings are in no menu and not in the file. What a dev build wrote there stays as it is.</summary>
+    /// <summary>For what only dev builds have: testing tools, and what belongs to the games and the firmware on USB drives. A release has none, so these settings are in no menu and not in the file. What a dev build wrote there stays as it is.</summary>
     private static ConfigFile OfDrives(ConfigFile c) => DriveUpdates.AreIn ? c : _nowhere ??= new ConfigFile(Path.Combine(BepInEx.Paths.CachePath, "TP9M-FieldTerminal.none"), false) { SaveOnConfigSet = false };
 
     /// <summary>
@@ -111,26 +111,26 @@ internal sealed class Settings(ConfigFile c)
 
     public readonly ConfigEntry<KeyCode> Inspect = c.Bind("Keys", "Inspect", KeyCode.L, "Look the PDA over from all sides. Again, or any other key of the PDA, stops it. Needs both hands on the PDA. With the left Alt key and SMOKER installed: a look at the cigarette in the lips instead.");
     public readonly ConfigEntry<float> High = c.Bind("Screen", "Height", 0.25f,
-        Tuning("How high both hands hold the PDA. 0 is low, 1 is high.", new AcceptableValueRange<float>(0f, 1f)));
+        Inside("How high both hands hold the PDA. 0 is low, 1 is high.", new AcceptableValueRange<float>(0f, 1f)));
     public readonly ConfigEntry<float> Motion = c.Bind("Screen", "Motion", 0.7f,
-        Tuning("How much the PDA and the arms move when you walk, run, turn, jump and crouch. 1 is normal, 0 is off.", new AcceptableValueRange<float>(0f, 2f)));
+        Inside("How much the PDA and the arms move when you walk, run, turn, jump and crouch. 1 is normal, 0 is off.", new AcceptableValueRange<float>(0f, 2f)));
 
-    public readonly ConfigEntry<bool> Idle = c.Bind("Screen", "Idle movement", true, Tuning("Small shifts of the hands while you read. Motion sets how strong they are."));
+    public readonly ConfigEntry<bool> Idle = c.Bind("Screen", "Idle movement", true, Inside("Small shifts of the hands while you read. Motion sets how strong they are."));
     public readonly ConfigEntry<bool> Weather = c.Bind("Weather", "Rain and snow", true, "Drops and snowflakes land on the PDA when you stand under the open sky.");
     public readonly ConfigEntry<float> WeatherAmount = c.Bind("Weather", "Weather amount", 1f,
-        Tuning("How quickly rain and snow gather on the PDA. 1 is normal, 2 is twice as much.", new AcceptableValueRange<float>(0.5f, 2f)));
+        Inside("How quickly rain and snow gather on the PDA. 1 is normal, 2 is twice as much.", new AcceptableValueRange<float>(0.5f, 2f)));
     public readonly ConfigEntry<bool> WipeAlone = c.Bind("Weather", "Automatically wipe screen", true, "With both hands on the PDA, the right one wipes the glass when it gets hard to read and you are not using it.");
     public readonly ConfigEntry<float> WipeAt = c.Bind("Weather", "Wipe at", WipeMotion.UsualAt,
-        Tuning("How much of the glass is covered before it is wiped by itself. 0.1: after the first drops. 1: only when nothing can be read any more.", new AcceptableValueRange<float>(0.1f, 1f)));
+        Inside("How much of the glass is covered before it is wiped by itself. 0.1: after the first drops. 1: only when nothing can be read any more.", new AcceptableValueRange<float>(0.1f, 1f)));
     public readonly ConfigEntry<float> WipePause = c.Bind("Weather", "Seconds between wipes", WipeMotion.UsualPause,
-        Tuning("At least this long passes before it is wiped by itself again. The wipe key always works.", new AcceptableValueRange<float>(5f, 120f)));
+        Inside("At least this long passes before it is wiped by itself again. The wipe key always works.", new AcceptableValueRange<float>(5f, 120f)));
 
     // A letter, so it works on small keyboards without an F row and on any layout.
     public readonly ConfigEntry<KeyCode> Key = c.Bind("Keys", "PDA key", KeyCode.J, "Take the PDA out or put it away.");
     public readonly ConfigEntry<bool> TabCloses = c.Bind("Keys", "Inventory key closes the PDA", true,
-        Tuning("The game's inventory key (Tab) puts the PDA away, like the PDA key. Off: that key does nothing while the PDA is out."));
+        Inside("The game's inventory key (Tab) puts the PDA away, like the PDA key. Off: that key does nothing while the PDA is out."));
     public readonly ConfigEntry<bool> Glance = c.Bind("Screen", "Quick look while the key is held", true, "Hold the PDA key and the PDA comes up in your left hand, with your gun in the right one, also a rifle. It goes away when you let go of the key, aim or fire. A short press takes it out as before.");
-    public readonly ConfigEntry<bool> Pinging = c.Bind("Map", "Marks on the map", true, "Mark places on the map with the key for it. In a FIKA raid your friends see your mark on their PDA and you see theirs. Off: you see none, and hear of none.");
+    public readonly ConfigEntry<bool> Pinging = c.Bind("Map", "Marks on the map", true, Inside("Mark places on the map with the key for it. In a FIKA raid your friends see your mark on their PDA and you see theirs. Off: you see none, and hear of none."));
     public readonly ConfigEntry<KeyCode> Ping = c.Bind("Keys", "Mark a place", KeyCode.RightShift, "Marks the place that you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. Works with one hand on the PDA too.");
     public readonly ConfigEntry<KeyCode> Wipe = c.Bind("Keys", "Wipe the screen", KeyCode.None, "Wipes rain and snow off the glass. Without a key it only happens by itself, see Automatically wipe screen.");
     public readonly ConfigEntry<KeyCode> HandsModifier = c.Bind("Keys", "Hands modifier", KeyCode.LeftControl,
@@ -154,7 +154,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaPointerColour> PointerColour = c.Bind("Mouse", "Cursor colour", PdaPointerColour.Light, Inside("Theme: the accent colour of the screen."));
     /// <summary>The pointer as it is chosen.</summary>
     public PagePointer Pointer => new(PointerShape.Value, PointerSize.Value, PointerColour.Value);
-    public readonly ConfigEntry<bool> LayersList = c.Bind("Map", "Layers list", true, "On: the keys up and down open a list on the map, to choose what is shown on it. Off: they do nothing there, and the same choices are on the PDA's settings page.");
+    public readonly ConfigEntry<bool> LayersList = c.Bind("Map", "Layers list", true, Inside("On: the keys up and down open a list on the map, to choose what is shown on it. Off: they do nothing there, and the same choices are on the PDA's settings page."));
     public readonly ConfigEntry<bool> MapButtons = c.Bind("Mouse", "Map buttons", true, Inside("Buttons on the map to move and zoom it with the mouse."));
     public readonly ConfigEntry<KeyCode> Up = c.Bind("Keys", "Previous task", KeyCode.UpArrow, Tuning("Goes up in lists. On the map: opens the list of layers. In the camera: zooms in. Works with the pistol up too."));
     public readonly ConfigEntry<KeyCode> Down = c.Bind("Keys", "Next task", KeyCode.DownArrow, Tuning("Goes down in lists. On the map: opens the list of layers. In the camera: zooms out. Works with the pistol up too."));
@@ -166,12 +166,12 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<KeyCode> Dimmer = c.Bind("Keys", "Screen darker", KeyCode.Minus, Tuning("Works while the PDA is out, with one or two hands. Hold it to go on."));
     public readonly ConfigEntry<KeyCode> Brighter = c.Bind("Keys", "Screen brighter", KeyCode.Equals, Tuning("Works while the PDA is out, with one or two hands. Hold it to go on."));
     public readonly ConfigEntry<float> Brightness = c.Bind("Screen", "PDA screen brightness", 1f,
-        new ConfigDescription("1 is normal. The brightness keys change this too.", new AcceptableValueRange<float>(ScreenLight.Least, ScreenLight.Most)));
-    public readonly ConfigEntry<bool> AutoBrightness = c.Bind("Screen", "Automatic brightness", true, "The screen follows the light around you: brighter in the sun, dimmer inside and at night. The brightness you pick still counts on top.");
-    public readonly ConfigEntry<bool> ShowTasks = c.Bind("Screen", "Show Tasks tab", true, "Off: the PDA has no Tasks page.");
-    public readonly ConfigEntry<bool> ShowDiary = c.Bind("Screen", "Show Diary tab", true, "Off: the PDA has no Diary page, and no signal when something new is in it.");
-    public readonly ConfigEntry<bool> ShowStats = c.Bind("Screen", "Show Stats tab", true, "Off: the PDA has no Stats page.");
-    public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Off: the PDA has neither. To get it back, switch this on here.");
+        Inside("1 is normal. The brightness keys change this too.", new AcceptableValueRange<float>(ScreenLight.Least, ScreenLight.Most)));
+    public readonly ConfigEntry<bool> AutoBrightness = c.Bind("Screen", "Automatic brightness", true, Inside("The screen follows the light around you: brighter in the sun, dimmer inside and at night. The brightness you pick still counts on top."));
+    public readonly ConfigEntry<bool> ShowTasks = c.Bind("Screen", "Show Tasks tab", true, Inside("Off: the PDA has no Tasks page."));
+    public readonly ConfigEntry<bool> ShowDiary = c.Bind("Screen", "Show Diary tab", true, Inside("Off: the PDA has no Diary page, and no signal when something new is in it."));
+    public readonly ConfigEntry<bool> ShowStats = c.Bind("Screen", "Show Stats tab", true, Inside("Off: the PDA has no Stats page."));
+    public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Most settings are only there. Off: the PDA has neither. To get it back, switch this on here.");
     /// <summary>The best points, the speed and the walls, see SnakeApp.</summary>
     public readonly ConfigEntry<string> Snake = OfDrives(c).Bind("Apps", "Snake", "", Inside("Your best score in Snake, and how you play it."));
     /// <summary>The best points, the speed and the shadow, see BlocksApp.</summary>
@@ -186,12 +186,12 @@ internal sealed class Settings(ConfigFile c)
     public int ShownPages => (ShowTasks.Value ? 1 : 0) | (ShowDiary.Value ? 2 : 0) | (ShowStats.Value ? 4 : 0) | (ShowSettings.Value ? 8 : 0);
     public readonly ConfigEntry<bool> CanSprint = c.Bind("Sprinting", "Sprint with the PDA out", true, "Off: you cannot sprint until the PDA is away again.");
     public readonly ConfigEntry<bool> LowerInSprint = c.Bind("Sprinting", "Lower the PDA while sprinting", true, "On: you run with the PDA in your left hand and swing your arms, and with a pistol out it goes down. Off: it stays up where you can read it.");
-    public readonly ConfigEntry<float> Speed = c.Bind("Screen", "Take out and put away speed", 1f, new ConfigDescription("1 is normal, 2 is twice as fast.", new AcceptableValueRange<float>(0.7f, 2f)));
+    public readonly ConfigEntry<float> Speed = c.Bind("Screen", "Take out and put away speed", 1f, Inside("1 is normal, 2 is twice as fast.", new AcceptableValueRange<float>(0.7f, 2f)));
     public readonly ConfigEntry<PdaStart> OpenOn = c.Bind("Screen", "Open on", PdaStart.LastPage, Inside("The page the PDA shows when it is taken out."));
     public readonly ConfigEntry<bool> LongClock = c.Bind("Screen", "24 hour clock", true, Inside("Off: 2:07 PM instead of 14:07."));
     public readonly ConfigEntry<bool> Hints = c.Bind("Screen", "Key hints", true, Inside("The keys that work right now, at the bottom of the screen."));
     public readonly ConfigEntry<float> Reflections = c.Bind("Screen", "Reflections", 1f,
-        Tuning("How strongly sun, lamps and torches shine on the glass. 1 is normal. 0 is off.", new AcceptableValueRange<float>(0f, 2f)));
+        Inside("How strongly sun, lamps and torches shine on the glass. 1 is normal. 0 is off.", new AcceptableValueRange<float>(0f, 2f)));
     public readonly ConfigEntry<float> Volume = c.Bind("Sound", "PDA volume", 1f,
         new ConfigDescription("Volume of the PDA and of handling it. 0 is off.", new AcceptableValueRange<float>(0f, 1f)));
     public readonly ConfigEntry<bool> KeySounds = c.Bind("Sound", "Key sounds", true, Inside("The sounds of the PDA's buttons, wheel and refusals."));
@@ -202,25 +202,25 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>The PDA that the player carries decides which device comes out. The console is shelved, see AllDevices in the project file.</summary>
     public readonly (PdaUnit Value, bool IsFixed) Device = (PdaUnit.FieldPda, true);
 #endif
-    public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, "How the whole screen of the first PDA looks and is laid out. The PDA restarts when you change it, and comes back to where you were.");
-    public readonly ConfigEntry<PdaSystem> SecondLook = c.Bind("Look", "Interface, TP-9M2", PdaSystem.Command, "How the whole screen of the TP-9M2 looks and is laid out. It has its own themes. It restarts when you change it, and comes back to where you were.");
-    public readonly ConfigEntry<PdaTheme> ZoneColours = c.Bind("Look", "Theme", PdaTheme.Own, "The colours of the Zone interface. Own: the accent and the background below. Original: as it was made."),
-        HandheldColours = c.Bind("Look", "Colours, Handheld", PdaTheme.Original, Tuning("The colours of the Handheld interface.")),
-        FieldColours = c.Bind("Look", "Colours, Field", PdaTheme.Original, Tuning("The colours of the Field interface."));
-    public readonly ConfigEntry<PdaAccent> Accent = c.Bind("Look", "Accent", PdaAccent.Teal, "The colour of what is chosen on the screen. Changing it goes back to your own colours.");
-    public readonly ConfigEntry<PdaTone> Tone = c.Bind("Look", "Background", PdaTone.Charcoal, "The dark colours of the screen. Changing it goes back to your own colours.");
-    public readonly ConfigEntry<PdaShade> CommandColours = c.Bind("Look", "Colours, Command", PdaShade.Original, Tuning("The colours of the Command theme of the TP-9M2. Own: its accent and its background. Original: as it was made.")),
-        SlateColours = c.Bind("Look", "Colours, Slate", PdaShade.Original, Tuning("The colours of the Slate theme of the TP-9M2.")),
-        ConsoleColours = c.Bind("Look", "Colours, Console", PdaShade.Original, Tuning("The colours of the Console theme of the TP-9M2."));
-    public readonly ConfigEntry<PdaAccent> SecondAccent = c.Bind("Look", "Accent, TP-9M2", PdaAccent.Amber, "The colour of what is chosen on the screen of the TP-9M2. Changing it goes to your own colours.");
-    public readonly ConfigEntry<PdaTone> SecondTone = c.Bind("Look", "Background, TP-9M2", PdaTone.Black, "The dark colours of the screen of the TP-9M2. Changing it goes to your own colours.");
+    public readonly ConfigEntry<PdaInterface> Interface = c.Bind("Look", "Interface", PdaInterface.Zone, Inside("How the whole screen of the first PDA looks and is laid out. The PDA restarts when you change it, and comes back to where you were."));
+    public readonly ConfigEntry<PdaSystem> SecondLook = c.Bind("Look", "Interface, TP-9M2", PdaSystem.Command, Inside("How the whole screen of the TP-9M2 looks and is laid out. It has its own themes. It restarts when you change it, and comes back to where you were."));
+    public readonly ConfigEntry<PdaTheme> ZoneColours = c.Bind("Look", "Theme", PdaTheme.Own, Inside("The colours of the Zone interface. Own: the accent and the background below. Original: as it was made.")),
+        HandheldColours = c.Bind("Look", "Colours, Handheld", PdaTheme.Original, Inside("The colours of the Handheld interface.")),
+        FieldColours = c.Bind("Look", "Colours, Field", PdaTheme.Original, Inside("The colours of the Field interface."));
+    public readonly ConfigEntry<PdaAccent> Accent = c.Bind("Look", "Accent", PdaAccent.Teal, Inside("The colour of what is chosen on the screen. Changing it goes back to your own colours."));
+    public readonly ConfigEntry<PdaTone> Tone = c.Bind("Look", "Background", PdaTone.Charcoal, Inside("The dark colours of the screen. Changing it goes back to your own colours."));
+    public readonly ConfigEntry<PdaShade> CommandColours = c.Bind("Look", "Colours, Command", PdaShade.Original, Inside("The colours of the Command theme of the TP-9M2. Own: its accent and its background. Original: as it was made.")),
+        SlateColours = c.Bind("Look", "Colours, Slate", PdaShade.Original, Inside("The colours of the Slate theme of the TP-9M2.")),
+        ConsoleColours = c.Bind("Look", "Colours, Console", PdaShade.Original, Inside("The colours of the Console theme of the TP-9M2."));
+    public readonly ConfigEntry<PdaAccent> SecondAccent = c.Bind("Look", "Accent, TP-9M2", PdaAccent.Amber, Inside("The colour of what is chosen on the screen of the TP-9M2. Changing it goes to your own colours."));
+    public readonly ConfigEntry<PdaTone> SecondTone = c.Bind("Look", "Background, TP-9M2", PdaTone.Black, Inside("The dark colours of the screen of the TP-9M2. Changing it goes to your own colours."));
     public readonly ConfigEntry<PdaMapFrom> MapFrom = c.Bind("Map", "Map from", PdaMapFrom.DynamicMaps, "Which mod the map on the PDA comes from. Automatic: Satellite when it is installed, else Dynamic Maps. You can change it during a raid. When the chosen one is missing or does not work, the other one is used.");
     public readonly ConfigEntry<bool> MapColours = c.Bind("Look", "Map in theme colours", true, Inside("Draws the map on the PDA in the colours of the theme. Off: the map's own colours. Your own map screen always keeps those."));
     public readonly ConfigEntry<PdaCase> Case = c.Bind("Look", "Case paint", PdaCase.Grey, "What the case of the first PDA looks like. Gold, Silver, RoseGold, Copper, BlackChrome, Cobalt, Crimson, Jade, Violet and OilSlick are metal and mirror the light around you, the others are paint.");
     public readonly ConfigEntry<PdaCase> SecondCase = c.Bind("Look", "Case paint, TP-9M2", PdaCase.Grey, "The same for the case of the TP-9M2.");
-    public readonly ConfigEntry<bool> Lines = c.Bind("Look", "Screen lines", true, Tuning("The faint rows of an older display."));
+    public readonly ConfigEntry<bool> Lines = c.Bind("Look", "Screen lines", true, Inside("The faint rows of an older display."));
     public readonly ConfigEntry<float> Wear = c.Bind("Look", "Glass wear", 1f,
-        Tuning("Dust and finger marks that show where light falls on the glass. 1 is normal, 0 is clean.", new AcceptableValueRange<float>(0f, 2f)));
+        Inside("Dust and finger marks that show where light falls on the glass. 1 is normal, 0 is clean.", new AcceptableValueRange<float>(0f, 2f)));
     public readonly ConfigEntry<bool> TasksHere = c.Bind("Pages", "Tasks on this map", true, Inside("Show them on the tasks page."));
     public readonly ConfigEntry<bool> TasksAny = c.Bind("Pages", "Tasks on any map", true, Inside("Show them on the tasks page."));
     public readonly ConfigEntry<bool> TasksOther = c.Bind("Pages", "Tasks on other maps", true, Inside("Show them on the tasks page."));
@@ -229,22 +229,22 @@ internal sealed class Settings(ConfigFile c)
 
     public readonly ConfigEntry<KeyCode> Torch = c.Bind("Keys", "PDA light", KeyCode.LeftBracket, "Switches the light on the back of the tablets on and off. Only with the PDA in one hand and the pistol in the other.");
     public readonly ConfigEntry<bool> HasTorch = c.Bind("Light", "Light on the back", true, "Off: the light for the pistol stays off and its key does nothing.");
-    public readonly ConfigEntry<bool> TorchAlways = c.Bind("Light", "On with the pistol", false, "The light comes on by itself when you hold the PDA and the pistol.");
-    public readonly ConfigEntry<float> TorchPower = c.Bind("Light", "Light strength", 1f, new ConfigDescription("1 is normal.", new AcceptableValueRange<float>(0.2f, 3f)));
-    public readonly ConfigEntry<float> TorchRange = c.Bind("Light", "Light range", 16f, Tuning("How far the light reaches, in metres.", new AcceptableValueRange<float>(4f, 40f)));
-    public readonly ConfigEntry<float> TorchAngle = c.Bind("Light", "Light width", 70f, Tuning("How wide the light is, in degrees.", new AcceptableValueRange<float>(20f, 120f)));
-    public readonly ConfigEntry<float> TorchSoft = c.Bind("Light", "Light edge", 0.7f, Tuning("How softly the light ends. 0 is a sharp edge.", new AcceptableValueRange<float>(0f, 1f)));
-    public readonly ConfigEntry<PdaTorch> TorchColour = c.Bind("Light", "Light colour", PdaTorch.White, "The colour of the light.");
-    public readonly ConfigEntry<bool> TorchShadows = c.Bind("Light", "Light shadows", true, Tuning("What stands in the light throws a shadow. Off is a little faster."));
+    public readonly ConfigEntry<bool> TorchAlways = c.Bind("Light", "On with the pistol", false, Inside("The light comes on by itself when you hold the PDA and the pistol."));
+    public readonly ConfigEntry<float> TorchPower = c.Bind("Light", "Light strength", 1f, Inside("1 is normal.", new AcceptableValueRange<float>(0.2f, 3f)));
+    public readonly ConfigEntry<float> TorchRange = c.Bind("Light", "Light range", 16f, Inside("How far the light reaches, in metres.", new AcceptableValueRange<float>(4f, 40f)));
+    public readonly ConfigEntry<float> TorchAngle = c.Bind("Light", "Light width", 70f, Inside("How wide the light is, in degrees.", new AcceptableValueRange<float>(20f, 120f)));
+    public readonly ConfigEntry<float> TorchSoft = c.Bind("Light", "Light edge", 0.7f, Inside("How softly the light ends. 0 is a sharp edge.", new AcceptableValueRange<float>(0f, 1f)));
+    public readonly ConfigEntry<PdaTorch> TorchColour = c.Bind("Light", "Light colour", PdaTorch.White, Inside("The colour of the light."));
+    public readonly ConfigEntry<bool> TorchShadows = c.Bind("Light", "Light shadows", true, Inside("What stands in the light throws a shadow. Off is a little faster."));
     public TorchLook TorchLook => new(TorchColour.Value, TorchPower.Value, TorchRange.Value, TorchAngle.Value, TorchSoft.Value);
     public readonly ConfigEntry<KeyCode> CameraKey = c.Bind("Keys", "PDA camera", KeyCode.RightBracket, "Opens and closes the camera on the back of the tablets. With both hands on the PDA the mouse aims it, the left button or the OK key takes the photo or the video, and the wheel zooms. Beside the pistol it films where you look, and gets shaky in a gunfight: the OK key starts and ends the video, and the arrow keys zoom and change to photos.");
     public readonly ConfigEntry<bool> HasCamera = c.Bind("Camera", "Camera on the back", true, "Off: the key for the camera does nothing.");
-    public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, "Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game.");
-    public readonly ConfigEntry<PdaFlash> Flash = c.Bind("Camera", "Flash", PdaFlash.Off, "The light on the back flashes when a photo is taken. For videos it shines all the time, as strong and in the colour that is set for the light. Automatic: only where it is dark. It can be seen by others.");
-    public readonly ConfigEntry<PdaVideoSize> VideoSize = c.Bind("Camera", "Video size", PdaVideoSize.Normal, "Small: 800 x 600. Normal: 1440 x 1080. Large: 1920 x 1440. Larger ones cost frames while a video is taken, and nothing otherwise.");
+    public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, Inside("Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game."));
+    public readonly ConfigEntry<PdaFlash> Flash = c.Bind("Camera", "Flash", PdaFlash.Off, Inside("The light on the back flashes when a photo is taken. For videos it shines all the time, as strong and in the colour that is set for the light. Automatic: only where it is dark. It can be seen by others."));
+    public readonly ConfigEntry<PdaVideoSize> VideoSize = c.Bind("Camera", "Video size", PdaVideoSize.Normal, Inside("Small: 800 x 600. Normal: 1440 x 1080. Large: 1920 x 1440. Larger ones cost frames while a video is taken, and nothing otherwise."));
     public readonly ConfigEntry<PdaHeat> Heat = OfDrives(c).Bind("Camera", "Thermal picture", PdaHeat.WhiteHot, Inside("What is warm in the thermal picture: white or black. The camera has a button for it while thermal is on."));
-    public readonly ConfigEntry<PdaSteady> Steady = c.Bind("Camera", "Video stabilizer", PdaSteady.Off, "Keeps videos calm while you walk or your hands shake. The picture follows your view a little later. Strong: even calmer, and later. The viewfinder shows what the video will look like. Not while you film beside the pistol.");
-    public readonly ConfigEntry<int> VideoRate = c.Bind("Camera", "Video frames per second", 60, new ConfigDescription("How smooth videos are. The game has to run at least this fast for it. More is slower while a video is taken. They are saved with the sound of the game as MP4 files in the folder PDA Videos beside the game, and end by themselves after five minutes.", new AcceptableValueList<int>(60, 90, 120)));
+    public readonly ConfigEntry<PdaSteady> Steady = c.Bind("Camera", "Video stabilizer", PdaSteady.Off, Inside("Keeps videos calm while you walk or your hands shake. The picture follows your view a little later. Strong: even calmer, and later. The viewfinder shows what the video will look like. Not while you film beside the pistol."));
+    public readonly ConfigEntry<int> VideoRate = c.Bind("Camera", "Video frames per second", 60, Inside("How smooth videos are. The game has to run at least this fast for it. More is slower while a video is taken. They are saved with the sound of the game as MP4 files in the folder PDA Videos beside the game, and end by themselves after five minutes.", new AcceptableValueList<int>(60, 90, 120)));
 
     // The PDA as an item with a battery, as Maximozev made it. The names are the same as in that version, so its settings go on counting.
     public const string Original = "Original", RealItem = "Real item";
@@ -258,19 +258,19 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<float> WearHours = c.Bind(Realism, "Hours until worn out", PdaCondition.UsualHours, new ConfigDescription("Only for the real item. How many hours in raids with a PDA on you it takes until that PDA is as worn as it gets. It always goes on working, and Mechanic repairs it. 0: PDAs do not wear.", new AcceptableValueRange<float>(0f, PdaCondition.MostHours), At(96)));
     public readonly ConfigEntry<bool> ScreenDamage = c.Bind(Realism, "Screen damage", true, new ConfigDescription("Only for the real item. A worn PDA gets scratches, cracks, dead pixels and dead lines on its screen. Off: the screen stays whole.", null, At(95)));
     public readonly ConfigEntry<bool> CaseDamage = c.Bind(Realism, "Case damage", true, new ConfigDescription("Only for the real item. The case of a worn PDA loses paint at its edges and gets scratches, dents, cracks and rust, and a badly worn one has lost the cover of its battery. Off: the case stays whole.", null, At(94)));
-    public readonly ConfigEntry<string> ShowWear = c.Bind(Realism, "Show wear", PdaCondition.Real, new ConfigDescription("Only to look at: shows both PDAs as worn as you choose here, with the screen, the case and the lost battery cover. The real condition of your PDA stays as it is. Hold the PDA while you change it. Choose \"New, 100\" and then a worn one again, and it breaks in another way each time.", new AcceptableValueList<string>(PdaCondition.Previews), At(93)));
-    public readonly ConfigEntry<float> BatteryLife = c.Bind(Realism, "Battery life", 1f, new ConfigDescription("How long all batteries last. 1 is normal, 2 is twice as long, 0.5 is half as long. How long each kind lasts is set below.", new AcceptableValueRange<float>(Batteries.LeastLife, Batteries.MostLife), At(97)));
+    public readonly ConfigEntry<string> ShowWear = OfDrives(c).Bind(Realism, "Show wear", PdaCondition.Real, !DriveUpdates.AreIn ? Inside("Only in dev builds.") : new ConfigDescription("Only to look at: shows both PDAs as worn as you choose here, with the screen, the case and the lost battery cover. The real condition of your PDA stays as it is. Hold the PDA while you change it. Choose \"New, 100\" and then a worn one again, and it breaks in another way each time.", new AcceptableValueList<string>(PdaCondition.Previews), At(93)));
+    public readonly ConfigEntry<float> BatteryLife = c.Bind(Realism, "Battery life", 1f, new ConfigDescription("How long all batteries last. 1 is normal, 2 is twice as long, 0.5 is half as long. How long each kind lasts is in the advanced settings.", new AcceptableValueRange<float>(Batteries.LeastLife, Batteries.MostLife), At(97)));
     /// <summary>How many minutes a full one of this kind keeps the screen on, with everything the player has chosen.</summary>
     public float Lasts(string template) => Battery[template].Minutes.Value * BatteryLife.Value;
     /// <summary>For each battery whether the PDA runs on it, and how long. Use Lasts for the latter.</summary>
     public readonly IReadOnlyDictionary<string, (ConfigEntry<bool> Accepted, ConfigEntry<float> Minutes)> Battery = Batteries.All.Select((b, i) => (b.Template,
-        Accepted: c.Bind(Realism, $"{b.Name} - accepted", true, new ConfigDescription("Off: the PDA does not run on this battery. One that is already inside stays there with its charge.", null, At(90 - 2 * i))),
-        Minutes: c.Bind(Realism, $"{b.Name} - minutes", (float)b.Minutes, new ConfigDescription("How many minutes a full one keeps the screen on, with Battery life at 1. A change keeps the percentage.", new AcceptableValueRange<float>(Batteries.LeastMinutes, Batteries.MostMinutes), At(89 - 2 * i, false, $"{b.Name} - lasts, in minutes")))))
+        Accepted: c.Bind(Realism, $"{b.Name} - accepted", true, new ConfigDescription("Off: the PDA does not run on this battery. One that is already inside stays there with its charge.", null, At(90 - 2 * i, advanced: true))),
+        Minutes: c.Bind(Realism, $"{b.Name} - minutes", (float)b.Minutes, new ConfigDescription("How many minutes a full one keeps the screen on, with Battery life at 1. A change keeps the percentage.", new AcceptableValueRange<float>(Batteries.LeastMinutes, Batteries.MostMinutes), At(89 - 2 * i, false, $"{b.Name} - lasts, in minutes", true)))))
         .ToDictionary(b => b.Template, b => (b.Accepted, b.Minutes));
-    public readonly ConfigEntry<bool> BatteryNumber = c.Bind(Realism, "Battery percentage", false, new ConfigDescription("Shows inside the battery on the screen how much is left, as a number.", null, At(60)));
-    public readonly ConfigEntry<PdaBatteryColours> BatteryColours = c.Bind(Realism, "Battery colours", PdaBatteryColours.Theme, new ConfigDescription("How the battery on the screen changes while it is used up. Theme: from the colour of your theme to amber and red. GreenToRed: like a phone. Plain: the colour of the text, red when it is nearly empty.", null, At(59)));
+    public readonly ConfigEntry<bool> BatteryNumber = c.Bind(Realism, "Battery percentage", false, Inside("Shows inside the battery on the screen how much is left, as a number."));
+    public readonly ConfigEntry<PdaBatteryColours> BatteryColours = c.Bind(Realism, "Battery colours", PdaBatteryColours.Theme, Inside("How the battery on the screen changes while it is used up. Theme: from the colour of your theme to amber and red. GreenToRed: like a phone. Plain: the colour of the text, red when it is nearly empty."));
     public readonly ConfigEntry<bool> StartScreen = c.Bind(Realism, "Start-up screen", true, new ConfigDescription("Only with batteries. On: the PDA starts slowly the first time in a raid and after a battery change.", null, At(50)));
-    public readonly ConfigEntry<float> StartSeconds = c.Bind(Realism, "Start-up time", Reboot.UsualStart, new ConfigDescription("How many seconds the start-up screen takes. Lower is quicker, 0 is at once. Only with the start-up screen on.", new AcceptableValueRange<float>(Reboot.LeastStart, Reboot.MostStart), At(49)));
+    public readonly ConfigEntry<float> StartSeconds = c.Bind(Realism, "Start-up time", Reboot.UsualStart, new ConfigDescription("How many seconds the start-up screen takes. Lower is quicker, 0 is at once. Only with the start-up screen on.", new AcceptableValueRange<float>(Reboot.LeastStart, Reboot.MostStart), At(49, advanced: true)));
     /// <summary>The PDA used last, its template and its own ID: that one comes out again when several are carried.</summary>
     public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>Which PDA has which updates, see the class of the same name.</summary>
@@ -278,11 +278,11 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<string> Updates = OfDrives(c).Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>The same for the recordings from USB drives, see Recordings.</summary>
     public readonly ConfigEntry<string> Recordings = c.Bind(Realism, "Kept recordings", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which recording from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
-    public readonly ConfigEntry<float> PlayerVolume = c.Bind("Sound", "Player volume", 0.8f, DriveUpdates.HasRecordings ? new ConfigDescription("Volume of the recordings in the PDA's player. 0 is off.", new AcceptableValueRange<float>(0f, 1f)) : Inside("Only in dev builds."));
+    public readonly ConfigEntry<float> PlayerVolume = c.Bind("Sound", "Player volume", 0.8f, DriveUpdates.HasRecordings ? Inside("Volume of the recordings in the PDA's player. 0 is off.", new AcceptableValueRange<float>(0f, 1f)) : Inside("Only in dev builds."));
     public readonly ConfigEntry<KeyCode> SpawnKey = OfDrives(c).Bind("Keys", "Test: folder with a recording", KeyCode.F4, DriveUpdates.AreIn ? new("Only to try it out: puts a folder with a USB drive on it where you look. Take the drive and plug it into your PDA.") : Inside("Only in dev builds."));
     public bool IsRealItem => PdaType.Value == RealItem;
     public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
-    private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null) => new() { Order = order, ReadOnly = readOnly, DispName = name };
+    private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null, bool advanced = false) => new() { Order = order, ReadOnly = readOnly, DispName = name, IsAdvanced = advanced };
 
     /// <summary>The line that has a place of its own on top of the settings.</summary>
     public const string PointerLine = "Mouse on the PDA";
@@ -291,7 +291,7 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>And for what only some devices have.</summary>
     public const string Lamp = "Light", Lens = "Camera";
 
-    /// <summary>What the PDA's own settings page offers. The file and the F12 menu have the same settings, and the keys too.</summary>
+    /// <summary>What the PDA's own settings page offers. The file has the same settings. The F12 menu has the keys, what the PDA cannot offer, and a few that are looked for there.</summary>
     /// <param name="reset">What the last line shows, and what it does.</param>
     public IReadOnlyList<PdaOption> Page(Func<string> reset, Action press, Action camera)
     {
