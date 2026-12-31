@@ -17,6 +17,8 @@ internal static class SnakeTests
     {
         test("a whole round of Snake can be won, and nothing ever lies on the snake", () => { AWholeRoundCanBeWon(1); AWholeRoundCanBeWon(2); AWholeRoundCanBeWon(3); });
         test("the snake cannot turn into its own neck, and two turns can wait", () => { ItCannotTurnIntoItsOwnNeck(); });
+        test("a turn of the snake comes at the corner where its head is seen, late or early", () => ATurnComesAtOnce());
+        test("Snake is as quick with many turns as without", () => TurnsDoNotMakeItQuicker());
         test("at the wall the snake has one step to turn", () => { AtTheWallThereIsOneStepToTurn(); });
         test("without walls the snake comes out on the other side", () => { WithoutWallsItComesOutOnTheOtherSide(); });
         test("a tap on the field steers the snake towards it", () => { ATapSteersTowardsIt(); });
@@ -72,7 +74,7 @@ internal static class SnakeTests
         for (int i = 0; i < 200_000 && !round.IsOver; i++)
         {
             Steer(round);
-            if (round.Step() == SnakeCue.Bonus) bonus++;
+            if (round.Step() == GameCue.Bonus) bonus++;
             Assert.True(round.Body.Count >= longest, "it got shorter");
             longest = round.Body.Count;
             Assert.Equal(longest, round.Body.Distinct().Count());
@@ -97,16 +99,78 @@ internal static class SnakeTests
         Assert.Equal(new SnakeRound.Cell(from.X - 1, from.Y - 1), round.Body[0]);
     }
 
+    /// <summary>Just after a step.</summary>
+    private static SnakeApp Stepped(out SnakeRound.Cell head)
+    {
+        SnakeApp app = Playing();
+        SnakeRound.Cell was = app.Round!.Body[0];
+        while (app.Round.Body[0] == was) app.Step(0.002f);
+        head = app.Round.Body[0];
+        return app;
+    }
+
+    private static void ATurnComesAtOnce()
+    {
+        // Late: the head has only just left the cell before.
+        SnakeApp app = Stepped(out SnakeRound.Cell head);
+        app.Step(app.Pace * 0.2f);
+        Assert.True(app.Turn(SnakeWay.Up), "late");
+        Assert.Equal(new SnakeRound.Cell(head.X - 1, head.Y - 1), app.Round!.Body[0]);
+        Assert.Equal(app.Round.Body.Count, app.Round.Body.Distinct().Count());
+        Assert.False(app.Turn(SnakeWay.Down));
+        // Early: it hurries to the next one and turns there.
+        app = Stepped(out head);
+        app.Step(app.Pace * 0.5f);
+        Assert.True(app.Turn(SnakeWay.Up), "early");
+        Assert.Equal(head, app.Round!.Body[0]);
+        float took = 0f;
+        while (app.Round.Body[0] == head) { app.Step(0.002f); took += 0.002f; }
+        Assert.Equal(new SnakeRound.Cell(head.X, head.Y - 1), app.Round.Body[0]);
+        Assert.True(took < app.Pace * 0.2f, $"it took {took}");
+        // Round and back with two quick keys.
+        Assert.True(app.Turn(SnakeWay.Left), "back");
+        // An apple is not given back.
+        for (int seed = 1; seed < 4; seed++)
+        {
+            app = Playing(seed);
+            for (int i = 0; i < 20_000 && app.Round!.Apples == 0; i++) { Steer(app.Round); app.Step(0.01f); }
+            int apples = app.Round!.Apples, length = app.Round.Body.Count;
+            head = app.Round.Body[0];
+            foreach (SnakeWay way in (SnakeWay[])[SnakeWay.Up, SnakeWay.Right, SnakeWay.Down, SnakeWay.Left]) app.Round.TurnBack(way);
+            Assert.Equal((1, apples, length, head), (1, app.Round.Apples, app.Round.Body.Count, app.Round.Body[0]));
+        }
+    }
+
+    private static void TurnsDoNotMakeItQuicker()
+    {
+        int Cells(bool turns)
+        {
+            SnakeApp app = New(out _, "0 1 0");
+            app.Choose(); Run(app, 1.4f);
+            int cells = 0, frame = 0;
+            SnakeRound.Cell last = app.Round!.Body[0];
+            for (float t = 0f; t < 6f && app.Round.Apples == 0; t += 0.01f, frame++)
+            {
+                if (turns && frame % 60 == 40) app.Turn(app.Round.Way is SnakeWay.Right ? SnakeWay.Down : SnakeWay.Right);
+                app.Step(0.01f);
+                if (app.Round.Body[0] != last) { if (Math.Abs(app.Round.Body[0].X - last.X) + Math.Abs(app.Round.Body[0].Y - last.Y) != 2) cells++; last = app.Round.Body[0]; }
+            }
+            return (int)(cells * 600f / frame);
+        }
+        int straight = Cells(false), winding = Cells(true);
+        Assert.True(Math.Abs(straight - winding) <= 2, $"{straight} cells, with turns {winding}");
+    }
+
     private static void AtTheWallThereIsOneStepToTurn()
     {
         foreach (bool turns in new[] { true, false })
         {
             var round = new SnakeRound(true, new Random(1));
             while (round.Body[0].X < SnakeRound.Columns - 1) round.Step();
-            Assert.Equal(SnakeCue.None, round.Step());
+            Assert.Equal(GameCue.None, round.Step());
             Assert.True(round.IsStuck);
             if (turns) round.Turn(SnakeWay.Up);
-            Assert.Equal(turns ? SnakeCue.None : SnakeCue.Crash, round.Step() == SnakeCue.Crash ? SnakeCue.Crash : SnakeCue.None);
+            Assert.Equal(turns ? GameCue.None : GameCue.Crash, round.Step() == GameCue.Crash ? GameCue.Crash : GameCue.None);
             Assert.Equal(!turns, round.IsOver);
         }
     }
@@ -133,19 +197,19 @@ internal static class SnakeTests
     private static void ItCountsDownThenPlaysThenRemembersTheBest()
     {
         SnakeApp app = New(out Func<string> saved);
-        Assert.Equal(SnakeStage.Menu, app.Stage);
+        Assert.Equal(GameStage.Menu, app.Stage);
         app.Choose();
-        Assert.Equal((SnakeStage.Ready, 3), (app.Stage, app.Left));
+        Assert.Equal((GameStage.Ready, 3), (app.Stage, app.Left));
         Run(app, 0.5f);
         Assert.Equal(2, app.Left);
         Run(app, 1f);
-        Assert.Equal(SnakeStage.Playing, app.Stage);
-        var heard = new HashSet<SnakeCue>();
+        Assert.Equal(GameStage.Playing, app.Stage);
+        var heard = new HashSet<GameCue>();
         for (int i = 0; i < 20_000 && app.Round!.Apples < 6; i++) { Steer(app.Round); heard.Add(app.Step(0.02f)); }
-        Assert.True(heard.Contains(SnakeCue.Eat), "SnakeCue.Eat");
-        for (int i = 0; i < 20_000 && app.Stage == SnakeStage.Playing; i++) heard.Add(app.Step(0.02f)); // straight into the wall
-        Assert.Equal(SnakeStage.Over, app.Stage);
-        Assert.True(heard.Contains(SnakeCue.Record), "SnakeCue.Record");
+        Assert.True(heard.Contains(GameCue.Eat), "GameCue.Eat");
+        for (int i = 0; i < 20_000 && app.Stage == GameStage.Playing; i++) heard.Add(app.Step(0.02f)); // straight into the wall
+        Assert.Equal(GameStage.Over, app.Stage);
+        Assert.True(heard.Contains(GameCue.Record), "GameCue.Record");
         Assert.True(app.IsRecord);
         Assert.True(app.Best >= 60);
         SnakeApp next = New(out _, saved());
@@ -155,15 +219,15 @@ internal static class SnakeTests
     private static void AfterACrashTheKeysWaitAMoment()
     {
         SnakeApp app = Playing();
-        for (int i = 0; i < 2000 && app.Stage == SnakeStage.Playing; i++) app.Step(0.02f);
-        Assert.Equal(SnakeStage.Over, app.Stage);
+        for (int i = 0; i < 2000 && app.Stage == GameStage.Playing; i++) app.Step(0.02f);
+        Assert.Equal(GameStage.Over, app.Stage);
         Assert.False(app.Pick(1));
         app.Choose();
         Assert.True(app.Back());
-        Assert.Equal(SnakeStage.Over, app.Stage);
+        Assert.Equal(GameStage.Over, app.Stage);
         Run(app, 0.8f);
         Assert.True(app.Back());
-        Assert.Equal(SnakeStage.Menu, app.Stage);
+        Assert.Equal(GameStage.Menu, app.Stage);
         Assert.False(app.Back());
     }
 
@@ -173,15 +237,15 @@ internal static class SnakeTests
         SnakeRound round = app.Round!;
         SnakeRound.Cell head = round.Body[0];
         app.Step(30f); // it was put away
-        Assert.Equal(SnakeStage.Paused, app.Stage);
+        Assert.Equal(GameStage.Paused, app.Stage);
         Assert.Equal(head, round.Body[0]);
         Assert.False(app.Back()); // leaving the app keeps the game
         app.Choose();
-        Assert.Equal(SnakeStage.Ready, app.Stage);
+        Assert.Equal(GameStage.Ready, app.Stage);
         Assert.True(ReferenceEquals(round, app.Round));
         Run(app, 1.5f);
         app.Step(0.02f, held: false);
-        Assert.Equal(SnakeStage.Paused, app.Stage);
+        Assert.Equal(GameStage.Paused, app.Stage);
     }
 
     private static void TheSwitchesAreKept()
@@ -199,7 +263,7 @@ internal static class SnakeTests
         SnakeApp app = New(out _, "0 2 1");
         app.Choose(); Run(app, 1.4f);
         float first = app.Pace;
-        for (int i = 0; i < 400_000 && app.Round!.Apples < 45 && app.Stage == SnakeStage.Playing; i++) { Steer(app.Round); app.Step(0.01f); }
+        for (int i = 0; i < 400_000 && app.Round!.Apples < 45 && app.Stage == GameStage.Playing; i++) { Steer(app.Round); app.Step(0.01f); }
         Assert.True(app.Pace < first);
         Assert.True(app.Pace > 0.06f);
     }
@@ -229,7 +293,7 @@ internal static class SnakeTests
         var at = new SnakeLayout(wide, high);
         Assert.True(at.Cell >= 13.5f);
         Assert.True(at.FieldX >= 4f && at.FieldY >= SnakeLayout.Head && at.FieldY + at.FieldHigh <= high - 4f);
-        Assert.True(at.MenuY(3) >= at.FieldY && at.MenuY(3) + SnakeLayout.MenuHigh(3) <= at.FieldY + at.FieldHigh);
+        Assert.True(GameMenu.High(3) <= at.FieldHigh && GameMenu.Wide <= at.FieldWide);
     }
 
     /// <summary>Where the snake covers the field, as a picture of four points for each cell.</summary>
@@ -292,10 +356,10 @@ internal static class SnakeTests
                 switch (random.Next(30)) { case 0: app.Choose(); break; case 1: app.Back(); break; case 2: app.Pause(); break; case 3: app.Pick(random.Next(-1, 4)); break; case < 12: app.Turn((SnakeWay)random.Next(4)); break; case 12: app.Tap(random.Next(24), random.Next(12)); break; }
                 app.Step(random.Next(200) == 0 ? 1f : (float)random.NextDouble() * 0.05f, random.Next(100) != 0);
                 Assert.True(app.Lines.Count == 0 ? app.Steers : app.Picked < app.Lines.Count, "the picked line"); Assert.True(app.Best >= best, "the best points"); best = app.Best; Assert.True(app.Heading.Title.Length > 0);
-                if (app.Round is not { } round) { Assert.Equal(SnakeStage.Menu, app.Stage); continue; }
+                if (app.Round is not { } round) { Assert.Equal(GameStage.Menu, app.Stage); continue; }
                 Assert.Equal(round.Body.Count, round.Body.Distinct().Count());
                 for (int k = 1; k < round.Body.Count; k++) { int dx = Math.Abs(round.Body[k].X - round.Body[k - 1].X), dy = Math.Abs(round.Body[k].Y - round.Body[k - 1].Y); Assert.True((dx is 1 or SnakeRound.Columns - 1 && dy == 0) || (dy is 1 or SnakeRound.Rows - 1 && dx == 0), "torn"); }
-                parts.Clear(); SnakePicture.Draw(round, app.Part, i, app.Stage == SnakeStage.Over, parts); Assert.True(parts.All(p => p.Wide > 0f && p.High > 0f));
+                parts.Clear(); SnakePicture.Draw(round, app.Part, i, app.Stage == GameStage.Over, parts); Assert.True(parts.All(p => p.Wide > 0f && p.High > 0f));
             }
             Assert.True(saved().Length == 0 || saved().StartsWith(app.Best + " "), saved());
         }
@@ -311,12 +375,12 @@ internal static class SnakeTests
     private static void ItCostsNothing()
     {
         SnakeApp app = New(out _, "0 2 1"); app.Choose(); Run(app, 1.4f);
-        for (int i = 0; i < 400_000 && app.Round!.Body.Count < 150 && app.Stage == SnakeStage.Playing; i++) { Steer(app.Round); app.Step(0.01f); }
-        Assert.True(app.Stage == SnakeStage.Playing, "it plays"); var parts = new List<SnakePart>(512); SnakePicture.Draw(app.Round!, 0.5f, 0f, false, parts); parts.Clear();
+        for (int i = 0; i < 400_000 && app.Round!.Body.Count < 150 && app.Stage == GameStage.Playing; i++) { Steer(app.Round); app.Step(0.01f); }
+        Assert.True(app.Stage == GameStage.Playing, "it plays"); var parts = new List<SnakePart>(512); SnakePicture.Draw(app.Round!, 0.5f, 0f, false, parts); parts.Clear();
         long before = Allocated(); var clock = System.Diagnostics.Stopwatch.StartNew(); const int frames = 5000;
         for (int i = 0; i < frames; i++) { Steer(app.Round!); app.Step(0.007f); parts.Clear(); SnakePicture.Draw(app.Round!, app.Part, i * 0.007f, false, parts); }
         double each = clock.Elapsed.TotalMilliseconds / frames; long bytes = (Allocated() - before) / frames;
-        Assert.True(app.Stage == SnakeStage.Playing, "it still plays"); Console.WriteLine($"      Snake of {app.Round!.Body.Count} cells: {each * 1000:F1} us and {bytes} bytes in a frame, {parts.Count} parts");
+        Assert.True(app.Stage == GameStage.Playing, "it still plays"); Console.WriteLine($"      Snake of {app.Round!.Body.Count} cells: {each * 1000:F1} us and {bytes} bytes in a frame, {parts.Count} parts");
         Assert.True(each < 0.2, $"{each} ms"); Assert.True(bytes < 16, $"{bytes} bytes");
     }
 }

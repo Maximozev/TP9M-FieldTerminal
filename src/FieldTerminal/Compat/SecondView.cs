@@ -186,6 +186,8 @@ internal sealed class SecondView(Camera camera, int without)
 #else
     private RenderStack? _stack;
     private CameraRenderer? _own, _scopes;
+    /// <summary>What draws for this camera. Null: it has not joined.</summary>
+    public CameraRenderer? Own => _in ? _own : null;
     // Two parts of the game keep one entry for each kind of camera, and a second of that kind would throw out the first.
     private RenderStackStructure.SnowStructure.SnowRenderer? _ownSnow, _scopeSnow;
     private HiZGpuCullingRenderer? _ownHidden, _scopeHidden;

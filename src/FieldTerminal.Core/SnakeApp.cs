@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace FieldTerminal.Core;
@@ -23,7 +22,7 @@ public sealed class SnakeRound
     private readonly bool[] _taken = new bool[Columns * Rows]; // the same as the body: asking every part of a long one takes long
     private SnakeWay _last = SnakeWay.Right; // after the turns that wait
     private int _grows, _bonusLeft;
-    private bool _spared;
+    private bool _spared, _plain; // the last step ate nothing and is only a step
 
     public SnakeRound(bool walls, Random random)
     {
@@ -59,6 +58,25 @@ public sealed class SnakeRound
         return true;
     }
 
+    /// <summary>
+    /// The head was only just leaving its cell when the key came: it is still seen there, so it turns there and not one cell further on. Not after a bite, which cannot be
+    /// taken back.
+    /// </summary>
+    /// <returns>False: that way is not free, and the turn has to wait for the next cell.</returns>
+    public bool TurnBack(SnakeWay way)
+    {
+        if (IsOver || !_plain || _spared || _turns.Count > 0 || ((int)way + (int)_last) % 2 == 0) return false;
+        if (Beside(_body[1], way) is not { } to || _taken[At(to)] || to == Apple || to == Bonus) return false;
+        _taken[At(_body[0])] = false;
+        _taken[At(to)] = true;
+        _body[0] = to;
+        Way = _last = way;
+        return true;
+    }
+
+    /// <summary>A turn waits for the next cell.</summary>
+    public bool Waits => _turns.Count > 0;
+
     /// <summary>What a tap on the field means: towards it, along the way that is not the snake's own.</summary>
     public SnakeWay Towards(float x, float y)
     {
@@ -78,16 +96,16 @@ public sealed class SnakeRound
     // The end of the tail moves out of the way, unless the snake grows.
     private Cell? Next(SnakeWay way) => Beside(_body[0], way) is { } to && (!_taken[At(to)] || _grows == 0 && to == _body[^1]) ? to : null;
 
-    public SnakeCue Step()
+    public GameCue Step()
     {
-        if (IsOver) return SnakeCue.None;
+        if (IsOver) return GameCue.None;
         if (_turns.Count > 0) Way = _turns.Dequeue();
         if (Next(Way) is not { } to)
         {
             // One step of mercy: at the wall it stops short, and who turns in that moment lives.
-            if (!_spared) { _spared = true; return SnakeCue.None; }
+            if (!_spared) { (_spared, _plain) = (true, false); return GameCue.None; }
             IsOver = true;
-            return SnakeCue.Crash;
+            return GameCue.Crash;
         }
         _spared = false;
         Tail = _body[^1];
@@ -95,17 +113,18 @@ public sealed class SnakeRound
         else { _taken[At(Tail)] = false; _body.RemoveAt(_body.Count - 1); }
         _body.Insert(0, to);
         _taken[At(to)] = true;
-        SnakeCue cue = SnakeCue.None;
+        GameCue cue = GameCue.None;
+        _plain = to != Apple && to != Bonus;
         if (to == Apple)
         {
             Apples++;
             _grows++;
-            cue = SnakeCue.Eat;
+            cue = GameCue.Eat;
             Apple = null; // it is not in the way of the next one
             Apple = Free();
             if (Apples % BonusAfter == 0 && Bonus == null) { Bonus = Free(); _bonusLeft = BonusStays; }
         }
-        else if (to == Bonus) { Bonus = null; _grows += 2; cue = SnakeCue.Bonus; }
+        else if (to == Bonus) { Bonus = null; _grows += 2; cue = GameCue.Bonus; }
         else if (Bonus != null && --_bonusLeft <= 0) Bonus = null;
         Apple ??= Free(); // the golden one had the last cell
         if (IsWon) IsOver = true;
@@ -126,182 +145,68 @@ public sealed class SnakeRound
     }
 }
 
-/// <summary>What is to be heard.</summary>
-public enum SnakeCue { None, Eat, Bonus, Crash, Record }
-public enum SnakeStage { Menu, Ready, Playing, Paused, Over }
 public enum SnakeSpeed { Slow, Normal, Fast }
 
-/// <summary>The game as an app: its menus, its rounds, the points and what it remembers. A round waits when the player has to look elsewhere.</summary>
-public sealed class SnakeApp
+/// <summary>Snake as an app, see GameApp: how fast it is, its rounds, and what the keys do.</summary>
+public sealed class SnakeApp(Func<string> get, Action<string> set, Random? random = null) : GameApp(get, set, random)
 {
-    /// <summary>So long each of the three numbers is shown before it goes on.</summary>
-    public const float Count = 0.45f;
-    /// <summary>After so long without a picture the player was somewhere else.</summary>
-    private const float Gone = 0.5f;
+    /// <summary>Up to this part of the way to the next cell the head is still seen in the one it leaves.</summary>
+    public const float Late = 0.35f;
+    // With a turn waiting the snake hurries to the corner, and takes the time it has won there more slowly afterwards: over a few cells it is as quick as ever.
+    private const float Hurry = 3f, Rest = 0.88f;
 
-    private readonly Func<string> _get;
-    private readonly Action<string> _set;
-    private readonly Random _random;
-    private float _time, _since, _seen = -1f;
-    private string? _read;
+    private float _time, _won;
 
-    public SnakeApp(Func<string> get, Action<string> set, Random? random = null) => (_get, _set, _random) = (get, set, random ?? new());
-
-    public SnakeStage Stage { get; private set; }
     public SnakeRound? Round { get; private set; }
-    public int Points { get; private set; }
-    public int Best { get; private set; }
-    /// <summary>This round has beaten the best one.</summary>
-    public bool IsRecord { get; private set; }
     public SnakeSpeed Speed { get; private set; } = SnakeSpeed.Normal;
     public bool Walls { get; private set; } = true;
-    /// <summary>What is picked in the menu.</summary>
-    public int Picked { get; private set; }
-    /// <summary>The keys steer the snake, and do nothing else.</summary>
-    public bool Steers => Stage is SnakeStage.Playing or SnakeStage.Ready;
-    /// <summary>For how long the app is in this stage.</summary>
-    public float Seconds => _since;
-    /// <summary>3, 2, 1 before it goes on.</summary>
-    public int Left => Stage == SnakeStage.Ready ? Math.Max(1, 3 - (int)(_since / Count)) : 0;
     /// <summary>How far the snake is on its way to the next cell, 0 to 1.</summary>
-    public float Part => Round == null ? 1f : Round.IsStuck || Stage == SnakeStage.Over ? 1f : Math.Clamp(_time / Pace, 0f, 1f);
+    public float Part => Round == null ? 1f : Round.IsStuck || Stage == GameStage.Over ? 1f : Math.Clamp(_time / Pace, 0f, 1f);
 
     /// <summary>Seconds for one cell. It gets quicker with every apple, up to a limit.</summary>
     public float Pace => (Speed switch { SnakeSpeed.Slow => 0.21f, SnakeSpeed.Fast => 0.105f, _ => 0.15f }) / (1f + 0.6f * Math.Min(1f, (Round?.Apples ?? 0) / 40f));
     private int Worth => (Speed switch { SnakeSpeed.Slow => 5, SnakeSpeed.Fast => 15, _ => 10 }) + (Walls ? 0 : Speed == SnakeSpeed.Slow ? -1 : Speed == SnakeSpeed.Fast ? -3 : -2);
 
-    // ------------------------------------------------------------ what it remembers
+    protected override string Name => "Snake";
+    protected override string Aim => "Eat the apples";
+    protected override string First => $"Speed: {Speed}";
+    protected override string Second => $"Walls: {(Walls ? "On" : "Off")}";
+    protected override string Kept => $"{(int)Speed} {(Walls ? 1 : 0)}";
+    public override int Switches => (int)Speed * 2 + (Walls ? 1 : 0);
+    protected override void Keep(int first, int second) => (Speed, Walls) = (first is >= 0 and <= 2 ? (SnakeSpeed)first : SnakeSpeed.Normal, second != 0);
+    protected override void Change(int line) { if (line == 1) Speed = (SnakeSpeed)(((int)Speed + 1) % 3); else Walls = !Walls; }
+    protected override void Begin() => (Round, _time, _won) = (new SnakeRound(Walls, Chance), 0f, 0f);
+    protected override void Drop() => Round = null;
+    protected override bool IsWon => Round is { IsWon: true };
 
-    /// <summary>One line of text: the best points, the speed and the walls. What cannot be read is as in a new game.</summary>
-    public void Read()
-    {
-        string text = _get() ?? "";
-        if (text == _read) return;
-        _read = text;
-        string[] parts = text.Split(' ');
-        Best = parts.Length > 0 && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int best) ? best : 0;
-        Speed = parts.Length > 1 && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int speed) && speed <= 2 ? (SnakeSpeed)speed : SnakeSpeed.Normal;
-        Walls = !(parts.Length > 2 && parts[2] == "0");
-    }
-
-    private void Save() => _set(_read = $"{Best.ToString(CultureInfo.InvariantCulture)} {(int)Speed} {(Walls ? 1 : 0)}");
-
-    // ------------------------------------------------------------ the menus
-
-    public IReadOnlyList<string> Lines => Stage switch
-    {
-        SnakeStage.Menu => ["Play", $"Speed: {Speed}", $"Walls: {(Walls ? "On" : "Off")}"],
-        SnakeStage.Paused => ["Continue", "New game", "Main menu"],
-        SnakeStage.Over => ["Play again", "Main menu"],
-        _ => [],
-    };
-
-    /// <summary>The buttons ask this in every frame.</summary>
-    public int LineCount => Stage switch { SnakeStage.Menu or SnakeStage.Paused => 3, SnakeStage.Over => 2, _ => 0 };
-
-    public bool Pick(int line)
-    {
-        if (!IsSettled || line == Picked || line < 0 || line >= LineCount) return false;
-        Picked = line;
-        return true;
-    }
-
-    public void Choose()
-    {
-        if (!IsSettled) return;
-        switch (Stage, Picked)
-        {
-            case (SnakeStage.Menu, 1): Speed = (SnakeSpeed)(((int)Speed + 1) % 3); Save(); break;
-            case (SnakeStage.Menu, 2): Walls = !Walls; Save(); break;
-            case (SnakeStage.Paused, 0): Enter(SnakeStage.Ready); break;
-            case (SnakeStage.Paused, 2) or (SnakeStage.Over, 1): Leave(); break;
-            case (SnakeStage.Menu, 0) or (SnakeStage.Paused, 1) or (SnakeStage.Over, 0): Start(); break;
-        }
-    }
-
-    private void Start()
-    {
-        Round = new SnakeRound(Walls, _random);
-        (Points, IsRecord, _time) = (0, false, 0f);
-        Enter(SnakeStage.Ready);
-    }
-
-    /// <summary>In the first moment after a crash the keys still mean the snake that is gone.</summary>
-    private bool IsSettled => Stage != SnakeStage.Over || _since > 0.7f;
-
-    /// <summary>One step back: from a game to its menu. False: there is nothing before this.</summary>
-    public bool Back()
-    {
-        if (Steers) { Pause(); return true; }
-        if (Stage == SnakeStage.Menu) return false;
-        if (Stage == SnakeStage.Paused) return false; // it waits there for the next time
-        if (IsSettled) Leave();
-        return true;
-    }
-
-    private void Leave()
-    {
-        Round = null;
-        Enter(SnakeStage.Menu);
-    }
-
-    private void Enter(SnakeStage stage) => (Stage, Picked, _since) = (stage, 0, 0f);
-
-    /// <summary>What stands over the menu, and below it in small letters.</summary>
-    public (string Title, string Below) Heading => Stage switch
-    {
-        SnakeStage.Paused => ("Paused", $"{Points} points"),
-        SnakeStage.Over => (Round is { IsWon: true } ? "You did it!" : IsRecord ? "New best" : "Game over", IsRecord || Best == 0 ? $"{Points} points" : $"{Points} points, best {Best}"),
-        _ => ("Snake", Best > 0 ? $"Best {Best}" : "Eat the apples"),
-    };
-
-    // ------------------------------------------------------------ the game
-
-    /// <summary>The player looks elsewhere, or wants to.</summary>
-    public bool Pause()
-    {
-        if (!Steers) return false;
-        Enter(SnakeStage.Paused);
-        return true;
-    }
-
-    public bool Turn(SnakeWay way) => Steers && Round!.Turn(way);
+    public override bool Turn(SnakeWay way) => Steers && (Stage == GameStage.Playing && _time < Pace * Late && Round!.TurnBack(way) || Round!.Turn(way));
 
     /// <summary>A tap on the field, in cells from its upper left corner.</summary>
     public bool Tap(float x, float y) => Steers && Turn(Round!.Towards(x, y));
 
-    /// <summary>Every frame in which it is seen. It knows itself when the last one was, also when the page was made anew in between.</summary>
-    /// <returns>The seconds that have gone by.</returns>
-    public float StepTo(float now, bool held, out SnakeCue heard)
+    protected override GameCue Play(float seconds)
     {
-        float seconds = _seen < 0f ? 0f : Math.Max(0f, now - _seen);
-        _seen = now;
-        heard = Step(seconds, held);
-        return seconds;
-    }
-
-    /// <param name="seconds">Since the last one. After a gap the game waits.</param>
-    /// <param name="held">The keys still reach it: the PDA is up, and nothing else is open.</param>
-    public SnakeCue Step(float seconds, bool held = true)
-    {
-        if ((seconds > Gone || !held) && Pause()) return SnakeCue.None;
-        _since += seconds;
-        if (Stage == SnakeStage.Ready) { if (_since >= 3f * Count) (Stage, _since) = (SnakeStage.Playing, 0f); return SnakeCue.None; }
-        if (Stage != SnakeStage.Playing) return SnakeCue.None;
+        if (Round!.Waits && !Round.IsStuck)
+        {
+            float more = Math.Min(seconds * (Hurry - 1f), Math.Max(0f, Pace - _time - seconds));
+            (_time, _won) = (_time + more, Math.Min(_won + more, Pace));
+        }
+        else if (_won > 0f)
+        {
+            float less = Math.Min(seconds * (1f - Rest), _won);
+            (_time, _won) = (_time - less, _won - less);
+        }
         _time += seconds;
-        var heard = SnakeCue.None;
-        while (_time >= Pace && Stage == SnakeStage.Playing)
+        var heard = GameCue.None;
+        while (_time >= Pace && Stage == GameStage.Playing)
         {
             _time -= Pace;
             float left = Round!.BonusLeft;
-            SnakeCue cue = Round.Step();
-            if (cue == SnakeCue.Eat) Points += Worth;
-            else if (cue == SnakeCue.Bonus) Points += Worth * (2 + (int)(left * 4f));
-            if (cue != SnakeCue.None) heard = cue;
-            if (!Round.IsOver) continue;
-            IsRecord = Points > Best;
-            if (IsRecord) { Read(); Best = Points; Save(); heard = SnakeCue.Record; }
-            Enter(SnakeStage.Over);
+            GameCue cue = Round.Step();
+            if (cue == GameCue.Eat) Points += Worth;
+            else if (cue == GameCue.Bonus) Points += Worth * (2 + (int)(left * 4f));
+            if (cue != GameCue.None) heard = cue;
+            if (Round.IsOver) heard = End() is GameCue.Record ? GameCue.Record : heard;
         }
         return heard;
     }
@@ -419,7 +324,7 @@ public static class SnakePicture
 
     private static void Bar(float x, float y, float dx, float dy, float length, float thick, SnakeInk ink, List<SnakePart> to)
     {
-        if (length <= 0f) return;
+        if (length < 0.001f) return;
         float ex = x + dx * length, ey = y + dy * length, hx = dy != 0f ? thick / 2f : 0f, hy = dx != 0f ? thick / 2f : 0f;
         to.Add(new(false, Math.Min(x, ex) - hx, Math.Min(y, ey) - hy, Math.Abs(ex - x) + 2f * hx, Math.Abs(ey - y) + 2f * hy, ink));
     }
@@ -438,17 +343,11 @@ public static class SnakePicture
 /// <summary>Where everything is in a window of this size, in units of the page. The field has the same cells in all of them.</summary>
 public readonly record struct SnakeLayout(float Wide, float High)
 {
-    public const float Head = 26f, Edge = 6f, MenuWide = 176f, LineHigh = 25f, LineGap = 4f, TitleHigh = 27f, BelowHigh = 19f, Around = 8f;
+    public const float Head = 26f, Edge = 6f;
 
     public float Cell => MathF.Floor(2f * Math.Min((Wide - 2f * Edge) / SnakeRound.Columns, (High - Head - Edge) / SnakeRound.Rows)) / 2f;
     public float FieldWide => Cell * SnakeRound.Columns;
     public float FieldHigh => Cell * SnakeRound.Rows;
     public float FieldX => (Wide - FieldWide) / 2f;
     public float FieldY => Head + (High - Head - Edge - FieldHigh) / 2f;
-
-    public static float MenuHigh(int lines) => 2f * Around + TitleHigh + BelowHigh + lines * (LineHigh + LineGap) - LineGap;
-    public float MenuX => (Wide - MenuWide) / 2f;
-    public float MenuY(int lines) => FieldY + (FieldHigh - MenuHigh(lines)) / 2f;
-    /// <summary>From the top of the menu.</summary>
-    public static float LineY(int line) => Around + TitleHigh + BelowHigh + line * (LineHigh + LineGap);
 }

@@ -391,6 +391,7 @@ ShadeTests.Run(Test);
 MapChoiceTests.Run(Test);
 AppTests.Run(Test);
 SnakeTests.Run(Test);
+BlocksTests.Run(Test);
 GunHandTests.Run(Test);
 RecordingTests.Run(Test);
 SatelliteTests.Run(Test);

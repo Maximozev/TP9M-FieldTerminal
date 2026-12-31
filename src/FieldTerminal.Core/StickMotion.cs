@@ -3,8 +3,15 @@ using System.Collections.Generic;
 
 namespace FieldTerminal.Core;
 
-/// <summary>The two USB sticks, after the game's own Secure Flash drive and Sliderkey.</summary>
-public enum UsbDrive { Key, Slider, Snake }
+/// <summary>What is on a USB stick, one for each update. The first two are after the game's own Secure Flash drive and Sliderkey.</summary>
+public enum UsbDrive { Key, Slider, Snake, Blocks, Thermal }
+
+/// <summary>What each of them looks like.</summary>
+public static class DriveLooks
+{
+    /// <summary>One without a model of its own has that of another: the first three have one.</summary>
+    public static UsbDrive Of(UsbDrive drive) => drive switch { UsbDrive.Blocks => UsbDrive.Key, UsbDrive.Thermal => UsbDrive.Slider, _ => drive };
+}
 
 /// <summary>
 /// How it goes this time. In: straight in; it touches the rim first and finds the port at the second try; the player looks at the drive on the way; it goes in with two pushes.

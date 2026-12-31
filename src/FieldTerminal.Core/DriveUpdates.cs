@@ -12,22 +12,26 @@ namespace FieldTerminal.Core;
 public record DriveUpdate(string Id, UsbDrive Drive, string Template, string Name, int Megabytes, string About);
 
 /// <summary>
-/// The updates there are, one for each kind of drive. Snake is an app, and what the other two add is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
-/// <see cref="Snake"/> has its own name here, because the client looks for it.
+/// The updates there are, one for each kind of drive. Two are apps, one is for the camera, and what the first two add is not decided yet: ask <see cref="InstalledUpdates.Has"/> for it.
+/// The later ones have their own names here, because the client looks for them.
 /// </summary>
 public static class DriveUpdates
 {
     // One drive, one PDA, however many the player carries.
-    private const string OnePda = "Only for this PDA. It uses up the USB drive.";
+    private const string OnePda = "Only for this PDA. It uses up the USB drive.", NewApp = "A new app, only for this PDA. It uses up the USB drive.";
 
     public static readonly IReadOnlyList<DriveUpdate> All =
     [
         new("one", UsbDrive.Key, "6b2fa3d45e81c07b92f4d021", "System update 1", 248, OnePda),
         new("two", UsbDrive.Slider, "6b2fa3d45e81c07b92f4d031", "System update 2", 412, OnePda),
-        new("snake", UsbDrive.Snake, "6b2fa3d45e81c07b92f4d051", "Snake", 36, "A new app, only for this PDA. It uses up the USB drive."),
+        new("snake", UsbDrive.Snake, "6b2fa3d45e81c07b92f4d051", "Snake", 36, NewApp),
+        new("blocks", UsbDrive.Blocks, "6b2fa3d45e81c07b92f4d061", "Falling Blocks", 52, NewApp),
+        new("thermal", UsbDrive.Thermal, "6b2fa3d45e81c07b92f4d071", "Thermal camera", 890, "For the camera of this PDA. It uses up the USB drive."),
     ];
 
-    public static DriveUpdate Snake => All.First(u => u.Drive == UsbDrive.Snake);
+    /// <summary>The ones that the client looks for, in every frame.</summary>
+    public static readonly DriveUpdate Snake = For(UsbDrive.Snake), Blocks = For(UsbDrive.Blocks), Thermal = For(UsbDrive.Thermal);
+    private static DriveUpdate For(UsbDrive drive) => All.First(u => u.Drive == drive);
 
     /// <summary>
     /// Whether this build has the USB drives: only dev builds do, see Directory.Build.props. A release knows no drive and no update, and whoever

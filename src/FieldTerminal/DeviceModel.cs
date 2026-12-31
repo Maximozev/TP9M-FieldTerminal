@@ -36,7 +36,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private readonly Dictionary<BatteryShape, Mesh> _batteries = [];
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
-    // The USB sticks in the order of UsbDrive, for the devices with a port for them.
+    // The USB sticks that have a model, in the order of UsbDrive and as DriveLooks says, for the devices with a port for them.
     private static readonly (string Mesh, string Pictures)[] Drives = [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider"), ("pda_usb_snake.mesh", "T_PDA_UsbSnake")];
     private readonly Mesh?[] _sticks = new Mesh?[Drives.Length];
     private readonly Texture2D?[] _stickMaps = new Texture2D?[3 * Drives.Length];
@@ -236,6 +236,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     /// <summary>A drive for something that lies in the world. It has a material of its own, with the mark that the game gives to things.</summary>
     public GameObject? LooseStick(UsbDrive drive)
     {
+        drive = DriveLooks.Of(drive);
         if (_sticks[(int)drive] is not { } shape || shape == null || _stickMaterials[(int)drive] is not { } material || material == null) return null;
         if (_looseMaterials[(int)drive] == null) _looseMaterials[(int)drive] = new Material(material) { hideFlags = HideFlags.DontUnloadUnusedAsset };
         _looseMaterials[(int)drive]!.SetFloat("_StencilType", 1f);
@@ -549,6 +550,7 @@ internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] mat
     private Transform? Part(UsbDrive drive)
     {
         if (device == null) return null; // gone with the raid
+        drive = DriveLooks.Of(drive);
         if (_part == null)
         {
             _drawn = null;

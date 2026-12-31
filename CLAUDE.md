@@ -116,7 +116,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | pushed, its post is gone since build 42 is up | yes, on 5.0 |
 | 42 | both | A used drive that comes back after an unsaved raid goes away | pushed, its post is gone since build 44 is up | yes, on 5.0 |
 | 43 | both | The lights go out while the PDA is down for a reload | never posted, in 44 | yes, on 5.0 |
-| 44 | both | Transits say where they go; the app "Map from" is called "Map" | **posted**, `v1.1.1-dev44`, the only dev post; pushed | yes, on 5.0 |
+| 44 | both | Transits say where they go; the app "Map from" is called "Map" | pushed, its post is gone since build 46 is up | yes, on 5.0 |
+| 45 | both | The app "Map" is called "Map Type" | never posted, in build 46 | not yet |
+| 46 | both | Snake turns at once; Falling Blocks; thermal camera | **posted**, `v1.1.1-dev46`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -154,7 +156,16 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev44`, the only dev post; confirmed in game on 5.0; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
+- **1.1.1, dev build 46** (2026-12-30, 4.1 and 5.0 alike; zips `-dev46-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev46`, the only dev post; not run in the game yet; holds build 45 too): Snake answers at once, the game Falling Blocks, the thermal camera (all Joel's wish).
+  - **Sweep of the code of both versions** (2026-12-31, Joel's wish; in the zips of build 46), what it fixed: a game drew a key press only at the next look, ten times a second, when nothing else moved (`Apps.IsPlaying` in `UpdateScreen`; test in part 51); a photo taken right after thermal was switched had the other picture (`BackCamera`, `_heated` against `_shoots ? _heats : Heats`); a dot in the "next" box of Falling Blocks before the first round; `CarriedPda.Look` searched the gear each time when PDAs need no batteries. Garbage a frame while the PDA is away: 208 to 72 bytes (part 33): no `ToString` of an enum and no capturing lambda in anything that runs each frame.
+  - **Snake:** the picture is one cell behind the rules, so a turn came up to a cell late. `SnakeRound.TurnBack` turns in the cell where the head is still seen; a later key makes it hurry to the corner, and it pays that time back, so its speed is as before.
+  - **Games share** `Core/GameApp.cs` (menus, countdown, pause, points) and `GameView.cs` (its page). A new one needs an app, a view, an `AppPlace`, a sign in `make_apps.py` and an update.
+  - **Falling Blocks:** `Core/BlocksApp.cs`, `BlocksView.cs`. Never call it by the name of the well-known game. The field is painted into one small texture (`BlocksPicture`), only the tiles that differ, and it goes to the graphics card only when something moved.
+  - **Thermal:** `Compat/HeatView.cs`, the game's own thermal picture on the PDA's camera with the REAP-IR's values (250 m, read from its bundle), without its stutter and blur. 4.1: `ThermalVision` stays on the copy of the scope camera, `ChromaticAberration` too because its `Init` needs it; both are off until wanted, and never call `Switch()`. 5.0: `ThermalVisionRenderer` of the PDA's own `CameraRenderer` is told directly, because `ThermalVision.Activate` reaches the scopes too. If it fails the camera says "Thermal does not work here" and the log says why. Exposure is fixed (`Darkroom.Heat`), no flash.
+  - **Their drives have no look of their own yet:** `DriveLooks.Of` lends them the first two, and the items use the game's flash drives. Joel makes them in his own tool. Then: mesh, textures and light into `DeviceModel.Drives` and `_driveLamps`, out of `DriveLooks`, item bundles as for Snake.
+  - The simulation's full run had never held Snake's part (49), only when asked for by number. It does now, with 51 for these.
+- **1.1.1, dev build 45** (2026-12-30, 4.1 and 5.0 alike; zips `-dev45-` in `dist`, installed for Joel; never posted, in build 46; not run in the game yet): the pinned setting "Map from" is called "Map Type" among the apps, no longer "Map" (Joel's wish: it opens the choice of map mod, not the map).
+- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, its post is gone since build 46 is up; confirmed in game on 5.0; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
 - **1.1.1, dev build 43** (2026-12-30, 4.1 and 5.0 alike; zips `-dev43-` in `dist`, installed for Joel; never posted, in build 44; confirmed in game on 5.0): the flashlight and the light for videos go out as soon as the PDA goes down for a reload, or anything else that takes both hands, and come back when it is in its place (`stays` in `UpdateTorch`). Before, the first one went out half way down and the second one never (Joel: it looked janky).
 - **1.1.1, dev build 42** (2026-12-30, 4.1 and 5.0 alike; zips `-dev42-` in `dist`, installed for Joel; pushed, its post is gone since build 44 is up; confirmed in game on 5.0): an update drive is used up for good (Joel found Snake's back in his bag).
   - **Why it came back:** the update is noted in the config at once, but the game was closed in the raid, so the server never saved that the drive was gone. `SpentDrives` (setting "Used USB drives") keeps the item IDs of used drives. `CarriedPda.Drives` leaves them out, and `RemoveSpent` takes them out of the gear every 10 s in a raid. Recordings are left alone: `HeldTapes` gives such drives back for a quest.
@@ -525,7 +536,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev44
+python tools/package.py dev46
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

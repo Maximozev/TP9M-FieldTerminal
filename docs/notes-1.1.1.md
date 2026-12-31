@@ -8,7 +8,11 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **"Map from" is called "Map"** when you have that setting pinned among your apps. It still opens the choice of map mod. (dev44)
+- ⬜ **Thermal camera:** buy the "USB drive with thermal camera" from Mechanic and install it. That PDA's camera then has a "Thermal" button at the upper right, and `PageUp` switches it too. Warm bodies glow white, up to 250 m away like the REAP-IR. Photos and videos show it as well. (dev46)
+- ⬜ **The camera is as before** once thermal is off again, and scopes and thermal sights look the way they should after you used it. (dev46)
+- ⬜ **Falling Blocks:** a second game, on the "USB drive with Falling Blocks" from Mechanic. The left and right arrows move, the up arrow turns, the down arrow is faster, and `PageDown` drops. With the mouse, click beside the piece, on it, or below it. It pauses and keeps your best score like Snake. (dev46)
+- ⬜ **Snake turns at once** when you press a key, where you see its head. It is no quicker than before. (dev46)
+- ⬜ **"Map from" is called "Map Type"** when you have that setting pinned among your apps. It opens the choice of map mod. (dev45)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**

@@ -14,18 +14,19 @@ internal sealed class PdaActions
     public required Action<PdaPage> Open;
     public required Action<float> Zoom, ZoomTo;
     public required Action<float, float> Pan;
-    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady;
+    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady, Heat;
     public required Action<float> CameraZoom;
     /// <summary>For an update from a USB drive: its button was clicked, or the pointer came to it. True for Install.</summary>
     public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
     /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
     public Func<string> Version = () => "";
-    /// <summary>The game, which goes on where it was when the page is made anew. The app is only on a PDA with its update.</summary>
+    /// <summary>The games, which go on where they were when the page is made anew. Each app is only on a PDA with its update.</summary>
     public SnakeApp Snake = new(() => "", _ => { });
-    public Func<bool> HasSnake = () => false;
+    public BlocksApp Blocks = new(() => "", _ => { });
+    public Func<DriveUpdate, bool> Has = _ => false;
     /// <summary>The PDA is up and nothing else has its keys: else the game waits.</summary>
     public Func<bool> CanPlay = () => false;
-    public Action<SnakeCue> SnakeSound = _ => { };
+    public Action<GameCue> GameSound = _ => { };
     public PdaPlayer Player = new();
 }
 
