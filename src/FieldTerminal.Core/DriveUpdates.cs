@@ -132,8 +132,8 @@ public static class DriveLight
     /// <summary>A calm blink, and a quick, uneven one while it is read.</summary>
     public static float Level(UsbDrive drive, bool loads, float time)
     {
-        // Snake was drawn with a light that breathes. While it is read it flickers like the others.
-        if (drive == UsbDrive.Snake && !loads) return 0.5f - 0.5f * MathF.Cos(time * 4.5f);
+        // The two games were drawn with a light that breathes. While they are read it flickers like the others.
+        if (!loads && (drive is UsbDrive.Snake or UsbDrive.Blocks)) return 0.5f - 0.5f * MathF.Cos(time * (drive == UsbDrive.Snake ? 4.5f : 2f));
         return IsLit(loads, time) ? 1f : 0f;
     }
 

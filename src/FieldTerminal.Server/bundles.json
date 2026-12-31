@@ -11,6 +11,14 @@
         {
             "key": "assets/content/items/fieldterminal/item_fieldterminal_snake.bundle",
             "dependencyKeys": [ "shaders", "cubemaps" ]
+        },
+        {
+            "key": "assets/content/items/fieldterminal/item_fieldterminal_blocks.bundle",
+            "dependencyKeys": [ "shaders", "cubemaps" ]
+        },
+        {
+            "key": "assets/content/items/fieldterminal/item_fieldterminal_thermal.bundle",
+            "dependencyKeys": [ "shaders", "cubemaps" ]
         }
     ]
 }

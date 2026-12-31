@@ -1,6 +1,6 @@
 """Makes the bundle with the inventory model of a PDA, without the Unity editor.
 
-    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged | snake]
+    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged | snake | blocks | thermal]
 
 A bundle has to be written the way the game's own version of Unity reads it. So a small item of the installed game is opened for
 its layout, everything in it is replaced by our model, pictures and names, and nothing of its content is kept.
@@ -9,7 +9,7 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
-arguments.add_argument("--device", choices=("pda", "rugged", "snake"), default="pda", help="the first PDA, the v2, or the USB drive with Snake")
+arguments.add_argument("--device", choices=("pda", "rugged", "snake", "blocks", "thermal"), default="pda", help="the first PDA, the v2, or a USB drive")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
 arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")
@@ -20,9 +20,10 @@ import UnityPy
 from UnityPy.enums import ArchiveFlags
 
 root = pathlib.Path(__file__).resolve().parents[2]
-model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(pda="build", rugged="build_rugged", snake="build")[options.device]
-MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"), snake=("pda_usb_snake.mesh", "T_PDA_UsbSnake", "item_fieldterminal_snake"))[options.device]
-HAS_SCREEN = options.device != "snake"
+model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(rugged="build_rugged").get(options.device, "build")
+MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"), 
+    **{d: (f"pda_usb_{d}.mesh", f"T_PDA_Usb{d.title()}", f"item_fieldterminal_{d}") for d in ("snake", "blocks", "thermal")})[options.device]
+HAS_SCREEN = options.device in ("pda", "rugged")
 KEY = f"assets/content/items/fieldterminal/{NAME}.bundle"
 out = pathlib.Path(options.out) if options.out else root / "src/FieldTerminal.Server/bundles" / KEY
 ASSET = f"Assets/FieldTerminal/{NAME}.prefab"

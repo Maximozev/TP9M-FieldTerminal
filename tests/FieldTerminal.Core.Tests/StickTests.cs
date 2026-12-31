@@ -168,6 +168,20 @@ static class StickTests
                 True(m.Drive == drive, "kept"); m.Start(false, m.Drive); True(m.Now.Drive == drive, "out"); m.Reset(); True(m.Drive == drive, "kept after a reset");
             }
         });
+        test("each drive has the hold of its shape and its own light", () =>
+        {
+            foreach (UsbDrive drive in Enum.GetValues(typeof(UsbDrive)))
+            {
+                True(DriveShapes.IsSlider(drive) == (drive is UsbDrive.Slider or UsbDrive.Thermal), $"{drive}: the wrong hold");
+                bool breathes = false; float low = 1f, high = 0f;
+                for (float t = 0f; t < 10f; t += 0.02f)
+                {
+                    float at = DriveLight.Level(drive, false, t); (low, high) = (Math.Min(low, at), Math.Max(high, at)); breathes |= at is > 0.1f and < 0.9f;
+                    True(DriveLight.Level(drive, true, t) is 0f or 1f, $"{drive}: it flickers while it is read");
+                }
+                True(low < 0.02f && high > 0.98f && breathes == (drive is UsbDrive.Snake or UsbDrive.Blocks), $"{drive}: {low} to {high}");
+            }
+        });
         test("what has a USB port has a hold for the left hand alone, on its lower edge", () =>
         {
             foreach (DeviceUnit u in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })

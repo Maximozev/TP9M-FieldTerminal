@@ -83,7 +83,7 @@ static class CarriedTests
             foreach (Match drive in drives) if (!drive.Groups[6].Value.StartsWith("assets/content/items/infosubject/item_flash_card_") && !Text("src/FieldTerminal.Server/bundles.json").Contains($"\"{drive.Groups[6].Value}\"")) throw new Exception($"{drive.Groups[6].Value} is not one of the game's flash drives");
             string bundles = Text("src/FieldTerminal.Server/bundles.json"), pack = Text("tools/package.py");
             foreach (Match row in rows) if (!bundles.Contains($"\"{row.Groups[8].Value}\"")) throw new Exception($"{row.Groups[8].Value} is not in bundles.json");
-            if (!pack.Contains("(\"\", \"_v2\", \"_snake\")")) throw new Exception("the zip has no bundle for the v2");
+            if (!pack.Contains("(\"\", \"_v2\", \"_snake\", \"_blocks\", \"_thermal\")")) throw new Exception("the zip has no bundle for the v2");
         });
     }
 }

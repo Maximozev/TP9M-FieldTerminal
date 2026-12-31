@@ -62,7 +62,7 @@ for part, words in ((build / "FieldTerminal.dll", "Dev build, with the USB drive
     if any(words in text for text in texts(part.read_bytes())) == (kind == "release"):
         sys.exit(f"{part.name} was built {'with' if kind == 'release' else 'without'} the USB drives: build it again with -p:UsbDrives={'false' if kind == 'release' else 'true'}")
 
-bundles = [server / f"bundles/assets/content/items/fieldterminal/item_fieldterminal{which}.bundle" for which in ("", "_v2", "_snake")]
+bundles = [server / f"bundles/assets/content/items/fieldterminal/item_fieldterminal{which}.bundle" for which in ("", "_v2", "_snake", "_blocks", "_thermal")]
 server_files = [server / "FieldTerminal.Server.dll", server / "bundles.json", *bundles]
 if version.encode() not in server_files[0].read_bytes(): sys.exit(f"The server part was not built as {version}")
 for bundle in bundles:
