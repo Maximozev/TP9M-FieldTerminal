@@ -263,6 +263,7 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>The PDA used last, its template and its own ID: that one comes out again when several are carried.</summary>
     public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>Which PDA has which updates, see the class of the same name.</summary>
+    public readonly ConfigEntry<string> SpentDrives = c.Bind(Realism, "Used USB drives", "", Inside("Kept by the mod. The USB drives that are used up, so that none comes back when a raid is not saved."));
     public readonly ConfigEntry<string> Updates = c.Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>The same for the recordings from USB drives, see Recordings.</summary>
     public readonly ConfigEntry<string> Recordings = c.Bind(Realism, "Kept recordings", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which recording from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));

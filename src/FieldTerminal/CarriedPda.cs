@@ -141,6 +141,13 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         if (Percent is 0 or 5 or 20 or 50) Plugin.Logger.LogInfo($"PDA battery: {Percent}%");
     }
 
+    /// <summary>Drives that are used up and came back. Nothing in the hideout is saved, so there they stay.</summary>
+    private void RemoveSpent()
+    {
+        if (Plugin.Settings.SpentDrives.Value.Length == 0 || player.TryCast<HideoutPlayer>() != null) return;
+        foreach (Item drive in ItemsIn(player.Equipment, Anywhere, null).Where(IsSpent).ToArray()) Remove(drive, "one that was used up before is gone again");
+    }
+
     private float _worn; // seconds since the last time
 
     /// <summary>Every frame of a raid. All PDAs in the gear wear, out or not. Not in the hideout: nothing of that is saved.</summary>
@@ -149,6 +156,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         _worn += seconds;
         if (_worn < 10f) return;
         (seconds, _worn) = (_worn, 0f);
+        RemoveSpent();
         if (!(Plugin.Settings.WearHours.Value > 0f) || player.TryCast<HideoutPlayer>() != null) return;
         foreach (Item item in ItemsIn(player.Equipment, Anywhere, null)) if (PdaItem.Is(item.StringTemplateId)) PdaWear.Carried(item, seconds);
     }
@@ -233,7 +241,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>Where a USB drive can be: in the gear, or for one with a recording among the task items, where the game puts its own tapes too.</summary>
     private IEnumerable<Item> Drives()
     {
-        IEnumerable<Item> gear = ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController);
+        IEnumerable<Item> gear = ItemsIn(player.Equipment, Anywhere, player.InventoryController.SearchController).Where(i => !IsSpent(i));
         return player.InventoryController.Inventory?.QuestRaidItems is { } tasks ? gear.Concat(Contents(tasks)) : gear;
     }
 
@@ -244,14 +252,29 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>Its update is installed or its recording saved: one drive of this kind is gone, through the game's own item moves. False: it is still there.</summary>
     public bool UseUp(DriveUpdate update)
     {
-        ItemController controller = player.InventoryController;
         if (Drives().FirstOrDefault(i => i.StringTemplateId == update.Template) is not { } drive) { Plugin.Logger.LogWarning("USB drive: it is not there any more"); return true; }
+        return Remove(drive, "used up");
+    }
+
+    /// <summary>Used up before, and back because that raid was not saved. A recording is not noted down: the server part gives such drives back for a quest.</summary>
+    private static bool IsSpent(Item item) => DriveUpdates.Of(item.StringTemplateId) is not (null or Recording) && new SpentDrives(Plugin.Settings.SpentDrives.Value).Has(item.Id);
+
+    /// <summary>Through the game's own item moves. False: it is still there.</summary>
+    private bool Remove(Item drive, string done)
+    {
+        ItemController controller = player.InventoryController;
         // Only tried here: the transaction does it.
         var remove = ItemManipulator.Remove(drive, controller, true);
         if (remove.Failed) { Plugin.Logger.LogWarning($"USB drive: the game does not remove it: {remove.Error}"); return false; }
         IOperationResult change = remove.Value.Cast<IOperationResult>();
         if (!controller.CanExecute(change)) { Plugin.Logger.LogWarning("USB drive: cannot be removed right now"); return false; }
-        controller.RunNetworkTransaction(change, (Action<IResult>)(result => Plugin.Logger.LogInfo($"USB drive: {(result.Succeed ? "used up" : $"stopped by the game: {result.Error}")}")));
+        if (DriveUpdates.Of(drive.StringTemplateId) is not Recording)
+        {
+            var spent = new SpentDrives(Plugin.Settings.SpentDrives.Value);
+            spent.Add(drive.Id);
+            Plugin.Settings.SpentDrives.Value = spent.Text;
+        }
+        controller.RunNetworkTransaction(change, (Action<IResult>)(result => Plugin.Logger.LogInfo($"USB drive: {(result.Succeed ? done : $"stopped by the game: {result.Error}")}")));
         return true;
     }
 

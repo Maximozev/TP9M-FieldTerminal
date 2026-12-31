@@ -113,7 +113,8 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 38 | both | The glass breaks into pieces that catch the light one by one | pushed, its post is gone since build 39 is up | yes, on 5.0 |
 | 39 | both | Snake from a USB drive; every PDA breaks in its own way | pushed, its post is gone since build 40 is up | yes, on 5.0 |
 | 40 | both | A duck sticker on the back of both PDAs that wears with them | pushed, its post is gone since build 41 is up | yes, on 5.0 |
-| 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | **posted**, `v1.1.1-dev41`, the only dev post; pushed | yes, on 5.0 |
+| 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | pushed, its post is gone since build 42 is up | yes, on 5.0 |
+| 42 | both | A used drive that comes back after an unsaved raid goes away | **posted**, `v1.1.1-dev42`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -151,7 +152,9 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 41** (2026-12-30, 4.1 and 5.0 alike; zips `-dev41-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev41`, the only dev post; confirmed in game on 5.0): hold `R` to choose what goes into the PDA, as the game does it with magazines, and no bars for updates on the icon (both Joel's wish).
+- **1.1.1, dev build 42** (2026-12-30, 4.1 and 5.0 alike; zips `-dev42-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev42`, the only dev post; not run in the game yet): an update drive is used up for good (Joel found Snake's back in his bag).
+  - **Why it came back:** the update is noted in the config at once, but the game was closed in the raid, so the server never saved that the drive was gone. `SpentDrives` (setting "Used USB drives") keeps the item IDs of used drives. `CarriedPda.Drives` leaves them out, and `RemoveSpent` takes them out of the gear every 10 s in a raid. Recordings are left alone: `HeldTapes` gives such drives back for a quest.
+- **1.1.1, dev build 41** (2026-12-30, 4.1 and 5.0 alike; zips `-dev41-` in `dist`, installed for Joel; pushed, its post is gone since build 42 is up; confirmed in game on 5.0): hold `R` to choose what goes into the PDA, as the game does it with magazines, and no bars for updates on the icon (both Joel's wish).
   - **The rules** are `Core/BatteryPick.cs`: batteries with a charge, the fullest first, then one drive of each kind, then "cancel". It starts at what a short press takes, so letting go at once never makes it worse. Held means 0.25 s, or the wheel turned while `R` is down.
   - **The window** is `PickWindow.cs`: a copy of the game's `AmmoSelector` from its quick access panel, with real item icons. It hangs under the canvas itself and not in the panel, because hidden quick slots would hide it, and there it hears none of the game's keys: `PdaController.ReadPicks` moves it. Ours are only the words below the icons, which follow them every frame. It has to be closed, or the icons never go back to the game.
   - **A drive that is in** comes out first, whether a battery or another drive was chosen (`_batteryNext`, `UpdateInstall`). A short press still only says to take it out.
@@ -518,7 +521,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev41
+python tools/package.py dev42
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

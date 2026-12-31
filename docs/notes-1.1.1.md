@@ -8,6 +8,7 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **A used USB drive stays gone.** When you closed the game during a raid after installing Snake or an update, the PDA kept it and you got the drive back. Now such a drive goes away within about 10 seconds of your next raid. (dev42)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
