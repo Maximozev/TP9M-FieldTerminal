@@ -8,11 +8,10 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Thermal, white hot or black hot:** while thermal is on, the camera has a second button below "Thermal", and `PageDown` switches it too. Warm bodies are then black on white instead of white on black, as on the REAP-IR. Photos and videos show it as well, and your PDA remembers it. (dev52)
-- ⬜ **Unknown USB drives:** a drive with Snake, Falling Blocks or the thermal camera is an unknown item until you examine your first one, also at Mechanic. The PDA does not take a drive that you have not examined, and says so. If you have one already, you have to examine it once too. (dev52)
-- ⬜ **How far your tasks are:** every task in the list shows how much of it is done, such as "1/3" or "7/15", and "Done" in green once you have it all. The task above the map shows it too. (dev52)
-- ⬜ **The line at the bottom says the right keys:** `Enter` opens and closes a task, and while the PDA asks about a USB drive you see the keys for Install and Later. (dev52)
-- ⬜ **Easier to read:** the picked task in the Zone theme and the picked setting in Handheld and Console stand out more, and the tile "Mouse: off" can be seen better. Finished objectives take up less room. All of "Look" fits on one page in Command and Slate. Accent and Background say "not in use" while a colour preset is on. (dev52)
+- ⬜ **Quick look:** hold `J` and the PDA comes up in your left hand while your gun stays in the right one, also a rifle. Let go and it is gone. Aiming or firing puts it away too. A short press of `J` works as before. To switch it off: "Quick look while the key is held", under Hold in the settings. Please look at how the PDA sits beside different rifles. (dev54)
+- ⬜ **Marks on the map:** press the right `Shift` key to mark the place you look at. With the mouse on the PDA it marks the point under the pointer. The mark shows how far it is, stays for 5 minutes, and each new one replaces the last. Hold the key to take it away. (dev54)
+- ⬜ **The screen is wiped sooner:** your character now wipes off rain and snow once a fifth of the glass is covered, not half. In normal snow that is about every 45 seconds, before it was every 2 minutes. If you picked a value of your own, you keep it: "Wipe when covered", under Weather in the settings. (dev53)
+- ⬜ **The TP-9M2 needs loyalty level 2** with Mechanic. The TP-9M, the batteries and the USB drives stay at level 1. If you have a TP-9M2 already, you keep it. (dev53)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -23,14 +22,20 @@ The newest first. In brackets is the build that a line came with.
 
 You and your friend both need dev25 or newer for these. A friend with dev23 or dev24 is not disturbed by it, and you see their PDA the way you did before.
 
+- ⬜ **Your friends' marks:** mark a place with the right `Shift` key. Your friends get a message and see it on their map with your name, and you see theirs, each in a colour of its own. You both need dev54 for this one. (dev54)
 - ⬜ **A friend with the PDA beside their pistol:** you should see the PDA in their left hand and the pistol in their right. Let them aim, crouch, lie down and lean. (dev25)
 - ⬜ **A friend's PDA light:** turn it on in the dark. Your friends should see it shine, in the colour and strength you picked. It goes out for them when you turn it off or put the PDA away. (dev25)
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
-### Tested in dev26 to dev51 on SPT 5.0
+### Tested in dev26 to dev52 on SPT 5.0
 
-**From dev48 to dev51 (SPT 4.1 and 5.0)**
+**From dev48 to dev52 (SPT 4.1 and 5.0)**
 
+- ✅ **Thermal, white hot or black hot:** while thermal is on, the camera has a second button below "Thermal", and `PageDown` switches it too. Warm bodies are then black on white instead of white on black, as on the REAP-IR. Photos and videos show it as well, and your PDA remembers it.
+- ✅ **Unknown USB drives:** a drive with Snake, Falling Blocks or the thermal camera is an unknown item until you examine your first one, also at Mechanic. The PDA does not take a drive that you have not examined, and says so. If you have one already, you have to examine it once too.
+- ✅ **How far your tasks are:** every task in the list shows how much of it is done, such as "1/3" or "7/15", and "Done" in green once you have it all. The task above the map shows it too.
+- ✅ **The line at the bottom says the right keys:** `Enter` opens and closes a task, and while the PDA asks about a USB drive you see the keys for Install and Later.
+- ✅ **Easier to read:** the picked task in the Zone theme and the picked setting in Handheld and Console stand out more, and the tile "Mouse: off" can be seen better. Finished objectives take up less room. All of "Look" fits on one page in Command and Slate. Accent and Background say "not in use" while a colour preset is on.
 - ✅ **Your PDAs are called TP-9M and TP-9M2 again:** at Mechanic, on their icons, when they start and in the settings. They are the same items, so you keep yours, with the theme, colours and case you picked.
 - ✅ **New lettering on both PDAs:** the cases say ТП-9М and ТП-9М2, and below it "field terminal" in Russian.
 - ✅ **Mouse or arrow keys, right among your apps:** the new tile "Mouse: off" next to Settings turns the pointer on and off. Pick it with the arrows or click it. You can move it, but not take it away.

@@ -327,7 +327,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _work.Note("compiling ahead");
         Plugin.Settings.Save();
         ActionLog.Update();
-        _sounds.Update(Time.deltaTime, _poses.IsWaiting ? 0f : Plugin.Settings.Speed.Value);
+        _sounds.Update(Time.deltaTime, _poses.IsWaiting ? 0f : Pace);
         _work.Note("sounds");
         LoadModels();
         _work.Note("model");
@@ -366,6 +366,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         PdaScreen.NeedsBattery = CarriedPda.NeedsBatteries;
         _watch!.Step();
         TellNews();
+        HearPings(player);
         _sounds.Listen(player);
         _stats!.Step(_screen != null && _page == PdaPage.Stats);
         try
@@ -444,6 +445,8 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         _afterLips = 0f;
         ActionLog.Did("raid over for the player");
+        Pings.Forget();
+        _markers.Clear();
         Forget();
         _restoreWeapon = false;
         DropWaiting();
@@ -488,14 +491,72 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     private void Forget()
     {
         _rules.Reset();
+        _glance.Cancel();
+        _glances = false;
         _swap.Cancel();
         _lastMode = PdaMode.Hidden;
         _comesBack = false;
     }
 
     /// <summary>The PDA is away and nobody asks for it, so there is nothing to find out about the player's hands.</summary>
-    private bool IsIdle => _device == null && _installs == null && _listens == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _missing == 0 && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits
+    private bool IsIdle => _device == null && _installs == null && _listens == null && _lastMode == PdaMode.Hidden && _rules.Mode == PdaMode.Hidden && !_restoreWeapon && _missing == 0 && _waiting == null && _light == null && _afterLips <= 0f && !_numberKey && !_keyWaits && !_glances && !_glance.IsOn && !_glance.Waits
         && Time.time >= _lowerUntil && !_swap.IsOn && _swap.Shown == Wanted && !Input.GetKeyDown(Plugin.Settings.Key.Value);
+
+    private readonly Glance _glance = new();
+    private bool _glances; // with a long gun, until the PDA is away again: that counts as the gun in the right hand, as the pistol does
+    private bool _glanceKey; // the PDA key counts in this frame
+    private float _gunGone;
+
+    /// <summary>A quick look should be quick.</summary>
+    private float Pace => _glances ? Mathf.Max(Plugin.Settings.Speed.Value, Mathf.Min(2f, Plugin.Settings.Speed.Value * 1.35f)) : Plugin.Settings.Speed.Value;
+
+    /// <summary>
+    /// The PDA key is held: the PDA comes out beside the gun that is in the hands, also a long one, and goes away with the key. All that is known of the pistol in the
+    /// right hand is true for that gun then: a reload, a door or going over something puts the PDA down for a moment.
+    /// </summary>
+    /// <returns>What the player does, with a long gun taken for the pistol during a quick look.</returns>
+    private PlayerContext ReadGlance(PlayerContext now)
+    {
+        Settings keys = Plugin.Settings;
+        _glanceKey = false;
+        bool isHidden = _rules.Mode == PdaMode.Hidden, isAway = isHidden && _poses.Phase == PosePhase.Hidden && _device == null;
+        if (_glances && !_swap.IsOn && isAway || _rules.Mode == PdaMode.TwoHanded)
+        {
+            _glances = false;
+            if (_glance.IsOn) _glance.Cancel(); // nothing came of it, or it stays out now
+        }
+        if (!keys.Glance.Value && !_glances) { _glance.Cancel(); return now; }
+
+        bool menu = GamePlayerOwner.IgnoreInput, held = Input.GetKey(keys.Key.Value) && !menu, other = Input.GetKey(keys.HandsModifier.Value) || Input.GetKey(keys.TabModifier.Value);
+        bool longGun = now.HoldingOtherItem && _hands!.HaveWeapon && !_hands.IsStationary, aims = _player!.ProceduralWeaponAnimation is { } sights && sights != null && sights.IsAiming;
+        bool free = isAway && !_restoreWeapon && !aims && !now.LongAction && !now.ShortAction && _waiting == null && !_swap.IsOn && !_hands!.IsVaulting && !_player.IsSprintEnabled;
+        switch (_glance.Step(Input.GetKeyDown(keys.Key.Value) && !menu && !other, held || Input.GetKeyDown(keys.Key.Value) && !menu, longGun && isHidden, isAway, free, _rules.Mode == PdaMode.OneHanded, Time.time))
+        {
+            case Glance.Does.Press: _glanceKey = true; break;
+            case Glance.Does.Begin:
+                (_glances, _glanceKey, _busyUntil, _gunGone) = (true, true, 0f, 0f);
+                ActionLog.Did("PDA key held, a quick look beside the gun");
+                break;
+            case Glance.Does.End: EndGlance("the key is let go", false); break;
+        }
+        if (!_glances) return now;
+        if (longGun && aims && _rules.Mode == PdaMode.OneHanded) EndGlance("the player aims", true);
+        // The gun is gone from the hands, and no other one comes.
+        _gunGone = longGun || now.HoldingHandgun || _draws != null || _rules.Mode != PdaMode.OneHanded ? 0f : _gunGone + Time.deltaTime;
+        if (_gunGone > 0.8f) EndGlance("the gun is gone", false);
+        return longGun ? now with { HasHandgun = true, HoldingHandgun = true, HoldingOtherItem = false, ShortAction = now.ShortAction || _hands!.IsVaulting } : now;
+    }
+
+    private void EndGlance(string why, bool quick)
+    {
+        _glance.Cancel();
+        if (_swap.IsOn) KeepAway("the quick look is over");
+        if (_rules.Mode != PdaMode.OneHanded) return;
+        _rules.Reset();
+        _hurried = quick;
+        _busyUntil = 0f;
+        ActionLog.Did($"quick look over: {why}");
+    }
 
     private void UpdateMode()
     {
@@ -506,7 +567,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             Fail();
         }
         if (IsIdle) { _reach.Reset(); return; }
-        PlayerContext now = _hands!.Read();
+        PlayerContext now = ReadGlance(_hands!.Read());
         if (CarriedPda.IsNeeded)
         {
             _item!.Look();
@@ -558,7 +619,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 }
                 if (_lastMode != PdaMode.Hidden) _sounds.ChangeHands();
             }
-            _torch = mode == PdaMode.OneHanded && _model.Unit.Lamp != null && Plugin.Settings.TorchAlways.Value;
+            _torch = mode == PdaMode.OneHanded && _model.Unit.Lamp != null && Plugin.Settings.TorchAlways.Value && !_glances; // that one is for the pistol
             _lastMode = mode;
             _hurried = false;
         }
@@ -594,7 +655,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_poses.Phase == PosePhase.Drawing) _leaves.Update(_hands.AreEmpty, dt);
         _poses.Waits = mode == PdaMode.TwoHanded && !_leaves.IsGone;
         if (waited && !_poses.IsWaiting) ActionLog.Did($"the weapon is out of the way after {_leaves.Seconds:F2} s, {(_hands.AreEmpty ? "put away" : _leaves.Seconds >= GunLeaves.Longest ? "the game still holds it" : "below the view")}");
-        _poses.Update(dt * Plugin.Settings.Speed.Value);
+        _poses.Update(dt * Pace);
         if (_poses.Phase == PosePhase.Hidden) { Remove(); return; }
 
         bool atEase = BothHandsWanted && _rules.Visible && !_hands.IsVaulting && !_reach.IsOn && !now.LongAction;
@@ -760,7 +821,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             _gunAgain = false;
             if (_rules.Mode == PdaMode.TwoHanded) _rules.ToggleHands(now);
         }
-        bool inventory = _inventoryKey, number = _numberKey, pressed = Input.GetKeyDown(keys.Key.Value) || number || _installDraws;
+        bool inventory = _inventoryKey, number = _numberKey, pressed = Input.GetKeyDown(keys.Key.Value) && !_glance.Waits || _glanceKey || number || _installDraws;
         _inventoryKey = false;
         if (WeaponComes && !_installDraws)
         {
@@ -862,6 +923,13 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
         // Faster than a thumb: what was pressed before happens first, so this key means what it does on the new page.
         if (_whenPressed != null && (Pressed(keys) != null || Input.GetKeyDown(keys.LevelUp.Value) || Input.GetKeyDown(keys.LevelDown.Value))) RunPressed();
+
+        if (keys.Pinging.Value && keys.Ping.Value != KeyCode.None && !UpdateShows && !(_page == PdaPage.Settings && _screen.Apps.IsPlaying))
+            switch (_pingKey.Step(Input.GetKeyDown(keys.Ping.Value), Input.GetKey(keys.Ping.Value), Time.time))
+            {
+                case HoldKey.Does.Short: Mark(UsesMouse && _page == PdaPage.Map && _screen.InWindow(_pointer.X, _pointer.Y) && !(_screen.Layers.IsOpen && _screen.Layers.Contains(_pointer.X, _pointer.Y)) ? (_pointer.X, _pointer.Y) : null); break;
+                case HoldKey.Does.Held: Unmark(); break;
+            }
 
         int turn = (Input.GetKeyDown(keys.Right.Value) ? 1 : 0) - (Input.GetKeyDown(keys.Left.Value) ? 1 : 0);
         if (UpdateShows)
@@ -1253,6 +1321,94 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Plugin.Settings.Reset();
     }
 
+    // ---- Marks on the map, see Pings.
+    private readonly HoldKey _pingKey = new();
+    private readonly List<PingView.Spot> _spots = [];
+    private readonly List<string> _markers = []; // who has marked something in this raid: each keeps their colour
+    private float _pingedAt = -100f;
+
+    /// <param name="at">A point of the page. Null: where the player looks.</param>
+    private void Mark((float X, float Y)? at)
+    {
+        _lastUse = Time.time;
+        UnityEngine.Vector3 me = _player!.Position;
+        UnityEngine.Vector3? place = null;
+        if (at is { } point) { if (_mapShown && PdaMap.Under(_screen!.FromMiddleX(point.X), _screen.FromMiddleY(point.Y)) is { } on) place = new UnityEngine.Vector3(on.x, me.y, on.y); }
+        else if (_eye != null) place = PointedAt.Ahead(_eye);
+        if (place is not { } there)
+        {
+            _sounds.Refused();
+            Say("Nothing there to mark");
+            ActionLog.Did(at == null ? "key for a mark, the player looks at the sky" : "key for a mark, the map does not say what is there");
+            return;
+        }
+        Pings.Tell(Pings.Board.Put(_player.ProfileId ?? "", there.x, there.y, there.z, Time.time));
+        string away = PingBoard.Away(UnityEngine.Vector3.Distance(me, there));
+        _sounds.Pad();
+        Say($"Marked, {away}");
+        ActionLog.Did($"marked a place {away} away, {(at == null ? "where the player looks" : "on the map")}");
+    }
+
+    private void Unmark()
+    {
+        if (Pings.Board.TakeBack() is not { } gone) { _sounds.Refused(); Say("No mark of yours"); return; }
+        Pings.Tell(gone);
+        _sounds.Pad();
+        Say("Mark removed");
+        ActionLog.Did("mark taken away");
+    }
+
+    /// <summary>At the top of the page for a moment.</summary>
+    private void Say(string text)
+    {
+        (_levelText, _levelShownUntil) = (text, Time.time + 2f);
+        _contentMoves = 3;
+        _nextBars = 0f;
+    }
+
+    private void HearPings(Player player)
+    {
+        List<PdaPing>? news = Pings.Step(player.ProfileId, Time.time);
+        if (news == null || !Plugin.Settings.Pinging.Value) return;
+        foreach (PdaPing ping in news)
+        {
+            string text = $"{TaskPage.Plain(OtherPlayers.NameOf(ping.Who))} marked a place, {PingBoard.Away(UnityEngine.Vector3.Distance(player.Position, new UnityEngine.Vector3(ping.X, ping.Y, ping.Z)))} away";
+            ActionLog.Did("another player " + text.Substring(text.IndexOf(" marked", StringComparison.Ordinal) + 1));
+            // Somebody who keeps pressing the key must not ring all the time.
+            if (Time.time < _pingedAt + 2f || !CanSignal()) continue;
+            _pingedAt = Time.time;
+            _sounds.Entry();
+            if (_screen != null && IsUp && _power.State == ScreenState.On) Say(text); else Notify(text);
+        }
+    }
+
+    private static void Notify(string text) => EFT.Communications.NotificationManager.DisplayMessageNotification(text);
+
+    private void ShowPings()
+    {
+        _spots.Clear();
+        if (_mapShown && Plugin.Settings.Pinging.Value)
+        {
+            UnityEngine.Vector3 me = _player!.Position;
+            void Add(PdaPing ping, string name, int colour)
+            {
+                var at = new UnityEngine.Vector3(ping.X, ping.Y, ping.Z);
+                string away = PingBoard.Away(UnityEngine.Vector3.Distance(me, at));
+                _spots.Add(new(at, name.Length > 0 ? $"{name}  {away}" : away, colour));
+            }
+            foreach (PdaPing ping in Pings.Board.Others)
+            {
+                if (OtherPlayers.NameOf(ping.Who) is not { } name) continue;
+                if (!_markers.Contains(ping.Who)) _markers.Add(ping.Who);
+                Add(ping, TaskPage.Plain(name), _markers.IndexOf(ping.Who));
+            }
+            if (Pings.Board.Own is { } own) Add(own, "", -1);
+        }
+        if (_screen!.Pings?.Update(_spots, _where) == true) _contentMoves = Math.Max(_contentMoves, 1);
+    }
+
+    private readonly Func<UnityEngine.Vector3, UnityEngine.Vector2?> _where = place => PdaMap.OnPage(place);
+
     private bool ZoomMap(float notches) => UsesMouse ? PdaMap.Zoom(notches, _screen!.FromMiddleX(_pointer.X), _screen.FromMiddleY(_pointer.Y)) : PdaMap.Zoom(notches);
 
     private void ChangeLevel(int by)
@@ -1381,6 +1537,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_player == null) return;
         bool own = who.Pointer == _player.Pointer;
         if (own && _lens.IsOpen && _oneHand > 0.5f) _shaky.Shot();
+        if (own && _glances && !_lens.IsOpen) EndGlance("the player fires", true);
         if (own || (who.Position - _player.Position).sqrMagnitude < Gunfight.Near * Gunfight.Near) _fight.Begin();
     }
 
@@ -2675,6 +2832,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         if (_screen!.IsBuilding) return;
         UpdateUpdate(dt);
         if (_mapShown && _page == PdaPage.Map) PdaMap.Update(dt);
+        if (_page == PdaPage.Map) ShowPings();
         // While nothing happens on the page, looking ten times a second is enough.
         bool look = _contentMoves > 0 || Time.time >= _nextBars;
         if (_tasks.Step(_player!, _page == PdaPage.Tasks) is { } tasks) _screen!.Tasks.SetTasks(tasks, _player!.Location);
@@ -2717,7 +2875,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         bool warns = Time.time < _lowUntil, needed = CarriedPda.NeedsBatteries;
         _screen!.UpdateBars(new PageState(_rules.Message.Length > 0 || !warns ? _rules.Message : _lowText, Time.time < _levelShownUntil ? _levelText : Time.time < _lightShownUntil ? ScreenLight.Text(light) : "", _rules.Mode == PdaMode.TwoHanded,
             Traders.Place(_player.Location), Who(info), _mapShown ? PdaMap.ZoomLevel : null, _mapShown && PdaMap.IsMoved,
-            needed ? _item!.Percent : null, needed && warns && (int)(Time.time * 3f) % 2 == 1));
+            needed ? _item!.Percent : null, needed && warns && (int)(Time.time * 3f) % 2 == 1, _glance.IsOn));
     }
 
     /// <summary>The clock, the raid's time and why there is no map. Once a second.</summary>
@@ -3192,8 +3350,11 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         Add(wrist, 0.036f);
         Add(wrist + fingers * 0.05f, 0.045f);
         Add(wrist + fingers * 0.10f, 0.042f);
-        if ((muzzle - wrist).magnitude is > 0.05f and < 0.6f)
-            for (int i = 0; i < 6; i++) Add(Vector3.LerpUnclamped(wrist, muzzle, 0.45f + 0.11f * i), 0.026f);
+        float length = (muzzle - wrist).magnitude;
+        // Of a long gun only what is beside the PDA counts, and that is thicker than a pistol.
+        if (_glances && length is > 0.05f and < 2f) muzzle = Vector3.LerpUnclamped(wrist, muzzle, Mathf.Min(1f, 0.62f / length));
+        else if (length is <= 0.05f or >= 0.6f) return n;
+        for (int i = 0; i < 6; i++) Add(Vector3.LerpUnclamped(wrist, muzzle, 0.45f + 0.11f * i), _glances ? 0.036f : 0.026f);
         return n;
     }
 

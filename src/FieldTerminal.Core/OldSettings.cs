@@ -49,6 +49,16 @@ public static class OldSettings
         [("Look", "Case paint", "Standard")] = "Grey",
     };
 
+    /// <summary>
+    /// Settings with another default than before. BepInEx writes every value into the file, also those that nobody changed, and above it the default of
+    /// the version that wrote it. A value that is still that old default gets the new one. After that the file names the new default, so whoever picks the old number then keeps it.
+    /// </summary>
+    private static readonly Dictionary<(string Section, string Name), (string Was, string Is)> Usuals = new()
+    {
+        [("Weather", "Wipe at")] = ("0.5", "0.2"),
+    };
+    private const string UsualMark = "# Default value:";
+
     /// <param name="file">What is in the settings file.</param>
     /// <param name="told">What was carried over, for the log.</param>
     /// <returns>What has to be in it now. Null: it is right as it is.</returns>
@@ -58,10 +68,11 @@ public static class OldSettings
         told = news;
         string[] lines = file.Replace("\r\n", "\n").Split('\n');
         var there = new Dictionary<(string, string), string>();
-        string section = "";
+        string section = "", usual = "";
         for (int i = 0; i < lines.Length; i++)
         {
             string line = lines[i].Trim();
+            if (line.StartsWith(UsualMark, StringComparison.Ordinal)) usual = line.Substring(UsualMark.Length).Trim();
             if (line.StartsWith("#", StringComparison.Ordinal)) continue;
             if (line.StartsWith("[", StringComparison.Ordinal) && line.EndsWith("]", StringComparison.Ordinal)) { section = line.Substring(1, line.Length - 2); continue; }
             int at = line.IndexOf('=');
@@ -73,6 +84,13 @@ public static class OldSettings
                 news.Add($"{section} / {name}: {value} is {now} now");
                 value = now;
             }
+            if (Usuals.TryGetValue((section, name), out (string Was, string Is) other) && usual == other.Was && value == other.Was)
+            {
+                lines[i] = $"{name} = {other.Is}";
+                news.Add($"{section} / {name}: the default was {other.Was} and is {other.Is} now");
+                value = other.Is;
+            }
+            usual = "";
             there[(section, name)] = value;
         }
         var added = new StringBuilder();

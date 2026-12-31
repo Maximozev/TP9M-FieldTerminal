@@ -11,7 +11,8 @@ namespace FieldTerminal;
 /// <param name="Moved">The map is not where the player is.</param>
 /// <param name="Battery">Whole percent. Null: none that counts.</param>
 /// <param name="Blinks">Its sign blinks, and this is the moment without it.</param>
-internal readonly record struct PageState(string Message, string Note, bool TwoHands, string Place, string Who, float? Zoom, bool Moved, int? Battery = null, bool Blinks = false);
+/// <param name="IsLook">It is only out for as long as its key is held.</param>
+internal readonly record struct PageState(string Message, string Note, bool TwoHands, string Place, string Who, float? Zoom, bool Moved, int? Battery = null, bool Blinks = false, bool IsLook = false);
 
 /// <summary>How much is left in the battery, beside the clock and a little higher than its digits: a thin frame with a bar in it, or a solid one with a number.</summary>
 internal sealed class BatterySign
@@ -211,9 +212,10 @@ internal sealed class FootBar
         PdaPage page = screen.Page;
         TaskListView tasks = screen.Tasks;
         bool scrolls = page == PdaPage.Notices ? screen.Notices.CanScroll : page == PdaPage.Stats && screen.Stats.CanScroll, zooms = page == PdaPage.Map && now.Zoom != null, show = Plugin.Settings.Hints.Value;
-        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
+        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value,
+            marks = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.Pinging.Value && Plugin.Settings.Ping.Value != KeyCode.None;
         static int Bits(params bool[] all) { int bits = 0; foreach (bool on in all) bits = bits << 1 | (on ? 1 : 0); return bits; }
-        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState, screen.Update.HintState, tasks.IsOpen));
+        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low, marks, now.IsLook), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState, screen.Update.HintState, tasks.IsOpen));
         if (state == _shown) return;
         _shown = state;
         PdaScreen.Touched = true;
@@ -230,8 +232,10 @@ internal sealed class FootBar
         else if (!now.TwoHands && !layers && page != PdaPage.Settings)
         {
             hints.Add((Name(keys.Right.Value), "Page"));
-            hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
-            if (screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
+            if (marks) hints.Add((Name(keys.Ping.Value), "Mark"));
+            if (now.IsLook) hints.Add((Name(keys.Key.Value), "Let go to close"));
+            else hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
+            if (hints.Count < 3 && screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
         }
         else if (layers)
         {
@@ -250,6 +254,7 @@ internal sealed class FootBar
             if ((closer ? "Wheel" : turned) is { } near) hints.Add((near, "Closer"));
             if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page == PdaPage.Map ? "Zoom" : "Scroll"));
             if (hints.Count < 3 && map) hints.Add((Name(keys.Down.Value), "Layers"));
+            if (hints.Count < 3 && marks) hints.Add((Name(keys.Ping.Value), "Mark"));
             // Three at most, or they reach the raid time.
             if (hints.Count < 3 && keys.UsesPointer.Value && keys.Look.Value != KeyCode.None) hints.Add((Name(keys.Look.Value), "Look"));
         }
@@ -291,6 +296,6 @@ internal sealed class FootBar
     {
         KeyCode.UpArrow => "Up", KeyCode.DownArrow => "Down", KeyCode.LeftArrow => "Left", KeyCode.RightArrow => "Right",
         KeyCode.Return => "Enter", KeyCode.LeftControl or KeyCode.RightControl => "Ctrl", KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",
-        KeyCode.LeftShift or KeyCode.RightShift => "Shift", KeyCode.PageUp => "PgUp", KeyCode.PageDown => "PgDn", KeyCode.LeftBracket => "[", KeyCode.RightBracket => "]", KeyCode.Mouse0 => "Left mouse", KeyCode.Mouse1 => "Right mouse", KeyCode.Mouse2 => "Middle mouse", _ => key.ToString(),
+        KeyCode.LeftShift => "Shift", KeyCode.RightShift => "R Shift", KeyCode.PageUp => "PgUp", KeyCode.PageDown => "PgDn", KeyCode.LeftBracket => "[", KeyCode.RightBracket => "]", KeyCode.Mouse0 => "Left mouse", KeyCode.Mouse1 => "Right mouse", KeyCode.Mouse2 => "Middle mouse", _ => key.ToString(),
     };
 }

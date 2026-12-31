@@ -417,6 +417,7 @@ ScreenDamageTests.Run(Test);
 CaseDamageTests.Run(Test);
 StickerTests.Run(Test);
 OtherTests.Run(Test);
+PingTests.Run(Test);
 CarriedTests.Run(Test);
 
 Console.WriteLine($"{passed} passed, {failed} failed");

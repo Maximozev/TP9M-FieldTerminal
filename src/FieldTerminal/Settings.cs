@@ -103,7 +103,7 @@ internal sealed class Settings(ConfigFile c)
     public ConfigEntry<PdaCase> CaseOf(PdaUnit unit) => unit == PdaUnit.RuggedTablet ? SecondCase : Case;
 
     /// <summary>Changes when a key that the screen names is changed.</summary>
-    public int KeyState => HashCode.Combine(HandsModifier.Value, Key.Value, Select.Value, Look.Value, HashCode.Combine(Up.Value, Down.Value, Left.Value, Right.Value, Wheel.Value, WheelModifier.Value, Torch.Value, HashCode.Combine(ChangeBattery.Value, UsesPointer.Value, HasTorch.Value)));
+    public int KeyState => HashCode.Combine(HandsModifier.Value, Key.Value, Select.Value, Look.Value, HashCode.Combine(Up.Value, Down.Value, Left.Value, Right.Value, Wheel.Value, WheelModifier.Value, Torch.Value, HashCode.Combine(ChangeBattery.Value, UsesPointer.Value, HasTorch.Value, Ping.Value)));
 
     public readonly ConfigEntry<KeyCode> Inspect = c.Bind("Keys", "Inspect", KeyCode.L, "Look the PDA over from all sides. Again, or any other key of the PDA, stops it. Needs both hands on the PDA. With the left Alt key and SMOKER installed: a look at the cigarette in the lips instead.");
     public readonly ConfigEntry<float> High = c.Bind("Screen", "Height", 0.25f,
@@ -125,6 +125,9 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<KeyCode> Key = c.Bind("Keys", "PDA key", KeyCode.J, "Take the PDA out or put it away.");
     public readonly ConfigEntry<bool> TabCloses = c.Bind("Keys", "Inventory key closes the PDA", true,
         Tuning("The game's inventory key (Tab) puts the PDA away, like the PDA key. Off: that key does nothing while the PDA is out."));
+    public readonly ConfigEntry<bool> Glance = c.Bind("Screen", "Quick look while the key is held", true, "Hold the PDA key and the PDA comes up in your left hand, with your gun in the right one, also a rifle. It goes away when you let go of the key, aim or fire. A short press takes it out as before.");
+    public readonly ConfigEntry<bool> Pinging = c.Bind("Map", "Marks on the map", true, "Mark places on the map with the key for it. In a FIKA raid your friends see your mark on their PDA and you see theirs. Off: you see none, and hear of none.");
+    public readonly ConfigEntry<KeyCode> Ping = c.Bind("Keys", "Mark a place", KeyCode.RightShift, "Marks the place that you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. Works with one hand on the PDA too.");
     public readonly ConfigEntry<KeyCode> Wipe = c.Bind("Keys", "Wipe the screen", KeyCode.None, "Wipes rain and snow off the glass. Without a key it only happens by itself, see Automatically wipe screen.");
     public readonly ConfigEntry<KeyCode> HandsModifier = c.Bind("Keys", "Hands modifier", KeyCode.LeftControl,
         "Hold this and press the PDA key to switch between two hands and one hand with a handgun.");
@@ -303,7 +306,7 @@ internal sealed class Settings(ConfigFile c)
             Number(screen, "Brightness", Brightness, ScreenLight.Least, ScreenLight.Most, 0.1f), Switch(screen, "Automatic brightness", AutoBrightness), Number(screen, "Reflections", Reflections, 0f, 2f, 0.1f), Number(screen, "Glass wear", Wear, 0f, 2f, 0.1f),
             Choice(screen, "Open on", OpenOn, p => p == PdaStart.LastPage ? "Last page" : p.ToString()), Switch(screen, "24 hour clock", LongClock), Switch(screen, "Key hints", Hints), Choice(screen, "App size", AppSize), Switch(screen, "Compact settings", CompactSettings), Switch(screen, "Tasks tab", ShowTasks), Switch(screen, "Diary tab", ShowDiary), Switch(screen, "Stats tab", ShowStats),
             Switch(screen, "Battery percentage", BatteryNumber), Choice(screen, "Battery colours", BatteryColours, b => Themes.Words(b.ToString())),
-            Number(hold, "Height", High, 0f, 1f, 0.05f), Number(hold, "Closeness", Distance, 0f, 1f, 0.05f), Number(hold, "Motion", Motion, 0f, 2f, 0.1f), Switch(hold, "Idle movement", Idle), Number(hold, "Take out and put away speed", Speed, 0.7f, 2f, 0.1f),
+            Number(hold, "Height", High, 0f, 1f, 0.05f), Number(hold, "Closeness", Distance, 0f, 1f, 0.05f), Number(hold, "Motion", Motion, 0f, 2f, 0.1f), Switch(hold, "Idle movement", Idle), Switch(hold, "Quick look while the key is held", Glance), Number(hold, "Take out and put away speed", Speed, 0.7f, 2f, 0.1f),
             Switch(hold, "Sprint with the PDA out", CanSprint), Switch(hold, "Lower it while sprinting", LowerInSprint),
             Choice(hold, "Wheel moves", Wheel, w => w == PdaWheel.Distance ? "The PDA" : "The page"), Number(hold, "Wheel step", WheelStep, 0.05f, 1f, 0.05f),
             Number(sound, "Volume", Volume, 0f, 1f, 0.05f), Switch(sound, "Key sounds", KeySounds), Switch(sound, "Diary sound", DiarySound), .. (PdaOption[])(DriveUpdates.AreIn ? [Number(sound, "Player volume", PlayerVolume, 0f, 1f, 0.05f)] : []),
@@ -314,7 +317,7 @@ internal sealed class Settings(ConfigFile c)
             Switch(mouse, PointerLine, UsesPointer).Apart(), Choice(mouse, "Cursor", PointerShape), Number(mouse, "Cursor size", PointerSize, 0.6f, 2f, 0.1f), Choice(mouse, "Cursor colour", PointerColour, p => p == PdaPointerColour.Theme ? "As the theme" : p.ToString()),
             Switch(mouse, "Invert scroll", InvertScroll), Switch(mouse, "Invert closeness", InvertDistance), Switch(mouse, "Tab closes the PDA", TabCloses),
             // Its first group is about any map, the others come from the mod that makes the map.
-            Choice("General", "Map from", MapFrom, m => m == PdaMapFrom.DynamicMaps ? "Dynamic Maps" : m.ToString()).Noted(() => PdaMap.Note).In(Map), Switch("General", "Map in theme colours", MapColours).In(Map), Switch("General", "Map buttons", MapButtons).In(Map), Switch("General", "Layers list", LayersList).In(Map),
+            Choice("General", "Map from", MapFrom, m => m == PdaMapFrom.DynamicMaps ? "Dynamic Maps" : m.ToString()).Noted(() => PdaMap.Note).In(Map), Switch("General", "Map in theme colours", MapColours).In(Map), Switch("General", "Map buttons", MapButtons).In(Map), Switch("General", "Layers list", LayersList).In(Map), Switch("General", "Marks", Pinging).In(Map),
             .. PdaMap.Options.Select(o => o.In(Map)),
             PdaOption.Button("Reset", "All settings on these pages", reset, press),
         ];
@@ -328,7 +331,7 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Device,
 #endif
-            Accent, Tone, SecondAccent, SecondTone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, CommandColours, SlateColours, ConsoleColours, MapColours, Case, SecondCase, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, PlayerVolume, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
+            Accent, Tone, SecondAccent, SecondTone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, CommandColours, SlateColours, ConsoleColours, MapColours, Case, SecondCase, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, PlayerVolume, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Glance, Pinging, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
             HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady, Heat,
             TasksHere, TasksAny, TasksOther, DiaryObjectives, DiaryAchievements, AppLayout, AppSize, CompactSettings,
         }) e.BoxedValue = e.DefaultValue;

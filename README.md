@@ -50,6 +50,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 | Key | What it does |
 |---|---|
 | `J` | Take it out, or put it away. With a pistol in your hand it opens in one hand, otherwise in two. Your weapon comes back afterwards. |
+| Hold `J` | A quick look: the PDA comes up in your left hand and your gun stays in the right one, also a rifle. It goes away when you let go, aim or fire. |
 | `Ctrl` + `J` | Take your pistol out beside the PDA, or put it away again |
 | `R` | Change the battery. Hold it to choose one |
 | `PgUp` / `PgDn` | Map one level up or down. `Enter` goes back to your own. |
@@ -62,6 +63,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 | Hold `Enter` | On the app screen: arrange the icons. In the settings: pin the picked one to the app screen. |
 | `Alt` + `Up` / `Down` | In the settings: next or previous group |
 | Hold right mouse button | Turn your view while the mouse is on the PDA |
+| Right `Shift` | Mark the place you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. |
 | Free look key | Look around while the PDA stays where it is |
 | `L` | Look the PDA over from all sides |
 | `]` | Camera. Left click or `Enter`: photo, or start and stop a video. Wheel: zoom. Hold the right mouse button for the pointer. |
@@ -80,7 +82,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 **The PDA**
 
 - Mechanic sells it at loyalty level 1 for 100,000 roubles, with AA batteries inside
-- He also sells the TP-9M2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
+- At loyalty level 2 he also sells the TP-9M2 for 200,000 roubles, a second PDA in a rugged case. The same battery lasts 50% longer in it. With both on you, `J` takes out the one you used last.
 - It takes up one cell, weighs nothing and fits the special slots
 - It works from anywhere in your gear, even your backpack or secure container
 - You can put it on a number key
@@ -142,6 +144,7 @@ Press `F12` and open **Realism**:
 ![The light on the back of the PDA in the dark, and the PDA beside a pistol](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/pistol.jpg)
 
 - **One hand for each:** hold the PDA beside your pistol, and still shoot and aim.
+- **Marks:** mark a place on the map. In a FIKA raid your friends see it with your name and how far it is, and you see theirs.
 - **Makes way:** when you reload, empty the chamber, take the magazine out or fold the stock, the PDA goes down first and comes back afterwards. On a quick reload it only drops out of the way, still switched on.
 - **Light:** the one on the back shines where your hand points it. This is still experimental.
 

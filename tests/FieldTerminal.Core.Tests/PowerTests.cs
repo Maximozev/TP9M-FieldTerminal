@@ -488,7 +488,7 @@ internal static class PowerTests
         });
         test("it is wiped when it is wet and the hands are free, and not again at once", () =>
         {
-            True(WipeMotion.IsDue(0.6f, 2f, 60f), "wet"); True(!WipeMotion.IsDue(0.3f, 9f, 60f), "a few drops"); True(!WipeMotion.IsDue(0.6f, 1f, 60f), "in use"); True(WipeMotion.IsDue(0.9f, 1f, 60f), "very wet"); True(!WipeMotion.IsDue(1f, 9f, 10f), "just wiped"); True(WipeMotion.IsDue(0.4f, 2f, 100f) && !WipeMotion.IsDue(0.3f, 9f, 1000f), "a light rain, after a while");
+            True(WipeMotion.IsDue(0.6f, 2f, 60f), "wet"); True(!WipeMotion.IsDue(0.1f, 9f, 60f), "a few drops"); True(WipeMotion.IsDue(0.2f, 2f, 60f), "a fifth is enough"); True(!WipeMotion.IsDue(0.6f, 1f, 60f), "in use"); True(WipeMotion.IsDue(0.9f, 1f, 60f), "very wet"); True(!WipeMotion.IsDue(1f, 9f, 10f), "just wiped"); True(WipeMotion.IsDue(0.16f, 2f, 100f) && !WipeMotion.IsDue(0.14f, 9f, 1000f), "a light rain, after a while");
             True(WipeMotion.IsDue(0.12f, 2f, 6f, 0.1f, 5f) && !WipeMotion.IsDue(0.12f, 2f, 4f, 0.1f, 5f), "as often as it gets"); True(!WipeMotion.IsDue(0.7f, 9f, 200f, 1f, 120f) && WipeMotion.IsDue(1f, 2f, 121f, 1f, 120f), "as seldom as it gets");
         });
         test("rain wets the glass, runs down, can be wiped, and dries", () =>

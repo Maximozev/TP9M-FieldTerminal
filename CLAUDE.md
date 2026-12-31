@@ -124,7 +124,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 49 | both | New lettering on the cases, replaced in build 51 | installed for Joel, pushed, its post is gone since build 50 is up | not yet |
 | 50 | both | One name for the second PDA everywhere, replaced in build 51 | installed for Joel, pushed, its post is gone since build 51 is up | not yet |
 | 51 | both | The PDAs are the TP-9M and TP-9M2 everywhere, ТП-9М and ТП-9М2 on the cases | installed for Joel, pushed, its post is gone since build 52 is up | yes, on 5.0 |
-| 52 | both | Thermal white hot or black hot; update drives have to be examined first; a pass over all pages and themes | installed for Joel; **posted**, `v1.1.1-dev52`, the only dev post; pushed | not yet |
+| 52 | both | Thermal white hot or black hot; update drives have to be examined first; a pass over all pages and themes | installed for Joel, pushed, its post is gone since build 54 is up | yes |
+| 53 | both | The glass is wiped at 20% instead of 50%; the TP-9M2 from Mechanic level 2 | never posted, in 54 | not yet |
+| 54 | both | Quick look while the PDA key is held; marks on the map, shared over FIKA | installed for Joel; **posted**, `v1.1.1-dev54`, the only dev post; pushed | not yet |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -160,7 +162,18 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, dev build 52** (2026-12-31, 4.1 and 5.0 alike; zips `-dev52-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev52`, the only dev post, not run in the game yet), all Joel's wish:
+- **1.1.1, dev build 54** (2026-12-31, 4.1 and 5.0 alike; zips `-dev54-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev54`, the only dev post, not run in the game yet), Joel picked both from a list of ideas:
+  - **Quick look:** `Glance` in Core decides what a press of the PDA key is, `ReadGlance` in `PdaController` acts on it. With a long gun the press is only known when the key comes up (short: both hands, as before) or stays down for 0.2 s (look). With the pistol the PDA comes at once, and a key held for 0.45 s takes it away again when it comes up. During a look a long gun counts as the pistol for `Rules`, so reloads, doors and vaulting work as with the pistol. Aiming, a shot, or the gun gone ends it. A second press while the last look goes away counts.
+  - **Not known until somebody looks:** how the PDA sits beside a rifle. `FindGun` keeps the PDA clear of the first 0.62 m of the gun; the log line "PDA x cm aside for the gun, which still lacked up to y cm" says how much it moved.
+  - **Its key is right Shift.** Backslash was the first choice, but on Joel's PC that is the weapon's light and laser. Look into the `Control.ini` and the mods' settings of the installs before a new key is chosen.
+  - **Marks:** `Pings` and `PingView`, `PdaPing` and `PingBoard` in Core. One for each player, gone after 5 minutes. They go the way of `PdaNews` with a mark of their own ("PDP"), so older builds leave them out. The owner tells it again every 10 s, 35 s without news and it is gone. Only players of this raid are believed. Without FIKA it works for oneself. `IMapSource.OnPage` and `Under` turn a place into a point of the page and back, for both map mods.
+  - Tests: `PingTests.cs`; in the simulation `Main54.cs`, 28 runs (`only.sh 54`).
+- **For the future, not to be started without Joel's word:** photo contracts (a trader wants a photo of a place or a person, taken with the PDA's camera), which Joel wants kept in mind. And from Hirowo's comment on 1.1.0 a "Realistic battery" switch, off by default: brightness, GPS, light and camera each use more of the battery, and a GPS switch for the map. Joel has only asked for an opinion on that one. Navigation, a line on the map along the quickest way to a mark, is put aside by Joel (2026-12-31): Unity's `NavMesh.CalculatePath`, which the bots use, should give the way in both versions.
+- **1.1.1, dev build 53** (2026-12-31, 4.1 and 5.0 alike; zips `-dev53-` in `dist`, all checks pass; never posted, pushed and posted with build 54, not run in the game yet), Joel's wishes:
+  - **Wiped sooner:** `WipeMotion.UsualAt` is 0.2, was 0.5. Measured with the mod's own weather, normal snow: a wipe every 46 s at 20% covered, before every 120 s at 38%. The pause of 20 s stays: a shorter one changes nothing in snow and makes the hand wipe all the time in rain.
+  - **A new default does not reach players by itself,** because BepInEx writes every value into the settings file. `OldSettings.Usuals` gives the new one to a value that is still the old default, by the "# Default value:" line above it, so it happens once. Any other default that is changed has to go in there too.
+  - **TP-9M2 at Mechanic level 2:** `Device.Level` in `ItemSetup`. All else that he sells stays at level 1. The mod page draft for 1.1.1 has to say so when it is taken up again.
+- **1.1.1, dev build 52** (2026-12-31, 4.1 and 5.0 alike; zips `-dev52-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 54 is up, confirmed in game), all Joel's wish:
   - **White hot or black hot:** the setting `Heat`, a button below "Thermal" and the level down key. `HeatView.Ramp(black)` is the same ramp turned round. For another one `BackCamera.Update` switches thermal off and on again in the next frame, the way that is known to work in both games; nothing is shown in between. A photo keeps what it began with (`_warmTaken`).
   - **Drives with an update are unknown items at first** (`ExaminedByDefault` in `ItemSetup`), those with a recording and the empty ones are not. `CarriedPda.Drives` leaves out what the player has not examined (`IsKnown`), and `HasUnknownDrive` is for the message "Examine the USB drive first". They are still only sold by Mechanic: as raid loot they wait for Joel's yes to the numbers.
   - **Pages:** `TaskPage.Progress` in each row of the tasks and above the map. `UpdateView.Hints`: the line at the bottom had the keys of the page behind the dialog. `Enter` is among the hints of the tasks. Accent and Background are noted "not in use" with a preset. The picked task in Zone has the colour of text, no longer the accent on itself. `LineHeight` of Command and Slate lets six settings fit.
@@ -564,7 +577,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev52
+python tools/package.py dev54
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

@@ -390,6 +390,34 @@ internal sealed class DynamicMapsBridge : IMapSource
         }
     }
 
+    // ---- Places. The map lies as the game's world does: its x is x, and its y is z.
+    private bool _placeFailed;
+
+    public Vector2? OnPage(Vector3 place)
+    {
+        if (_placeFailed || View() is not { } view) return null;
+        try
+        {
+            Vector2 center = _center ?? (Vector2)LooseCall.Get(LooseCall.Get(view.Port, "State")!, "Center")!, x = Turned(view.Port, 1f, 0f), y = Turned(view.Port, 0f, 1f);
+            float east = place.x - center.x, north = place.z - center.y;
+            return new Vector2((east * x.x + north * x.y) * view.Now, (east * y.x + north * y.y) * view.Now);
+        }
+        catch (Exception e) { FailPlace(e); return null; }
+    }
+
+    public Vector2? Under(float right, float up)
+    {
+        if (_placeFailed || View() is not { } view) return null;
+        try { return (_center ?? (Vector2)LooseCall.Get(LooseCall.Get(view.Port, "State")!, "Center")!) + Turned(view.Port, right / view.Now, up / view.Now); }
+        catch (Exception e) { FailPlace(e); return null; }
+    }
+
+    private void FailPlace(Exception e)
+    {
+        _placeFailed = true;
+        Report("marking places", e);
+    }
+
     /// <summary>Back to the player. Returns false when it is there already.</summary>
     public bool Follow()
     {

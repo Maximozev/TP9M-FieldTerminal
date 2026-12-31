@@ -448,6 +448,21 @@ internal sealed class SatelliteMap : IMapSource, IDisposable
         return _byHand = true;
     }
 
+    // It measures in the game's own metres: east is x and north is z.
+    public Vector2? OnPage(Vector3 place)
+    {
+        if (!IsVisible || _scene.Map == null || _view.Scale <= 0f) return null;
+        (float right, float up) = _view.At(place.x, place.z);
+        return new Vector2(right, up);
+    }
+
+    public Vector2? Under(float right, float up)
+    {
+        if (!IsVisible || _scene.Map == null || _view.Scale <= 0f) return null;
+        (float east, float north) = _view.Under(right, up);
+        return new Vector2(east, north);
+    }
+
     public bool Zoom(float notches, float right = 0f, float up = 0f) => IsVisible && _scene.Map != null && _view.Zoom(notches, right, up);
     public bool ZoomTo(float level) => IsVisible && _scene.Map != null && _view.ZoomTo(level);
 

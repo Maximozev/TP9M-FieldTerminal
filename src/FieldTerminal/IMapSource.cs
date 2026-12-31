@@ -45,6 +45,11 @@ internal interface IMapSource
     /// <summary>0 to 1. Null: nothing to zoom.</summary>
     float? ZoomLevel { get; }
 
+    /// <summary>Where a place in the raid is on the page, from its middle. Null: the map cannot say.</summary>
+    Vector2? OnPage(Vector3 place);
+    /// <summary>What lies at a point of the page: x and z in the raid.</summary>
+    Vector2? Under(float right, float up);
+
     /// <summary>One floor up (1) or down (-1). It stays with that one until it follows the player again. Null: there is only one here.</summary>
     MapLevel? ChangeLevel(int by);
 

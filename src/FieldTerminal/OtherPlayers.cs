@@ -73,6 +73,15 @@ internal sealed class OtherPlayers
         return false;
     }
 
+    /// <summary>The name of another player in this raid. Null: nobody has this ID.</summary>
+    public static string? NameOf(string who)
+    {
+        if (_instance == null || Singleton<GameWorld>.Instance?.AllAlivePlayersList is not { } all) return null;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i] is { } player && player != null && !player.IsYourPlayer && player.Profile?.Info is { } info && info.GroupId == Group && player.ProfileId == who) return info.Nickname ?? "";
+        return null;
+    }
+
     /// <summary>To the others, as often as they need it.</summary>
     public static void Tell(in PdaNews news)
     {
@@ -91,7 +100,7 @@ internal sealed class OtherPlayers
         Try(harmony, typeof(Player), nameof(Player.ExecuteLocalSceneIkBatch), nameof(AfterAll));
         Try(harmony, typeof(Player), nameof(Player.EndLocalSceneIkLateUpdate), nameof(AfterOne));
 #endif
-        FikaLink.Patch(harmony, news => _instance?._heard.Hear(news, Time.time));
+        FikaLink.Patch(harmony, news => _instance?._heard.Hear(news, Time.time), Pings.Hear);
         Plugin.Logger.LogInfo("FIKA found: the PDA is shown in the hands of the other players");
     }
 
