@@ -114,9 +114,9 @@ Read this first when you pick the work up again, and keep it current: change it 
 | 39 | both | Snake from a USB drive; every PDA breaks in its own way | pushed, its post is gone since build 40 is up | yes, on 5.0 |
 | 40 | both | A duck sticker on the back of both PDAs that wears with them | pushed, its post is gone since build 41 is up | yes, on 5.0 |
 | 41 | both | Hold `R` to choose a battery or a USB drive; no bars for updates on the icon | pushed, its post is gone since build 42 is up | yes, on 5.0 |
-| 42 | both | A used drive that comes back after an unsaved raid goes away | pushed, its post is gone since build 44 is up | not yet |
-| 43 | both | The lights go out while the PDA is down for a reload | never posted, in 44 | not yet |
-| 44 | both | Transits say where they go; the app "Map from" is called "Map" | **posted**, `v1.1.1-dev44`, the only dev post; pushed | not yet |
+| 42 | both | A used drive that comes back after an unsaved raid goes away | pushed, its post is gone since build 44 is up | yes, on 5.0 |
+| 43 | both | The lights go out while the PDA is down for a reload | never posted, in 44 | yes, on 5.0 |
+| 44 | both | Transits say where they go; the app "Map from" is called "Map" | **posted**, `v1.1.1-dev44`, the only dev post; pushed | yes, on 5.0 |
 
 What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a person says it worked in a raid, and tick it in the newest post too.
 
@@ -154,9 +154,9 @@ The price (50,000) and the names ("System update 1" and "2") stay as they are fo
 
 ## State
 
-- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev44`, the only dev post; not run in the game yet; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
-- **1.1.1, dev build 43** (2026-12-30, 4.1 and 5.0 alike; zips `-dev43-` in `dist`, installed for Joel; never posted, in build 44; not run in the game yet): the flashlight and the light for videos go out as soon as the PDA goes down for a reload, or anything else that takes both hands, and come back when it is in its place (`stays` in `UpdateTorch`). Before, the first one went out half way down and the second one never (Joel: it looked janky).
-- **1.1.1, dev build 42** (2026-12-30, 4.1 and 5.0 alike; zips `-dev42-` in `dist`, installed for Joel; pushed, its post is gone since build 44 is up; not run in the game yet): an update drive is used up for good (Joel found Snake's back in his bag).
+- **1.1.1, dev build 44** (2026-12-30, 4.1 and 5.0 alike; zips `-dev44-` in `dist`, installed for Joel; pushed, posted as `v1.1.1-dev44`, the only dev post; confirmed in game on 5.0; holds build 43 too): on the map from Satellite a transit says where it goes, "TRANSIT03: The Lab" (`SatelliteReport.SayWhereTo`; Satellite sends the game's word for the map as `to`, `Traders.PlaceTo` gives its name). The pinned setting "Map from" is called "Map" among the apps; its line in the settings and its ID stay. Both Joel's wish.
+- **1.1.1, dev build 43** (2026-12-30, 4.1 and 5.0 alike; zips `-dev43-` in `dist`, installed for Joel; never posted, in build 44; confirmed in game on 5.0): the flashlight and the light for videos go out as soon as the PDA goes down for a reload, or anything else that takes both hands, and come back when it is in its place (`stays` in `UpdateTorch`). Before, the first one went out half way down and the second one never (Joel: it looked janky).
+- **1.1.1, dev build 42** (2026-12-30, 4.1 and 5.0 alike; zips `-dev42-` in `dist`, installed for Joel; pushed, its post is gone since build 44 is up; confirmed in game on 5.0): an update drive is used up for good (Joel found Snake's back in his bag).
   - **Why it came back:** the update is noted in the config at once, but the game was closed in the raid, so the server never saved that the drive was gone. `SpentDrives` (setting "Used USB drives") keeps the item IDs of used drives. `CarriedPda.Drives` leaves them out, and `RemoveSpent` takes them out of the gear every 10 s in a raid. Recordings are left alone: `HeldTapes` gives such drives back for a quest.
 - **1.1.1, dev build 41** (2026-12-30, 4.1 and 5.0 alike; zips `-dev41-` in `dist`, installed for Joel; pushed, its post is gone since build 42 is up; confirmed in game on 5.0): hold `R` to choose what goes into the PDA, as the game does it with magazines, and no bars for updates on the icon (both Joel's wish).
   - **The rules** are `Core/BatteryPick.cs`: batteries with a charge, the fullest first, then one drive of each kind, then "cancel". It starts at what a short press takes, so letting go at once never makes it worse. Held means 0.25 s, or the wheel turned while `R` is down.
