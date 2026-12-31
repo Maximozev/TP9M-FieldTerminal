@@ -8,8 +8,6 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
-- ⬜ **Ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. You should see yourself in the glass as a soft shape, not a black one, and snow on it should be as dark as the case. (RC1)
-- ⬜ **Reflections and Glass wear** under Screen in the PDA's settings: at 0% reflections the page should be clean, without splotches. More wear should mean less reflection. (RC1)
 - ⬜ **The F12 menu is in order:** four groups, Keys, In your hands, The PDA and Realism. Everything you changed before should still be set. (RC1)
 - ⬜ **Keys in the camera:** the line at the bottom should stay, and come back after a photo or a video. (RC1)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
@@ -28,6 +26,8 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 
 **From RC1 (SPT 4.1 and 5.0)**
 
+- ✅ **Ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. You should see your character in the glass as a soft shape, not a black one, and in snow no black patches around the flakes. (RC1)
+- ✅ **Reflections and Glass wear** under Screen in the PDA's settings: at 0% reflections the page should be clean, without splotches. More wear should mean less reflection. (RC1)
 - ✅ **Pistol stays out with the PDA:** switch it off in the F12 menu, take your pistol and press `J`. The pistol should go away, the PDA come up in both hands, and the pistol come back afterwards. (RC1)
 - ✅ **Quick look with a rifle:** hold `J`, let go, and tap `J` again right away, a few times. The PDA should come up in both hands or go away. It should never stay up beside the rifle. (RC1)
 - ✅ **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there, and from the other pages, it puts the PDA away. Press it while you film, too: the video should be saved. (RC1)
