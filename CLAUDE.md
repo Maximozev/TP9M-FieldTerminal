@@ -90,14 +90,20 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 54** (2026-12-31, 4.1 and 5.0 alike; zips `-dev54-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev54`, the only dev post, not run in the game yet), Joel picked both from a list of ideas:
+- **1.1.1, dev build 55** (2026-12-31, 4.1 and 5.0 alike; zips `-dev55-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev55`, the only dev post, not run in the game yet), Joel's wishes after build 54:
+  - **Running with the PDA:** `RunSwing` in Core, `swings` in `PdaController`. In a sprint with both hands on it the right hand lets go and the left arm's weight goes to 0, so the game's own run poses both arms (its clip `sprint` has `Hand_Left` and `Hand_Right` at 1). `ArmPoser.Firm` keeps the fingers closed around the case. Not while filming, wiping, looking it over, smoking, or at the battery or USB drive; not with "Lower it while sprinting" off. The mouse is the game's meanwhile.
+  - **Measured on the game's clips** (`.work/clips55c.py`): the case comes no closer to the eyes than 28 to 35 cm in the usual run, 17 cm for the TP-9M2 in the widest one. `RunSwing.Keeps` pulls the arm back to its own place below 23 cm. The log says after each sprint how close it came: "both hands on the PDA again after the sprint, it was x cm from the eyes".
+  - **A quick look with a long gun tires the arms:** `ArmStrain` in Core, `Hands.Strain`. By the gun's weight: 4 kg about 7 s, 9 kg about 5 s. Empty, the PDA goes away; below 15 a held key only says "Your arms are too tired", a short press still takes both hands.
+  - **`J` and `L` in turn** let the game look at the empty hands, because the inspect key was only the PDA's with both hands on it. `KeepsExamine` keeps it until the gun is back.
+  - Tests in `PingTests.cs`; in the simulation `Main54.cs`, 37 runs (`only.sh 54`).
+- **1.1.1, dev build 54** (2026-12-31, 4.1 and 5.0 alike; zips `-dev54-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 55 is up, confirmed in game on 5.0), Joel picked both from a list of ideas:
   - **Quick look:** `Glance` in Core decides what a press of the PDA key is, `ReadGlance` in `PdaController` acts on it. With a long gun the press is only known when the key comes up (short: both hands, as before) or stays down for 0.2 s (look). With the pistol the PDA comes at once, and a key held for 0.45 s takes it away again when it comes up. During a look a long gun counts as the pistol for `Rules`, so reloads, doors and vaulting work as with the pistol. Aiming, a shot, or the gun gone ends it. A second press while the last look goes away counts.
   - **Not known until somebody looks:** how the PDA sits beside a rifle. `FindGun` keeps the PDA clear of the first 0.62 m of the gun; the log line "PDA x cm aside for the gun, which still lacked up to y cm" says how much it moved.
   - **Its key is right Shift.** Backslash was the first choice, but on Joel's PC that is the weapon's light and laser. Look into the `Control.ini` and the mods' settings of the installs before a new key is chosen.
   - **Marks:** `Pings` and `PingView`, `PdaPing` and `PingBoard` in Core. One for each player, gone after 5 minutes. They go the way of `PdaNews` with a mark of their own ("PDP"), so older builds leave them out. The owner tells it again every 10 s, 35 s without news and it is gone. Only players of this raid are believed. Without FIKA it works for oneself. `IMapSource.OnPage` and `Under` turn a place into a point of the page and back, for both map mods.
   - Tests: `PingTests.cs`; in the simulation `Main54.cs`, 28 runs (`only.sh 54`).
 - **For the future, not to be started without Joel's word:** photo contracts (a trader wants a photo of a place or a person, taken with the PDA's camera), which Joel wants kept in mind. And from Hirowo's comment on 1.1.0 a "Realistic battery" switch, off by default: brightness, GPS, light and camera each use more of the battery, and a GPS switch for the map. Joel has only asked for an opinion on that one. Navigation, a line on the map along the quickest way to a mark, is put aside by Joel (2026-12-31): Unity's `NavMesh.CalculatePath`, which the bots use, should give the way in both versions.
-- **1.1.1, dev build 53** (2026-12-31, 4.1 and 5.0 alike; zips `-dev53-` in `dist`, all checks pass; never posted, pushed and posted with build 54, not run in the game yet), Joel's wishes:
+- **1.1.1, dev build 53** (2026-12-31, 4.1 and 5.0 alike; zips `-dev53-` in `dist`, all checks pass; never posted, pushed and posted with build 54, confirmed in game on 5.0), Joel's wishes:
   - **Wiped sooner:** `WipeMotion.UsualAt` is 0.2, was 0.5. Measured with the mod's own weather, normal snow: a wipe every 46 s at 20% covered, before every 120 s at 38%. The pause of 20 s stays: a shorter one changes nothing in snow and makes the hand wipe all the time in rain.
   - **A new default does not reach players by itself,** because BepInEx writes every value into the settings file. `OldSettings.Usuals` gives the new one to a value that is still the old default, by the "# Default value:" line above it, so it happens once. Any other default that is changed has to go in there too.
   - **TP-9M2 at Mechanic level 2:** `Device.Level` in `ItemSetup`. All else that he sells stays at level 1. The mod page draft for 1.1.1 has to say so when it is taken up again.
@@ -435,7 +441,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev54
+python tools/package.py dev55
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

@@ -200,7 +200,7 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 | **Look** | Theme, colours, case |
 | **Screen** | Brightness, **Automatic brightness**, which tabs are shown, **Battery percentage**, **Battery colours**: those of your theme, green to red, or plain. The page it opens on, a 24 hour clock, key hints. |
 | **Map** | Which map mod (Dynamic Maps to begin with; Automatic takes Satellite when you have it), what is shown, **Layers list**, **Map in theme colours**. Your own map screen stays as it is. |
-| **Hold** | How high and how close you hold it, how much it moves, how fast it is taken out, what the wheel does, and sprinting: whether you can, and whether the PDA goes down |
+| **Hold** | How high and how close you hold it, how much it moves, how fast it is taken out, what the wheel does, and sprinting: whether you can, and whether you swing your arms with the PDA in your left hand or keep it up |
 | **Sound** | Volume, key sounds, the sound for a new diary entry |
 | **Weather** | Rain and snow on or off, how quickly they gather, and when your character wipes the screen |
 | **Mouse** | **Mouse on the PDA**, six pointers with size and colour, scroll direction, the `Tab` switch |

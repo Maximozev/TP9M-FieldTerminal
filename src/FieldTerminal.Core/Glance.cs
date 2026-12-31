@@ -11,7 +11,7 @@ public sealed class Glance
     /// <summary>With the pistol: held for so long the PDA goes away again with the key.</summary>
     public const float Stays = 0.45f;
 
-    public enum Does { Nothing, /* the usual press of the key, a moment late */ Press, Begin, End }
+    public enum Does { Nothing, /* the usual press of the key, a moment late */ Press, Begin, End, /* it would begin now, but not with these arms */ Refused }
 
     private float _since = -1f;
 
@@ -26,7 +26,8 @@ public sealed class Glance
     /// <param name="away">The PDA is away.</param>
     /// <param name="free">It could come out beside the gun now.</param>
     /// <param name="beside">It is out in the left hand.</param>
-    public Does Step(bool pressed, bool held, bool longGun, bool away, bool free, bool beside, float now)
+    /// <param name="tired">The arms cannot hold a long gun in one hand now.</param>
+    public Does Step(bool pressed, bool held, bool longGun, bool away, bool free, bool beside, float now, bool tired = false)
     {
         if (IsOn)
         {
@@ -50,7 +51,9 @@ public sealed class Glance
         }
         if (Waits)
         {
-            if (time < After || !free) return Does.Nothing;
+            if (time < After) return Does.Nothing;
+            if (tired) { Cancel(); return Does.Refused; }
+            if (!free) return Does.Nothing;
             (Waits, IsOn, _since) = (false, true, -1f);
             return Does.Begin;
         }

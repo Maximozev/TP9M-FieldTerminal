@@ -266,6 +266,9 @@ internal sealed class ArmPoser
         if (_calm > 0f) _upper.position = _head + _heading * Vector3.Lerp(shoulder, _calmShoulder, _calm * weight);
     }
 
+    /// <summary>The fingers stay closed around the case this much, 0 to 1, also while the arm is the game's.</summary>
+    public float Firm { get; set; }
+
     /// <summary>Moves the hand so that a PDA held in it is at the given place. elbowHint is written for the left arm, in the space of frame.</summary>
     /// <param name="slide">How far up along the edge the hand is, see Slides.</param>
     public void Hold(Vector3 device, Quaternion rotation, float grip, float weight, Quaternion frame, Vector3 elbowHint, ThumbPose pose, float slide = 0f)
@@ -499,7 +502,11 @@ internal sealed class ArmPoser
         if (turn.w < 0f) turn = new Quaternion(-turn.x, -turn.y, -turn.z, -turn.w);
         Quaternion half = Quaternion.AngleAxis(Mathf.Atan2(turn.x, turn.w) * Mathf.Rad2Deg, Vector3.right);
 
-        void Set(int bone, Quaternion to) => _all[bone].localRotation = weight < 1f ? Quaternion.Slerp(_game[bone], to, weight) : to;
+        void Set(int bone, Quaternion to)
+        {
+            float own = bone < 5 ? weight : Mathf.Max(weight, Firm); // the arm, and then the fingers
+            _all[bone].localRotation = own < 1f ? Quaternion.Slerp(_game[bone], to, own) : to;
+        }
         Set(0, upper);
         Set(1, Quaternion.Inverse(upper) * lower);
         Set(2, half);

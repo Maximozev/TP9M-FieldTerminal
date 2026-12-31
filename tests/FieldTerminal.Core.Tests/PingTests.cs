@@ -36,6 +36,21 @@ static class PingTests
             Eq("Begin End", Hold(2f, true, free: t => t > 1f), "later"); Eq("", Hold(2f, true, free: _ => false), "never"); Eq("Press", Hold(0.15f, true, free: _ => false), "a press all the same");
             Eq("Begin End", Hold(1f, true, away: false, free: t => t > 0.4f), "while the last one goes away"); Eq("Press", Hold(0.1f, true, away: false), "a press while it goes away");
         });
+        test("a quick look with tired arms is refused once, a short press is not", () =>
+        {
+            var look = new Glance(); var got = new List<Glance.Does>();
+            for (int i = 0; i < 120; i++) if (look.Step(i == 0, i < 100, true, true, true, false, i / 60f, tired: i < 50) is var does && does != Glance.Does.Nothing) got.Add(does);
+            Eq("Refused", string.Join(" ", got), "held"); got.Clear();
+            for (int i = 0; i < 60; i++) if (look.Step(i == 0, i < 5, true, true, true, false, 9f + i / 60f, tired: true) is var does && does != Glance.Does.Nothing) got.Add(does);
+            Eq("Press", string.Join(" ", got), "short");
+        });
+        test("a gun in one hand: heavier is harder, crouching and lying help, nonsense does no harm", () =>
+        {
+            float smg = 80f / ArmStrain.PerSecond(2.5f, false, false), rifle = 80f / ArmStrain.PerSecond(4f, false, false), heavy = 80f / ArmStrain.PerSecond(9f, false, false);
+            if (!(rifle is > 6.5f and < 7.5f && smg > rifle && heavy < rifle && heavy > 4f)) throw new Exception($"{smg} {rifle} {heavy} s");
+            if (!(ArmStrain.PerSecond(4f, true, false) < ArmStrain.PerSecond(4f, false, false) && ArmStrain.PerSecond(4f, false, true) < ArmStrain.PerSecond(4f, true, false))) throw new Exception("the pose");
+            foreach (float bad in new[] { 0f, -3f, float.NaN, float.PositiveInfinity }) if (ArmStrain.PerSecond(bad, false, false) is not (> 5f and < 20f)) throw new Exception($"{bad} kg");
+        });
         test("a mark on the map: told and read, cut off, broken", () =>
         {
             const string who = "64f0c1d2e3a4b5c6d7e8f901";
@@ -76,6 +91,22 @@ static class PingTests
             if (told is < 27 or > 30 || !back || board.Own != null) throw new Exception($"told {told} times, taken back {back}");
             PdaPing next = board.Put("me", 1f, 2f, 3f, 400f); if (next.Number == own.Number) throw new Exception("the same number"); board.Forget(); Eq(null, board.Own, "after the raid"); if (board.Put("me", 0f, 0f, 0f, 1f).Number == next.Number) throw new Exception("the same number in the next raid");
             for (int i = 0; i < 600; i++) board.Put("me", 0f, 0f, 0f, 1f);
+        });
+        test("sprinting with the PDA: the arm swings and comes back without a jump, at any frame rate, and keeps the case off the face", () =>
+        {
+            foreach (float dt in new[] { 1f / 20f, 1f / 60f, 1f / 144f })
+            {
+                var swing = new RunSwing(); float was = 0f; int changes = 0;
+                for (float t = 0f; t < 6f; t += dt) { if (swing.Update(t is > 1f and < 3f or > 3.2f and < 4f, dt)) changes++; if (Math.Abs(swing.Now - was) > 5f * dt) throw new Exception($"jumps at {t}"); was = swing.Now; if (t is > 1.5f and < 2.9f && was < 1f) throw new Exception($"{was} at {t}"); }
+                Eq(4, changes, "begins and ends"); Eq(0f, swing.Now, "not back");
+            }
+            foreach (DeviceUnit unit in new[] { DeviceUnit.Pda, DeviceUnit.Rugged })
+            {
+                var swing = new RunSwing(); swing.Update(true, 1f); float last = 0f, side = unit.Width / 2f;
+                Eq(0f, RunSwing.Away(side, 0f, 0f, unit), "at the edge"); Eq(0f, swing.Keeps(side + RunSwing.Near + 0.001f, 0f, 0f, unit), "far");
+                for (float away = RunSwing.Near; away > 0f; away -= 0.005f) { float keeps = swing.Keeps(side + away, 0f, 0f, unit); if (keeps < last || keeps - last > 0.12f) throw new Exception($"{keeps} after {last}"); last = keeps; }
+                Eq(1f, last, "in the face"); if (swing.Closest > 0.01f) throw new Exception("closest"); swing.Update(false, 9f); Eq(0f, swing.Keeps(0f, 0f, 0f, unit), "after the run"); swing.Update(true, 0.1f); if (swing.Closest < 1f) throw new Exception("closest of the last run");
+            }
         });
         test("a mark outside of the page is at its edge, on the way there", () =>
         {
