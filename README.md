@@ -208,7 +208,7 @@ Almost everything is in the **Settings** app on the PDA's own **Apps** page. It 
 | **Camera** | On or off, flash, stabilizer, size of photos (up to 2048 x 1536) and videos (up to 1920 x 1440), 60, 90 or 120 frames per second. A video cannot have more than your game shows. |
 | **Light** | On or off, strength, range, width, edge, colour, shadows, and whether it comes on by itself with the pistol |
 
-**In the F12 menu:** the keys, the case paints, the switches for the light, the camera and the **Settings** tab, and everything about the item and its batteries under **Realism**. Each kind of battery, the start-up time and the less used keys show up when you tick **Advanced settings** at the top of the menu:
+**In the F12 menu:** four groups. **Keys**, **In your hands** (quick look, pistol, sprinting, mouse), **The PDA** (case paints, volume, and switches for the light, the camera, the weather and the **Settings** tab) and **Realism**, with everything about the item and its batteries. Each kind of battery, the start-up time and the less used keys show up when you tick **Advanced settings** at the top of the menu:
 
 | Setting | What it does |
 |---|---|

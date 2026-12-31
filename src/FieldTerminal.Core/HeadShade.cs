@@ -14,7 +14,8 @@ public readonly record struct Onlooker(Vector3 Eye, Vector3 Head, Vector3 Should
 
 /// <summary>
 /// The sky on the glass is a picture without the player in it, so the sun shone in it even through his own head. This finds
-/// where on the glass a mirror would show him instead, and whether he hides the sun there.
+/// where on the glass a mirror would show him instead, and whether he hides the sun there. Only there he is a dark shape:
+/// with ray-traced reflections the glass shows the whole world behind him, and all of him would be a black hole in it.
 /// </summary>
 /// <param name="points">Places on the glass, in metres.</param>
 /// <param name="normals">Which way it faces there, length 1.</param>
@@ -25,20 +26,25 @@ public sealed class HeadShade(IReadOnlyList<Vector3> points, IReadOnlyList<Vecto
     // The sun counts at every point that mirrors nearly at it: the points lie a few degrees apart.
     private const float Near = 0.09f, Enough = 0.25f; // radians; the sum of all points from which on the sun is on the glass
 
+    // Around the sun's own place in the mirror he is solid, then he fades out. Radians.
+    private const float Solid = 0.10f, Gone = 0.24f;
+
     private readonly float[] _covers = new float[points.Count];
 
-    /// <summary>For each point how much of the player it mirrors, 0 to 1.</summary>
+    /// <summary>For each point how much of the sun there is behind the player, 0 to 1.</summary>
     public IReadOnlyList<float> Covers => _covers;
 
     /// <param name="sun">The way to the sun or the moon, length 1.</param>
+    /// <param name="shines">0 to 1: how much of it reaches the player. Behind a wall or clouds there is nothing to hide.</param>
     /// <returns>0 to 1: how much of the sun's picture on the glass is behind the player. 0 when it is not on the glass at all.</returns>
-    public float Update(in Onlooker who, Vector3 sun)
+    public float Update(in Onlooker who, Vector3 sun, float shines = 1f)
     {
         float all = 0f, hidden = 0f;
         for (int i = 0; i < _covers.Length; i++)
         {
             Vector3 at = points[i], way = Mirrored(at, normals[i], who.Eye);
-            float cover = _covers[i] = Cover(at, way, who);
+            float cover = Cover(at, way, who);
+            _covers[i] = cover * shines * Beside(Vector3.Dot(way, sun));
             float off = 2f * (1f - Vector3.Dot(way, sun)) / (Near * Near); // the angle between them, squared
             if (off > 9f) continue;
             float weight = MathF.Exp(-off);
@@ -47,6 +53,14 @@ public sealed class HeadShade(IReadOnlyList<Vector3> points, IReadOnlyList<Vecto
         }
         // The points around it count too, and some of them are already past the edge of the head: a little more, or a rest of the sun stays.
         return Math.Min(1f, 1.2f * hidden / (all + 0.05f)) * Math.Min(1f, all / Enough);
+    }
+
+    /// <summary>1 where the glass mirrors the sun, 0 where it is far from it.</summary>
+    /// <param name="same">Of the two directions, 1 when they are the same.</param>
+    private static float Beside(float same)
+    {
+        float t = Math.Clamp((Gone - MathF.Acos(Math.Clamp(same, -1f, 1f))) / (Gone - Solid), 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     /// <summary>Which way the eye looks on from a mirror.</summary>

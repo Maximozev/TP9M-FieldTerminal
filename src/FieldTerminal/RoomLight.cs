@@ -28,6 +28,9 @@ internal sealed class RoomLight
     /// <summary>What the light of the page is multiplied with.</summary>
     public static float Now { get; private set; } = 1f;
 
+    /// <summary>0 to 1: how much of the sun itself reaches the player. Clouds take it away before the sky is full of them.</summary>
+    public float Sunshine => !_above.Sunlit || _inside && _above.Open < 0.05f ? 0f : Mathf.Clamp01((0.8f - _clouds) / 0.3f);
+
     /// <param name="picked">The brightness the player has picked.</param>
     public void Update(Camera camera, float picked, float dt)
     {

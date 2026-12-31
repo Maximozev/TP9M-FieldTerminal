@@ -81,14 +81,28 @@ internal static class ShadeTests
             }
             Near(1f, most, 0.01f);
         });
-        test("the shape on the glass is dark in the middle and leaves the corners at the top free", () =>
+        test("the shape on the glass is dark where the sun is behind the head, and nowhere else", () =>
         {
             HeadShade glass = Glass();
-            glass.Update(Player(), Vector3.UnitY);
+            glass.Update(Player(), Sun(0f));
             Near(1f, glass.Covers[3 * 11 + 5]);
+            Near(0f, glass.Covers[5]); // the chest
+            Near(0f, glass.Covers[0]);
             Near(0f, glass.Covers[6 * 11]);
             Near(0f, glass.Covers[6 * 11 + 10]);
             foreach (float cover in glass.Covers) True(cover is >= 0f and <= 1f, $"{cover}");
+        });
+        test("without a sun behind him the player is no black shape on the glass", () =>
+        {
+            HeadShade glass = Glass();
+            foreach (Vector3 sun in new[] { Vector3.UnitY, Sun(45f), Sun(5f, 60f) })
+            {
+                glass.Update(Player(), sun);
+                foreach (float cover in glass.Covers) Near(0f, cover);
+            }
+            // Behind clouds or a wall. Our own sky is still told that he is in front of it.
+            Near(1f, glass.Update(Player(), Sun(0f), 0f), 0.01f);
+            foreach (float cover in glass.Covers) Near(0f, cover);
         });
     }
 }

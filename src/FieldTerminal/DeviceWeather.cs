@@ -71,8 +71,8 @@ internal sealed class DeviceWeather
     private static Material Lit(Texture colour, float smooth)
     {
         Shader? shader = Shader.Find("p0/Reflective/Bumped Specular SMap");
-        if (shader == null || !shader.isSupported) return new Material(Shader.Find("Standard") ?? Shader.Find("Unlit/Texture")) { name = "FieldTerminal weather", mainTexture = colour, renderQueue = Glass.WaterQueue };
-        var material = new Material(shader) { name = "FieldTerminal weather", hideFlags = HideFlags.DontUnloadUnusedAsset, mainTexture = colour, renderQueue = Glass.WaterQueue };
+        if (shader == null || !shader.isSupported) return new Material(Shader.Find("Standard") ?? Shader.Find("Unlit/Texture")) { name = "FieldTerminal weather", mainTexture = colour, renderQueue = Glass.LitQueue };
+        var material = new Material(shader) { name = "FieldTerminal weather", hideFlags = HideFlags.DontUnloadUnusedAsset, mainTexture = colour, renderQueue = Glass.LitQueue };
         material.SetTexture("_SpecMap", Texture2D.whiteTexture);
         material.SetColor("_Color", Color.white);
         material.SetFloat("_Glossness", smooth);

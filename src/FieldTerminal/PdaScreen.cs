@@ -630,7 +630,7 @@ internal sealed class PdaScreen
     public void UpdateGlass(Camera camera, Quaternion body, float dt)
     {
         _room.Update(camera, _picked, dt);
-        float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, dt) : 0f;
+        float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, _room.Sunshine, dt) : 0f;
         foreach (Glass surface in _surface) surface.Update(camera, hidden, dt);
     }
 

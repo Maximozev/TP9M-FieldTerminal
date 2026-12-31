@@ -43,6 +43,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         CarryOldSettings();
         Settings.KeepOldNames(Config);
         Settings = new Settings(Config);
+        Settings.Arrange();
         Settings.KeepSaved();
         PdaMap.Begin(Config);
         var pda = gameObject.AddComponent<PdaController>();
