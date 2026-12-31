@@ -110,8 +110,11 @@ internal sealed class PdaScreen
             _icons = DeviceModel.ReadTexture("icons.png", true, false);
             _signs = DeviceModel.ReadTexture("tabs.png", true, false);
             AppsView.Pictures = DeviceModel.ReadTexture("apps.png", true, false);
-            SnakeView.Spot = DeviceModel.ReadTexture("snake_spot.png", true, false);
-            SnakeView.Spot.wrapMode = TextureWrapMode.Repeat;
+            if (DriveUpdates.AreIn)
+            {
+                SnakeView.Spot = DeviceModel.ReadTexture("snake_spot.png", true, false);
+                SnakeView.Spot.wrapMode = TextureWrapMode.Repeat;
+            }
             // Like all the others without smaller copies of itself: with them these three were not to be seen in the game.
             Battery = DeviceModel.ReadTexture("battery.png", true, false);
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);

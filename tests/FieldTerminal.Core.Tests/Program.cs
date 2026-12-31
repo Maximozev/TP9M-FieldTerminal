@@ -2,6 +2,7 @@ using FieldTerminal.Core;
 
 // Plain console tests: no packages to download. Exit code 1 when anything fails.
 int failed = 0, passed = 0;
+DriveUpdates.AreIn = true; // also in a build for a release, or the tests of the drives have none
 
 void Test(string name, Action body)
 {

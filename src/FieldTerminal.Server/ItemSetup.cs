@@ -35,11 +35,11 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 
     /// <param name="Model">One of the game's own flash drives.</param>
     /// <param name="IsGone">It is not sold any more. It is still made, for those who have one.</param>
-    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description, bool IsGone = false);
+    public sealed record Drive(string Id, string Offer, string ItemName, string Name, string ShortName, string Model, double Price, string Description, bool IsGone = false, bool IsQuest = false);
 
     /// <summary>
-    /// Only dev builds sell the USB drives, see Directory.Build.props. A release still makes the items: the server cannot load a profile
-    /// that has an item it does not know.
+    /// Only dev builds have the USB drives, see Directory.Build.props. A release still knows their IDs, as empty drives that nobody sells or finds:
+    /// the server cannot load a profile that has an item it does not know.
     /// </summary>
     private static readonly bool AreSold =
 #if USB_DRIVES
@@ -51,6 +51,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
 #endif
 
     // The same goes for these IDs, also for the first two, which had an update on them that did nothing: they may be in a profile. The client part knows the first one of each, see DriveUpdates.
+#if USB_DRIVES
     public static readonly Drive[] Drives =
     [
         new("6b2fa3d45e81c07b92f4d021", "6b2fa3d45e81c07b92f4d0c1", "item_fieldterminal_update1", "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, EmptyText, IsGone: true),
@@ -62,6 +63,18 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     private const string SnakeText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Somebody has put tape around it and written SNAKE on that. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
     private const string GameText = "A USB drive with a game for one PDA, the TP-9M or the TP-9M2. Take it with you, hold the PDA in both hands and press the key for the USB drive. Once the game is installed the drive is used up, so each PDA needs one of its own.";
     private const string ThermalText = "A USB drive with a thermal picture for the camera of one PDA, the TP-9M or the TP-9M2. It shows warm bodies up to 250 m away. The tape around it says \"I see you\". Take it with you, hold the PDA in both hands and press the key for the USB drive. The PDA reboots with it, and the drive is used up, so each PDA needs one of its own.";
+#else
+    // A release has no drives. Whoever tested a dev build may still have one, and it is nothing but an empty drive then.
+    public static readonly Drive[] Drives =
+    [
+        Left("6b2fa3d45e81c07b92f4d021", "item_fieldterminal_update1"),
+        Left("6b2fa3d45e81c07b92f4d031", "item_fieldterminal_update2"),
+        Left("6b2fa3d45e81c07b92f4d051", "item_fieldterminal_snake"),
+        Left("6b2fa3d45e81c07b92f4d061", "item_fieldterminal_blocks"),
+        Left("6b2fa3d45e81c07b92f4d071", "item_fieldterminal_thermal"),
+    ];
+    private static Drive Left(string id, string itemName, bool quest = false) => new(id, "", itemName, "Empty USB drive", "Empty", "assets/content/items/infosubject/item_flash_card_ironkey.bundle", 50_000, EmptyText, IsGone: true, IsQuest: quest);
+#endif
     private const string EmptyText = "A USB drive with nothing on it any more. The PDA has no use for it, so you can sell it.";
     private const string FlashDrive = "590c621186f774138d11ea29", Information = "5448ecbe4bdc2d60728b4568", InformationItems = "5b47574386f77428ca22b341";
 
@@ -97,7 +110,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         string[] drives = [.. Drives.Select(drive => Safe(drive.Name, () => Make(drive, mechanic)))];
         bool sold = false;
         Safe("battery offer", () => (sold = mechanic != null && Sell(mechanic, BatteryOffer, Cells, CellsPrice, 1)).ToString());
-        string told = $"[FieldTerminal] {Kind}{string.Join("; ", ready)}; {string.Join("; ", drives)}; {charged} batteries with a charge, sold by Mechanic {sold}";
+        string told = $"[FieldTerminal] {Kind}{string.Join("; ", ready)}; {(AreSold ? string.Join("; ", drives) + "; " : "")}{charged} batteries with a charge, sold by Mechanic {sold}";
         if (ready.Any(r => r.EndsWith("ready", StringComparison.Ordinal))) logger.Success(told);
         return Task.CompletedTask;
     }
@@ -191,7 +204,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.BackgroundColor = "orange";
         look.CanSellOnRagfair = false;
         // What is on a drive with an update is unknown until the player has examined one. It is the game that remembers.
-        look.ExaminedByDefault = AreSold && drive.IsGone;
+        look.ExaminedByDefault = drive.IsGone;
         look.DiscardLimit = -1;
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);

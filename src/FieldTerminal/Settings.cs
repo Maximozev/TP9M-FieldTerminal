@@ -15,6 +15,10 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>Not in the menu: the PDA has it on its own pages, where the player sees what it does. Never for a key, those are only here.</summary>
     internal static ConfigDescription Inside(string text, AcceptableValueBase? range = null) => new(text, range, new ConfigurationManagerAttributes { Browsable = false });
 
+    private static ConfigFile? _nowhere;
+    /// <summary>For what belongs to the USB drives. A release has none, so these settings are in no menu and not in the file. What a dev build wrote there stays as it is.</summary>
+    private static ConfigFile OfDrives(ConfigFile c) => DriveUpdates.AreIn ? c : _nowhere ??= new ConfigFile(Path.Combine(BepInEx.Paths.CachePath, "TP9M-FieldTerminal.none"), false) { SaveOnConfigSet = false };
+
     /// <summary>
     /// The TP-9M2 had three other names before dev build 51, also in the names of its settings. What a player chose under the old names is read under the new ones.
     /// To be called before the settings are made.
@@ -169,9 +173,9 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<bool> ShowStats = c.Bind("Screen", "Show Stats tab", true, "Off: the PDA has no Stats page.");
     public readonly ConfigEntry<bool> ShowSettings = c.Bind("Screen", "Show Settings tab", true, "The Apps tab, with the settings in it. Off: the PDA has neither. To get it back, switch this on here.");
     /// <summary>The best points, the speed and the walls, see SnakeApp.</summary>
-    public readonly ConfigEntry<string> Snake = c.Bind("Apps", "Snake", "", Inside("Your best score in Snake, and how you play it."));
+    public readonly ConfigEntry<string> Snake = OfDrives(c).Bind("Apps", "Snake", "", Inside("Your best score in Snake, and how you play it."));
     /// <summary>The best points, the speed and the shadow, see BlocksApp.</summary>
-    public readonly ConfigEntry<string> Blocks = c.Bind("Apps", "Falling Blocks", "", Inside("Your best score in Falling Blocks, and how you play it."));
+    public readonly ConfigEntry<string> Blocks = OfDrives(c).Bind("Apps", "Falling Blocks", "", Inside("Your best score in Falling Blocks, and how you play it."));
     /// <summary>The apps and their order, see AppBoard.</summary>
     public readonly ConfigEntry<string> AppLayout = c.Bind("Apps", "Layout", AppNames.Usual, Inside("Which apps the PDA shows, and in which order. You arrange them on the PDA itself."));
     public readonly ConfigEntry<PdaAppSize> AppSize = c.Bind("Apps", "Size of the apps", PdaAppSize.Automatic, Inside("How large the apps are. Automatic: they get smaller when you have more than fit on the page."));
@@ -238,15 +242,15 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, "Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game.");
     public readonly ConfigEntry<PdaFlash> Flash = c.Bind("Camera", "Flash", PdaFlash.Off, "The light on the back flashes when a photo is taken. For videos it shines all the time, as strong and in the colour that is set for the light. Automatic: only where it is dark. It can be seen by others.");
     public readonly ConfigEntry<PdaVideoSize> VideoSize = c.Bind("Camera", "Video size", PdaVideoSize.Normal, "Small: 800 x 600. Normal: 1440 x 1080. Large: 1920 x 1440. Larger ones cost frames while a video is taken, and nothing otherwise.");
-    public readonly ConfigEntry<PdaHeat> Heat = c.Bind("Camera", "Thermal picture", PdaHeat.WhiteHot, Inside("What is warm in the thermal picture: white or black. The camera has a button for it while thermal is on."));
+    public readonly ConfigEntry<PdaHeat> Heat = OfDrives(c).Bind("Camera", "Thermal picture", PdaHeat.WhiteHot, Inside("What is warm in the thermal picture: white or black. The camera has a button for it while thermal is on."));
     public readonly ConfigEntry<PdaSteady> Steady = c.Bind("Camera", "Video stabilizer", PdaSteady.Off, "Keeps videos calm while you walk or your hands shake. The picture follows your view a little later. Strong: even calmer, and later. The viewfinder shows what the video will look like. Not while you film beside the pistol.");
     public readonly ConfigEntry<int> VideoRate = c.Bind("Camera", "Video frames per second", 60, new ConfigDescription("How smooth videos are. The game has to run at least this fast for it. More is slower while a video is taken. They are saved with the sound of the game as MP4 files in the folder PDA Videos beside the game, and end by themselves after five minutes.", new AcceptableValueList<int>(60, 90, 120)));
 
     // The PDA as an item with a battery, as Maximozev made it. The names are the same as in that version, so its settings go on counting.
     public const string Original = "Original", RealItem = "Real item";
     private const string Realism = "Realism";
-    public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Pressed: puts the fullest battery from your pockets, rig or backpack into the PDA. Held: shows your batteries and USB drives, the wheel or the arrow keys choose, letting go takes it. The old battery goes where the new one was. Needs both hands on the PDA.");
-    public readonly ConfigEntry<KeyCode> StickKey = c.Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with a game or with firmware, which you buy from Mechanic and carry in your gear. It comes out by itself when it is done, or when you press the key again. Needs both hands on the PDA.") : Inside("Only in dev builds."));
+    public readonly ConfigEntry<KeyCode> ChangeBattery = c.Bind("Keys", "Change battery", KeyCode.R, "Pressed: puts the fullest battery from your pockets, rig or backpack into the PDA. Held: shows your batteries" + (DriveUpdates.AreIn ? " and USB drives" : "") + ", the wheel or the arrow keys choose, letting go takes it. The old battery goes where the new one was. Needs both hands on the PDA.");
+    public readonly ConfigEntry<KeyCode> StickKey = OfDrives(c).Bind("Keys", "USB drive", KeyCode.F3, DriveUpdates.AreIn ? new("Plugs in a USB drive with a game or with firmware, which you buy from Mechanic and carry in your gear. It comes out by itself when it is done, or when you press the key again. Needs both hands on the PDA.") : Inside("Only in dev builds."));
     public readonly ConfigEntry<string> PdaType = c.Bind(Realism, "PDA type", RealItem, new ConfigDescription("Real item: you buy the PDA from Mechanic and carry it anywhere in your gear. That needs the server part of this mod. Original: no item and no batteries, you always have the PDA.",
         new AcceptableValueList<string>(Original, RealItem), At(100)));
     public readonly ConfigEntry<string> ServerPart = c.Bind(Realism, "Server part", Unknown, new ConfigDescription("Whether the server part of this mod was found. Without it the PDA works as Original.", null, At(99, true)));
@@ -270,8 +274,8 @@ internal sealed class Settings(ConfigFile c)
     /// <summary>The PDA used last, its template and its own ID: that one comes out again when several are carried.</summary>
     public readonly ConfigEntry<string> LastPda = c.Bind(Realism, "Last used", "", new ConfigDescription("Kept by the mod. The PDA you used last comes out again when you carry several.", null, new ConfigurationManagerAttributes { Browsable = false }));
     /// <summary>Which PDA has which updates, see the class of the same name.</summary>
-    public readonly ConfigEntry<string> SpentDrives = c.Bind(Realism, "Used USB drives", "", Inside("Kept by the mod. The USB drives that are used up, so that none comes back when a raid is not saved."));
-    public readonly ConfigEntry<string> Updates = c.Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
+    public readonly ConfigEntry<string> SpentDrives = OfDrives(c).Bind(Realism, "Used USB drives", "", Inside("Kept by the mod. The USB drives that are used up, so that none comes back when a raid is not saved."));
+    public readonly ConfigEntry<string> Updates = OfDrives(c).Bind(Realism, "Installed updates", "", new ConfigDescription("Kept by the mod. Which of your PDAs has which update from a USB drive.", null, new ConfigurationManagerAttributes { Browsable = false }));
     public bool IsRealItem => PdaType.Value == RealItem;
     public const string Unknown = "Checked once you are in the menu", Found = "Installed", Missing = "Not installed: the PDA works as Original";
     private static ConfigurationManagerAttributes At(int order, bool readOnly = false, string? name = null) => new() { Order = order, ReadOnly = readOnly, DispName = name };
