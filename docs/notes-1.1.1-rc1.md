@@ -83,7 +83,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 ### Changed
 
 - **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there it puts the PDA away. A video you are filming is saved.
-- **Shorter F12 menu,** about half as long. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. The keys and the case paints are still in F12, and rarely used ones show up with "Advanced settings".
+- **Shorter F12 menu,** about half as long and in four groups: Keys, In your hands, The PDA and Realism. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. Rarely used ones show up with "Advanced settings".
 - Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices
 - The first PDA is called TP-9M. It is the same item, so you keep yours.
 - New Russian lettering on the case
@@ -118,6 +118,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - Your left hand was not on the handguard when the weapon came back up
 - Rain and snow were not wiped off while the camera was open
 - A PDA dropped in the snow turned white
+- With ray tracing (TraceSix and ReflectSix) there was a black shape in the middle of the glass, and snow on the PDA glowed
 - Metal cases had lines all over them
 - The light started a little in front of the PDA, not at its lamp
 - The rechargeable battery looked as if it was put in the wrong way round
@@ -128,13 +129,8 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 # Please try
 
-- ⬜ **SPT 5.0, the drives on the maps:** three on Interchange, four on Streets, one each on Lighthouse, Shoreline, the Labyrinth and the icebreaker. Does the folder or the drive lie well, and does its quest count it? The ones in the tutorial and the Labs were tried.
-- ⬜ **SPT 5.0, Moreman's tapes:** craft one, and look for the drive in your task items on the character
+- ⬜ **Both, with ray tracing (TraceSix and ReflectSix):** switch the PDA off outside in daylight. There should be no black shape in the middle of the glass, and snow on it should be as dark as the case.
+- ⬜ **Both, the F12 menu:** four groups, Keys, In your hands, The PDA and Realism. Everything you changed before should still be set.
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
-- ⬜ **Both, coming from 1.1.0:** your PDA, its battery and your settings are still there
-- ⬜ **Both, quick look with a rifle:** hold `J`, let go, and tap it again right away. The PDA should never stay up beside the rifle.
-- ⬜ **Both, "Pistol stays out with the PDA" switched off:** your pistol goes away for the PDA and comes back afterwards
-- ⬜ **Both, `Tab` goes back one step,** most of all out of the camera, and while you film a video
 - ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
-- ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol and while they run, and their light

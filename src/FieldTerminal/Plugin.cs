@@ -43,6 +43,7 @@ public sealed class Plugin : BasePlugin
         CarryOldSettings();
         Settings.KeepOldNames(Config);
         Settings = new Settings(Config);
+        Settings.Arrange();
         Settings.KeepSaved();
         PdaMap.Begin(Config);
         // Before the first one is put on the PDA: a class of ours is unknown to the game until then.
