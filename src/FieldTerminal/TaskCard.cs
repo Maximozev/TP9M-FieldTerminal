@@ -8,7 +8,7 @@ namespace FieldTerminal;
 /// <summary>What unfolds under a task: trader and map, the description, and every objective with its progress.</summary>
 internal sealed class TaskCard
 {
-    private const float Pad = 10f, Check = 9f, TextLeft = 28f, CountWidth = 86f;
+    private const float Pad = 10f, Check = 9f, TextLeft = 28f, CountWidth = 86f, DoneWidth = 38f;
 
     private sealed class Line
     {
@@ -72,7 +72,7 @@ internal sealed class TaskCard
             TaskObjective o = task.Objectives[i];
             if (fresh) line.Shown = 0;
             bool counts = TaskPage.Count(o, 0).Length > 0, bar = TaskPage.Part(o, 0) != null;
-            float wide = _width - TextLeft - Pad - (counts ? CountWidth : 0f);
+            float wide = _width - TextLeft - Pad - (counts ? o.Done ? DoneWidth : CountWidth : 0f);
             PdaScreen.Set(line.Text, TaskPage.Plain(o.Text));
             line.Text.color = o.Done ? Palette.Ash : Palette.Text;
             line.Count.color = o.Done ? Palette.Ash : Palette.Text;

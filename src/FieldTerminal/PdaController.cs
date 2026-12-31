@@ -1140,7 +1140,7 @@ public sealed partial class PdaController : MonoBehaviour
         Flash = NextFlash,
         CameraKind = ChangeCameraKind,
         Steady = NextSteady,
-        Heat = ChangeHeat,
+        Heat = ChangeHeat, Hot = ChangeHot,
         AnswerUpdate = yes => AnswerUpdate(yes),
         PickUpdate = PickUpdate,
         Snake = _snake,
@@ -1400,6 +1400,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (step != 0) Press(step > 0 ? Deed.Up : Deed.Down, step > 0 ? "up key" : "down key", () => ZoomCamera(step));
         if (Input.GetKeyDown(keys.Right.Value) && !_lens.IsFilming) Press(Deed.Right, "right key", ChangeCameraKind);
         if (Input.GetKeyDown(keys.LevelUp.Value) && Has(DriveUpdates.Thermal)) Press(Deed.Up, "map level up key", ChangeHeat);
+        if (Input.GetKeyDown(keys.LevelDown.Value) && _lens.Heats) Press(Deed.Down, "map level down key", ChangeHot);
         if (wheel != 0f && !IsBeside) // there it belongs to the game
         {
             ZoomCamera(wheel * (keys.InvertScroll.Value ? -1f : 1f));
@@ -1461,7 +1462,17 @@ public sealed partial class PdaController : MonoBehaviour
         if (!_lens.IsOpen || !Has(DriveUpdates.Thermal)) return;
         _lens.Heat(!_lens.Heats);
         _contentMoves = 3;
+        if (_lens.Heats) _cameraHintUntil = Math.Max(_cameraHintUntil, Time.time + 6f); // it has a key more now
         ActionLog.Did(_lens.Heats ? "thermal picture on" : "thermal picture off");
+    }
+
+    /// <summary>Warm is white or black, as on the REAP-IR. It stays so for the next time.</summary>
+    private void ChangeHot()
+    {
+        if (!_lens.IsOpen || !_lens.Heats) return;
+        PdaHeat heat = Plugin.Settings.Heat.Value = Plugin.Settings.Heat.Value == PdaHeat.WhiteHot ? PdaHeat.BlackHot : PdaHeat.WhiteHot;
+        _contentMoves = 3;
+        ActionLog.Did($"thermal picture {heat}");
     }
 
     private void ChangeCameraKind()
@@ -1532,7 +1543,7 @@ public sealed partial class PdaController : MonoBehaviour
             if (view.LastShown != _lens.Last) view.Last(_lens.Last);
             Settings keys = Plugin.Settings;
             string note = _lens.Note;
-            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close{(heat ? $"   {FootBar.Name(keys.LevelUp.Value)}: thermal" : "")}";
+            if (note.Length == 0 && Time.time < _cameraHintUntil) note = $"{(IsBeside ? FootBar.Name(keys.Select.Value) : "Left mouse")}: {(_lens.TakesVideos ? "video" : "photo")}   {(IsBeside ? $"{FootBar.Name(keys.Right.Value)}: {(_lens.TakesVideos ? "photos" : "videos")}" : $"{FootBar.Name(keys.Look.Value)}: pointer")}   {FootBar.Name(keys.CameraKey.Value)}: close{(heat ? $"   {FootBar.Name(keys.LevelUp.Value)}: thermal" : "")}{(heat && _lens.Heats ? $"   {FootBar.Name(keys.LevelDown.Value)}: {(keys.Heat.Value == PdaHeat.BlackHot ? "white" : "black")} hot" : "")}";
             if (_zoomText.Of != _lens.Zoom) _zoomText = (_lens.Zoom, $"{_lens.Zoom:F1} x");
             view.Update(_zoomText.Text, note, _lens.TakesVideos, _lens.IsFilming ? _lens.Filmed : null, heat ? _lens.Heats : null, dt);
         }
@@ -1986,7 +1997,7 @@ public sealed partial class PdaController : MonoBehaviour
         if (DriveUpdates.AreIn && keys.StickKey.Value != KeyCode.None && Input.GetKeyDown(keys.StickKey.Value) && !HandsWork && !BatteryIsAsked && IsOut)
         {
             ForgetLostStick();
-            string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? "You have no USB drive with an update" : null;
+            string? not = _model.Unit.Usb == null ? "This device has no USB port" : InHideout ? "Plug it into your PDA during a raid" : _stickIn != null && !StickIsHere ? "The USB drive is in your other tablet" : now.LongAction ? "Your hands are busy" : _rules.Mode != PdaMode.TwoHanded ? "The USB drive needs both hands" : _stickIn == null && DriveAtHand() == null ? _item?.HasUnknownDrive == true ? "Examine the USB drive first" : "You have no USB drive with an update" : null;
             if (not != null)
             {
                 ActionLog.Did($"USB stick key, not possible: {not}");
@@ -2050,7 +2061,7 @@ public sealed partial class PdaController : MonoBehaviour
     internal void AskToInstall(DriveUpdate update, Item? onto = null)
     {
         ForgetLostStick();
-        string? not = _player == null || _item == null || InHideout ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? "Take the USB drive with you first" : _stickIn != null && !GivesWay(onto) ? _update.NeedsDrive ? "The install comes first" : "The USB drive is in your other tablet" : null;
+        string? not = _player == null || _item == null || InHideout ? "Plug it into your PDA during a raid" : !_item.Carries(update) ? _item.HasUnknownDrive ? "Examine the USB drive first" : "Take the USB drive with you first" : _stickIn != null && !GivesWay(onto) ? _update.NeedsDrive ? "The install comes first" : "The USB drive is in your other tablet" : null;
         if (not == null)
         {
             _item!.Look(true);

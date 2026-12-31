@@ -45,7 +45,7 @@ internal sealed class Skin
 
     public Color Ground => Bare ? Palette.Ink : Palette.Raised;
     public Color PickedGround => Inverse ? Palette.Accent : Palette.Picked;
-    public Color PickedText => Inverse ? Palette.Ink : IsZone ? Palette.Accent : Palette.Text;
+    public Color PickedText => Inverse ? Palette.Ink : Palette.Text;
 
     /// <summary>Of a page with the battery's sign: the clock and what is beside it make room.</summary>
     public static Skin Of(PdaStyle kind, bool sign)
@@ -78,14 +78,14 @@ internal sealed class Skin
         {
             Kind = kind, Left = 11f, Top = 65f, Right = 420f, Bottom = 265.5f, BarLeft = 423f, BarRight = 430.3f,
             Place = new(8f, 1.5f, 300f, 18f), Clock = new(368.3f, 1.5f, 60f, 18f), Raid = new(382.3f, 268.5f, 46f, 15.5f), Context = new(5f, 44f, 425.3f, 15.5f), Foot = new(5f, 268.5f, 425.3f, 15.5f), Battery = new(402.3f, 1.5f, 27f, 18f),
-            RowHeight = 31f, RowGap = 3f, GroupHeight = 21f, Face = 31f, TitleSize = 15f, LineHeight = 30f, LineGap = 3f,
+            RowHeight = 31f, RowGap = 3f, GroupHeight = 21f, Face = 31f, TitleSize = 15f, LineHeight = 29.4f, LineGap = 3f,
         },
         // Round corners and one pane of glass, with the pages in a dock.
         PdaStyle.Slate => new Skin
         {
             Kind = kind, Left = 6f, Top = 40f, Right = 420f, Bottom = 249f, BarLeft = 423f, BarRight = 430.3f,
             Place = new(9f, 3f, 200f, 17f), Clock = new(366.3f, 3f, 60f, 17f), Raid = new(292f, 3f, 46f, 17f), Context = new(6f, 21.5f, 424.3f, 16f), Foot = new(6f, 261f, 243f, 16f), Battery = new(401.3f, 3f, 27f, 17f),
-            RowHeight = 40f, RowGap = 5f, GroupHeight = 21f, Face = 30f, TitleSize = 15.5f, LineHeight = 31f, LineGap = 4f, TwoLines = true,
+            RowHeight = 40f, RowGap = 5f, GroupHeight = 21f, Face = 30f, TitleSize = 15.5f, LineHeight = 30.2f, LineGap = 3.6f, TwoLines = true,
         },
         // Plain lines of text over a status line.
         PdaStyle.Console => new Skin

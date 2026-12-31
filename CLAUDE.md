@@ -66,7 +66,7 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
-## Where we left off (2026-12-30)
+## Where we left off (2026-12-31)
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
@@ -90,7 +90,12 @@ Read this first when you pick the work up again, and keep it current: change it 
 
 ## State
 
-- **1.1.1, dev build 51** (2026-12-31, 4.1 and 5.0 alike; zips `-dev51-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev51`, the only dev post, not run in the game yet): the PDAs are the TP-9M and the TP-9M2 (Joel's wish, back to the name of the mod). How is in the CLAUDE.md of `dev`.
+- **1.1.1, dev build 52** (2026-12-31, 4.1 and 5.0 alike; zips `-dev52-` in `dist`, installed for Joel, all checks pass; pushed, posted as `v1.1.1-dev52`, the only dev post, not run in the game yet), all Joel's wish:
+  - **White hot or black hot:** the setting `Heat`, a button below "Thermal" and the level down key. `HeatView.Ramp(black)` is the same ramp turned round. For another one `BackCamera.Update` switches thermal off and on again in the next frame, the way that is known to work in both games; nothing is shown in between. A photo keeps what it began with (`_warmTaken`).
+  - **Drives with an update are unknown items at first** (`ExaminedByDefault` in `ItemSetup`), those with a recording and the empty ones are not. `CarriedPda.Drives` leaves out what the player has not examined (`IsKnown`), and `HasUnknownDrive` is for the message "Examine the USB drive first". They are still only sold by Mechanic: as raid loot they wait for Joel's yes to the numbers.
+  - **Pages:** `TaskPage.Progress` in each row of the tasks and above the map. `UpdateView.Hints`: the line at the bottom had the keys of the page behind the dialog. `Enter` is among the hints of the tasks. Accent and Background are noted "not in use" with a preset. The picked task in Zone has the colour of text, no longer the accent on itself. `LineHeight` of Command and Slate lets six settings fit.
+  - The preview is `.work/ui52` (`bash r.sh <name>` draws all six themes). It does not draw the "..." of names that are cut off, and its exception at the end is its own: the game leaves the bars alone while a page is made.
+- **1.1.1, dev build 51** (2026-12-31, 4.1 and 5.0 alike; zips `-dev51-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 52 is up, confirmed in game on 5.0): the PDAs are the TP-9M and the TP-9M2 (Joel's wish, back to the name of the mod). How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 50** (2026-12-31, 4.1 and 5.0 alike; zips `-dev50-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 51 is up, not run in the game yet): the second PDA got one name everywhere: item, icon, start screens, settings and log. Its name now is from build 51.
 - **1.1.1, dev build 49** (2026-12-31, 4.1 and 5.0 alike; zips `-dev49-` in `dist`, installed for Joel, all checks pass; pushed, its post is gone since build 50 is up, not run in the game yet): new lettering on the cases, replaced in build 51. How is in the CLAUDE.md of `dev`.
 - **1.1.1, dev build 48** (2026-12-31, 4.1 and 5.0 alike; zips `-dev48-` in `dist`, installed for Joel; pushed, its post is gone since build 49 is up; on 5.0 Joel ticked no red "No space" and no System update 1 and 2, the rest is open): an app Games, a drive comes out by itself, only firmware reboots the PDA, System update 1 and 2 are gone, the switch between mouse and keys is a tile among the apps. How is in the CLAUDE.md of `dev`.
@@ -419,7 +424,7 @@ Traps:
 ```
 dotnet run -c Release --project tests/FieldTerminal.Core.Tests
 dotnet build -c Release src/FieldTerminal/FieldTerminal.csproj -p:GameDir="H:\5PT" -p:DeployToSpt=false
-python tools/package.py dev51
+python tools/package.py dev52
 ```
 
 Before installing, also run `jitcheck`, `patchsig.cs`, `icallcheck.cs` and `ptrtrap.cs` from `SPTStudy/tools` on the built DLL. Install only with the game and the server closed, after backing up the files that are replaced and the settings file.

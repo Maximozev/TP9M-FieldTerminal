@@ -14,6 +14,8 @@ public enum PdaPhotoSize { Small, Normal, Large }
 public enum PdaVideoSize { Small, Normal, Large }
 /// <summary>The stabilizer for videos.</summary>
 public enum PdaSteady { Off, On, Strong }
+/// <summary>What is warm in the thermal picture.</summary>
+public enum PdaHeat { WhiteHot, BlackHot }
 /// <summary>The flash of the camera on the back. Automatic: only where it is dark.</summary>
 public enum PdaFlash { Off, On, Automatic }
 public enum PdaStart { LastPage, Map, Tasks, Diary, Stats }

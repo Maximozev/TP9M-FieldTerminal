@@ -88,6 +88,15 @@ Test("objectives show their count, or that they are done", () =>
     Eq("0 / 400000", TaskPage.Count(new("Collect", 0, 400000, false), 0));
 });
 
+Test("a row says how far its task is", () =>
+{
+    static string P(params TaskObjective[] o) => TaskPage.Progress(new PdaTask("1", "T", "any", o));
+    TaskObjective kills = new("Kill", 7.9, 15, false), visit = new("Visit", 0, 1, false), done = new("Find", 1, 1, true);
+    Eq("", P()); Eq("", P(visit)); Eq("7/15", P(kills)); Eq("1/3", P(done, visit, kills)); Eq("Done", P(done, done));
+    Eq("Done", P(done, visit with { Optional = true })); Eq("7/15", P(kills, visit with { Optional = true })); Eq("0/2", P(visit with { Optional = true }, kills with { Optional = true }));
+    Eq("99%", P(new TaskObjective("Collect", 399999, 400000, false))); Eq("15/15", P(kills with { Current = 99 }));
+});
+
 Test("markup and line breaks in game texts do not reach the page", () =>
 {
     Eq("Big", TaskPage.Title(new PdaTask("A", "<size=900>Big</size>", null, [])));

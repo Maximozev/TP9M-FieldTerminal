@@ -255,7 +255,7 @@ internal sealed class SettingsView
             // On the bare pages only the name is lit up, so the bars and switches stay easy to read.
             row.Back.color = _skin.Bare ? !picked ? Palette.Ink : Palette.Raised : picked ? Palette.Picked : Palette.Raised;
             row.Mark.enabled = picked;
-            row.Name.color = picked || row.Over > 0 ? Palette.Text : Palette.Soft;
+            row.Name.color = picked && _skin.Bare ? Palette.Accent : picked || row.Over > 0 ? Palette.Text : Palette.Soft;
             if (row.Pin != null)
             {
                 // Quiet, until it is one or could become one.

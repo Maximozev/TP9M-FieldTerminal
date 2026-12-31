@@ -189,7 +189,8 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
         look.Prefab = new Prefab { Path = drive.Model, Rcid = "" };
         look.BackgroundColor = "orange";
         look.CanSellOnRagfair = false;
-        look.ExaminedByDefault = AreSold;
+        // What is on a drive with an update is unknown until the player has examined one. It is the game that remembers.
+        look.ExaminedByDefault = AreSold && drive.IsGone;
         look.DiscardLimit = -1;
         // Only from Mechanic: anything of this kind would otherwise turn up as loot and as a reward.
         loot.RewardItemBlacklist.Add(drive.Id);

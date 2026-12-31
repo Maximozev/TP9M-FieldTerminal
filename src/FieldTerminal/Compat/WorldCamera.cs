@@ -98,14 +98,15 @@ internal sealed class WorldCamera
 
     /// <summary>The thermal picture, once it has joined. It ends at a certain distance, and with that the camera draws less than usual.</summary>
     /// <returns>Null: done. Else why not, and then all is as before.</returns>
-    public string? Heat(bool on)
+    /// <param name="black">Warm is black, not white.</param>
+    public string? Heat(bool on, bool black)
     {
         string? why;
-        try { why = _heat.Set(on, _view, Camera); }
+        try { why = _heat.Set(on, black, _view, Camera); }
         catch (Exception e) { why = e.ToString(); }
         if (on && why != null)
         {
-            try { _heat.Set(false, _view, Camera); }
+            try { _heat.Set(false, false, _view, Camera); }
             catch (Exception e) { why += $" And it cannot be switched off: {e.Message}"; }
         }
         if (Camera != null) Camera.farClipPlane = on && why == null ? Mathf.Min(_far, HeatView.Far) : _far;

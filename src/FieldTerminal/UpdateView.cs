@@ -33,6 +33,17 @@ internal sealed class UpdateView
         _root.gameObject.SetActive(false);
     }
 
+    /// <summary>What the keys do meanwhile, for the line at the bottom: those of the page behind it do nothing.</summary>
+    public IEnumerable<(string, string)> Hints()
+    {
+        Settings keys = Plugin.Settings;
+        string ok = FootBar.Name(keys.Select.Value);
+        return _keys.Count switch { 0 => [], 1 => [(ok, "OK")], _ => [(ok, _shown.Yes ? "Install" : "Later"), (FootBar.Name(_shown.Yes ? keys.Right.Value : keys.Left.Value), _shown.Yes ? "Later" : "Install")] };
+    }
+
+    /// <summary>Changes with what Hints says.</summary>
+    public int HintState => !IsOpen ? 0 : 1 + 2 * _keys.Count + (_shown.Yes ? 1 : 0);
+
     public ScreenButton? ButtonAt(float x, float y)
     {
         foreach (var key in _keys) if (key.Button.Contains(x, y)) return key.Button;

@@ -347,7 +347,7 @@ internal sealed class PdaScreen
         _foot = new FootBar(this, _over, Skin.Foot);
         yield return true;
         // Over all of it.
-        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, _actions.Heat, Viewfinder);
+        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, _actions.Heat, _actions.Hot, Viewfinder);
         yield return true;
         Update = new UpdateView(this, _over, _actions.AnswerUpdate, _actions.PickUpdate);
         Show(_page);

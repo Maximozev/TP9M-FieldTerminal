@@ -235,6 +235,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<PdaPhotoSize> PhotoSize = c.Bind("Camera", "Photo size", PdaPhotoSize.Normal, "Small: 1024 x 768. Normal: 1600 x 1200. Large: 2048 x 1536. They are saved in the folder PDA Photos beside the game.");
     public readonly ConfigEntry<PdaFlash> Flash = c.Bind("Camera", "Flash", PdaFlash.Off, "The light on the back flashes when a photo is taken. For videos it shines all the time, as strong and in the colour that is set for the light. Automatic: only where it is dark. It can be seen by others.");
     public readonly ConfigEntry<PdaVideoSize> VideoSize = c.Bind("Camera", "Video size", PdaVideoSize.Normal, "Small: 800 x 600. Normal: 1440 x 1080. Large: 1920 x 1440. Larger ones cost frames while a video is taken, and nothing otherwise.");
+    public readonly ConfigEntry<PdaHeat> Heat = c.Bind("Camera", "Thermal picture", PdaHeat.WhiteHot, Inside("What is warm in the thermal picture: white or black. The camera has a button for it while thermal is on."));
     public readonly ConfigEntry<PdaSteady> Steady = c.Bind("Camera", "Video stabilizer", PdaSteady.Off, "Keeps videos calm while you walk or your hands shake. The picture follows your view a little later. Strong: even calmer, and later. The viewfinder shows what the video will look like. Not while you film beside the pistol.");
     public readonly ConfigEntry<int> VideoRate = c.Bind("Camera", "Video frames per second", 60, new ConfigDescription("How smooth videos are. The game has to run at least this fast for it. More is slower while a video is taken. They are saved with the sound of the game as MP4 files in the folder PDA Videos beside the game, and end by themselves after five minutes.", new AcceptableValueList<int>(60, 90, 120)));
 
@@ -292,8 +293,8 @@ internal sealed class Settings(ConfigFile c)
 #if ALL_DEVICES
             Choice(look, "Device", Device, d => d switch { PdaUnit.RuggedTablet => "TP-9M2", PdaUnit.HandheldConsole => "Handheld console", _ => "TP-9M" }),
 #endif
-            .. (PdaOption[])(Themes.IsV2(Style) ? [Choice(look, "Theme", SecondLook), PdaOption.Choice(look, "Colours", () => Shade.Value, v => Shade.Value = v, Themes.Name), Choice(look, "Accent", SecondAccent), Choice(look, "Background", SecondTone)]
-                : [Choice(look, "Theme", Interface), PdaOption.Choice(look, "Colours", () => Theme.Value, v => Theme.Value = v, Themes.Name), Choice(look, "Accent", Accent), Choice(look, "Background", Tone)]),
+            .. (PdaOption[])(Themes.IsV2(Style) ? [Choice(look, "Theme", SecondLook), PdaOption.Choice(look, "Colours", () => Shade.Value, v => Shade.Value = v, Themes.Name), Choice(look, "Accent", SecondAccent).Noted(() => Shade.Value == PdaShade.Own ? "" : "not in use"), Choice(look, "Background", SecondTone).Noted(() => Shade.Value == PdaShade.Own ? "" : "not in use")]
+                : [Choice(look, "Theme", Interface), PdaOption.Choice(look, "Colours", () => Theme.Value, v => Theme.Value = v, Themes.Name), Choice(look, "Accent", Accent).Noted(() => Theme.Value == PdaTheme.Own ? "" : "not in use"), Choice(look, "Background", Tone).Noted(() => Theme.Value == PdaTheme.Own ? "" : "not in use")]),
             Choice(look, "Case", CaseOf(Unit), p => Themes.Words(p.ToString())), Switch(look, "Screen lines", Lines),
             Number(screen, "Brightness", Brightness, ScreenLight.Least, ScreenLight.Most, 0.1f), Switch(screen, "Automatic brightness", AutoBrightness), Number(screen, "Reflections", Reflections, 0f, 2f, 0.1f), Number(screen, "Glass wear", Wear, 0f, 2f, 0.1f),
             Choice(screen, "Open on", OpenOn, p => p == PdaStart.LastPage ? "Last page" : p.ToString()), Switch(screen, "24 hour clock", LongClock), Switch(screen, "Key hints", Hints), Choice(screen, "App size", AppSize), Switch(screen, "Compact settings", CompactSettings), Switch(screen, "Tasks tab", ShowTasks), Switch(screen, "Diary tab", ShowDiary), Switch(screen, "Stats tab", ShowStats),
@@ -324,7 +325,7 @@ internal sealed class Settings(ConfigFile c)
             Device,
 #endif
             Accent, Tone, SecondAccent, SecondTone, Interface, SecondLook, ZoneColours, HandheldColours, FieldColours, CommandColours, SlateColours, ConsoleColours, MapColours, Case, SecondCase, Lines, Wear, Brightness, AutoBrightness, ShowTasks, ShowDiary, ShowStats, ShowSettings, CanSprint, LowerInSprint, Speed, Reflections, OpenOn, LongClock, Hints, BatteryNumber, BatteryColours, Volume, KeySounds, DiarySound, Wheel, WheelStep, InvertDistance, Distance, High, Motion, Idle, Weather, WeatherAmount, WipeAlone, WipeAt, WipePause, TabCloses, InvertScroll, MapButtons, LayersList, UsesPointer, PointerShape, PointerSize, PointerColour,
-            HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady,
+            HasTorch, TorchAlways, TorchPower, TorchRange, TorchAngle, TorchSoft, TorchColour, TorchShadows, HasCamera, PhotoSize, Flash, VideoSize, VideoRate, Steady, Heat,
             TasksHere, TasksAny, TasksOther, DiaryObjectives, DiaryAchievements, AppLayout, AppSize, CompactSettings,
         }) e.BoxedValue = e.DefaultValue;
         MapFrom.Value = (PdaMapFrom)MapFrom.DefaultValue;

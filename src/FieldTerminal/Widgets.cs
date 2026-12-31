@@ -14,7 +14,7 @@ internal sealed class PdaActions
     public required Action<PdaPage> Open;
     public required Action<float> Zoom, ZoomTo;
     public required Action<float, float> Pan;
-    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady, Heat;
+    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady, Heat, Hot;
     public required Action<float> CameraZoom;
     /// <summary>For an update from a USB drive: its button was clicked, or the pointer came to it. True for Install.</summary>
     public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };

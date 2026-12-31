@@ -124,7 +124,7 @@ internal sealed class ContextBar
         switch (screen.Page)
         {
             case PdaPage.Map:
-                title = task != null ? TaskPage.Title(task) : now.Place;
+                title = task == null ? now.Place : TaskPage.Progress(task) is { Length: > 0 } far ? $"{TaskPage.Title(task)}, {far}" : TaskPage.Title(task);
                 side = tasks.Here == 0 ? "" : tasks.Here == 1 ? "1 task here" : $"{tasks.Here} tasks here";
                 _segments.Show("map");
                 break;
@@ -213,7 +213,7 @@ internal sealed class FootBar
         bool scrolls = page == PdaPage.Notices ? screen.Notices.CanScroll : page == PdaPage.Stats && screen.Stats.CanScroll, zooms = page == PdaPage.Map && now.Zoom != null, show = Plugin.Settings.Hints.Value;
         bool layers = page == PdaPage.Map && screen.Layers.IsOpen, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
         static int Bits(params bool[] all) { int bits = 0; foreach (bool on in all) bits = bits << 1 | (on ? 1 : 0); return bits; }
-        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState));
+        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState, screen.Update.HintState, tasks.IsOpen));
         if (state == _shown) return;
         _shown = state;
         PdaScreen.Touched = true;
@@ -226,6 +226,7 @@ internal sealed class FootBar
         Settings keys = Plugin.Settings;
         var hints = new List<(string, string)>();
         if (alone || !show) { }
+        else if (screen.Update.IsOpen) hints.AddRange(screen.Update.Hints());
         else if (!now.TwoHands && !layers && page != PdaPage.Settings)
         {
             hints.Add((Name(keys.Right.Value), "Page"));
@@ -245,6 +246,7 @@ internal sealed class FootBar
             bool closer = keys.Wheel.Value == PdaWheel.Distance, moves = page == PdaPage.Map ? zooms : page == PdaPage.Tasks ? tasks.Count > 0 : scrolls;
             if (now.Battery <= LowBattery.Low && keys.ChangeBattery.Value != KeyCode.None) hints.Add((Name(keys.ChangeBattery.Value), "Battery"));
             if (page == PdaPage.Map && now.Moved) hints.Add((Name(keys.Select.Value), "Centre"));
+            if (page == PdaPage.Tasks && tasks.Count > 0) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
             if ((closer ? "Wheel" : turned) is { } near) hints.Add((near, "Closer"));
             if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page == PdaPage.Map ? "Zoom" : "Scroll"));
             if (hints.Count < 3 && map) hints.Add((Name(keys.Down.Value), "Layers"));

@@ -19,6 +19,7 @@ internal sealed class BackCamera
     private readonly PhotoFlash _flash = new();
     private bool _flashes;
     private bool _heated, _heats; // the picture is a thermal one now, and that of the photo is
+    private PdaHeat _warm, _warmTaken; // what is warm in it now, and in the photo
     private readonly SteadyView _steady = new();
     private PdaFlash _shinesFor;
     private float? _seen; // how bright the last picture was, in stops
@@ -184,7 +185,8 @@ internal sealed class BackCamera
     private void SwitchHeat(Compat.WorldCamera scope, bool on)
     {
         _heated = on;
-        if (scope.Heat(_heated) is { } why)
+        _warm = _shoots ? _warmTaken : Plugin.Settings.Heat.Value;
+        if (scope.Heat(_heated, _warm == PdaHeat.BlackHot) is { } why)
         {
             Plugin.Logger.LogWarning($"The thermal picture could not be switched {(_heated ? "on" : "off")}: {why}");
             if (_heated) Tell("Thermal does not work here");
@@ -205,7 +207,7 @@ internal sealed class BackCamera
     public bool Shoot(string place)
     {
         if (!IsOpen || IsBusy || IsFilming) return false;
-        (_shoots, _place, _settle, _heats) = (true, place, Settles, Heats);
+        (_shoots, _place, _settle, _heats, _warmTaken) = (true, place, Settles, Heats, Plugin.Settings.Heat.Value);
         _flashes = !Heats && Darkroom.Flashes(Plugin.Settings.Flash.Value, _seen);
         (int wide, int high) = Plugin.Settings.PhotoSize.Value switch { PdaPhotoSize.Small => (1024, 768), PdaPhotoSize.Large => (2048, 1536), _ => (1600, 1200) };
         _size = (wide, high);
@@ -372,7 +374,8 @@ internal sealed class BackCamera
         Camera camera = scope.Camera;
         scope.Before();
         PdaFlash flash = Plugin.Settings.Flash.Value;
-        if (_heated != (_shoots ? _heats : Heats)) SwitchHeat(scope, !_heated);
+        // Another colour for warm: off now, and on with it in the next frame. Nothing is shown in between.
+        if (_heated != (_shoots ? _heats : Heats) || _heated && _warm != (_shoots ? _warmTaken : Plugin.Settings.Heat.Value)) SwitchHeat(scope, !_heated);
         Shines = TakesVideos && !_heated && Darkroom.Shines(flash, _seen, Shines && flash == _shinesFor);
         _shinesFor = flash;
         // In every frame, also when none is drawn: it has to know how the view moves.
@@ -559,7 +562,7 @@ internal sealed class BackCamera
         if (scope == null) return;
         _frames.Begin("closed");
         if (scope.IsGone) return;
-        if (_heated && scope.Heat(false) is { } why) Plugin.Logger.LogWarning($"The thermal picture could not be switched off: {why}");
+        if (_heated && scope.Heat(false, false) is { } why) Plugin.Logger.LogWarning($"The thermal picture could not be switched off: {why}");
         _heated = false;
         scope.Before();
         scope.Camera.enabled = false;
