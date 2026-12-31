@@ -80,6 +80,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 ### Changed
 
+- **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there it puts the PDA away. A video you are filming is saved.
 - **Shorter F12 menu,** about half as long. What is gone from it, such as themes, brightness and photo size, is in the Settings app on the PDA. Your settings stay as they are. The keys and the case paints are still in F12, and rarely used ones show up with "Advanced settings".
 - Mechanic sells the PDA and the AA batteries instead of Prapor, for the same prices
 - The first PDA is called TP-9M. It is the same item, so you keep yours.
@@ -130,5 +131,6 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
 - ⬜ **SPT 4.1:** everything in its list and in the shared one
 - ⬜ **Both, coming from 1.1.0:** your PDA, its battery and your settings are still there
+- ⬜ **Both, `Tab` goes back one step,** most of all out of the camera, and while you film a video
 - ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
 - ⬜ **Both with FIKA:** a friend's marks on your map, their PDA beside a pistol, and their light

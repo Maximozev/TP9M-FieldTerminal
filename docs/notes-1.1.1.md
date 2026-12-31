@@ -8,6 +8,7 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **`Tab` goes back one step:** out of the camera, or from a setting to the app screen. From there, and from the other pages, it puts the PDA away. Press it while you film, too: the video should be saved. (RC1)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**

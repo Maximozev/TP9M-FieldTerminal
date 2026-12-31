@@ -283,6 +283,12 @@ internal sealed class AppsView
         ActionLog.Did($"back, {Where}");
     }
 
+    /// <summary>Whether the key for going back has anything to do here, or it is the main screen.</summary>
+    public bool HasBack => IsArranging || Place != AppPlace.Home;
+
+    /// <summary>One step towards the main screen. Arranging ends first.</summary>
+    public void StepBack() { if (IsArranging) Rest(); else Back(); }
+
     public void Arrange(bool on)
     {
         if (IsArranging == on) return;
