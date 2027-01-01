@@ -1,30 +1,30 @@
-![Field Terminal: a PDA that switches on in your hands](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/hero.webp)
+![Field Terminal: a PDA that switches on in your hands](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/hero.webp)
 
 # TP-9M Field Terminal
 
 A worn, metal-cased PDA for your raids in SPT. Press `J` and your character takes it out, switches it on with a thumb and holds it up: **map, tasks, diary, stats and a camera**, while you keep walking. It is a real item that runs on batteries.
 
-**Download:** [for SPT 5.0](https://github.com/Maximozev/TP9M-FieldTerminal/releases/latest) (this version, 1.1.0) · [for SPT 4.1](https://github.com/JoelHauser/TP9M-FieldTerminal/releases/latest) (JoelHauser's)
+[Watch the TP-9M Field Terminal in action](https://youtu.be/jS9kjivSVbM)
 
-*Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser).*
+**[Download 1.2.0](https://github.com/Maximozev/TP9M-FieldTerminal/releases/latest)** for SPT 5.0 and SPT 4.1. This page describes the version for SPT 5.0.
 
-**On this page:** [New in 1.1.0](#new-in-110) · [Install](#install) · [Keys](#keys) · [The PDA and its battery](#the-pda-and-its-battery) · [What it does](#what-it-does) · [Settings](#settings) · [Works with](#works-with) · [Problems](#if-something-does-not-work)
+*Made by [Maximozev](https://github.com/Maximozev) and [MyButtHasARash](https://github.com/MyButtHasARash).*
 
-## New in 1.1.0
+**On this page:** [New in 1.2.0](#new-in-120) · [Install](#install) · [Keys](#keys) · [The PDA and its battery](#the-pda-and-its-battery) · [What it does](#what-it-does) · [Settings](#settings) · [Works with](#works-with) · [Problems](#if-something-does-not-work)
 
-This version is built on JoelHauser's version of the mod, with the features of Maximozev's version for SPT 5.0 added to it.
+## New in 1.2.0
 
-- **New look:** JoelHauser's screen in three themes, more colours, and metal cases beside the paints
-- **New:** a camera for photos and videos, a light on the back, map levels, a list of map layers, and the mouse on the PDA's screen as an option
-- **New:** closer or further with `Alt` and the mouse wheel, a battery percentage, reflections on the glass
-- **Better:** changing the battery, looking the PDA over with `L`, and how it moves when you turn
-- **Works with** UI Fixes and Flogger
-- **Diary** takes the place of the Notifications tab
-- **Kept:** your PDA, its battery and your settings
+- **New: every cassette is a USB drive** that your PDA plays. You do not need the audio recorder any more, and every character gets a TP-9M.
+- **New: the TP-9M2,** a second PDA with a larger screen, arrow keys, a touch pad and themes of its own. Mechanic sells it at loyalty level 2.
+- **New: PDAs wear out.** The screen cracks and the case gets worn, in every PDA's own way. Mechanic repairs it. You can switch that off.
+- **New: quick look.** Hold `J` and the PDA comes up beside your gun, also a rifle.
+- **New: marks on the map,** which your friends in FIKA see too. You also see their PDAs in their hands.
+- **New: an app screen** in place of the settings page, for the camera, the settings and whatever you pin there
+- **Changed:** `Tab` goes back one step, the F12 menu is half as long, and Mechanic sells the PDA instead of Prapor
+- **Works with** Batteries Recharged
+- **Smoother and fixed:** taking the PDA out, changing its battery, and many bugs
 
-**Did you download 1.1.0 before it was replaced on 28 December 2026?** Download it again, this one is different.
-
-The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.0) has the full list.
+The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.0) has the full list.
 
 ## Install
 
@@ -66,6 +66,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 | Right `Shift` | Mark the place you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. |
 | Free look key | Look around while the PDA stays where it is |
 | `L` | Look the PDA over from all sides |
+| `F3` | Plug a USB drive in, or take it out |
 | `]` | Camera. Left click or `Enter`: photo, or start and stop a video. Wheel: zoom. Hold the right mouse button for the pointer. |
 | `[` | Light on the back, with the pistol out |
 | `-` / `=` | Screen darker or brighter |
@@ -78,7 +79,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ## The PDA and its battery
 
-![Changing the battery, and the PDA starting up again](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/battery.webp)
+![Changing the battery, and the PDA starting up again](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/battery.webp)
 
 **The PDA**
 
@@ -89,7 +90,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 - You can put it on a number key
 - It cannot be sold on the flea market
 
-![AA batteries last 20 minutes, a rechargeable battery 45 minutes, a GreenBat 3 hours](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/batteries.jpg)
+![AA batteries last 20 minutes, a rechargeable battery 45 minutes, a GreenBat 3 hours](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/batteries.jpg)
 
 **The batteries**
 
@@ -111,7 +112,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### In your hands
 
-![The front of the PDA: status light, power button, raid clock, layers, pad and keys](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/device-front.jpg)
+![The front of the PDA: status light, power button, raid clock, layers, pad and keys](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/device-front.jpg)
 
 - **Ready at once:** one press and the page you left is there.
 - **Real buttons:** your thumbs press the button that is for what you do, and the screen reacts when it is down.
@@ -122,7 +123,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### Map
 
-![The map in the three themes: Zone, Handheld and Field](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/map.jpg)
+![The map in the three themes: Zone, Handheld and Field](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/map.jpg)
 
 - **It follows you** as you move. Zoom with the wheel. With the mouse on the PDA you can drag it.
 - **Levels:** `PgUp` and `PgDn`.
@@ -132,15 +133,22 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### Tasks, diary and stats
 
-![The tasks page and the diary](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/pages.jpg)
+![The tasks page and the diary](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/pages.jpg)
 
 - **Tasks:** all active ones, those for the current map first, with trader, description and progress. Buttons above the list show or hide tasks by map.
 - **Diary:** finished objectives, finished tasks and achievements of this raid.
 - **Stats:** your character with the gear you wear, its value, your most valuable find, kills, health, looting and more.
 
+### Recordings on USB drives
+
+- **No more cassettes:** where an audio tape lay, there is now a folder with a USB drive.
+- **Listen:** look at the drive and scroll down to "Listen". Your character takes it, gets the PDA out and plays it. Or take it and press `F3` later.
+- **Quests** count it like the cassette when you play it in a raid with your PMC.
+- **The Player:** an app with all your recordings and their text.
+
 ### Beside your pistol
 
-![The light on the back of the PDA in the dark, and the PDA beside a pistol](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/pistol.jpg)
+![The light on the back of the PDA in the dark, and the PDA beside a pistol](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/pistol.jpg)
 
 - **One hand for each:** hold the PDA beside your pistol, and still shoot and aim.
 - **Marks:** mark a place on the map. In a FIKA raid your friends see it with your name and how far it is, and you see theirs.
@@ -149,7 +157,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### Camera
 
-![Filming a walk down a corridor with the PDA](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/video.webp)
+![Filming a walk down a corridor with the PDA](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/video.webp)
 
 - **Photos:** aim with the mouse and zoom with the wheel. The flash is off, on or automatic. Saved in `PDA Photos` in your SPT folder.
 - **Videos:** MP4 with the sound of the game, up to five minutes each, with a stabilizer. Saved in `PDA Videos`. With the flash on, the light stays on while you film.
@@ -157,7 +165,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### Rain, snow and light
 
-![Your PMC automatically wipes the screen](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/rain.webp)
+![Your PMC automatically wipes the screen](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/rain.webp)
 
 - **Rain** beads up, runs down in streaks and drips off the edge.
 - **Snow** piles up, slides off when shaken and melts under a roof.
@@ -166,7 +174,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.1.
 
 ### Make it yours
 
-![The case as issued, and in olive, tan, black, gunmetal, pine and navy](https://raw.githubusercontent.com/JoelHauser/TP9M-FieldTerminal/main/docs/page/finishes.jpg)
+![The case as issued, and in olive, tan, black, gunmetal, pine and navy](https://raw.githubusercontent.com/Maximozev/TP9M-FieldTerminal/main/docs/page/finishes.jpg)
 
 - **Three themes:** a worn Zone PDA, an old handheld computer and a modern field display. Each has its own layout, colours and way to start.
 - **Case:** ten paints, and ten metals that mirror what is around you.
@@ -221,10 +229,10 @@ You need none of these.
 
 ## Build it yourself
 
-See [docs/BUILDING.md](docs/BUILDING.md) for the build and the sources of the model, sounds and movements, and [docs/TESTING.md](docs/TESTING.md) for the tests. SPT 5.0 is on the branch [`main`](https://github.com/Maximozev/TP9M-FieldTerminal/tree/main), SPT 4.1 on JoelHauser's [`spt-4.1`](https://github.com/JoelHauser/TP9M-FieldTerminal/tree/spt-4.1).
+See [docs/BUILDING.md](docs/BUILDING.md) for the build and the sources of the model, sounds and movements, and [docs/TESTING.md](docs/TESTING.md) for the tests. SPT 5.0 is on the branch [`main`](https://github.com/Maximozev/TP9M-FieldTerminal/tree/main), SPT 4.1 on [`spt-4.1`](https://github.com/Maximozev/TP9M-FieldTerminal/tree/spt-4.1).
 
 ## Credits and license
 
-Made by [Maximozev](https://github.com/Maximozev) and [JoelHauser](https://github.com/JoelHauser). The devices, their textures and the electronic sounds are original. The two USB drives are made after the game's own flash drives. Its look is a nod to the S.T.A.L.K.E.R. games; nothing from them is included, and this mod has no connection to them. The handling sounds are played from your own game installation and are not included. The maps come from separate mods, which are not included: Dynamic Maps by mpstark, CJ, acidphantasm and contributors, and Satellite by Fums, whose map scans are under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+Made by [Maximozev](https://github.com/Maximozev) and [MyButtHasARash](https://github.com/MyButtHasARash). The devices, their textures and the electronic sounds are original. The two USB drives are made after the game's own flash drives. Its look is a nod to the S.T.A.L.K.E.R. games; nothing from them is included, and this mod has no connection to them. The handling sounds are played from your own game installation and are not included. The maps come from separate mods, which are not included: Dynamic Maps by mpstark, CJ, acidphantasm and contributors, and Satellite by Fums, whose map scans are under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
 MIT license, see [LICENSE](LICENSE).

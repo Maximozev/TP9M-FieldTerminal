@@ -32,7 +32,6 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have.
 
 - **Smoother:** taking the PDA out for the first time in a raid
 - The USB drives, the Player and the free first PDA are not in the 4.1 version
-- The last raids on 4.1 were with an older test build
 
 # SPT 5.0 and 4.1
 
@@ -93,6 +92,9 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have.
 - Rain and snow are wiped off the screen once a fifth of it is covered, not half
 - The PDA's light goes out while you reload and comes back afterwards
 - "Map from" is called "Map Type"
+- Night vision: automatic brightness dims the screen while your goggles are on
+- `Enter` on the number pad works like `Enter`
+- The camera's pointer starts in the middle of the picture
 - UI Fixes' unload key (`U`) takes the battery out of the PDA
 - **With Batteries Recharged:** the PDA runs on its rechargeable AA too, `R` leaves sealed packs alone, and its "Realistic battery charge" hides the charge on the PDA's icon and in the window for batteries
 - PDAs no longer turn up at Fence, in the scav case or as rewards, where they came without a battery

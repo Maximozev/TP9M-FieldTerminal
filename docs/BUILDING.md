@@ -1,6 +1,6 @@
 # Build it yourself
 
-This branch is the version for SPT 5.0. The one for SPT 4.1 is on [`spt-4.1`](https://github.com/JoelHauser/TP9M-FieldTerminal/tree/spt-4.1).
+This branch is the version for SPT 5.0. The one for SPT 4.1 is on [`spt-4.1`](https://github.com/Maximozev/TP9M-FieldTerminal/tree/spt-4.1).
 
 You need the .NET 10 SDK and an SPT folder where the game was started once with BepInEx.
 
