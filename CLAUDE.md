@@ -81,10 +81,7 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**1.2.0 is merged into `main` and `spt-4.1` and pushed (Joel, 2027-01-01). The release post is not published yet.** Joel was told what is not tried (the list below) and that both people have to agree, and then said to push. Still to do, when a person says so:
-
-1. Publish `v1.2.0`, tagged on `main`, as Latest, with `dist/TP9M-FieldTerminal-1.2.0-SPT5.0.zip` and `-SPT4.1.zip` and the text `.work/release-1.2.0.md` (all on Joel's PC). Until then the 1.2.0 links in the README lead nowhere.
-2. Paste `MOD-PAGE.md` into the Forge, with both zips there.
+**1.2.0 is released (2027-01-01):** [`v1.2.0`](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.0), Latest, tagged on `main`, with both zips. Joel and Maximozev both agreed, knowing that the list below was not tried. Joel puts it on the Forge: the text is `MOD-PAGE.md`. New work starts on `dev` with the next version number.
 
 The zips hold RC1's last build, from `13df51d` (5.0) and `16e96d1` (4.1); only LICENSE differs. Tests: 463 on 5.0, 453 on 4.1, all pass. Run them with `-c Release`, one after the other: the speed test of the weather fails in a debug build. On 4.1 add `-f net10.0`. Patch notes: `docs/notes-1.2.0.md` on `dev` and `main`.
 
