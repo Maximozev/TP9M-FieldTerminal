@@ -45,7 +45,7 @@ internal sealed class PdaScreen
 
     public Skin Skin { get; private set; } = null!;
 
-    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Settings"];
+    private static readonly string[] TabNames = ["Map", "Tasks", "Diary", "Stats", "Apps"];
 
     private sealed class Tab
     {
@@ -64,19 +64,31 @@ internal sealed class PdaScreen
     private ScreenButton? _hovered;
 
     public RectTransform Host { get; }
+    /// <summary>The marks of the players, over the map.</summary>
+    public PingView? Pings { get; private set; }
 
     public TaskListView Tasks { get; private set; } = null!;
     public NoticeListView Notices { get; private set; } = null!;
     public StatsView Stats { get; private set; } = null!;
     public SettingsView Options { get; private set; } = null!;
+    /// <summary>The fifth page: the apps, and behind them the settings.</summary>
+    public AppsView Apps { get; private set; } = null!;
+    private readonly AppBoard _board = new(() => Plugin.Settings.AppLayout.Value, text => Plugin.Settings.AppLayout.Value = text);
+    internal bool HasSnake => _actions.Has(DriveUpdates.Snake);
+    internal bool HasBlocks => _actions.Has(DriveUpdates.Blocks);
     public LayersView Layers { get; private set; } = null!;
     public CameraView Viewfinder { get; private set; } = null!;
+    public UpdateView Update { get; private set; } = null!;
+
+    private IReadOnlyList<PdaOption> Lines => _options.Where(o => !o.IsApart).ToList();
 
     /// <summary>Other lines for the settings page: the map comes from another mod now.</summary>
     public void SetOptions(IReadOnlyList<PdaOption> options)
     {
+        if (_building != null) _late = Finish();
         _options = options;
-        Options.Use(options);
+        Options.Use(Lines);
+        Apps.Use(options);
         Layers.Use();
     }
 
@@ -93,14 +105,22 @@ internal sealed class PdaScreen
             _arrow = DeviceModel.ReadTexture("pointer.png", true, false);
             _slantLeft = DeviceModel.ReadTexture("slant_left.png", true, false);
             _slantRight = DeviceModel.ReadTexture("slant_right.png", true, false);
+            Corner = DeviceModel.ReadTexture("corner.png", true, false);
             _slantLine = DeviceModel.ReadTexture("slant_line.png", true, false);
             _icons = DeviceModel.ReadTexture("icons.png", true, false);
             _signs = DeviceModel.ReadTexture("tabs.png", true, false);
+            AppsView.Pictures = DeviceModel.ReadTexture("apps.png", true, false);
+            if (DriveUpdates.AreIn)
+            {
+                SnakeView.Spot = DeviceModel.ReadTexture("snake_spot.png", true, false);
+                SnakeView.Spot.wrapMode = TextureWrapMode.Repeat;
+            }
             // Like all the others without smaller copies of itself: with them these three were not to be seen in the game.
             Battery = DeviceModel.ReadTexture("battery.png", true, false);
             BatteryFull = DeviceModel.ReadTexture("battery_full.png", true, false);
             BatteryLarge = DeviceModel.ReadTexture("battery_large.png", true, false);
             Glass.LoadPictures();
+            ScreenCracks.LoadPictures();
         }
         catch (Exception e) { Plugin.Logger.LogWarning($"The PDA's frame could not be loaded, the screen works without it: {e.Message}"); }
     }
@@ -157,6 +177,7 @@ internal sealed class PdaScreen
         if (_pointer != null) _pointer.enabled = false;
         _power = new PowerView(this, canvasRect, width, height);
         _bootView = new BootView(canvasRect);
+        _cracks = new ScreenCracks(canvasRect);
         _rows = Picture(canvasRect, _scan, 0f, 0f, width, height, Color.black);
         // Lies over everything, so the map and the trader pictures keep their details. See Palette.Dim.
         _shade = Box(canvasRect, 0f, 0f, width, height, Color.black);
@@ -177,6 +198,9 @@ internal sealed class PdaScreen
         MakeGlass();
     }
 
+    /// <summary>What is cut off at the four corners of something round.</summary>
+    internal static Texture2D? Corner { get; private set; }
+
     /// <summary>The device it is the screen of.</summary>
     public DeviceUnit Unit { get; private set; } = DeviceUnit.Pda;
 
@@ -190,6 +214,8 @@ internal sealed class PdaScreen
             _shapes[i].sharedMesh = Glass.Pane(unit.Screen.Width, unit.Screen.Height);
             _glass[i].localPosition = _inFront;
         }
+        // Nobody sees it now, so the other device's own page is simply there.
+        if (Skin.Kind != Plugin.Settings.Style) { EndBoot(); Build(); }
     }
 
     private readonly Reboot _boot = new();
@@ -207,10 +233,18 @@ internal sealed class PdaScreen
         _bootView.Show(_boot, this);
     }
 
+    /// <summary>It restarts by itself, with an update.</summary>
+    public void RestartNow()
+    {
+        _boot.Start();
+        _bootView.Show(_boot, this);
+    }
+
     /// <summary>The power is gone in the middle of it.</summary>
     public void EndBoot()
     {
         if (!_boot.IsOn) return;
+        if (_building != null) _late = Finish();
         _boot.End();
         _bootView.Show(_boot, this);
     }
@@ -232,18 +266,40 @@ internal sealed class PdaScreen
     public bool Restart(float dt)
     {
         if (!_boot.IsOn) return false;
-        bool dark = _boot.Update(dt);
-        if (dark) Build();
+        // All of it at once stopped the game for a tenth of a second. It stays dark until the last part is there.
+        if (_building == null && _boot.Update(dt)) _building = Parts();
+        bool built = _building != null && !_building.MoveNext();
+        if (built) _building = null;
         _bootView.Show(_boot, this);
-        return dark;
+        return built;
     }
 
     /// <summary>Makes the whole page the way the chosen interface has it. What was open, picked and scrolled stays so.</summary>
     private void Build()
     {
+        Finish();
+        _building = Parts();
+        Finish();
+    }
+
+    private IEnumerator<bool>? _building;
+    /// <summary>Half of the page is new and half is old, and nothing may be asked of it. A few frames, in the dark.</summary>
+    public bool IsBuilding => _building != null;
+    private bool _late; // it was finished when nobody asked for it, see Follow
+
+    private bool Finish()
+    {
+        while (_building?.MoveNext() == true) { }
+        _building = null;
+        return true;
+    }
+
+    /// <summary>The page, a part at a time. The old one stays whole until the last part of the new one is there.</summary>
+    private IEnumerator<bool> Parts()
+    {
         (RectTransform? under, RectTransform? over, TaskListView? tasks, NoticeListView? notices, StatsView? stats, SettingsView? options) = (_under, _over, Tasks, Notices, Stats, Options);
         (_hasSign, _tabsShown) = (NeedsBattery, Plugin.Settings.ShownPages);
-        Skin = Skin.Of(Plugin.Settings.Interface.Value, _hasSign);
+        Skin = Skin.Of(Plugin.Settings.Style, _hasSign);
         _colours = Plugin.Settings.Colours;
         Palette.Use(_colours);
         _camera.backgroundColor = Palette.Ink; // behind the see-through parts of the map
@@ -252,7 +308,7 @@ internal sealed class PdaScreen
         _hovered = null;
 
         _under = Place(_canvas, 0f, 0f, PageWidth, PageHeight);
-        _notice = Text(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
+        _notice = Note(_under, Skin.Left, Skin.Top + Skin.High / 2f - 10f, Skin.Wide, 20f, 14f, Palette.Ash, TextAlignmentOptions.Center);
         // The host has a fixed size, so Dynamic Maps can use it before the first layout pass.
         Host.sizeDelta = new Vector2(Skin.Wide, Skin.High);
         Host.anchoredPosition = new Vector2((Skin.Left + Skin.Right - PageWidth) / 2f, (PageHeight - Skin.Top - Skin.Bottom) / 2f);
@@ -260,6 +316,8 @@ internal sealed class PdaScreen
         _under.SetSiblingIndex(0);
         Host.SetSiblingIndex(1);
         _over.SetSiblingIndex(2);
+
+        Pings = new PingView(this, _over); // below all other pages
 
         // The other pages cover the map instead of replacing it, so Dynamic Maps keeps following the player.
         RectTransform Panel(PdaPage page)
@@ -270,18 +328,37 @@ internal sealed class PdaScreen
             return panel;
         }
         Tasks = new TaskListView(this, Panel(PdaPage.Tasks), Skin.Wide, Skin.High, tasks);
+        yield return true;
         Notices = new NoticeListView(this, Panel(PdaPage.Notices), Skin.Wide, Skin.High, notices);
+        yield return true;
         Stats = new StatsView(this, Panel(PdaPage.Stats), Skin.Wide, Skin.High, stats);
-        Options = new SettingsView(this, Panel(PdaPage.Settings), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _options, () => _page == PdaPage.Settings, _changed, options);
+        yield return true;
+        RectTransform fifth = Panel(PdaPage.Settings), lines = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
+        Options = new SettingsView(this, lines, Skin.Left, Skin.Top, Skin.Wide, Skin.High, Lines, _board, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Section, _changed, options);
+        yield return true;
+        RectTransform recordings = Place(fifth, 0f, 0f, Skin.Wide, Skin.High);
+        var player = new PlayerView(this, recordings, Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Player, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Player);
+        yield return true;
+        var snake = new SnakeView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Snake, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Snake, _actions.CanPlay, _actions.GameSound);
+        yield return true;
+        var blocks = new BlocksView(this, Place(fifth, 0f, 0f, Skin.Wide, Skin.High), Skin.Left, Skin.Top, Skin.Wide, Skin.High, _actions.Blocks, () => _page == PdaPage.Settings && Apps.Place == AppPlace.Blocks, _actions.CanPlay, _actions.GameSound);
+        yield return true;
+        Apps = new AppsView(this, fifth, lines.gameObject, recordings.gameObject, player, snake, blocks, _board, _options, () => _page == PdaPage.Settings, _changed, Apps);
+        yield return true;
         MakeFrame(_over);
-        Layers = new LayersView(this, _over, _changed, () => { Options.Cursor.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
+        yield return true;
+        Layers = new LayersView(this, _over, _changed, () => { Apps.Open(Settings.Map); _actions.Open(PdaPage.Settings); }, Layers);
+        yield return true;
         MakeTabs(_over);
         // Under the buttons of the map, but over its edge.
         _context = new ContextBar(this, _over, Skin.Context, _actions);
         _sign = _hasSign ? new BatterySign(this, _over, Skin.Battery, Skin.IsHandheld) : null;
         _foot = new FootBar(this, _over, Skin.Foot);
+        yield return true;
         // Over all of it.
-        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, Viewfinder);
+        Viewfinder = new CameraView(this, _over, _actions.Shoot, _actions.CameraZoom, _actions.CloseCamera, _actions.Flash, _actions.CameraKind, _actions.Steady, _actions.Heat, _actions.Hot, Viewfinder);
+        yield return true;
+        Update = new UpdateView(this, _over, _actions.AnswerUpdate, _actions.PickUpdate);
         Show(_page);
 
         stats?.Destroy();
@@ -310,8 +387,8 @@ internal sealed class PdaScreen
         Color title = Palette.Ash, clock = Palette.Text;
         switch (s.Kind)
         {
-            case PdaInterface.Zone: Picture(on, _lines, 0f, 0f, PageWidth, PageHeight, Palette.Edge); break;
-            case PdaInterface.Handheld:
+            case PdaStyle.Zone: Picture(on, _lines, 0f, 0f, PageWidth, PageHeight, Palette.Edge); break;
+            case PdaStyle.Handheld:
                 Box(on, 0f, 0f, PageWidth, 19f, Palette.Accent);
                 Image small = Box(on, 6f, 4f, 12f, 11f, Palette.Raised);
                 Box(small.transform, 1.5f, 1.5f, 9f, 8f, Palette.Accent);
@@ -324,7 +401,7 @@ internal sealed class PdaScreen
                 _raidBox.gameObject.SetActive(false);
                 Box(on, s.BarLeft, s.Top, s.BarRight - s.BarLeft, s.High, Palette.Panel);
                 break;
-            case PdaInterface.Field:
+            case PdaStyle.Field:
                 Box(on, 0f, 0f, 50f, PageHeight, Palette.Panel);
                 Box(on, 50f, 0f, 0.8f, PageHeight, Palette.Line);
                 // Only the corners of the window are drawn.
@@ -336,6 +413,24 @@ internal sealed class PdaScreen
                     Box(on, right ? x - 1.4f : x, low ? y - 12f : y, 1.4f, 12f, Palette.Accent);
                 }
                 break;
+            case PdaStyle.Command:
+                Box(on, 0f, 20f, PageWidth, 0.8f, Palette.Line);
+                Outline(on, s.Left - 0.8f, s.Top - 0.8f, s.Wide + 1.6f, s.High + 1.6f, Palette.Edge, 0.8f);
+                // The marks along the edge of a map sheet: every fifth is longer.
+                for (int i = 0; i * 10f <= s.Wide; i++) Box(on, s.Left + i * 10f - 0.4f, s.Top - (i % 5 == 0 ? 4.5f : 2.8f), 0.8f, i % 5 == 0 ? 4.5f : 2.8f, Palette.Edge);
+                for (int i = 0; i * 10f <= s.High; i++) Box(on, s.Left - (i % 5 == 0 ? 6f : 3.4f), s.Top + i * 10f - 0.4f, i % 5 == 0 ? 6f : 3.4f, 0.8f, Palette.Edge);
+                clock = Palette.Accent;
+                title = Palette.Text;
+                break;
+            case PdaStyle.Slate:
+                s.Round(Place(on, s.Left, s.Top, s.Wide, s.High), Palette.Case, 8f);
+                title = Palette.Text;
+                break;
+            case PdaStyle.Console:
+                Box(on, 0f, 269f, PageWidth, PageHeight - 269f, Palette.Raised);
+                Outline(on, s.Left - 0.8f, s.Top - 0.8f, s.Wide + 1.6f, s.High + 1.6f, Palette.Line, 0.8f);
+                title = Palette.Accent;
+                break;
         }
         _bar = new SideBar(this, on, s.BarLeft, s.Top, s.BarRight - s.BarLeft, s.High, part =>
         {
@@ -345,7 +440,7 @@ internal sealed class PdaScreen
                 case PdaPage.Tasks: Tasks.ScrollTo(part); break;
                 case PdaPage.Notices: Notices.Scrolling.To(part); break;
                 case PdaPage.Stats: Stats.Scrolling.To(part); break;
-                case PdaPage.Settings: Options.Cursor.ScrollTo(part); break;
+                case PdaPage.Settings: Apps.ScrollTo(part); break;
             }
         });
         TextMeshProUGUI At(Spot at, float size, Color color, TextAlignmentOptions align, string text = "") => Text(on, at.X, at.Y, at.Wide, at.High, size, color, align, text);
@@ -360,13 +455,16 @@ internal sealed class PdaScreen
 
     private static void Outline(Transform on, float x, float y, float width, float height, Color first, float thick, Color? second = null) => Skin.Lines(Place(on, x, y, width, height), first, second ?? first, thick);
 
-    /// <summary>The five pages: slanted on top, as cards at the bottom, or as signs on the left.</summary>
+    /// <summary>The five pages: slanted on top, as cards at the bottom, or as signs on the left. On the TP-9M2 as wide keys, in a dock, or on the status line.</summary>
     private void MakeTabs(RectTransform on)
     {
         const float slant = 8f;
-        float[] wide = Skin.Kind switch { PdaInterface.Zone => [50f, 70f, 57f, 54f, 71f], _ => [66f, 76f, 72f, 70f, 82f] };
-        float x = Skin.Kind switch { PdaInterface.Zone => Skin.TabStart, _ => 6f };
-        int place = 0;
+        float[] wide = Skin.Kind switch { PdaStyle.Zone => [50f, 70f, 57f, 54f, 71f], PdaStyle.Console => [46f, 62f, 52f, 52f, 50f], _ => [66f, 76f, 72f, 70f, 82f] };
+        float x = Skin.Kind switch { PdaStyle.Zone => Skin.TabStart, PdaStyle.Console => 5f, _ => 6f };
+        int place = 0, count = Enumerable.Range(0, _tabs.Length).Count(i => Plugin.Settings.Shows((PdaPage)i));
+        const float key = 34f, dockTop = 253f;
+        float dock = PageWidth - 6f - count * key;
+        if (Skin.IsSlate) Skin.Round(Box(on, dock - 4f, dockTop - 2f, count * key + 8f, 32f, Palette.Panel), Palette.Case, 9f);
         _unread = null;
         for (int i = 0; i < _tabs.Length; i++)
         {
@@ -376,7 +474,8 @@ internal sealed class PdaScreen
             if (!Plugin.Settings.Shows(page)) continue;
             Spot at = Skin.Kind switch
             {
-                PdaInterface.Zone => new(x, 3f, wide[i], 21f), PdaInterface.Handheld => new(x, Skin.Bottom + 1f, wide[i], 18f), _ => new(0f, 3f + place++ * Skin.TabStep, 50f, Skin.TabStep - 2f),
+                PdaStyle.Command => new(5f + place++ * (425.3f / count), 22f, 425.3f / count - 2f, 19.5f), PdaStyle.Slate => new(dock + place++ * key + 2f, dockTop, key - 4f, 28f), PdaStyle.Console => new(x, 269f, wide[i], PageHeight - 269f),
+                PdaStyle.Zone => new(x, 3f, wide[i], 21f), PdaStyle.Handheld => new(x, Skin.Bottom + 1f, wide[i], 18f), _ => new(0f, 3f + place++ * Skin.TabStep, 50f, Skin.TabStep - 2f),
             };
             Graphic?[] back, edges = [];
             Image top;
@@ -396,7 +495,8 @@ internal sealed class PdaScreen
                 Image ground = Box(on, at.X, at.Y, at.Wide, at.High, Palette.Raised);
                 back = [ground];
                 if (Skin.IsHandheld) Skin.Edge(ground);
-                top = Skin.IsField ? Box(on, 0f, at.Y, 2.6f, at.High, Palette.Accent) : Box(on, at.X + 1f, at.Y - 1.2f, at.Wide - 2f, 2.4f, Palette.Raised);
+                Skin.Round(ground, Palette.Panel, 7f);
+                top = Skin.IsField ? Box(on, 0f, at.Y, 2.6f, at.High, Palette.Accent) : Skin.IsHandheld ? Box(on, at.X + 1f, at.Y - 1.2f, at.Wide - 2f, 2.4f, Palette.Raised) : Box(on, at.X, at.Y, 0f, 0f, Palette.Raised);
                 if (Skin.HasRail)
                 {
                     sign = Picture(on, _signs, at.X + 15.5f, at.Y + 4.5f, 20f, 20f, Palette.Ash);
@@ -404,13 +504,21 @@ internal sealed class PdaScreen
                     text = new Spot(at.X + 2f, at.Y + 25.5f, 48f, 14f);
                     size = 10.5f;
                 }
+                else if (Skin.IsCommand || Skin.IsSlate)
+                {
+                    float big = Skin.IsSlate ? 19f : 14f;
+                    sign = Picture(on, _signs, Skin.IsSlate ? at.X + (at.Wide - big) / 2f : at.X + 7f, at.Y + (at.High - big) / 2f, big, big, Palette.Ash);
+                    if (sign != null) sign.uvRect = new Rect(i / 8f, 0f, 1f / 8f, 1f);
+                    text = text with { X = at.X + 20f, Wide = at.Wide - 24f };
+                }
                 x += at.Wide + 1.5f;
             }
             Tab tab = _tabs[i] = new Tab { Back = back, Edges = edges, Top = top, Sign = sign, Text = Text(on, text.X, text.Y, text.Wide, text.High, size, Palette.Ash, TextAlignmentOptions.Center, name) };
+            tab.Text.enabled = !Skin.IsSlate || tab.Sign == null; // the dock has only signs, and the name of the page is on top
             // A little wider than it looks: up to the edge of the screen, and down to it on the handheld.
             Spot hit = Skin.IsZone ? new(at.X + slant / 2f, 0f, at.Wide - slant, at.Y + at.High) : at;
             Buttons.Add(tab.Button = new ScreenButton(() => $"tab {name}", hit.X, hit.Y, hit.Wide, hit.High, () => true, () => _actions.Open(page)) { Does = DeviceUnit.For(page), Hover = over => { tab.Over = over; ColourTabs(); } });
-            if (page == PdaPage.Notices) _unread = Skin.HasRail ? Box(on, at.X + 38f, at.Y + 5f, 5f, 5f, Palette.Rust) : Box(on, at.X + at.Wide - (Skin.IsZone ? 13f : 8f), at.Y + 4f, 4f, 4f, Palette.Rust);
+            if (page == PdaPage.Notices) _unread = Skin.IsSlate ? Box(on, at.X + 22f, at.Y + 4f, 5f, 5f, Palette.Rust) : Skin.HasRail ? Box(on, at.X + 38f, at.Y + 5f, 5f, 5f, Palette.Rust) : Box(on, at.X + at.Wide - (Skin.IsZone ? 13f : 8f), at.Y + 4f, 4f, 4f, Palette.Rust);
         }
         if (_unread != null) _unread.enabled = false;
         _tabsFit = ("", 0);
@@ -431,7 +539,7 @@ internal sealed class PdaScreen
         _tabsFit = now;
         if (!Skin.IsZone)
         {
-            if (tasks != null) Fit(tasks, name, Skin.HasRail ? 10.5f : 13f, Skin.HasRail ? 40f : 64f, false);
+            if (tasks != null) Fit(tasks, name, Skin.HasRail ? 10.5f : 13f, Skin.HasRail ? 40f : Skin.IsHandheld ? 64f : 56f, false);
             return;
         }
         if (tasks != null) Set(tasks, name);
@@ -475,13 +583,14 @@ internal sealed class PdaScreen
     }
 
     private readonly Image _shade;
-    private float _light = -1f;
+    private float _light = -1f, _picked = 1f;
 
     /// <summary>1 is normal. Returns true when it changed.</summary>
     public bool SetLight(float light)
     {
-        // In steps, because the page is drawn again for each.
-        light *= Mathf.Round(RoomLight.Now * 20f) / 20f;
+        _picked = light;
+        // The plain glass has no light of its own to change, so there the page itself follows, in steps: it is drawn again for each.
+        if (_surface[0] is { Glows: false }) light *= ScreenGlow.Stepped(RoomLight.Now);
         if (Mathf.Approximately(light, _light)) return false;
         _light = light;
         _shade.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(Palette.Light * light));
@@ -489,27 +598,39 @@ internal sealed class PdaScreen
     }
 
     private readonly MeshRenderer[] _panes = new MeshRenderer[2];
-    private bool _mirrors;
 
-    /// <summary>Without reflections the glass is a plain, unlit one, which is another material.</summary>
+    /// <summary>The same glass whatever the reflections are set to: a plain one leaves no surface in the game's picture, and ReflectSix then paints reflections of the case over the page.</summary>
     private void MakeGlass()
     {
-        _mirrors = Plugin.Settings.Reflections.Value > 0f;
         for (int i = 0; i < 2; i++)
         {
             Glass? before = _surface[i];
             _surface[i] = new Glass(_picture, _plain);
+            _surface[i].Crack(_cracks.Glass, _cracks.Relief);
             _panes[i].sharedMaterial = _surface[i].Material;
             before?.Destroy();
         }
+    }
+
+    private readonly ScreenCracks _cracks;
+
+    /// <summary>Every frame, also while it is put away: how worn this PDA is. Returns true when the page looks different.</summary>
+    /// <param name="id">Of the item, each has its own cracks.</param>
+    /// <param name="wear">0 is new, 1 as worn as it gets.</param>
+    public bool Damage(string id, float wear)
+    {
+        // Nothing glows behind the cracks while the screen is dark. There only light that falls on them shows them, see Glass.
+        bool changed = _cracks.Update(id, wear, _boot.Stage == BootStage.Dark ? 0f : _power.Lit, out bool glass);
+        if (glass) foreach (Glass surface in _surface) surface.Crack(_cracks.Glass, _cracks.Relief);
+        return changed;
     }
 
     /// <summary>What the glass mirrors, with the light of this moment.</summary>
     /// <param name="body">The way the player's body faces, upright.</param>
     public void UpdateGlass(Camera camera, Quaternion body, float dt)
     {
-        _room.Update(camera, dt);
-        float hidden = _mirrors ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, dt) : 0f;
+        _room.Update(camera, _picked, dt);
+        float hidden = Plugin.Settings.Reflections.Value > 0f ? Shadow.Update(_glass[_shownGlass], Unit.Screen.Width, Unit.Screen.Height, camera, body, _room.Sunshine, dt) : 0f;
         foreach (Glass surface in _surface) surface.Update(camera, hidden, dt);
     }
 
@@ -542,7 +663,7 @@ internal sealed class PdaScreen
     /// <param name="changed">Something on it moves.</param>
     public void Draw(bool changed, Vector3 right, float dt)
     {
-        bool live = Viewfinder.IsOpen || _page == PdaPage.Map && !_notice.enabled || _page == PdaPage.Stats, due = _refresh.Step(changed, live, dt);
+        bool live = Viewfinder.IsOpen || _page == PdaPage.Map && !_notice.enabled || _page == PdaPage.Stats, due = _refresh.Step(changed, live, dt) | _boot.IsOn; // the start-up in every frame, or its bar would move unevenly
         if (_camera.enabled != due) _camera.enabled = due;
         Stats.Draw(due);
         PlaceGlass(right);
@@ -560,11 +681,11 @@ internal sealed class PdaScreen
         _camera.enabled = false;
         _room.Rest();
         EndBoot();
-        if (Skin.Kind != Plugin.Settings.Interface.Value) Build();
+        if (Skin.Kind != Plugin.Settings.Style) Build();
         Stats.Pause();
         Layers.Close("PDA away");
         Point(false, 0f, 0f);
-        _parts = 0;
+        (_parts, _walk) = (0, null);
         _refresh.Reset();
     }
 
@@ -578,6 +699,9 @@ internal sealed class PdaScreen
     private readonly RectTransform? _pointerPlace;
     private PagePointer? _pointerLook;
     private Color _pointerPage;
+    private float _pointedX = float.NaN, _pointedY; // where it was the last time
+    private float _pickedX, _pickedY; // where it was when it last picked something
+    private const float Trembles = 3f; // so far a hand on the wheel or the keys moves the mouse without wanting to
 
     /// <summary>Shows the pointer there, and lights up what is under it. Returns true when something changed.</summary>
     public bool Point(bool visible, float x, float y)
@@ -599,26 +723,46 @@ internal sealed class PdaScreen
         var place = new Vector2(x - look.TipX, -(y - look.TipY));
         if (_pointerPlace != null && visible && _pointerPlace.anchoredPosition != place) { _pointerPlace.anchoredPosition = place; changed = true; }
         ScreenButton? under = visible ? ButtonAt(x, y) : null;
-        if (under != _hovered)
+        bool other = under != _hovered;
+        if (other)
         {
             _hovered?.Hover?.Invoke(false);
             _hovered = under;
             under?.Hover?.Invoke(true);
             changed = true;
         }
+        if (visible && (x != _pointedX || y != _pointedY))
+        {
+            if (!float.IsNaN(_pointedX) && (other || Math.Abs(x - _pickedX) + Math.Abs(y - _pickedY) > Trembles))
+            {
+                (_pickedX, _pickedY) = (x, y);
+                under?.Points?.Invoke();
+            }
+            if (_page == PdaPage.Settings && !float.IsNaN(_pointedX)) Apps.PointerWent(_pointedX, _pointedY, x, y);
+            (_pointedX, _pointedY) = (x, y);
+        }
         Tasks.Pointed = visible && under == null && _page == PdaPage.Tasks && InWindow(x, y) ? Tasks.At(WindowY(y)) : -1;
         return changed;
+    }
+
+    /// <summary>The page went on under the pointer: what lies there now is picked.</summary>
+    public void PointAgain()
+    {
+        if (_pointer is not { enabled: true } || float.IsNaN(_pointedX)) return;
+        (_pickedX, _pickedY) = (_pointedX, _pointedY);
+        ButtonAt(_pointedX, _pointedY)?.Points?.Invoke();
     }
 
     public ScreenButton? ButtonAt(float x, float y)
     {
         if (Viewfinder.IsOpen) return Viewfinder.ButtonAt(x, y);
+        if (Update.IsOpen) return Update.ButtonAt(x, y);
         for (int i = Buttons.Count - 1; i >= 0; i--)
             if (Buttons[i].Contains(x, y) && Buttons[i].Shown) return Buttons[i];
         return null;
     }
 
-    public bool InWindow(float x, float y) => x > Skin.Left && x < Skin.Right && y > Skin.Top && y < Skin.Bottom;
+    public bool InWindow(float x, float y) => !Update.IsOpen && x > Skin.Left && x < Skin.Right && y > Skin.Top && y < Skin.Bottom;
 
     /// <summary>The place on the page's own window: from its top left corner.</summary>
     public float WindowY(float y) => y - Skin.Top;
@@ -635,8 +779,11 @@ internal sealed class PdaScreen
             bool shown = i == (int)_page;
             (Color ground, Color text) = Skin.Kind switch
             {
-                PdaInterface.Handheld => (shown || tab.Over ? Palette.Raised : Palette.Panel, shown || tab.Over ? Palette.Text : Palette.Soft),
-                PdaInterface.Field => (shown ? Palette.Raised : tab.Over ? Palette.Case : Palette.Panel, shown ? Palette.Accent : tab.Over ? Palette.Text : Palette.Ash),
+                PdaStyle.Command => (shown ? Palette.Accent : tab.Over ? Palette.Raised : Palette.Panel, shown ? Palette.Ink : tab.Over ? Palette.Text : Palette.Soft),
+                PdaStyle.Slate => (shown ? Palette.Accent : tab.Over ? Palette.Line : Palette.Panel, shown ? Palette.Ink : tab.Over ? Palette.Text : Palette.Soft),
+                PdaStyle.Console => (shown ? Palette.Accent : tab.Over ? Palette.Line : Palette.Raised, shown ? Palette.Ink : tab.Over ? Palette.Text : Palette.Soft),
+                PdaStyle.Handheld => (shown || tab.Over ? Palette.Raised : Palette.Panel, shown || tab.Over ? Palette.Text : Palette.Soft),
+                PdaStyle.Field => (shown ? Palette.Raised : tab.Over ? Palette.Case : Palette.Panel, shown ? Palette.Accent : tab.Over ? Palette.Text : Palette.Ash),
                 _ => (shown ? Palette.Raised : tab.Over ? Palette.Panel : Palette.Case, shown ? Palette.Bright : tab.Over ? Palette.Text : Palette.Ash),
             };
             foreach (Graphic? back in tab.Back) if (back != null) back.color = ground;
@@ -657,11 +804,11 @@ internal sealed class PdaScreen
     /// <param name="built">The page was made anew.</param>
     public bool Follow(Settings settings, bool lit, out bool built)
     {
-        bool changed = built = false;
-        if (_mirrors != settings.Reflections.Value > 0f) { MakeGlass(); changed = true; }
+        bool changed = built = _late;
+        _late = false;
         if (_rows != null && _rows.enabled != settings.Lines.Value) { _rows.enabled = settings.Lines.Value; changed = true; }
         Tasks.Filter(settings.TasksHere.Value, settings.TasksAny.Value, settings.TasksOther.Value);
-        if (settings.Interface.Value != Skin.Kind && !_boot.IsOn)
+        if (settings.Style != Skin.Kind && !_boot.IsOn)
         {
             if (lit) _boot.Start();
             else { Build(); built = true; }
@@ -669,13 +816,14 @@ internal sealed class PdaScreen
         }
         if ((_hasSign != NeedsBattery || _tabsShown != settings.ShownPages) && !_boot.IsOn) { Build(); return built = true; }
         // The old page closes in its own colours.
-        if (_colours == settings.Colours || settings.Interface.Value != Skin.Kind) return changed;
+        if (_colours == settings.Colours || settings.Style != Skin.Kind) return changed;
         _colours = settings.Colours;
         Color[] before = Palette.All;
         Palette.Use(_colours);
         _camera.backgroundColor = Palette.Ink; // behind the see-through parts of the map
         Recolour(before, Palette.All);
         ColourTabs();
+        Apps.Fill();
         return true;
     }
 
@@ -706,6 +854,7 @@ internal sealed class PdaScreen
             _panels[i]?.SetActive(shown);
         }
         if (page != PdaPage.Map) Layers.Close("another page");
+        if (page != PdaPage.Settings) Apps.Rest();
         ColourTabs();
     }
 
@@ -731,13 +880,13 @@ internal sealed class PdaScreen
     public void UpdateBars(in PageState now)
     {
         string page = TabNames[(int)_page];
-        string place = Skin.Kind switch { PdaInterface.Handheld => $"{page}, {now.Place}", _ => now.Place };
+        string place = Skin.Kind switch { PdaStyle.Handheld or PdaStyle.Slate => $"{page}, {now.Place}", PdaStyle.Console => $"{now.Place} / {page}", _ => now.Place };
         if (_placeName.text != place) Fit(_placeName, place, 12.5f, Skin.Place.Wide, false);
         FitTabs();
         _context.Show(this, now);
         _sign?.Show(now.Battery, now.Blinks);
         _foot.Show(this, now);
-        if (!now.TwoHands || PdaMap.Now == null) Layers.Close(now.TwoHands ? "no map" : "not in both hands");
+        if (PdaMap.Now == null) Layers.Close("no map");
         else if (!Plugin.Settings.LayersList.Value) Layers.Close("the list is switched off");
         Layers.Fill();
         _pad.Show(_page == PdaPage.Map && !Layers.IsOpen && now.Zoom != null && Plugin.Settings.MapButtons.Value && Plugin.Settings.UsesPointer.Value, now.Moved);
@@ -747,7 +896,7 @@ internal sealed class PdaScreen
             case PdaPage.Tasks: _bar.Show(Tasks.Place, Tasks.Size); break;
             case PdaPage.Notices: _bar.Show(Notices.Scrolling.Place, Notices.Scrolling.Size); break;
             case PdaPage.Stats: _bar.Show(Stats.Scrolling.Place, Stats.Scrolling.Size); break;
-            case PdaPage.Settings: _bar.Show(Options.Cursor.Place, Options.Cursor.Size); break;
+            case PdaPage.Settings: _bar.Show(Apps.Scrolled, Apps.Part); break;
             default: _bar.Show(0f, 1f); break;
         }
     }
@@ -916,20 +1065,47 @@ internal sealed class PdaScreen
         return label;
     }
 
+    /// <summary>A sentence in the middle of a page. What is too long for the page goes on in the next line: the game's letters are wider than those of the preview.</summary>
+    internal TextMeshProUGUI Note(Transform parent, float x, float y, float width, float height, float size, Color color, TextAlignmentOptions align)
+    {
+        const float side = 8f;
+        TextMeshProUGUI note = Text(parent, x + side, y, width - 2f * side, height, size, color, align);
+        note.textWrappingMode = TextWrappingModes.Normal;
+        return note;
+    }
+
     /// <summary>The screen camera only sees the UI layer; markers that Dynamic Maps adds later must be on it too.</summary>
     public void ShowNewParts()
     {
         // Going through a whole map takes time, so only when something was added, and now and then for what was swapped.
+        if (_walk != null) return;
         int parts = Host.hierarchyCount;
         if (parts == _parts && Time.time < _nextParts) return;
+        _hurries = _parts == 0;
         (_parts, _nextParts) = (parts, Time.time + 3f);
-        foreach (Transform part in Host.GetComponentsInChildren<Transform>(true))
+        (_walk, _walked) = (Host.GetComponentsInChildren<Transform>(true), 0);
+    }
+
+    /// <summary>Every frame: goes on with that, a little at a time. The first time the map waits for it.</summary>
+    public void GoOnWithParts()
+    {
+        if (_walk == null) return;
+        long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * (_hurries ? 30 : 4) / 10000;
+        while (_walked < _walk.Count)
         {
+            Transform part = _walk[_walked++];
+            if (part == null) continue; // removed since
             GameObject thing = part.gameObject;
             if (thing.layer != UiLayer) thing.layer = UiLayer;
+            if (_walked % 16 == 0 && System.Diagnostics.Stopwatch.GetTimestamp() > end) return;
         }
+        _walk = null;
         PdaMap.Dress(Host);
     }
+
+    private IList<Transform>? _walk;
+    private int _walked;
+    private bool _hurries;
 
     private int _parts;
     private float _nextParts;
@@ -939,6 +1115,7 @@ internal sealed class PdaScreen
         if (_camera != null) _camera.targetTexture = null;
         if (_picture != null) { _picture.Release(); UnityEngine.Object.Destroy(_picture); }
         foreach (Glass? surface in _surface) surface?.Destroy();
+        _cracks.Destroy();
         Shadow.Destroy();
         Stats.Destroy();
         if (_root != null) UnityEngine.Object.Destroy(_root);

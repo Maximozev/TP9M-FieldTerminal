@@ -20,15 +20,17 @@ internal static class UnitTests
     private static string Folder(DeviceUnit unit) => unit.Kind switch { PdaUnit.RuggedTablet => "build_rugged", PdaUnit.HandheldConsole => "build_console", _ => "build" };
 
     /// <summary>The names of the parts in a mesh file, and how far the body reaches.</summary>
+    private static System.Numerics.Vector3 _flash; // the middle of the lamp's window in the mesh that was read last, and its outermost side
     private static (List<string> Parts, float Width, float Height) Mesh(DeviceUnit unit)
     {
         using var reader = new BinaryReader(File.OpenRead(Repo($"assets/model/{Folder(unit)}/{unit.Mesh}")));
         var parts = new List<string>(); float left = 1f, right = -1f, low = 1f, high = -1f;
         for (int n = reader.ReadInt32(); n > 0; n--)
         {
-            string name = System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32())); parts.Add(name);
-            float x = reader.ReadSingle(), y = reader.ReadSingle(); reader.ReadSingle(); int points = reader.ReadInt32(), corners = reader.ReadInt32();
-            for (int i = 0; i < points; i++) { float px = reader.ReadSingle() + x, py = reader.ReadSingle() + y; (left, right, low, high) = (MathF.Min(left, px), MathF.Max(right, px), MathF.Min(low, py), MathF.Max(high, py)); reader.ReadBytes(24); }
+            string name = System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32())); parts.Add(name); var least = new System.Numerics.Vector3(9f); var most = -least;
+            float x = reader.ReadSingle(), y = reader.ReadSingle(), z = reader.ReadSingle(); int points = reader.ReadInt32(), corners = reader.ReadInt32();
+            for (int i = 0; i < points; i++) { float px = reader.ReadSingle() + x, py = reader.ReadSingle() + y; (left, right, low, high) = (MathF.Min(left, px), MathF.Max(right, px), MathF.Min(low, py), MathF.Max(high, py)); var point = new System.Numerics.Vector3(px, py, reader.ReadSingle() + z); (least, most) = (System.Numerics.Vector3.Min(least, point), System.Numerics.Vector3.Max(most, point)); reader.ReadBytes(20); }
+            if (name == "Flash") _flash = new((least.X + most.X) / 2f, (least.Y + most.Y) / 2f, most.Z);
             reader.ReadBytes(corners * 2);
         }
         return (parts, right - left, high - low);
@@ -130,6 +132,8 @@ internal static class UnitTests
                     Same(u.Kind != PdaUnit.HandheldConsole, place != null); Same(place != null, layout.TryGetProperty(there, out JsonElement q)); Same(place != null, parts.Contains(part));
                     if (place is { } at) { Near(q[0].GetDouble(), at.X, there); Near(q[1].GetDouble(), at.Y, there); Near(q[2].GetDouble(), at.Z, there); True(at.Z > u.Depth / 2f, $"{there} is on the back"); }
                 }
+                // The light begins where the lamp is seen: on its window, and no deeper.
+                if (u.Lamp is { } shines) True(MathF.Abs(shines.X - _flash.X) < 0.0004f && MathF.Abs(shines.Y - _flash.Y) < 0.0004f && MathF.Abs(shines.Z - _flash.Z) < 0.0004f, $"{u.Name}: the light is at {shines}, the lamp at {_flash}");
                 foreach (string part in new[] { "Body", "Power", "Pad", "Ok", "LedRed", "LedGreen" }) True(parts.Contains(part), $"{u.Name} has no {part}"); Same(u.Pad == PadKind.Keys, parts.Contains("KeyLeft"));
                 foreach (string picture in new[] { "DiffuseSpec", "NormalPacked", "Gloss" }) { using var r = new BinaryReader(File.OpenRead(Repo($"assets/model/{Folder(u)}/{u.Pictures}_{picture}.tex"))); int w = r.ReadInt32(), h = r.ReadInt32(), alpha = r.ReadInt32(); Same(w, h); Same(picture == "Gloss" ? 0 : 1, alpha); int size = 0; for (int e = w; e > 0; e /= 2) size += Math.Max(1, e / 4) * Math.Max(1, e / 4) * (alpha == 1 ? 16 : 8); Same(size, r.ReadInt32()); }
             }

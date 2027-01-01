@@ -10,7 +10,7 @@ internal sealed class WorkWatch
     private long _spent;
     private int _open;
     private long _since, _mark;
-    private readonly (string Name, long Spent)[] _parts = new (string, long)[24];
+    private readonly (string Name, long Spent)[] _parts = new (string, long)[32];
     private int _count, _tidied;
     private bool _tidies;
 
@@ -20,6 +20,11 @@ internal sealed class WorkWatch
     /// <summary>Milliseconds: the most of one frame, and the longest frame of the whole game.</summary>
     public double Most { get; private set; }
     public float LongestFrame { get; private set; }
+
+    /// <summary>Milliseconds in an ordinary frame: the average since the last report.</summary>
+    public double Usual => _frames > 0 ? _all / _frames : 0;
+    private double _all;
+    private int _frames;
 
     public readonly struct Part(WorkWatch watch) : IDisposable
     {
@@ -53,6 +58,7 @@ internal sealed class WorkWatch
     public void NextFrame(float last)
     {
         double spent = _spent * 1000.0 / Stopwatch.Frequency;
+        (_all, _frames) = (_all + spent, _frames + 1);
         if (spent > Most)
         {
             Most = spent;
@@ -68,7 +74,7 @@ internal sealed class WorkWatch
         return all.Length > 0 ? $" ({all})" : "";
     }
 
-    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where) = (0, 0, false, 0, 0f, "");
+    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where, _all, _frames) = (0, 0, false, 0, 0f, "", 0, 0);
 }
 
 /// <summary>

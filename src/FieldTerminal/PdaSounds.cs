@@ -25,9 +25,9 @@ internal sealed class PdaSounds
     /// <summary>Times match the keys in PdaPoses.</summary>
     public void Draw() => Start(false,
         (0.02f, () => Item(Cloth, EInventorySoundType.pickup, 0.9f)),
-        (0.20f, () => Game(GameClips.HeavyDraw, 0.75f)),
-        (0.42f, () => Game(GameClips.Draw, 1f)),
-        (1.12f, () => Item(Plastic, EInventorySoundType.pickup, 0.8f)));
+        (0.12f, () => Game(GameClips.HeavyDraw, 0.75f)),
+        (0.30f, () => Game(GameClips.Draw, 1f)),
+        (0.90f, () => Item(Plastic, EInventorySoundType.pickup, 0.8f)));
 
     /// <param name="from">Seconds into the movement at which it starts, when the PDA was not all the way up.</param>
     public void PutAway(float speed, float from) => Start(false, new (float At, Action Play)[]
@@ -49,12 +49,25 @@ internal sealed class PdaSounds
     }));
 
     /// <summary>Looking it over: the case creaks when it is tilted, and the glove moves when it is turned around.</summary>
-    public void Inspect() => Start(true,
-        (0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f)),
-        (1.60f, () => Item(Plastic, EInventorySoundType.pickup, 0.30f)),
-        (2.95f, () => Item(Cloth, EInventorySoundType.drop, 0.55f)),
-        (5.40f, () => Item(Cloth, EInventorySoundType.pickup, 0.45f)),
-        (InspectMotion.TakesHold + 0.50f, () => Item(Plastic, EInventorySoundType.pickup, 0.45f)));
+    public void Inspect(InspectMotion way)
+    {
+        List<(float At, Action Play)> all = [(0.05f, () => Item(Cloth, EInventorySoundType.pickup, 0.35f))];
+        void Add(float at, string what, EInventorySoundType how, float loud) => all.Add((at, () => Item(what, how, loud)));
+        switch (way.Way)
+        {
+            case InspectWay.Edges:
+                Add(1.80f, Cloth, EInventorySoundType.drop, 0.40f);
+                Add(3.20f, Cloth, EInventorySoundType.pickup, 0.40f);
+                break;
+            default:
+                Add(Math.Max(0.15f, way.LetsGo - 0.15f), Plastic, EInventorySoundType.pickup, 0.30f);
+                Add(way.TurnsOver, Cloth, EInventorySoundType.drop, 0.55f);
+                Add(way.TurnsBack, Cloth, EInventorySoundType.pickup, 0.45f);
+                Add(way.TakesHold + 0.50f, Plastic, EInventorySoundType.pickup, 0.45f);
+                break;
+        }
+        Start(true, all.OrderBy(c => c.At).Select(c => (c.At / way.Tempo, c.Play)).ToArray());
+    }
 
     /// <summary>The glove goes over the glass.</summary>
     public void Wipe(WipeMotion wipe) => Start(true,
@@ -63,7 +76,8 @@ internal sealed class PdaSounds
         (wipe.Length - 0.35f, () => Item(Plastic, EInventorySoundType.pickup, 0.40f)));
 
     /// <summary>One moment of a battery change. These come from the movement itself, so one that is broken off stays silent.</summary>
-    public void Change(ChangeCue cue)
+    /// <param name="holds">How well the cover still clicks shut, 0 to 1.</param>
+    public void Change(ChangeCue cue, float holds)
     {
         try
         {
@@ -75,18 +89,51 @@ internal sealed class PdaSounds
                 case ChangeCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
                 case ChangeCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
                 case ChangeCue.Push: Item(Plastic, EInventorySoundType.drop, 0.6f); break;
-                case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 1f); break;
-                case ChangeCue.Close: Item(Plastic, EInventorySoundType.drop, 0.8f); break;
+                case ChangeCue.Swap: Item(Plastic, EInventorySoundType.drop, 0.7f); break;
+                case ChangeCue.Tap: Item(Plastic, EInventorySoundType.drop, 0.35f); break;
+                case ChangeCue.Shut: Item(Plastic, EInventorySoundType.pickup, 0.3f); break;
+                case ChangeCue.Close:
+                    Item(Plastic, EInventorySoundType.drop, 0.25f + 0.75f * holds);
+                    if (holds > 0.4f) Item(Plastic, EInventorySoundType.pickup, 0.6f * holds); // the click of a good one
+                    break;
             }
         }
         catch (Exception e) { ReportOnce("change", $"A battery sound failed: {e.Message}"); }
     }
 
+    /// <summary>One moment of plugging the USB stick in or pulling it out, from the movement itself as well.</summary>
+    public void Stick(StickCue cue)
+    {
+        try
+        {
+            switch (cue)
+            {
+                case StickCue.Turn: Item(Plastic, EInventorySoundType.pickup, 0.5f); break;
+                case StickCue.Leave: Item(Plastic, EInventorySoundType.pickup, 0.35f); break;
+                case StickCue.Take: Item(Cloth, EInventorySoundType.pickup, 0.8f); break;
+                // Real ones, see tools/sounds/cut_usb.py. Nothing else sounds with them: a second knock beside them made them wrong.
+                case StickCue.Rub: Ours("pda_usb_rub"); break;
+                // The last click is 0.2 s later, when it is all the way in, and 0.14 s later when it comes out.
+                case StickCue.Touch: Ours($"pda_usb_in{Take()}"); break;
+                case StickCue.Out: Ours($"pda_usb_out{Take()}"); break;
+                case StickCue.Stow: Item(Cloth, EInventorySoundType.drop, 0.8f); break;
+                case StickCue.Hold: Item(Plastic, EInventorySoundType.drop, 0.3f); break;
+            }
+        }
+        catch (Exception e) { ReportOnce("stick", $"A sound of the USB stick failed: {e.Message}"); }
+    }
+
+    private bool _second;
+
+    /// <summary>There are two of each, one after the other.</summary>
+    private int Take() => (_second = !_second) ? 1 : 2;
+
     /// <summary>Reads our own sounds, so that the first press does not have to.</summary>
     public void Prepare()
     {
-        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter"])
+        foreach (string name in (string[])["pda_on", "pda_off", "pda_click1", "pda_click2", "pda_click3", "pda_scroll1", "pda_scroll2", "pda_scroll3", "pda_denied", "pda_message", "pda_shutter", "pda_snake_eat", "pda_snake_bonus", "pda_snake_crash", "pda_snake_record", "pda_usb_in1", "pda_usb_in2", "pda_usb_out1", "pda_usb_out2", "pda_usb_rub", "pda_usb_ask", "pda_usb_load", "pda_usb_done"])
         {
+            if (!DriveUpdates.AreIn && name.StartsWith("pda_snake")) continue; // not in a release
             try { if (!_own.ContainsKey(name)) _own[name] = Load(name); }
             catch (Exception e) { ReportOnce("error", $"A PDA sound failed: {e.Message}"); }
         }
@@ -108,6 +155,22 @@ internal sealed class PdaSounds
 
     /// <summary>A photo is taken.</summary>
     public void Shutter() => Own("pda_shutter");
+
+    /// <summary>An update from a USB drive: its window is there, it is being loaded, it is ready.</summary>
+    public void Update(UpdateStage stage)
+    {
+        if (stage is UpdateStage.Ask or UpdateStage.Known) Own("pda_usb_ask");
+        else if (stage == UpdateStage.Loads) Own("pda_usb_load");
+        else if (stage is UpdateStage.Restarts or UpdateStage.Done) Own("pda_usb_done");
+        else if (stage == UpdateStage.Stopped) Refused();
+    }
+
+    /// <summary>In a game: an apple or full rows, a golden one or four rows, a piece that lies, the end, and the end with a new best.</summary>
+    public void Game(GameCue cue)
+    {
+        if (cue == GameCue.Set) Scroll();
+        else if (cue != GameCue.None) Own(cue switch { GameCue.Eat => "pda_snake_eat", GameCue.Bonus => "pda_snake_bonus", GameCue.Record => "pda_snake_record", _ => "pda_snake_crash" });
+    }
 
     /// <summary>Something new in the diary.</summary>
     public void Entry() => Own("pda_message");

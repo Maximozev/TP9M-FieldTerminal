@@ -38,8 +38,8 @@ out = """namespace FieldTerminal.Core;
 public sealed partial record DeviceUnit
 {
 """
-for n in ("Pda", "Console"):
-    out += ("\n" if n == "Console" else "") + f"    private static DeviceKey[] {n}Keys =>\n    [\n"
+for n in ("Pda", "Rugged", "Console"):
+    out += ("\n" if n != "Pda" else "") + f"    private static DeviceKey[] {n}Keys =>\n    [\n"
     for k, v in units.ALL[n]["keys"].items():
         p = [[at(found["|".join((n, k, w, up))]) for w in (("Middle", "Up", "Down", "Left", "Right") if v.get("step") else ("Middle",))] for up in ("True", "False")]
         out += f"        new(\"{k}\", {'true' if v['side'] > 0 else 'false'}, {f(v['at'][0], 4)}, {f(v['at'][1], 4)}, {f(v['in'], 4)}, {f(v.get('tilt', 0), 1)}, {f(v.get('slide', 0), 3)},\n            [" + ",\n                ".join(p[0]) + "],\n            [" + ",\n                ".join(p[1]) + "]),\n"

@@ -50,6 +50,7 @@ internal sealed class DynamicMapsBridge : IMapSource
             {
                 Wake();
                 if (IsVisible && host.rect.size == _restSize) return true;
+                LooseCall.Invoke(_screen, "UnregisterExternalMap", Plugin.Id); // the page is another one now, see Refit
             }
             _host = host;
             _center = null;
@@ -69,11 +70,20 @@ internal sealed class DynamicMapsBridge : IMapSource
     /// <summary>Null as long as the game has not made the map screen yet.</summary>
     private object? FindScreen()
     {
+        _find ??= Finder();
+        return _find.Invoke(null, null) is IEnumerable found ? found.Cast<object?>().FirstOrDefault(s => s is UnityEngine.Object there && there != null) : null;
+    }
+
+    // Going through all of the mod's classes takes tens of milliseconds, and the search is repeated until the game has made the screen.
+    private MethodInfo? _find;
+
+    private static MethodInfo Finder()
+    {
         Assembly mod = Mod;
         Type type = mod.GetTypes().FirstOrDefault(t => t.Name == "ModdedMapScreen")
             ?? mod.GetTypes().FirstOrDefault(t => t.GetMethod("TryRegisterExternalMap") is { IsStatic: false }) ?? throw new TypeLoadException("no map screen for other mods");
         MethodInfo find = typeof(Resources).GetMethods().First(m => m.Name == "FindObjectsOfTypeAll" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
-        return find.MakeGenericMethod(type).Invoke(null, null) is IEnumerable found ? found.Cast<object?>().FirstOrDefault(s => s is UnityEngine.Object there && there != null) : null;
+        return find.MakeGenericMethod(type);
     }
 
     public bool IsVisible
@@ -99,9 +109,13 @@ internal sealed class DynamicMapsBridge : IMapSource
     private Behaviour? _keys; // what listens to its keys and decides what is shown. It would close it
     private FieldInfo? _miniSwitch;
 
-    public void Rest()
+    private const float SwapTime = 4f; // changing the device takes about two seconds
+    private float _staysUntil;
+
+    public void Rest(bool comesBack)
     {
         if (_rests) return;
+        _staysUntil = comesBack ? Time.time + SwapTime : 0f;
         try
         {
             if (_screen == null || Failed || !IsVisible || HasOwnSmallMap) { Hide(); return; }
@@ -122,14 +136,23 @@ internal sealed class DynamicMapsBridge : IMapSource
     /// <summary>The map screen itself.</summary>
     private Behaviour Whole => Compat.LentMap.Whole(_screen!);
 
-    /// <summary>Their small map is shown all the time.</summary>
+    /// <summary>Their small map is shown all the time. Hidden with its key counts as off, and between two devices it stays with the PDA: it only flashed up.</summary>
     private bool HasOwnSmallMap
     {
         get
         {
             _miniSwitch ??= Mod.GetTypes().Where(t => t.Name == "Settings").Select(t => t.GetField("MiniMapEnabled", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException("Settings", "MiniMapEnabled");
-            return _miniSwitch.GetValue(null) is not ConfigEntry<bool> { Value: false };
+            return _miniSwitch.GetValue(null) is not ConfigEntry<bool> { Value: false } && Time.time >= _staysUntil && !(Keys is { } keys && LooseCall.Find(keys, Hidden) is true);
         }
+    }
+
+    private const string Hidden = "_isMiniMapHidden";
+    private Behaviour? Keys => LooseCall.Find(Whole, "_peekComponent") as Behaviour is { } keys && keys != null ? keys : null;
+
+    /// <summary>Its keys are off while the PDA has the map, but the one that hides and shows the small map still counts.</summary>
+    private void Hear()
+    {
+        if (Keys is { enabled: false } keys && LooseCall.Find(keys, Hidden) is bool hidden && Compat.LentMap.IsPressed(LooseCall.Find(keys, "HideMinimapShortcut"))) LooseCall.Set(keys, Hidden, !hidden);
     }
 
     private void Still(bool still)
@@ -165,6 +188,7 @@ internal sealed class DynamicMapsBridge : IMapSource
             }
             Still(true);
             if (HasOwnSmallMap) { Hide(); return; }
+            Hear(); // it goes there in the next frame, or this press would count twice
             if (!Compat.LentMap.IsPressed(LooseCall.Get(_keys, "PeekShortcut"))) return;
             Behaviour keys = _keys;
             Hide();
@@ -271,6 +295,7 @@ internal sealed class DynamicMapsBridge : IMapSource
     public bool Paint(PageColours? page)
     {
         if (_rests) { Watch(); if (_rests) return false; } // nobody sees it, and it stays as it is for the next time
+        if (_screen is UnityEngine.Object there && there != null && !Failed && IsVisible) try { Hear(); } catch (Exception e) { Report("the key of the small map", e); }
         bool chosen = _screen != null && !Failed && (_marks?.Update(_screen, IsVisible, ZoomLevel) ?? false);
         return Ink(page) || chosen;
     }
@@ -363,6 +388,34 @@ internal sealed class DynamicMapsBridge : IMapSource
             FailMove(e);
             return false;
         }
+    }
+
+    // ---- Places. The map lies as the game's world does: its x is x, and its y is z.
+    private bool _placeFailed;
+
+    public Vector2? OnPage(Vector3 place)
+    {
+        if (_placeFailed || View() is not { } view) return null;
+        try
+        {
+            Vector2 center = _center ?? (Vector2)LooseCall.Get(LooseCall.Get(view.Port, "State")!, "Center")!, x = Turned(view.Port, 1f, 0f), y = Turned(view.Port, 0f, 1f);
+            float east = place.x - center.x, north = place.z - center.y;
+            return new Vector2((east * x.x + north * x.y) * view.Now, (east * y.x + north * y.y) * view.Now);
+        }
+        catch (Exception e) { FailPlace(e); return null; }
+    }
+
+    public Vector2? Under(float right, float up)
+    {
+        if (_placeFailed || View() is not { } view) return null;
+        try { return (_center ?? (Vector2)LooseCall.Get(LooseCall.Get(view.Port, "State")!, "Center")!) + Turned(view.Port, right / view.Now, up / view.Now); }
+        catch (Exception e) { FailPlace(e); return null; }
+    }
+
+    private void FailPlace(Exception e)
+    {
+        _placeFailed = true;
+        Report("marking places", e);
     }
 
     /// <summary>Back to the player. Returns false when it is there already.</summary>

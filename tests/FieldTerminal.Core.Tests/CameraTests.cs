@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Numerics;
 using FieldTerminal.Core;
 
 
@@ -25,8 +26,104 @@ internal static class CameraTests
         return all;
     }
 
+    private static float Turned(Quaternion a, Quaternion b)
+    {
+        // By its sine: the cosine of a small angle is too coarse.
+        Quaternion way = Quaternion.Conjugate(Quaternion.Normalize(a)) * Quaternion.Normalize(b);
+        return 2f * 57.29578f * (float)Math.Asin(Math.Min(1f, new Vector3(way.X, way.Y, way.Z).Length()));
+    }
+
+    private static void Same(float now, float wanted) => True(MathF.Abs(now - wanted) < 0.0005f, $"{now} instead of {wanted}");
+
     public static void Run(Action<string, Action> test)
     {
+        test("a gunfight begins at once, goes on while there are shots, and ends softly", () =>
+        {
+            foreach (int rate in new[] { 30, 144 })
+            {
+                var fight = new Gunfight();
+                float dt = 1f / rate;
+                for (int i = 0; i < rate; i++) fight.Update(dt);
+                Same(fight.Level, 0f);
+                fight.Begin();
+                for (float t = 0f; t < 0.2f; t += dt) fight.Update(dt);
+                Same(fight.Level, 1f);
+                for (float t = 0f; t < 5f; t += dt) fight.Update(dt);
+                fight.Begin();
+                for (float t = 0f; t < 5f; t += dt) fight.Update(dt);
+                Same(fight.Level, 1f);
+                float before = 1f;
+                for (float t = 0f; t < 5f; t += dt) { float now = fight.Update(dt); True(now <= before && before - now <= dt / 2f, "it ends all at once"); before = now; }
+                Same(fight.Level, 0f);
+            }
+        });
+        test("the zoom has a wide lens below 1 and always stops at 1", () =>
+        {
+            Same(LensZoom.Turned(1f, -1f), 0.5f); Same(LensZoom.Turned(0.5f, -3f), 0.5f); Same(LensZoom.Turned(0.5f, 1f), 1f); Same(LensZoom.Turned(1f, 1f), 1.25f); Same(LensZoom.Turned(5.9f, 4f), 6f); Same(LensZoom.Turned(2f, 0f), 2f);
+            float zoom = 6f;
+            var seen = new List<float>();
+            for (int i = 0; i < 20; i++) seen.Add(zoom = LensZoom.Turned(zoom, -1f));
+            True(seen.Contains(1f) && seen[^1] == 0.5f, "passes 1");
+            True(PdaCondition.Number(87.3f) == "88/100", "88/100"); True(PdaCondition.Number(100f) == "100/100", "100/100"); True(PdaCondition.Number(10f) == "10/100", "10/100");
+        });
+        test("one hand films shaky: every shot knocks the lens up, and the hand catches it again", () =>
+        {
+            foreach (int rate in new[] { 30, 60, 144 })
+            {
+                var (still, shot) = (new ShakyHand(), new ShakyHand());
+                float dt = 1f / rate, most = 0f, up = 0f, late = 0f;
+                for (float t = 0f; t < 3f; t += dt)
+                {
+                    if (t >= 1f && t - dt < 1f) shot.Shot();
+                    var a = still.Update(Quaternion.Identity, 0f, dt);
+                    var b = shot.Update(Quaternion.Identity, 0f, dt);
+                    float off = Turned(a, b);
+                    if (t < 1f) True(off < 0.01f, "shakes before the shot");
+                    most = Math.Max(most, off);
+                    if (t < 1.1f) up = Math.Min(up, b.X);
+                    if (t > 2f) late = Math.Max(late, off);
+                }
+                True(most is > 2f and < 6f, $"{rate} a second, one shot: {most:F1} degrees");
+                True(up < -0.015f, $"{rate} a second: not upwards, {up:F3}");
+                True(late < 0.5f, $"{rate} a second: still swings after a second, {late:F1}");
+            }
+        });
+        test("one hand films shaky: running shakes far more than walking, and that more than standing", () =>
+        {
+            float Shakes(float pace, int rate)
+            {
+                var hand = new ShakyHand();
+                double all = 0; int n = 0;
+                for (float t = 0f; t < 12f; t += 1f / rate) { float off = Turned(Quaternion.Identity, hand.Update(Quaternion.Identity, pace, 1f / rate)); if (t > 1f) { all += off; n++; } }
+                return (float)(all / n);
+            }
+            foreach (int rate in new[] { 30, 60, 144 })
+            {
+                float stand = Shakes(0f, rate), walk = Shakes(2.2f, rate), run = Shakes(5.2f, rate);
+                True(stand is > 0.1f and < 0.7f, $"standing {stand:F2}");
+                True(walk > stand * 1.5f, $"walking {walk:F2}, standing {stand:F2}");
+                True(run > walk * 2f && run < 8f, $"running {run:F2}, walking {walk:F2}");
+            }
+        });
+        test("one hand films shaky: many shots and wild turns never throw the lens away, and a new place is no turn", () =>
+        {
+            var hand = new ShakyHand();
+            Quaternion way = Quaternion.Identity;
+            float most = 0f;
+            for (int i = 0; i < 1200; i++)
+            {
+                if (i % 5 == 0) hand.Shot();
+                way = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Sin(i * 0.05f) * 2.5f);
+                Quaternion looks = hand.Update(way, 5.5f, i == 600 ? 0.8f : 1f / 60f);
+                True(!float.IsNaN(looks.X + looks.Y + looks.Z + looks.W), "not a number");
+                most = Math.Max(most, Turned(way, looks));
+            }
+            True(most is > 5f and < 22f, $"at most {most:F1} degrees");
+            hand.Reset();
+            hand.Update(Quaternion.Identity, 0f, 1f / 60f);
+            Quaternion there = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 2f);
+            True(Turned(there, hand.Update(there, 0f, 1f / 60f)) < 1f, "a new place shakes it");
+        });
         test("the hand beside the gun turns without a jolt, at any frame rate", () =>
         {
             foreach (float speed in new[] { 60f, 120f, 200f, 350f, -120f, -200f })
@@ -157,6 +254,9 @@ internal static class CameraTests
                 True(photo[0] > photo[photo.Length - 1], $"{light} is upside down"); if (light >= 0.02f) True(photo.Average(b => (int)b) is > 60 and < 215, $"{light}: {photo.Average(b => (int)b)}");
             }
             True(Darkroom.Develop(Seen(48, 32, (_, _) => 0f), 48, 32) == null, "nothing seen at all");
+            // A thermal picture is as bright as it was made: neither a cold nor a hot one is lifted or lowered.
+            byte[] cold = Darkroom.Develop(Seen(48, 32, (_, y) => y >= 16 ? 0.02f : 0.9f), 48, 32, null, Darkroom.Heat)!, hot = Darkroom.Develop(Seen(48, 32, (_, y) => y >= 16 ? 0.9f : 0.9f), 48, 32, null, Darkroom.Heat)!;
+            True(cold[48 * 31 * 3] == hot[48 * 31 * 3] && hot[0] is > 225 and < 255 && cold[0] < 70, $"{cold[0]} {cold[48 * 31 * 3]} {hot[0]}");
             for (float x = 0f, before = -1f; x < 4f; x += 0.01f) { float y = Darkroom.Curve(x); True(y >= before && y is >= 0f and <= 1f, $"curve at {x}"); before = y; }
         });
         test("the file is a right PNG, and never takes the place of another", () =>

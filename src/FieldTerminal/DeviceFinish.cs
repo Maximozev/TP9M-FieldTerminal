@@ -6,19 +6,22 @@ using UnityEngine;
 namespace FieldTerminal;
 
 /// <summary>
-/// What a case is made of: the pictures of a metal one and what it mirrors. All of it is worked out on another thread and handed
+/// What a case is made of and how worn it is: the pictures of a metal or a damaged one, and what it mirrors. All of it is worked out on another thread and handed
 /// to the game piece by piece, so nothing stutters when another one is picked.
 /// </summary>
 internal sealed class DeviceFinish(DeviceUnit unit)
 {
-    private sealed record Metal(PdaCase Of, Finish Finish, DeviceModel.Picture Picture, DeviceModel.Picture Gloss, DeviceModel.Picture? Relief, Color32[][]? Room);
+    /// <summary>What it should look like. Which PDA it is only matters once it is damaged.</summary>
+    private readonly record struct Look(PdaCase Paint, int Seed, int Step);
+    private sealed record Made(Look Of, Finish? Finish, DeviceModel.Picture Picture, DeviceModel.Picture Gloss, DeviceModel.Picture? Relief, Color32[][]? Room);
 
     // The same for all devices.
     private static readonly Dictionary<Mirrored.Room, RenderTexture> Rooms = [];
 
-    private Task<Metal>? _making;
-    private Texture2D? _newPicture, _newGloss; // handed over already, not shown yet
-    private PdaCase? _wanted, _shown;
+    private Task<Made>? _making;
+    private Texture2D? _newPicture, _newGloss, _newRelief; // handed over already, not shown yet
+    private Look? _wanted, _shown;
+    private int _seed, _step;
     private Finish? _finish;
     private Texture2D? _picture, _gloss, _relief;
     private Material? _case;
@@ -26,8 +29,24 @@ internal sealed class DeviceFinish(DeviceUnit unit)
     private bool _failed;
 
     public bool IsMetal => _finish != null;
-    /// <summary>Of a metal case. Null: it is painted.</summary>
+    /// <summary>Of a metal or a damaged case. Null: it has the picture of the model.</summary>
     public Texture2D? Picture => _picture;
+
+    /// <param name="id">Which PDA it is.</param>
+    /// <param name="wear">0 to 1.</param>
+    public void Damage(string id, float wear)
+    {
+        int step = DamageFile == null ? 0 : CaseDamage.Step(wear);
+        if (step == _step && (step == 0 || id == _id)) return;
+        (_id, _step) = (id, step);
+        _seed = step == 0 ? 0 : CaseDamage.Seed(id);
+    }
+
+    private CaseDamage? _damage; // keeps how the last PDA broke
+    private string _id = "";
+
+    /// <summary>The devices that are not shipped have none.</summary>
+    private string? DamageFile { get; } = unit.Kind switch { PdaUnit.FieldPda => "case_pda.bin", PdaUnit.RuggedTablet => "case_rugged.bin", _ => null };
 
     /// <summary>Every frame. True: the case looks different now.</summary>
     /// <param name="material">Of the case, or null before there is one.</param>
@@ -51,80 +70,95 @@ internal sealed class DeviceFinish(DeviceUnit unit)
 
     private bool StepCase(PdaCase paint)
     {
-        if (_wanted != paint)
+        var look = new Look(paint, _seed, _step);
+        if (_wanted != look)
         {
-            _wanted = paint;
+            _wanted = look;
             _failed = false;
             // One that is still being made for the case before is left alone, nobody waits for it.
             DropNew();
-            Finish? finish = Finish.Of(paint);
-            _making = finish == null ? null : Task.Run(() => Make(paint, finish));
-            if (finish == null) { Bare(); _shown = paint; return true; }
+            _making = null;
+            if (Finish.Of(paint) == null && look.Step == 0) { Bare(); _shown = look; return true; }
+            _making = Task.Run(() => Make(look));
         }
-        if (_making is not { IsCompleted: true } done || _shown == paint) return false;
-        Metal made = done.Result;
+        if (_making is not { IsCompleted: true } done || _shown == look) return false;
+        Made made;
+        try { made = done.Result; }
+        catch { _making = null; throw; } // it stays as it is, and is not tried again
         // One of them in a frame: together they take half of one.
         if (_newPicture == null) { _newPicture = DeviceModel.Make(made.Picture, false); return false; }
         if (_newGloss == null) { _newGloss = DeviceModel.Make(made.Gloss, true); return false; }
-        // The same for every metal.
-        if (_relief == null && made.Relief != null) { _relief = DeviceModel.Make(made.Relief, true); return false; }
-        Keep(RoomOf(made.Finish), made.Room);
-        (Texture2D picture, Texture2D gloss) = (_newPicture, _newGloss);
-        (_making, _shown, _newPicture, _newGloss) = (null, paint, null, null);
-        (Texture2D? before, Texture2D? glossBefore) = (_picture, _gloss);
-        (_picture, _gloss, _finish, _strength) = (picture, gloss, made.Finish, -1f);
+        if (_newRelief == null && made.Relief != null) { _newRelief = DeviceModel.Make(made.Relief, true); return false; }
+        if (made.Finish != null) Keep(RoomOf(made.Finish), made.Room);
+        (Texture2D? picture, Texture2D? gloss, Texture2D? relief) = (_picture, _gloss, _relief);
+        (_picture, _gloss, _relief, _finish, _strength) = (_newPicture, _newGloss, _newRelief, made.Finish, -1f);
+        (_making, _shown, _newPicture, _newGloss, _newRelief) = (null, look, null, null, null);
         // The material gets the new ones right after this, in the same frame.
-        if (before != null) UnityEngine.Object.Destroy(before);
-        if (glossBefore != null) UnityEngine.Object.Destroy(glossBefore);
-        ActionLog.Did($"the case is {Themes.Words(paint.ToString()).ToLowerInvariant()} now");
+        Drop(picture, gloss, relief);
+        ActionLog.Did($"the case is {Themes.Words(paint.ToString()).ToLowerInvariant()} now{(look.Step > 0 ? $", worn to {look.Step} of {CaseDamage.Steps}" : "")}");
         return true;
     }
 
+    private static void Drop(params Texture2D?[] textures) { foreach (Texture2D? texture in textures) if (texture != null) UnityEngine.Object.Destroy(texture); }
+
     private void DropNew()
     {
-        if (_newPicture != null) UnityEngine.Object.Destroy(_newPicture);
-        if (_newGloss != null) UnityEngine.Object.Destroy(_newGloss);
-        (_newPicture, _newGloss) = (null, null);
+        Drop(_newPicture, _newGloss, _newRelief);
+        (_newPicture, _newGloss, _newRelief) = (null, null, null);
     }
 
     private void Bare()
     {
         DropNew();
-        if (_picture != null) UnityEngine.Object.Destroy(_picture);
-        if (_gloss != null) UnityEngine.Object.Destroy(_gloss);
-        if (_relief != null) UnityEngine.Object.Destroy(_relief);
+        Drop(_picture, _gloss, _relief);
         (_picture, _gloss, _relief, _finish) = (null, null, null, null);
     }
 
     private static Mirrored.Room RoomOf(Finish finish) => finish.Rainbow ? Mirrored.Room.Rainbow : Mirrored.Room.Plain;
 
-    private Metal Make(PdaCase paint, Finish finish)
+    private Made Make(Look look)
     {
+        Finish? finish = Finish.Of(look.Paint);
         DeviceModel.Picture picture = DeviceModel.ReadPicture(unit.Pictures + "_DiffuseSpec.tex"), gloss = DeviceModel.ReadPicture(unit.Pictures + "_Gloss.tex");
-        var mask = new byte[picture.Width * picture.Height];
-        using (var unpacked = new DeflateStream(new MemoryStream(DeviceModel.Bytes(unit.Pictures + ".mask")), CompressionMode.Decompress)) unpacked.ReadExactly(mask);
-        // Of the devices that are not shipped only the paint's own relief is there.
-        bool own = DeviceModel.Has(unit.Pictures + "_MetalSheen.tex");
-        (byte[] metal, byte[] sharp) = FinishPaint.Make(picture.Data, gloss.Data, mask, own ? DeviceModel.ReadPicture(unit.Pictures + "_MetalSheen.tex").Data : null, picture.Width, gloss.Width, finish);
-        return new Metal(paint, finish, picture with { Name = "FieldTerminal metal", Data = metal }, gloss with { Name = "FieldTerminal metal gloss", Kind = TextureFormat.BC4, Data = sharp },
-            own ? DeviceModel.ReadPicture(unit.Pictures + "_MetalRelief.tex") : null, Faces(RoomOf(finish)));
+        DeviceModel.Picture? relief;
+        if (finish == null) relief = DeviceModel.ReadPicture(unit.Pictures + "_NormalPacked.tex") with { Name = "FieldTerminal worn relief" };
+        else
+        {
+            var mask = new byte[picture.Width * picture.Height];
+            using (var unpacked = new DeflateStream(new MemoryStream(DeviceModel.Bytes(unit.Pictures + ".mask")), CompressionMode.Decompress)) unpacked.ReadExactly(mask);
+            // Of the devices that are not shipped only the paint's own relief is there.
+            bool own = DeviceModel.Has(unit.Pictures + "_MetalSheen.tex");
+            (byte[] metal, byte[] sharp) = FinishPaint.Make(picture.Data, gloss.Data, mask, own ? DeviceModel.ReadPicture(unit.Pictures + "_MetalSheen.tex").Data : null, picture.Width, gloss.Width, finish);
+            (picture, gloss) = (picture with { Data = metal }, gloss with { Kind = TextureFormat.BC4, Data = sharp });
+            relief = own ? DeviceModel.ReadPicture(unit.Pictures + "_MetalRelief.tex") : null;
+        }
+        if (look.Step > 0 && relief != null && DamageFile is { } file)
+        {
+            (float red, float green, float blue) = finish != null ? (1f, 1f, 1f) : Themes.Paint(look.Paint);
+            (_damage ??= new CaseDamage(new MemoryStream(DeviceModel.Bytes(file)))).Put(picture.Data, relief.Data, finish != null, gloss.Data, new(new(red, green, blue), finish != null, look.Seed, look.Step));
+        }
+        return new Made(look, finish, picture with { Name = "FieldTerminal case" }, gloss with { Name = "FieldTerminal case gloss" }, relief, finish == null ? null : Faces(RoomOf(finish)));
     }
 
     /// <summary>Gives the material of the case what belongs to it now.</summary>
     public void Put(Material material, Texture2D painted, Texture2D paintedGloss, Texture2D paintedRelief)
     {
         bool metal = _finish != null;
-        material.mainTexture = metal ? _picture! : painted;
+        material.mainTexture = _picture != null ? _picture : painted;
         if (!material.HasProperty("_SpecMap")) return;
-        material.SetTexture("_SpecMap", metal ? _gloss! : paintedGloss);
+        material.SetTexture("_SpecMap", _gloss != null ? _gloss : paintedGloss);
         // A metal shines in its own colour and with all its strength. FinishPaint makes up for it where there is no metal.
         material.SetColor("_SpecColor", metal ? new Color(_finish!.Tint.X, _finish.Tint.Y, _finish.Tint.Z, 1f) : new Color(0.5f, 0.5f, 0.5f, 1f));
         material.SetVector("_SpecVals", metal ? new Vector4(2f, 0.3f, 0f, 0f) : new Vector4(1f, 1f, 0f, 0f));
         // Paint has a skin of tiny bumps, and in a mirror each of them is a blotch. A metal has a relief without them.
-        material.SetTexture("_BumpMap", metal && _relief != null ? _relief : paintedRelief);
+        material.SetTexture("_BumpMap", _relief != null ? _relief : paintedRelief);
         material.SetFloat("_NormalIntensity", metal && _relief == null ? 0.1f : 1f);
         if (metal && Rooms.TryGetValue(RoomOf(_finish!), out RenderTexture? room)) material.SetTexture("_Cube", room);
-        else material.SetColor("_ReflectColor", Color.black);
+        else
+        {
+            material.SetTexture("_Cube", Dark);
+            material.SetColor("_ReflectColor", Color.black);
+        }
         _strength = -1f;
     }
 
@@ -156,18 +190,34 @@ internal sealed class DeviceFinish(DeviceUnit unit)
         lock (Rooms)
         {
             if (Rooms.ContainsKey(room)) return;
-            var cube = new RenderTexture(Mirrored.Size, Mirrored.Size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = "FieldTerminal room", dimension = UnityEngine.Rendering.TextureDimension.Cube, useMipMap = false, hideFlags = HideFlags.DontUnloadUnusedAsset, filterMode = FilterMode.Bilinear };
-            cube.Create();
-            var side = new Texture2D(Mirrored.Size, Mirrored.Size, TextureFormat.RGBA32, false, true);
-            for (int face = 0; face < 6; face++)
-            {
-                side.SetPixels32(new Il2CppStructArray<Color32>(faces[face]));
-                side.Apply(false, false);
-                Graphics.CopyTexture(side, 0, 0, cube, face, 0);
-            }
-            UnityEngine.Object.Destroy(side);
-            Rooms[room] = cube;
+            Rooms[room] = Cube(faces, Mirrored.Size);
         }
+    }
+
+    private static RenderTexture? _dark;
+    /// <summary>For what mirrors nothing. Without a picture of its own a snow flake on a metal case had the colours of what the case mirrors.</summary>
+    public static RenderTexture Dark
+    {
+        get
+        {
+            if (_dark == null) _dark = Cube(Enumerable.Repeat(Enumerable.Repeat(new Color32(0, 0, 0, 255), 16).ToArray(), 6).ToArray(), 4);
+            return _dark;
+        }
+    }
+
+    private static RenderTexture Cube(Color32[][] faces, int size)
+    {
+        var cube = new RenderTexture(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear) { name = "FieldTerminal room", dimension = UnityEngine.Rendering.TextureDimension.Cube, useMipMap = false, hideFlags = HideFlags.DontUnloadUnusedAsset, filterMode = FilterMode.Bilinear };
+        cube.Create();
+        var side = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+        for (int face = 0; face < 6; face++)
+        {
+            side.SetPixels32(new Il2CppStructArray<Color32>(faces[face]));
+            side.Apply(false, false);
+            Graphics.CopyTexture(side, 0, 0, cube, face, 0);
+        }
+        UnityEngine.Object.Destroy(side);
+        return cube;
     }
 
     /// <summary>Another device has taken its place.</summary>

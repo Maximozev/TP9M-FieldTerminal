@@ -5,31 +5,31 @@ using UnityEngine;
 namespace FieldTerminal;
 
 /// <summary>The light on the back of the tablets, like that of a phone. It is an ordinary lamp of the game's world, so walls stop it and it lights whatever stands there.</summary>
-internal sealed class BackLight
+/// <param name="name">What it is called in the game's world.</param>
+internal sealed class BackLight(string name = "FieldTerminal light")
 {
     private const int Side = 96;
-    private const float Seconds = 0.09f, Room = 0.045f; // the glove around the case must not stand in it
+    private const float Seconds = 0.09f; // what is nearer than its near plane throws no shadow, so the glove around the case does not stand in it
 
     private Light? _light;
     private Texture2D? _shape;
     private float _soft = -1f, _lit;
 
     /// <summary>Every frame after the PDA has been placed.</summary>
-    /// <param name="at">Where the lamp is.</param>
-    public void Update(bool on, Vector3 at, Quaternion way, float dt)
+    /// <param name="at">Where the lamp is: the light begins at its glass.</param>
+    public void Update(bool on, Vector3 at, Quaternion way, in TorchLook look, float dt)
     {
         _lit = Mathf.MoveTowards(_lit, on ? 1f : 0f, dt / Seconds);
         if (_lit <= 0f) { if (_light != null && _light.enabled) _light.enabled = false; return; }
-        Settings set = Plugin.Settings;
         if (_light == null) Make();
         Light light = _light!;
-        if (_soft != set.TorchSoft.Value) Shape(set.TorchSoft.Value);
-        light.transform.SetPositionAndRotation(at + way * Vector3.forward * Room, way);
-        light.color = Colour(set.TorchColour.Value);
-        light.intensity = 1.9f * set.TorchPower.Value * _lit;
-        light.range = set.TorchRange.Value;
-        light.spotAngle = set.TorchAngle.Value;
-        light.shadows = set.TorchShadows.Value ? LightShadows.Soft : LightShadows.None;
+        if (_soft != look.Soft) Shape(look.Soft);
+        light.transform.SetPositionAndRotation(at, way);
+        light.color = Colour(look.Colour);
+        light.intensity = 1.9f * look.Power * _lit;
+        light.range = look.Range;
+        light.spotAngle = look.Angle;
+        light.shadows = Plugin.Settings.TorchShadows.Value ? LightShadows.Soft : LightShadows.None;
         if (!light.enabled) light.enabled = true;
     }
 
@@ -41,7 +41,7 @@ internal sealed class BackLight
 
     private void Make()
     {
-        var lamp = new GameObject("FieldTerminal light") { hideFlags = HideFlags.DontSave };
+        var lamp = new GameObject(name) { hideFlags = HideFlags.DontSave };
         _light = lamp.AddComponent<Light>();
         _light.type = LightType.Spot;
         _light.renderMode = LightRenderMode.ForcePixel;

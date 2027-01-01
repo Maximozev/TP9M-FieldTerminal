@@ -81,7 +81,7 @@ internal sealed class LayersView
     {
         RectTransform root = PdaScreen.Place(_root, _x + 1f, _y, Wide - 2f, Least);
         Row row = null!;
-        var button = new ScreenButton(() => $"layer {row.Option?.Name}", _x, _y, Wide - 7f, Least, () => IsOpen && row.Option != null, () => { _atEnd = false; _cursor!.Pick(row.Index); Step(); }) { Hover = over => { row.Over = over; _state = ""; Fill(); } };
+        var button = new ScreenButton(() => $"layer {row.Option?.Name}", _x, _y, Wide - 7f, Least, () => IsOpen && row.Option != null, () => { _atEnd = false; _cursor!.Pick(row.Index); Step(); }) { Hover = over => { row.Over = over; _state = ""; Fill(); }, Points = () => { if (_atEnd | _cursor!.Pick(row.Index)) { _atEnd = false; Fill(); } } };
         bool check = _skin.IsHandheld;
         row = new Row
         {
@@ -164,6 +164,16 @@ internal sealed class LayersView
         if (moved || past) _atEnd = past;
         Fill();
         return moved || past;
+    }
+
+    /// <summary>The wheel. With the pointer the list goes on under it, and else the picked line does.</summary>
+    public bool Roll(int direction)
+    {
+        if (!Plugin.Settings.UsesPointer.Value) return Move(direction);
+        if (_cursor == null || !_cursor.Scroll(direction)) return false;
+        Fill();
+        _screen.PointAgain();
+        return true;
     }
 
     /// <summary>The OK key: switches the picked line, or goes to the settings.</summary>

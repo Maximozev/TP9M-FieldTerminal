@@ -7,7 +7,7 @@ internal sealed class PageScroll
 {
     private const float Notch = 34f;
     private readonly RectTransform _content;
-    private readonly float _view;
+    private float _view;
     private float _height, _now, _target, _return;
 
     public bool CanScroll => _height > _view + 0.5f;
@@ -35,6 +35,9 @@ internal sealed class PageScroll
         _target = Mathf.Clamp(_target + notches * Notch, 0f, Mathf.Max(0f, _height - _view));
         return Mathf.Abs(before - _target) > 0.01f;
     }
+
+    /// <summary>The window became higher or lower.</summary>
+    public void SetView(float view) => _view = view;
 
     public void SetHeight(float height)
     {

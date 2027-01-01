@@ -1,4 +1,3 @@
-using System.Reflection;
 using Camera = UnityEngine.Camera;
 
 namespace FieldTerminal.Compat;

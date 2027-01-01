@@ -19,22 +19,30 @@ internal sealed class DeviceModel(DeviceUnit unit)
     private Texture2D? _color, _normal, _gloss;
     private Material? _material;
     private Lamp? _red, _green, _flash;
+    // The lights of the drives, green on the white one and blue on the other, cut out of their meshes by tools/model/make_usb_light.py.
+    private DriveLamp[]? _driveLamps;
     private readonly DeviceFinish _finish = new(unit);
 
     /// <summary>A texture as the graphics card wants it, and a mesh as the file has it: plain numbers.</summary>
     internal sealed record Picture(string Name, int Width, int Height, TextureFormat Kind, byte[] Data);
     private sealed record Shape(string Name, float[] Pivot, float[] Points, int[] Corners);
 
-    private Task<(Shape[] Shapes, Picture[] Pictures, Relief Relief, Shape[] Batteries)>? _files;
+    private Task<(Shape[] Shapes, Picture[] Pictures, Relief Relief, Shape[] Batteries, Shape[] Sticks)>? _files;
     private int _step;
 
-    // The batteries that can be put into it. Only the Field PDA has a place for them.
+    // The batteries that can be put into it. The console has no place for them.
     private static readonly (BatteryShape Shape, string Mesh)[] Batteries = [(BatteryShape.Cells, "pda_battery_aa.mesh"), (BatteryShape.Green, "pda_battery_green.mesh"), (BatteryShape.Pack, "pda_battery_pack.mesh")];
     private static readonly string[] Maps = ["_DiffuseSpec", "_NormalPacked", "_Gloss"];
     private readonly Dictionary<BatteryShape, Mesh> _batteries = [];
     private readonly Texture2D?[] _batteryMaps = new Texture2D?[3];
     private Material? _batteryMaterial;
-    private bool HasBatteries => unit.Kind == PdaUnit.FieldPda;
+    // The USB sticks that have a model, in the order of UsbDrive, for the devices with a port for them. A release has only the one with recordings.
+    private static readonly (string Mesh, string Pictures)[] Drives = !DriveUpdates.AreIn ? [("pda_usb_key.mesh", "T_PDA_UsbKey")] : [("pda_usb_key.mesh", "T_PDA_UsbKey"), ("pda_usb_slider.mesh", "T_PDA_UsbSlider"), ("pda_usb_snake.mesh", "T_PDA_UsbSnake"),
+        ("pda_usb_blocks.mesh", "T_PDA_UsbBlocks"), ("pda_usb_thermal.mesh", "T_PDA_UsbThermal")];
+    private readonly Mesh?[] _sticks = new Mesh?[Drives.Length];
+    private readonly Texture2D?[] _stickMaps = new Texture2D?[3 * Drives.Length];
+    private readonly Material?[] _stickMaterials = new Material?[Drives.Length];
+    private bool HasBatteries => unit.Kind != PdaUnit.HandheldConsole;
 
     public DeviceUnit Unit => unit;
     /// <summary>Nothing more is to come. If it failed there is a plain box instead.</summary>
@@ -51,7 +59,8 @@ internal sealed class DeviceModel(DeviceUnit unit)
             Relief relief = body == null ? Relief.Flat(unit) : new Relief(body.Points, body.Corners, new System.Numerics.Vector3(body.Pivot[0], body.Pivot[1], body.Pivot[2]), unit);
             IEnumerable<Picture> pictures = Maps.Select(p => ReadPicture(unit.Pictures + p + ".tex"));
             if (HasBatteries) pictures = pictures.Concat(Maps.Select(p => ReadPicture("T_PDA_Battery" + p + ".tex")));
-            return (shapes, pictures.ToArray(), relief, HasBatteries ? Batteries.Select(b => ReadShape(b.Mesh)).ToArray() : []);
+            if (unit.Usb != null) pictures = pictures.Concat(Drives.SelectMany(d => Maps.Select(p => ReadPicture(d.Pictures + p + ".tex"))));
+            return (shapes, pictures.ToArray(), relief, HasBatteries ? Batteries.Select(b => ReadShape(b.Mesh)).ToArray() : [], unit.Usb != null ? Drives.Select(d => ReadShape(d.Mesh)).ToArray() : []);
         });
     }
 
@@ -59,24 +68,25 @@ internal sealed class DeviceModel(DeviceUnit unit)
     public void Step()
     {
         // What the case is made of can change at any time.
-        if (_finish.Step(_material, Plugin.Settings.Case.Value)) Paint();
+        if (_finish.Step(_material, Plugin.Settings.CaseOf(unit.Kind).Value)) Paint();
         if (IsReady) return;
         Begin();
         if (!_files!.IsCompleted) return;
         try
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            (Shape[] shapes, Picture[] pictures, _relief, Shape[] batteries) = _files.Result;
-            int first = pictures.Length, last = first + shapes.Length;
+            (Shape[] shapes, Picture[] pictures, _relief, Shape[] batteries, Shape[] drives) = _files.Result;
+            int first = pictures.Length, last = first + shapes.Length, all = last + batteries.Length + drives.Length, sticks = HasBatteries ? 6 : 3;
             if (_step < first)
             {
                 Texture2D made = Make(pictures[_step], linear: _step % 3 > 0);
-                if (_step == 0) _color = made; else if (_step == 1) _normal = made; else if (_step == 2) _gloss = made; else _batteryMaps[_step - 3] = made;
+                if (_step == 0) _color = made; else if (_step == 1) _normal = made; else if (_step == 2) _gloss = made; else if (_step < sticks) _batteryMaps[_step - 3] = made; else _stickMaps[_step - sticks] = made;
             }
             else if (_step < last) MakePart(shapes[_step - first]);
+            else if (_step - last - batteries.Length is >= 0 and var i) _sticks[i] = MakeMesh(drives[i].Name, drives[i].Points, drives[i].Corners);
             else _batteries[Batteries[_step - last].Shape] = MakeMesh(Batteries[_step - last].Mesh, batteries[_step - last].Points, batteries[_step - last].Corners);
             _most = Math.Max(_most, watch.Elapsed.TotalMilliseconds);
-            if (++_step < last + batteries.Length) return;
+            if (++_step < all) return;
             Plugin.Logger.LogInfo($"Model of the {unit.Name}: {string.Join(", ", _parts.Select(p => $"{p.Name} {p.Mesh.vertexCount}"))} points, textures {_color!.width} and {_gloss!.width}, at most {_most:F1} ms at a time");
         }
         catch (Exception e)
@@ -109,14 +119,29 @@ internal sealed class DeviceModel(DeviceUnit unit)
         Array.Clear(_batteryMaps, 0, 3);
         if (_batteryMaterial != null) UnityEngine.Object.Destroy(_batteryMaterial);
         _batteryMaterial = null;
+        foreach (Mesh? drive in _sticks) if (drive != null) UnityEngine.Object.Destroy(drive);
+        Array.Clear(_sticks, 0, _sticks.Length);
+        foreach (Texture2D? texture in _stickMaps) if (texture != null) UnityEngine.Object.Destroy(texture);
+        Array.Clear(_stickMaps, 0, _stickMaps.Length);
+        foreach (Material? material in _stickMaterials) if (material != null) UnityEngine.Object.Destroy(material);
+        Array.Clear(_stickMaterials, 0, _stickMaterials.Length);
+        foreach (Material? material in _looseMaterials) if (material != null) UnityEngine.Object.Destroy(material);
+        Array.Clear(_looseMaterials, 0, _looseMaterials.Length);
         foreach (Texture2D? texture in (Texture2D?[])[_color, _normal, _gloss]) if (texture != null) UnityEngine.Object.Destroy(texture);
         if (_material != null) UnityEngine.Object.Destroy(_material);
         _finish.Destroy();
         _red?.Destroy();
         _green?.Destroy();
         _flash?.Destroy();
+        foreach (DriveLamp lamp in _driveLamps ?? []) lamp.Destroy();
+        _driveLamps = null;
         (_color, _normal, _gloss, _material, _red, _green, _flash) = (null, null, null, null, null, null, null);
     }
+
+    /// <summary>How worn its case is. It looks like that a moment later.</summary>
+    /// <param name="id">Which PDA it is: no two look the same.</param>
+    /// <param name="wear">0 to 1.</param>
+    public void Damage(string id, float wear) => _finish.Damage(id, wear);
 
     private float _wet;
     private Color _colour = Color.white;
@@ -142,7 +167,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
     {
         if (_material == null) return;
         _finish.Put(_material, _color!, _gloss!, _normal!);
-        (float red, float green, float blue) = _finish.IsMetal ? (1f, 1f, 1f) : Themes.Paint(Plugin.Settings.Case.Value);
+        (float red, float green, float blue) = _finish.IsMetal ? (1f, 1f, 1f) : Themes.Paint(Plugin.Settings.CaseOf(unit.Kind).Value);
         _colour = new Color(red, green, blue);
         Wet(_wet);
     }
@@ -159,6 +184,12 @@ internal sealed class DeviceModel(DeviceUnit unit)
             Plugin.Logger.LogInfo($"PDA shader: {_material.shader.name}");
         }
         if (_batteryMaterial == null && _batteries.Count > 0 && _batteryMaps[0] is { } colour && _batteryMaps[1] is { } bumps && _batteryMaps[2] is { } shine) _batteryMaterial = Made(colour, bumps, shine);
+        for (int i = 0; i < Drives.Length; i++)
+            if (_stickMaterials[i] == null && _sticks[i] != null && _stickMaps[3 * i] is { } stickColour && _stickMaps[3 * i + 1] is { } stickBumps && _stickMaps[3 * i + 2] is { } stickShine) _stickMaterials[i] = Made(stickColour, stickBumps, stickShine);
+        if (unit.Usb != null) _driveLamps ??= !DriveUpdates.AreIn ? [LampOf("pda_usb_key_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.09f, 0.03f))] : [LampOf("pda_usb_key_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.09f, 0.03f)), LampOf("pda_usb_slider_light.mesh", new Color(0.16f, 0.55f, 1f), new Color(0.02f, 0.05f, 0.11f)),
+            // The two games breathe, so they have steps in between.
+            LampOf("pda_usb_snake_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20), LampOf("pda_usb_blocks_light.mesh", new Color(0.20f, 1f, 0.22f), new Color(0.02f, 0.10f, 0.024f), 20),
+            LampOf("pda_usb_thermal_light.mesh", new Color(0.70f, 0.15f, 0.17f), new Color(0.07f, 0.016f, 0.016f))];
         _red ??= Lamp.Make(new Color(0.62f, 0.05f, 0.03f));
         _green ??= Lamp.Make(new Color(0.07f, 0.52f, 0.10f));
         _flash ??= Lamp.Make(Color.white);
@@ -195,11 +226,33 @@ internal sealed class DeviceModel(DeviceUnit unit)
         }
         return power == null || pad == null || ok == null || red == null || green == null
             ? throw new InvalidDataException("the PDA model has no buttons")
-            : new DeviceBody(unit, all, power, pad, ok, keys, others, red, _red, green, _green, flash, _flash, _material, cover == null || _batteryMaterial == null ? null : new BatteryBay(cover, _batteries, _batteryMaterial, all));
+            : new DeviceBody(unit, all, power, pad, ok, keys, others, red, _red, green, _green, flash, _flash, _material, cover == null || _batteryMaterial == null ? null : new BatteryBay(cover, _batteries, _batteryMaterial, all),
+                Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLamps!));
     }
 
+    private static DriveLamp LampOf(string mesh, Color lit, Color dark, int steps = 2)
+    {
+        Shape light = ReadShape(mesh);
+        return new DriveLamp(MakeMesh(light.Name, light.Points, light.Corners), [.. Enumerable.Range(0, steps).Select(i => Lamp.Make(Color.Lerp(dark, lit, i / (steps - 1f))))]);
+    }
+
+    /// <summary>A drive for something that lies in the world. It has a material of its own, with the mark that the game gives to things.</summary>
+    public GameObject? LooseStick(UsbDrive drive)
+    {
+        if ((int)drive >= _sticks.Length) return null; // a friend's, from a dev build
+        if (_sticks[(int)drive] is not { } shape || shape == null || _stickMaterials[(int)drive] is not { } material || material == null) return null;
+        if (_looseMaterials[(int)drive] == null) _looseMaterials[(int)drive] = new Material(material) { hideFlags = HideFlags.DontUnloadUnusedAsset };
+        _looseMaterials[(int)drive]!.SetFloat("_StencilType", 1f);
+        var part = new GameObject("FieldTerminal USB drive");
+        part.AddComponent<MeshFilter>().sharedMesh = shape;
+        part.AddComponent<MeshRenderer>().sharedMaterial = _looseMaterials[(int)drive];
+        return part;
+    }
+
+    private readonly Material?[] _looseMaterials = new Material?[Drives.Length];
+
     /// <summary>With the game's own shader, or a plain one when the game does not have it any more.</summary>
-    private static Material? Made(Texture2D colour, Texture2D bumps, Texture2D shine)
+    internal static Material? Made(Texture2D colour, Texture2D bumps, Texture2D shine)
     {
         Shader? shader = Shader.Find("p0/Reflective/Bumped Specular SMap");
         bool game = shader != null;
@@ -352,8 +405,18 @@ internal sealed record Lamp(Material Lit)
     }
 }
 
+/// <summary>The light on a USB drive, from dark to lit.</summary>
+internal sealed record DriveLamp(Mesh Shape, Lamp?[] Steps)
+{
+    public void Destroy()
+    {
+        UnityEngine.Object.Destroy(Shape);
+        foreach (Lamp? step in Steps) step?.Destroy();
+    }
+}
+
 /// <summary>The parts of a PDA in the hand that move or light up.</summary>
-internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all, Transform power, Transform pad, Transform ok, Transform?[] keys, Transform?[] others, Renderer red, Lamp? redLamp, Renderer green, Lamp? greenLamp, Renderer? flash, Lamp? flashLamp, Material dark, BatteryBay? bay)
+internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all, Transform power, Transform pad, Transform ok, Transform?[] keys, Transform?[] others, Renderer red, Lamp? redLamp, Renderer green, Lamp? greenLamp, Renderer? flash, Lamp? flashLamp, Material dark, BatteryBay? bay, UsbStick? stick)
 {
     private readonly Vector3 _power = power.localPosition, _pad = pad.localPosition, _ok = ok.localPosition;
     private readonly Vector3[] _keys = keys.Select(k => k != null ? k.localPosition : Vector3.zero).ToArray();
@@ -362,6 +425,8 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
 
     /// <summary>The place for the battery on the back. Null: this device has none.</summary>
     public BatteryBay? Bay => bay;
+    /// <summary>What can be in its USB port. Null: this device has none.</summary>
+    public UsbStick? Stick => stick;
 
     /// <summary>Buttons go down exactly as far as the thumbs are on them.</summary>
     /// <param name="leftKeys">The left thumb, on the keys beside the pad.</param>
@@ -384,7 +449,12 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
             // Only the key under the thumb goes in, and OK stays up beside it.
             ok.localPosition = _ok + new Vector3(0f, 0f, down * unit.OkTravel * (1f - aside));
             for (int i = 0; i < 4; i++)
-                if (keys[i] is { } key) key.localPosition = _keys[i] + new Vector3(0f, 0f, down * unit.PadSink * Mathf.Clamp01(i switch { 0 => right.Y, 1 => -right.Y, 2 => -right.X, _ => right.X }));
+            {
+                if (keys[i] is not { } key) continue;
+                float sinks = down * Mathf.Clamp01(i switch { 0 => right.Y, 1 => -right.Y, 2 => -right.X, _ => right.X }), leans = sinks * unit.KeyTilt;
+                key.localPosition = _keys[i] + new Vector3(0f, 0f, sinks * unit.PadSink);
+                if (unit.KeyTilt > 0f) key.localRotation = Quaternion.Euler(i switch { 0 => leans, 1 => -leans, _ => 0f }, i switch { 2 => leans, 3 => -leans, _ => 0f }, 0f);
+            }
             return;
         }
         // The side under the thumb goes away from the player, a little already when the thumb only leans on it.
@@ -416,7 +486,94 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
     }
 }
 
-/// <summary>The cover on the back and the batteries, during a battery change. Closed there is nothing to be seen inside, so nothing is.</summary>
+/// <summary>The USB stick, in the hand or in the port on the upper edge.</summary>
+/// <param name="meshes">In the order of UsbDrive, as the materials.</param>
+/// <param name="all">What goes when another case takes its place.</param>
+/// <param name="lamps">The light on each of them, over the one in its picture. In the order of UsbDrive.</param>
+internal sealed class UsbStick(Transform device, Mesh?[] meshes, Material?[] materials, DeviceUnit unit, List<GameObject> all, DriveLamp[] lamps)
+{
+    private MeshRenderer? _light;
+    private MeshFilter? _lightShape;
+    private (UsbDrive, int)? _lit;
+
+    private GameObject? _part;
+    private MeshFilter? _mesh;
+    private MeshRenderer? _renderer;
+    private UsbDrive? _drawn;
+
+    /// <summary>It is in the port, or not there at all.</summary>
+    public void Rest(bool isIn, UsbDrive drive)
+    {
+        if (!isIn) { if (_part != null) _part.SetActive(false); return; }
+        if (Part(drive) is not { } part) return;
+        part.localPosition = ArmPoser.StickAt(unit);
+        part.localRotation = Quaternion.identity;
+    }
+
+    /// <param name="hand">The hand that holds it. Null: it is not there.</param>
+    public void Show(in StickState now, ArmPoser.Carry? hand)
+    {
+        if (!now.Held || !now.Seen || hand is not { } carry) { Rest(now.Seen && !now.Held, now.Drive); return; }
+        if (Part(now.Drive) is not { } part) return;
+        Quaternion turn = Quaternion.Euler(now.Pitch, now.Yaw, now.Roll);
+        part.localPosition = (Vector3)ArmPoser.StickAt(unit) + new Vector3(now.X, now.Y, now.Z);
+        part.localRotation = turn;
+        if (carry.Away <= 0f) return;
+        // Away from the port it stays as it lies in the hand.
+        Quaternion toHand = Quaternion.Inverse(carry.Hand);
+        Vector3 there = carry.Palm.TransformPoint(toHand * new Vector3(now.X - carry.Wrist.x, now.Y - carry.Wrist.y, now.Z - carry.Wrist.z));
+        part.position = Vector3.Lerp(part.position, there, carry.Away);
+        part.rotation = Quaternion.Slerp(part.rotation, carry.Palm.rotation * (toHand * turn), carry.Away);
+    }
+
+    /// <param name="level">0 to 1. Null: it is not in a PDA with power, and looks as it is made.</param>
+    public void Light(float? level)
+    {
+        bool shows = level != null && _drawn != null && _part != null && _part.activeSelf;
+        if (_light == null)
+        {
+            if (!shows) return;
+            var glow = new GameObject("UsbStickLight");
+            glow.transform.SetParent(_part!.transform, false);
+            _lightShape = glow.AddComponent<MeshFilter>();
+            _light = glow.AddComponent<MeshRenderer>();
+            _lit = null;
+        }
+        if (_light.enabled != shows) _light.enabled = shows;
+        if (!shows) return;
+        DriveLamp lamp = lamps[(int)_drawn!.Value];
+        int step = Mathf.RoundToInt(Mathf.Clamp01(level!.Value) * (lamp.Steps.Length - 1));
+        if (_lit == (_drawn.Value, step)) return;
+        if (lamp.Steps[step] is not { } glows) { _light.enabled = false; return; }
+        _lightShape!.sharedMesh = lamp.Shape;
+        _light.sharedMaterial = glows.Lit;
+        _lit = (_drawn.Value, step);
+    }
+
+    private Transform? Part(UsbDrive drive)
+    {
+        if (device == null || (int)drive >= meshes.Length) return null; // gone with the raid, or a friend's from a dev build
+        if (_part == null)
+        {
+            _drawn = null;
+            _part = new GameObject("UsbStick");
+            all.Add(_part);
+            _part.transform.SetParent(device, false);
+            _mesh = _part.AddComponent<MeshFilter>();
+            _renderer = _part.AddComponent<MeshRenderer>();
+        }
+        if (_drawn != drive)
+        {
+            _mesh!.sharedMesh = meshes[(int)drive];
+            _renderer!.sharedMaterial = materials[(int)drive];
+            _drawn = drive;
+        }
+        _part.SetActive(true);
+        return _part.transform;
+    }
+}
+
+/// <summary>The cover on the back and the batteries. Under the closed cover there is nothing to be seen, so nothing is there. A worn PDA has lost its cover.</summary>
 /// <param name="all">What goes when another case takes its place.</param>
 internal sealed class BatteryBay(Transform cover, IReadOnlyDictionary<BatteryShape, Mesh> meshes, Material material, List<GameObject> all)
 {
@@ -428,6 +585,7 @@ internal sealed class BatteryBay(Transform cover, IReadOnlyDictionary<BatterySha
     public void Show(in ChangeState now, BatteryShape? old, BatteryShape? fresh, ArmPoser.Carry? hand)
     {
         if (cover == null) return; // gone with the raid
+        _rests = null;
         cover.localPosition = new Vector3(0f, BatteryChange.CoverSlide * now.Cover, CoverLift * Mathf.Clamp01(now.Cover * 6f));
         Show(0, old, now.Old1, hand);
         Show(1, old, now.Old2, hand);
@@ -435,7 +593,20 @@ internal sealed class BatteryBay(Transform cover, IReadOnlyDictionary<BatterySha
         Show(3, fresh, now.New2, hand);
     }
 
-    public void Close() => Show(default, null, null, null);
+    private (bool Lost, BatteryShape? Inside)? _rests;
+
+    /// <summary>No hand is at it.</summary>
+    /// <param name="lost">The cover is not there, so what is inside can be seen.</param>
+    public void Rest(bool lost, BatteryShape? inside)
+    {
+        if (cover == null || _rests == (lost, inside)) return;
+        bool pair = inside != null && inside != BatteryShape.Pack;
+        ChangeState now = default;
+        if (lost && inside != null) now = now with { New1 = new(true, pair ? -BatteryChange.CellApart : 0f, 0f, 0f, 0f, 0f, 0f), New2 = new(pair, BatteryChange.CellApart, 0f, 0f, 0f, 0f, 0f) };
+        Show(now, null, lost ? inside : null, null);
+        cover.gameObject.SetActive(!lost);
+        _rests = (lost, inside);
+    }
 
     private void Show(int i, BatteryShape? shape, BatteryPart place, in ArmPoser.Carry? hand)
     {

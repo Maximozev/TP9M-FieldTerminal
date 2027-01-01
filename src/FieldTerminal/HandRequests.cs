@@ -15,6 +15,7 @@ internal static class HandRequests
     {
         // One by one: if a game update changes one of these, the others and the rest of the PDA still work.
         Try(harmony, typeof(Player), nameof(Player.TryProceed), nameof(BeforeTake));
+        Try(harmony, typeof(Player), nameof(Player.OnMakingShot), nameof(OnShot));
         // The player's own gun has a version of each of these that starts the work without asking the general one. Both are listened to: what is asked twice for the same thing is let through.
         Try(harmony, typeof(Player.FirearmController), nameof(Player.FirearmController.ReloadMag), nameof(BeforeReloadMag));
         Try(harmony, typeof(Player.FirearmController), nameof(Player.FirearmController.QuickReloadMag), nameof(BeforeQuickReloadMag));
@@ -51,6 +52,13 @@ internal static class HandRequests
             Plugin.Logger.LogError($"Checking a hand action failed, letting it through: {e}");
             return true;
         }
+    }
+
+    /// <summary>A shot goes through both arms, so a video filmed with the other hand shows it.</summary>
+    private static void OnShot(Player __instance)
+    {
+        try { PdaController.Instance?.Fired(__instance); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"A shot could not shake the camera: {e.Message}"); }
     }
 
     private static bool BeforeTake(Player __instance, Item item, Callback<IHandsController> completeCallback, bool scheduled) =>

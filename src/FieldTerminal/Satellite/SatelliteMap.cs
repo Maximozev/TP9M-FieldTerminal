@@ -114,7 +114,7 @@ internal sealed class SatelliteMap : IMapSource, IDisposable
         catch (Exception e) { Report("hiding the map", e); }
     }
 
-    public void Rest() => Hide(); // showing it again is quick
+    public void Rest(bool comesBack) => Hide(); // showing it again is quick
 
     public bool Refit()
     {
@@ -279,7 +279,11 @@ internal sealed class SatelliteMap : IMapSource, IDisposable
             if (!Connect()) return;
             _link!.Keep();
             while (_troubles.TryDequeue(out string? trouble)) Report(trouble, null);
-            for (int i = 0; i < 6 && _link.Reports.TryDequeue(out SatelliteReport? report); i++) if (_scene.Take(report)) Leave();
+            for (int i = 0; i < 6 && _link.Reports.TryDequeue(out SatelliteReport? report); i++)
+            {
+                report.SayWhereTo(Traders.PlaceTo);
+                if (_scene.Take(report)) Leave();
+            }
             if (_scene.InRaid)
             {
                 string place = _scene.Loc + "|" + _scene.Season;
@@ -442,6 +446,21 @@ internal sealed class SatelliteMap : IMapSource, IDisposable
         if (!IsVisible || _scene.Map == null) return false;
         _view.Pan(right, up);
         return _byHand = true;
+    }
+
+    // It measures in the game's own metres: east is x and north is z.
+    public Vector2? OnPage(Vector3 place)
+    {
+        if (!IsVisible || _scene.Map == null || _view.Scale <= 0f) return null;
+        (float right, float up) = _view.At(place.x, place.z);
+        return new Vector2(right, up);
+    }
+
+    public Vector2? Under(float right, float up)
+    {
+        if (!IsVisible || _scene.Map == null || _view.Scale <= 0f) return null;
+        (float east, float north) = _view.Under(right, up);
+        return new Vector2(east, north);
     }
 
     public bool Zoom(float notches, float right = 0f, float up = 0f) => IsVisible && _scene.Map != null && _view.Zoom(notches, right, up);

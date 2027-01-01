@@ -5,13 +5,17 @@ namespace FieldTerminal.Core;
 /// <summary>
 /// The right thumb on the pad. It has a place on the pad, a height above it and a push, and all three follow what is
 /// wanted like a heavy thing on a spring: nothing starts or stops at once. Keys send it to a side of the pad, and the
-/// mouse moves it around with the pointer. It also goes to the keys beside the pad: how much it is at each of them follows the same way.
+/// mouse moves it around with the pointer. On a touch pad it also swipes. It also goes to the keys beside the pad: how much it is at each of them follows the same way.
 /// </summary>
 public sealed class PadThumb
 {
     // How eagerly it follows. A spring like this is nine tenths there after 3.9 divided by the number, in seconds.
     private const float KeyRate = 24f, LiftRate = 19f, SettleRate = 9f, MoveRate = 20f, DownRate = 34f, UpRate = 25f, StrollRate = 6f;
+    // For a key of the player: what it does waits for the thumb, so nothing of the way may be felt.
+    private const float QuickRate = 62f, QuickDown = 95f, QuickUp = 45f, QuickNear = 0.3f, QuickLift = 0.7f, QuickArrived = 0.88f;
     private const float Arrived = 0.94f, Near = 0.16f, HoldFor = 0.05f, Linger = 1.1f;
+    // A swipe over the touch pad: so far from its middle it begins, and so long it takes.
+    private const float SwipeFrom = 0.75f, SwipeFor = 0.17f;
 
     /// <summary>The last part of the way down, where the pad moves with the thumb.</summary>
     private const float Touch = 0.80f;
@@ -22,7 +26,9 @@ public sealed class PadThumb
     private bool _pressing, _down;
     private (float X, float Y)? _strolls;
     private float[] _at = [], _atSpeed = [];
-    private int _key = -1, _steers = -1;
+    private int _key = -1, _steers = -1, _glass = -1;
+    private (float X, float Y)? _swipe;
+    private bool _drags, _hurries, _quick, _stays;
 
     /// <summary>Where it is on the pad: 0, 0 is OK, 1 the right or upper arrow.</summary>
     public float X => _x;
@@ -45,37 +51,45 @@ public sealed class PadThumb
     public int Key => _key;
 
     /// <summary>Another device: so many keys beside the pad, and the one that the pointer is steered on (-1: the pad).</summary>
-    public void Use(int keys, int steers)
+    /// <param name="glass">The key that is a touch pad which the thumb swipes over, -1: none.</param>
+    public void Use(int keys, int steers, int glass = -1)
     {
-        (_at, _atSpeed, _steers) = (new float[keys], new float[keys], steers);
+        (_at, _atSpeed, _steers, _glass) = (new float[keys], new float[keys], steers, glass);
         Reset();
     }
 
-    public ThumbSpot Spot { get; private set; } = ThumbSpot.Ok;
     /// <summary>The pad is down and is kept down.</summary>
     public bool IsDown => _down;
     /// <summary>A press was asked for and has not arrived yet.</summary>
     public bool IsOnItsWay => _pressing && !_down;
     public bool IsIdle => !_pressing && _lift < 0.01f && _push < 0.01f;
+    /// <summary>On its last bit of the way home: whatever the hand begins gently can begin.</summary>
+    public bool IsNearlyHome => !_pressing && _lift < 0.35f && _push < 0.05f;
 
     /// <param name="key">A key beside the pad, and the spot is on that one. -1: on the pad.</param>
-    public void Start(ThumbSpot spot, int key = -1)
+    /// <param name="quick">The player waits for it. False: something has happened already and the thumb only follows.</param>
+    public void Start(ThumbSpot spot, int key = -1, bool quick = false)
     {
         GoTo(key);
-        Spot = spot;
+        _quick = quick;
         (_toX, _toY) = spot switch
         {
             ThumbSpot.Up => (0f, 1f), ThumbSpot.Down => (0f, -1f), ThumbSpot.Left => (-1f, 0f), ThumbSpot.Right => (1f, 0f), _ => (0f, 0f),
         };
+        // Over the touch pad it comes down on the other side, and goes there with a swipe.
+        _swipe = _key >= 0 && _key == _glass && spot != ThumbSpot.Ok ? (_toX, _toY) : null;
+        if (_swipe != null) (_toX, _toY) = (-SwipeFrom * _toX, -SwipeFrom * _toY);
         _pressing = true;
-        _down = false;
+        _stays = quick && _swipe == null; // the next press is often the same one
+        _down = _drags = _hurries = false;
         _idle = 0f;
     }
 
     /// <summary>Presses where the thumb is, for a click of the mouse.</summary>
     public void StartHere()
     {
-        Start(ThumbSpot.Ok, _steers);
+        Start(ThumbSpot.Ok, _steers, true);
+        _stays = false;
         (_toX, _toY) = (_x, _y);
     }
 
@@ -94,6 +108,7 @@ public sealed class PadThumb
         _mouseY = y;
         if (x == 0f && y == 0f) return;
         _idle = 0f;
+        _stays = false;
         if (!_pressing) GoTo(_steers);
     }
 
@@ -101,9 +116,12 @@ public sealed class PadThumb
     public void Stroll((float X, float Y)? to) => _strolls = to;
 
     /// <summary>Back to its rest. A press that has not arrived is not made.</summary>
-    public void Cancel()
+    /// <param name="quick">The hand is asked for something else: as quickly as it goes to the pad.</param>
+    public void Cancel(bool quick = false)
     {
-        _pressing = _down = false;
+        _hurries = quick;
+        _pressing = _down = _drags = _quick = _stays = false;
+        _swipe = null;
         _idle = Linger;
         _mouseX = _mouseY = 0f;
     }
@@ -135,31 +153,37 @@ public sealed class PadThumb
         float ease = 1f - MathF.Exp(-10f * dt), speed = MathF.Sqrt(_mouseX * _mouseX + _mouseY * _mouseY), lean = speed < 0.001f ? 0f : 0.85f * MathF.Tanh(speed) / speed;
         _slideX += (_mouseX * lean - _slideX) * ease;
         _slideY += (_mouseY * lean - _slideY) * ease;
-        bool steered = !_pressing && _slideX * _slideX + _slideY * _slideY > 0.0004f;
+        bool moved = _slideX * _slideX + _slideY * _slideY > 0.0004f, steered = !_pressing && moved;
+        // Held down on the touch pad it goes along with the mouse, as when the map is dragged.
+        if (_down && _swipe == null && _key >= 0 && _key == _glass && (_drags |= speed > 0.001f)) (_toX, _toY) = (_slideX, _slideY);
 
-        float toX = _pressing ? _toX : _slideX, toY = _pressing ? _toY : _slideY;
+        bool goal = _pressing || _stays;
+        float toX = goal ? _toX : _slideX, toY = goal ? _toY : _slideY;
         bool over = _pressing || _idle < Linger, strolls = !over && _strolls != null;
         if (!over) (toX, toY) = _strolls ?? (0f, 0f);
-        if (strolls && _key >= 0) GoTo(-1);
-        for (int i = 0; i < _at.Length; i++) Follow(ref _at[i], ref _atSpeed[i], i == _key ? 1f : 0f, KeyRate, dt);
-        Follow(ref _lift, ref _ls, over || strolls ? 1f : 0f, over ? LiftRate : SettleRate, dt);
-        Follow(ref _x, ref _xs, toX, strolls ? StrollRate : MoveRate, dt);
-        Follow(ref _y, ref _ys, toY, strolls ? StrollRate : MoveRate, dt);
+        if (strolls && _key != _glass) GoTo(_glass);
+        bool quick = _quick && _pressing;
+        float move = strolls ? StrollRate : quick ? QuickRate : MoveRate, near = quick ? QuickNear : Near;
+        for (int i = 0; i < _at.Length; i++) Follow(ref _at[i], ref _atSpeed[i], i == _key ? 1f : 0f, quick ? QuickRate : KeyRate, dt);
+        Follow(ref _lift, ref _ls, over || strolls ? 1f : 0f, quick ? QuickRate : over || _hurries && !strolls ? LiftRate : SettleRate, dt);
+        Follow(ref _x, ref _xs, toX, move, dt);
+        Follow(ref _y, ref _ys, toY, move, dt);
 
-        bool there = _lift > 0.86f && (_key < 0 ? AtPad : _at[_key]) > 0.95f && (_x - toX) * (_x - toX) + (_y - toY) * (_y - toY) < Near * Near;
+        bool there = _lift > (quick ? QuickLift : 0.86f) && (_key < 0 ? AtPad : _at[_key]) > (quick ? 0.8f : 0.95f) && (_x - toX) * (_x - toX) + (_y - toY) * (_y - toY) < near * near;
         // Steering, it lies on the pad without pressing it in.
         float push = _pressing ? there || _down ? 1f : 0f : steered && _lift > 0.86f ? 0.72f : 0f;
-        Follow(ref _push, ref _ps, push, push > _push ? DownRate : UpRate, dt);
+        Follow(ref _push, ref _ps, push, push > _push ? quick ? QuickDown : DownRate : _quick ? QuickUp : UpRate, dt);
 
-        if (_pressing && !_down && there && _push >= Arrived) // and not still down from the button before
+        if (_pressing && !_down && there && _push >= (quick ? QuickArrived : Arrived)) // and not still down from the button before
         {
             _down = arrived = true;
             _held = 0f;
+            if (_swipe is { } end) (_toX, _toY) = end;
         }
         else if (_down)
         {
             _held += dt;
-            if (!keep && _held >= HoldFor) _pressing = _down = false;
+            if (!keep && _held >= (_swipe != null ? SwipeFor : HoldFor)) _pressing = _down = false;
         }
         if (!_pressing) _idle += dt;
         return arrived;

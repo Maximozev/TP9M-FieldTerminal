@@ -28,9 +28,12 @@ internal sealed class Glass
     private readonly Material _material;
     private readonly bool _mirrors;
     private Texture? _sky;
-    private float _next, _outside = -1f, _strength = -1f, _wear = -1f, _hidden, _mirrored;
+    private float _next, _outside = -1f, _strength = -1f, _wear = -1f, _hidden, _mirrored, _light = RoomLight.Now;
 
     public Material Material => _material;
+
+    /// <summary>The glass glows as bright as RoomLight says. A plain one cannot, there the page has to.</summary>
+    public bool Glows => _mirrors;
 
     /// <summary>The one that was changed last, and a number that is another one after each change.</summary>
     private static Glass? _latest;
@@ -40,7 +43,12 @@ internal sealed class Glass
     /// <param name="shine">How strongly it mirrors lights, with the glass as 1.</param>
     public static void Match(Material film, float shine)
     {
-        if (_latest is not { _mirrors: true } glass) return;
+        if (_latest is not { } glass)
+        {
+            film.SetFloat("_EmissionVisibility", 1f);
+            film.SetFloat("_EmissionPower", 1f);
+            return;
+        }
         Material from = glass._material;
         if (glass._sky != null) film.SetTexture("_Cube", glass._sky);
         film.SetColor("_ReflectColor", from.GetColor("_ReflectColor"));
@@ -48,6 +56,9 @@ internal sealed class Glass
         film.SetFloat("_EmissionPower", from.GetFloat("_EmissionPower"));
         film.SetColor("_SpecColor", from.GetColor("_SpecColor") * shine);
     }
+
+    /// <summary>Drops and mist show the page too, so they glow as much as the glass around them.</summary>
+    public static void Light(Material water) => water.SetFloat("_EmissionPower", _latest?._light ?? 1f);
 
     public static void LoadPictures()
     {
@@ -57,7 +68,7 @@ internal sealed class Glass
 
     public Glass(Texture page, Shader plain)
     {
-        Shader? shader = Plugin.Settings.Reflections.Value > 0f && _dust != null && _gloss != null ? Shader.Find(ShaderName) : null;
+        Shader? shader = _dust != null && _gloss != null ? Shader.Find(ShaderName) : null;
         _mirrors = shader != null && shader.isSupported;
         if (!_reported) Plugin.Logger.LogInfo($"Screen glass: {(_mirrors ? "mirrors the light" : $"plain, {plain.name}")}");
         _reported = true;
@@ -116,6 +127,7 @@ internal sealed class Glass
     public void Update(Camera camera, float hidden, float dt)
     {
         if (!_mirrors) return;
+        if (_light != RoomLight.Now) { _light = RoomLight.Now; Shine(); }
         float strength = Plugin.Settings.Reflections.Value, wear = Plugin.Settings.Wear.Value;
         if (Time.time >= _next)
         {
@@ -128,15 +140,54 @@ internal sealed class Glass
         (_outside, _hidden) = (eased, hidden);
         SetStrength(strength, wear);
         // It says that something is new, so it comes last.
-        SetSky(Sky * strength * eased * (1f - hidden));
+        SetSky(Sky * Worn(strength, wear) * eased * (1f - hidden));
     }
+
+    /// <summary>With cracks in it. Null: it is whole.</summary>
+    /// <param name="pieces">Which way each piece leans, so that they catch the light one by one.</param>
+    public void Crack(Texture? cracked, Texture? pieces)
+    {
+        if (!_mirrors) return;
+        _material.SetTexture("_MainTex", cracked != null ? cracked : _dust);
+        if (pieces == null && !_pieces) return; // the shader's own flat one is still in there
+        if (!_material.HasProperty("_BumpMap"))
+        {
+            if (!_noPieces) Plugin.Logger.LogWarning("The glass of this game has no relief: broken pieces do not catch the light one by one.");
+            _noPieces = true;
+            return;
+        }
+        _pieces = true;
+        _material.SetTexture("_BumpMap", pieces != null ? pieces : Flat);
+    }
+
+    private bool _pieces;
+    private static bool _noPieces;
+    private static Texture2D? _flat;
+
+    /// <summary>The relief of glass that is whole again.</summary>
+    private static Texture2D Flat
+    {
+        get
+        {
+            if (_flat != null) return _flat;
+            _flat = new Texture2D(4, 4, TextureFormat.RGBA32, false, true) { name = "FieldTerminal whole glass", hideFlags = HideFlags.DontUnloadUnusedAsset };
+            _flat.SetPixels32(new Il2CppStructArray<Color32>(Enumerable.Repeat(new Color32(255, 128, 255, 128), 16).ToArray()));
+            _flat.Apply(false, false);
+            return _flat;
+        }
+    }
+
+    /// <summary>Dust and finger marks take from what the glass mirrors: all of it when clean, about 60% at normal wear, less than half at the most.</summary>
+    private static float Worn(float strength, float wear) => strength / (1f + 0.6f * wear);
 
     private void SetStrength(float strength, float wear)
     {
         (_strength, _wear) = (strength, wear);
         float dust = strength * wear / 8f; // the picture is drawn eight times brighter, because dark greys do not survive its compression
         _material.SetColor("_Color", new Color(dust, dust, dust, 1f));
-        _material.SetColor("_SpecColor", new Color(Mirrors * strength, Mirrors * strength, Mirrors * 1.06f * strength, 1f));
+        // Never quite nothing: what others work out from it stays a number.
+        float mirrors = Mirrors * Mathf.Max(Worn(strength, wear), 0.02f);
+        _material.SetColor("_SpecColor", new Color(mirrors, mirrors, mirrors * 1.06f, 1f));
     }
 
     /// <summary>The shader mixes the sky and the page, half and half, so both are doubled to be right again.</summary>
@@ -148,10 +199,10 @@ internal sealed class Glass
         _material.SetColor("_ReflectColor", new Color(2f * strength, 2f * strength, 2f * strength, 1f));
     }
 
-    /// <summary>How bright the page is.</summary>
+    /// <summary>How bright the page is, see RoomLight. The page itself does not have to be drawn again for it.</summary>
     private void Shine()
     {
-        _material.SetFloat("_EmissionPower", _mirrored > 0f ? 2f : 1f);
+        _material.SetFloat("_EmissionPower", (_mirrored > 0f ? 2f : 1f) * _light);
         (_latest, Changes) = (this, Changes + 1);
     }
 
@@ -215,7 +266,7 @@ internal sealed class Glass
 
     public void Destroy()
     {
-        if (_latest == this) _latest = null; // the next one may be a plain one, which never becomes the latest
+        if (_latest == this) (_latest, Changes) = (null, Changes + 1); // the next one may be a plain one, which never becomes the latest
         if (_material != null) UnityEngine.Object.Destroy(_material);
     }
 }

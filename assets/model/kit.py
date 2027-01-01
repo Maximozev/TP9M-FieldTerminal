@@ -1,7 +1,7 @@
 """What the build scripts of the other devices share: worn materials, stencils, lofted shapes, baking and the file for the mod. It is the
 tool set of build_pda.py, with everything that is about one device taken out and told by its own script through start().
 Blender axes: x right, z up, y away from the player. The front of every case is at y = -0.011, as the PDA's is."""
-import bpy, json, math, os, sys, struct
+import bpy, bmesh, json, math, os, sys, struct
 import numpy as np
 from mathutils import Vector as V, Matrix
 F = -.011
@@ -165,7 +165,17 @@ def material(name, base, worn, edge=(.155, .145, .125), chips=.5, rough=.6, spec
     def grey(v): x = n("ShaderNodeCombineColor"); [L.new(v, x.inputs[i]) for i in range(3)]; return x.outputs[0]
     paint = n("ShaderNodeCombineColor"); paint.inputs[0].default_value = float(name in ("Case", "Bezel", "Shell"))        # what a metal finish takes the place of, and the letters on it
     if inked != 0.: L.new(inked, paint.inputs[1])
-    SOCK[m.name] = dict(paint=paint.outputs[0], color=c, spec=grey(sp), gloss=grey(gloss), em=em, bsdf=bsdf, out=o)
+    # The same part as bare metal. No skin of paint, no chips and no grime in patches: a mirror turns every unevenness into a blotch. Scratches are only lines in its sheen.
+    dip = 0.
+    for at, size, depth in DENTS if dents else ():
+        q = n("ShaderNodeVectorMath", operation="DISTANCE"); L.new(co, q.inputs[0]); q.inputs[1].default_value = at; dip = add(dip, mul(sub(1, n_map(q.outputs["Value"], 0, size)), depth * .8 * dents))
+    smooth = n("ShaderNodeBump"); smooth.inputs["Strength"].default_value = .60; smooth.inputs["Distance"].default_value = .00022; L.new(sub(0., dip), smooth.inputs["Height"])
+    turned = n("ShaderNodeBsdfPrincipled"); L.new(smooth.outputs[0], turned.inputs["Normal"])
+    # red: how open the place is, green: the brushing of the sheet along the case, about a half, less in scratches
+    def lines(*ways): return add(mul(noise(1, 2, ways[0]), .6), mul(noise(1, 2, ways[1]), .4))
+    end = n_map(math_("ABSOLUTE", nz.outputs[0]), .60, .80); brush = add(mul(lines((30, 3600, 3600), (70, 1500, 1500)), sub(1, end)), mul(lines((3600, 3600, 30), (1500, 1500, 70)), end))        # on the ends upwards, or it would be specks
+    sheen = n("ShaderNodeCombineColor"); L.new(sub(1, mul(n_map(cavity, .12, .85), .85)), sheen.inputs[0]); L.new(math_("SUBTRACT", brush, add(mul(fine, .18), mul(deep, .22)), clamp=True), sheen.inputs[1])
+    SOCK[m.name] = dict(paint=paint.outputs[0], color=c, spec=grey(sp), gloss=grey(gloss), sheen=sheen.outputs[0], em=em, bsdf=bsdf, metal=turned, out=o)
     return m
 SOCK, DECALS = {}, {}
 
@@ -179,8 +189,9 @@ def decals(front, back):
         inks[name] = bpy.data.materials.new("ink_" + name); inks[name].diffuse_color = (*c, 1)
     cd = bpy.data.cameras.new("dc"); cd.type = "ORTHO"; cd.ortho_scale = W; cam = bpy.data.objects.new("dc", cd); cam.location = (0, 0, 1); s2.collection.objects.link(cam); s2.camera = cam
     objs = []
+    arial = os.path.join(os.environ.get("WINDIR", ""), "Fonts", "arial.ttf"); font = bpy.data.fonts.load(arial) if os.path.exists(arial) else None      # Blender's own one has overlapping strokes in Р, Ь and Я, which it fills with holes
     def text(body, x, y, size, al="CENTER", ink="dark", turn=0):
-        cu = bpy.data.curves.new("t", "FONT"); cu.body = body; cu.size = size * 1.35; cu.align_x = al; cu.align_y = "CENTER"; cu.space_character = 1.12; cu.materials.append(inks[ink])
+        cu = bpy.data.curves.new("t", "FONT"); cu.body = body; cu.size = size * (1.35 if font is None else 1.72); cu.font = font or cu.font; cu.align_x = al; cu.align_y = "CENTER"; cu.space_character = 1.12; cu.materials.append(inks[ink])
         for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):      # bolder by laying copies side by side: the curve's own offset breaks letters such as В and З
             ob = bpy.data.objects.new("t", cu); ob.location = (x + dx*size*.014, y + dy*size*.014, 0); ob.rotation_euler.z = math.radians(turn); s2.collection.objects.link(ob); objs.append(ob)
     def shape(points, ink, z=0):
@@ -256,6 +267,33 @@ def part(name):
     """What is made from here on is this part."""
     global now
     now = name
+def compartment(slot, solids):
+    """The hole for the battery with its contacts, as in the PDA: the change of the battery and the batteries themselves are fitted to that one, see build_pda.py.
+    slot: its middle (x, z), width, height and depth from the back. solids: closed shapes that it goes through, by name, each with how much wider its hole is."""
+    x, z, w, h, deep = slot
+    for name, wider in solids.items():
+        ob = next(o for o in parts if o.name.split(".")[0] == "SM_" + name); ob.data.materials.append(DARK)
+        block("Cut", x, z, w + wider, h + wider, .0025 + wider * .3, D/2 + .004, D/2 - deep, .0004, DARK, 4); hole = parts.pop()
+        md = ob.modifiers.new("Slot", "BOOLEAN"); md.operation = "DIFFERENCE"; md.solver = "EXACT"; md.object = hole; md.material_mode = "TRANSFER"
+        bpy.context.view_layer.update(); hollow = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        ob.modifiers.clear(); ob.data = hollow; bpy.data.objects.remove(hole)
+        if "part" not in hollow.attributes: hollow.attributes.new("part", "INT", "FACE")
+    for sx in (-1, 1):
+        for dz in (-.0065, .0065): block(f"Contact_{sx}{dz}", x + sx*(w/2 - .0005), z + dz, .0014, .0080, .0005, D/2 - .0035, D/2 - .0125, .0003, STEEL, 2)
+
+RINGS = {}
+def under(name, x, z, w, h, s=-1, ring=False):
+    """Cuts a rectangle out of the front (s: -1) or the back (1) of a part, as a face of its own: what something else lies over needs next to no texture, and close() finds out
+    itself that nobody sees it. ring: what is left around it goes into the picture as four strips, because a ring would keep the room in its middle."""
+    ob = next(o for o in parts if o.name.split(".")[0] == "SM_" + name); bm = bmesh.new(); bm.from_mesh(ob.data); at = V((x, z))
+    if ring: RINGS[s] = (x, z, w, h)
+    def face():
+        fits = [f for f in bm.faces if f.normal.y * s > .99 and all(min(v.co[k] for v in f.verts) < at[i] < max(v.co[k] for v in f.verts) for i, k in enumerate((0, 2)))]; return max(fits, key=lambda f: f.calc_area())
+    for co, no in (((x - w/2, 0, z), (1, 0, 0)), ((x + w/2, 0, z), (1, 0, 0)), ((x, 0, z - h/2), (0, 0, 1)), ((x, 0, z + h/2), (0, 0, 1))):
+        f = face(); bmesh.ops.bisect_plane(bm, geom=[f, *f.edges, *f.verts], dist=1e-6, plane_co=co, plane_no=no)
+    f = face(); assert abs(f.calc_area() - w*h) < 1e-7, (name, f.calc_area(), w*h)
+    bm.to_mesh(ob.data); bm.free()
+
 def free(points):
     """Any outline, also one with hollows, as rounded() gives it."""
     p = [V(q) for q in points]; n = len(p); area = sum(p[i].x*p[(i+1) % n].y - p[(i+1) % n].x*p[i].y for i in range(n)); s = 1 if area > 0 else -1; way = []
@@ -266,6 +304,25 @@ def soft(points, times=2, by=.22):
     """The same outline with its corners cut again and again."""
     for _ in range(times): points = [tuple(V(p).lerp(V(q), t)) for p, q in zip(points, points[1:] + points[:1]) for t in (by, 1 - by)]
     return points
+
+def pack(me, visible):
+    """Lays all pieces out in the picture. There are over a thousand that nobody sees, and the gaps around them would take a third of it: those go into one small tile, close together."""
+    def lay(which, margin):
+        bpy.ops.object.mode_set(mode="OBJECT"); me.polygons.foreach_set("select", which); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="FACE")
+        bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=margin, margin_method="FRACTION", rotate=True); bpy.ops.object.mode_set(mode="OBJECT")
+    def read(): a = np.empty(len(me.loops)*2, np.float32); me.uv_layers.active.data.foreach_get("uv", a); return a.reshape(-1, 2)
+    total = 0; a = read()
+    for p in me.polygons:
+        if visible[p.index]: q = a[list(p.loop_indices)]; x, y = q.T; total += abs((x*np.roll(y, -1) - y*np.roll(x, -1)).sum()) / 2
+    side = .03 * (total / .7) ** .5; lay([not v for v in visible], .0005)
+    bm = bmesh.new(); bm.from_mesh(me); layer = bm.loops.layers.uv.active; tile = bm.faces.new([bm.verts.new((9 + x, 0, y)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))])          # holds the tile's place
+    for loop, (x, y) in zip(tile.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): loop[layer].uv = (-9 + x*side, y*side)
+    bm.to_mesh(me); bm.free(); lay([*visible, True], .0015); a = read(); tile = a[list(me.polygons[-1].loop_indices)]
+    low, wide = tile.min(0), tile.max(0) - tile.min(0); assert abs(wide[0] - wide[1]) < 1e-4, wide
+    for p in me.polygons:
+        if p.index < len(visible) and not visible[p.index]: i = list(p.loop_indices); a[i] = low + a[i] * wide
+    me.uv_layers.active.data.foreach_set("uv", a.ravel()); bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=list(bm.faces[-1].verts), context="VERTS"); bm.to_mesh(me); bm.free()
+    assert len(me.polygons) == len(visible); print("picture: tile of the hidden", np.round(low, 3), np.round(wide, 3))
 
 def close(pivots, layout, glass):
     """Joins it all, spreads the pictures over it, bakes them and writes the files. glass: how far in front the page is drawn, just before the case's own panel."""
@@ -282,19 +339,30 @@ def close(pivots, layout, glass):
     # Faces nobody can see (backs of parts, what lies under the glass) get next to no texture. A face is seen if a ray leaves the case.
     from mathutils.bvhtree import BVHTree
     g = GLASS - 1e-5; pts = [v.co.copy() for v in me.vertices] + [V((SX + a*(SW/2 - .0002), g, SZ + b_*(SH/2 - .0002))) for a, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    tree = BVHTree.FromPolygons(pts, [tuple(p.vertices) for p in me.polygons] + [tuple(range(len(pts) - 4, len(pts)))]); turn = [V((math.cos(i*2.4)*math.sqrt(1 - z*z), math.sin(i*2.4)*math.sqrt(1 - z*z), z)) for i, z in ((i, (i + .5) / 24) for i in range(24))]
+    lid = NAMES.index("Cover") if "Cover" in NAMES else -1; covers = [v.value == lid for v in me.attributes["part"].data]          # each seen as if the other was not there: the cover comes off
+    trees = [BVHTree.FromPolygons(pts, [tuple(p.vertices) for p, c in zip(me.polygons, covers) if c == k] + ([] if k else [tuple(range(len(pts) - 4, len(pts)))])) for k in ((False, True) if lid >= 0 else (False,))]; turn = [V((math.cos(i*2.4)*math.sqrt(1 - z*z), math.sin(i*2.4)*math.sqrt(1 - z*z), z)) for i, z in ((i, (i + .5) / 24) for i in range(24))]
     def seen(p):
-        q = p.normal.to_track_quat("Z", "Y"); ways = [q @ w for w in turn]
+        tree = trees[covers[p.index]]; q = p.normal.to_track_quat("Z", "Y"); ways = [q @ w for w in turn]
         c = [me.vertices[v].co for v in p.vertices]; more = [p.center.lerp(a.lerp(b, u), k) for a, b in zip(c, c[1:] + c[:1]) for u in (.2, .4, .6, .8) for k in (.35, .65, .95)] if p.area > 4e-6 else []    # a large face may show between two parts that cover its corners
         for at in [p.center] + [p.center.lerp(v, .96) for v in c] + more:
             if any(tree.ray_cast(at + p.normal * 2e-5, w)[0] is None for w in ways): return True
         return False
     visible = [seen(p) for p in me.polygons]; print("hidden faces", visible.count(False), "of", len(visible))
+    def rarely(p):
+        """The inside of the compartment and of its cover: dark, and only seen for a moment."""
+        c = p.center; return lid >= 0 and (p.normal.y < .5 if covers[p.index] and c.y < D/2 + .0001 else abs(c.x - SLOT[0]) < SLOT[2]/2 + 1e-4 and abs(c.z - SLOT[1]) < SLOT[3]/2 + 1e-4 and -.0050 < c.y < D/2 - 1e-4)
+    def page(p):
+        """The glass that the page is drawn over: only the item in the inventory shows it, and it is plain dark there."""
+        return p.normal.y < -.99 and all(abs(me.vertices[v].co.x - SX) < SW/2 and abs(me.vertices[v].co.z - SZ) < SH/2 and me.vertices[v].co.y < F - .001 for v in p.vertices)
     for p in me.polygons:
-        k = .02 if not visible[p.index] else 1.0 if p.normal.y < -.2 or p.normal.z > .5 else .75
+        k = .02 if not visible[p.index] else .1 if page(p) else .4 if rarely(p) else 1.0 if p.normal.y < -.2 or p.normal.z > .5 else .75
         if k < 1:
             for i in p.loop_indices: uv[i].uv *= k
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=.0025, rotate=True); bpy.ops.object.mode_set(mode="OBJECT")
+        side = -1 if p.normal.y < -.2 else 1 if p.normal.y > .2 else 0
+        if side in RINGS and visible[p.index] and not covers[p.index]:
+            x, z, w, h = RINGS[side]; c = p.center; strip = 1 if c.x < x - w/2 else 2 if c.x > x + w/2 else 3 if c.z < z - h/2 else 4 if c.z > z + h/2 else 0
+            for i in p.loop_indices: uv[i].uv.x += strip * 4
+    pack(me, visible)
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38)); wn = tab.modifiers.new("WN", "WEIGHTED_NORMAL"); wn.keep_sharp = True; wn.weight = 60
     for md in list(tab.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
     me = tab.data; me.calc_loop_triangles(); print("tris", len(me.loop_triangles), "size", [round(x, 4) for x in tab.dimensions])
@@ -302,6 +370,7 @@ def close(pivots, layout, glass):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, NAME + ".blend")); return
     sc.render.engine = "CYCLES"; cy = sc.cycles
     try:
+        if "cpu" in more: raise RuntimeError("asked for")                       # beside a running game
         pr = bpy.context.preferences.addons["cycles"].preferences
         for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
             try: pr.compute_device_type = kind
@@ -316,24 +385,39 @@ def close(pivots, layout, glass):
         img = bpy.data.images.new("bake_" + (what or kind), size, size, alpha=False, float_buffer=True); img.colorspace_settings.name = "Non-Color"; cy.samples = samples; sc.render.bake.margin = 12 * size // SIZE
         for m in me.materials:
             t = m.node_tree; s = SOCK[m.name]; tn = t.nodes.new("ShaderNodeTexImage"); tn.image = img; t.nodes.active = tn; s["node"] = tn
-            if what: t.links.new(s[what], s["em"].inputs[0]); t.links.new(s["em"].outputs[0], s["out"].inputs[0])
+            if what == "metal": t.links.new(s[what].outputs[0], s["out"].inputs[0])
+            elif what: t.links.new(s[what], s["em"].inputs[0]); t.links.new(s["em"].outputs[0], s["out"].inputs[0])
         bpy.ops.object.bake(type=kind)
         for m in me.materials: s = SOCK[m.name]; m.node_tree.nodes.remove(s["node"]); m.node_tree.links.new(s["bsdf"].outputs[0], s["out"].inputs[0])
         a = np.empty(size*size*4, np.float32); img.pixels.foreach_get(a); bpy.data.images.remove(img); return a.reshape(size, size, 4)
-    def fine_bake(kind, what, samples): a = bake(kind, what, samples, SIZE * 2); return a.reshape(SIZE, 2, SIZE, 2, 4).mean((1, 3))      # twice the size, then averaged: thin scratches stay whole
+    def fine_bake(kind, what, samples):
+        """Twice the size, then averaged: thin scratches stay whole. A picture of 8192 would take about 15 GB, so a large one is baked four times, moved by a quarter of a point: the same places, a quarter of the memory."""
+        if SIZE <= 2048 and "quarters" not in more: a = bake(kind, what, samples, SIZE * 2); return a.reshape(SIZE, 2, SIZE, 2, 4).mean((1, 3))
+        uv = me.uv_layers.active.data; rest = np.empty(len(uv)*2, np.float32); uv.foreach_get("uv", rest); total = 0
+        for x in (-.25, .25):
+            for y in (-.25, .25): uv.foreach_set("uv", (rest.reshape(-1, 2) + np.array((x, y), np.float32) / SIZE).ravel()); me.update(); total = total + bake(kind, what, samples) / 4; print("baked", kind, what, x, y, flush=True)
+        uv.foreach_set("uv", rest); me.update(); return total
     def save(name, rgba, srgb=False):
         rgba = np.clip(rgba, 0, 1).astype(np.float32); s = rgba.shape[0]
         if srgb: c = rgba[..., :3]; rgba[..., :3] = np.where(c <= .0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-6), 1/2.4) - .055)
         im = bpy.data.images.new(name, s, s, alpha=True); im.alpha_mode = "CHANNEL_PACKED"; im.colorspace_settings.name = "Non-Color"; im.pixels.foreach_set(rgba.ravel()); im.filepath_raw = os.path.join(out, name + ".png"); im.file_format = "PNG"; im.save(); return im
     if "finish" in more:                                                    # only which parts are paint, for the metal finishes
         p = fine_bake("EMIT", "paint", 4); save(PREFIX + "Finish", np.concatenate([p[..., :3], np.ones_like(p[..., :1])], -1))
+    elif "metal" in more:                                                   # the relief and the sheen of the metal finishes
+        normal = fine_bake("NORMAL", "metal", 4)[..., :3] * 2 - 1; normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), .2); one = np.ones_like(normal[..., :1])
+        save(PREFIX + "MetalRelief", np.concatenate([normal * .5 + .5, one], -1)); save(PREFIX + "MetalSheen", np.concatenate([fine_bake("EMIT", "sheen", 8)[..., :3], one], -1))
     else:
         color, spec, gloss, normal, ao = fine_bake("EMIT", "color", 12), fine_bake("EMIT", "spec", 12), fine_bake("EMIT", "gloss", 12), fine_bake("NORMAL", None, 12), bake("AO", None, 64)
+        if lid >= 0:                                                        # the inside is only lit with the cover off
+            def shift_cover(y):
+                for v in {v for p, c in zip(me.polygons, covers) if c for v in p.vertices}: me.vertices[v].co.y += y
+                me.update()
+            shift_cover(.3); ao = np.maximum(ao, bake("AO", None, 64) * .6); shift_cover(-.3)
         length = np.linalg.norm(normal[..., :3] * 2 - 1, axis=-1, keepdims=True); normal[..., :3] = np.where(length > .2, (normal[..., :3] * 2 - 1) / np.maximum(length, .2) * .5 + .5, normal[..., :3])
         occ = np.clip(ao[..., :1], 0, 1) ** .8
         save(PREFIX + "DiffuseSpec", np.concatenate([color[..., :3] * (.35 + .65 * occ), spec[..., :1]], -1), True)
         one = np.ones_like(occ); save(PREFIX + "Normal", np.concatenate([normal[..., :3], one], -1))
-        half = lambda a: a.reshape(SIZE//2, 2, SIZE//2, 2, -1).mean((1, 3)); small = half(normal[..., :3] * 2 - 1); small = small / np.maximum(np.linalg.norm(small, axis=-1, keepdims=True), .2) * .5 + .5; o1 = np.ones_like(small[..., :1]); save(PREFIX + "NormalPacked", np.concatenate([o1, small[..., 1:2], o1, small[..., 0:1]], -1))       # x in alpha, y in green: what the game's shaders read
+        half = lambda a: a if lid >= 0 else a.reshape(SIZE//2, 2, SIZE//2, 2, -1).mean((1, 3)); small = half(normal[..., :3] * 2 - 1); small = small / np.maximum(np.linalg.norm(small, axis=-1, keepdims=True), .2) * .5 + .5; o1 = np.ones_like(small[..., :1]); save(PREFIX + "NormalPacked", np.concatenate([o1, small[..., 1:2], o1, small[..., 0:1]], -1))       # x in alpha, y in green: what the game's shaders read
         save(PREFIX + "Gloss", np.concatenate([np.repeat(gloss[..., :1], 3, -1), one], -1)[::2, ::2])
 
     # ---------------------------------------------------------------- meshes for the mod: Unity axes (x, z, y), so the winding flips

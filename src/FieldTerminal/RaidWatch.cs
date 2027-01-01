@@ -33,7 +33,8 @@ internal sealed class RaidWatch(Player player)
     public void Step()
     {
         if (Time.time < _pauseUntil) return;
-        if (!Try(LookAround)) _pauseUntil = Time.time + 5f;
+        try { LookAround(); }
+        catch (Exception e) { Failed(e); _pauseUntil = Time.time + 5f; }
     }
 
     private void LookAround()
@@ -43,14 +44,14 @@ internal sealed class RaidWatch(Player player)
         while (quests != null && _quest < quests.Count)
         {
             int i = _quest++;
-            Try(() => Look(quests[i]));
+            try { Look(quests[i]); } catch (Exception e) { Failed(e); }
             if (_watch.Elapsed.TotalMilliseconds > MostMilliseconds) return;
         }
         AchievementsBook? book = player.AchievementsController?.AchievementsBook;
         while (book != null && _achievement < book.Count)
         {
             int i = _achievement++;
-            Try(() => Look(book[i]));
+            try { Look(book[i]); } catch (Exception e) { Failed(e); }
             if (_watch.Elapsed.TotalMilliseconds > MostMilliseconds) return;
         }
         if (quests == null) return; // the game is not ready yet, so nothing has really been looked at
@@ -71,7 +72,11 @@ internal sealed class RaidWatch(Player player)
         {
             if (!Notices.IsNews(part.Key, quest.IsConditionDone(part.Condition))) continue;
             string text = TaskPage.Plain(GameTasks.Known(part.Condition.FormattedDescription, part.Id));
-            if (text.Length == 0) continue; // no text in any language: not meant to be seen
+            if (text.Length == 0) // no text in any language: not meant to be seen
+            {
+                Plugin.Logger.LogInfo($"Finished, but it has no text, so it is not in the diary: {part.Key}");
+                continue;
+            }
             string title = task.Name.Length > 0 ? task.Name : _chapters.GetValueOrDefault(task.Id, "Task");
             Add(new Notice(NoticeKind.Subtask, part.Id, TaskPage.Plain(title), text, quest.Template?.TraderId ?? "", Seconds));
         }
@@ -120,18 +125,9 @@ internal sealed class RaidWatch(Player player)
         Plugin.Logger.LogInfo($"Finished: {notice.Kind}, {notice.Title}: {notice.Text}");
     }
 
-    private bool Try(Action look)
+    private void Failed(Exception e)
     {
-        try
-        {
-            look();
-            return true;
-        }
-        catch (Exception e)
-        {
-            if (!_reportedError) Plugin.Logger.LogWarning($"A task or achievement could not be watched: {e}");
-            _reportedError = true;
-            return false;
-        }
+        if (!_reportedError) Plugin.Logger.LogWarning($"A task or achievement could not be watched: {e}");
+        _reportedError = true;
     }
 }

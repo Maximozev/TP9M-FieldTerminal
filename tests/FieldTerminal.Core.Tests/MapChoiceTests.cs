@@ -34,11 +34,11 @@ internal static class MapChoiceTests
         test("names on the map get smaller zoomed out, in steps, and do not flicker between two", () =>
         {
             void Near(float a, float b) => True(Math.Abs(a - b) < 0.001f, $"{a} is {b}");
-            Near(NameShrink.Of(1f), 1f); Near(NameShrink.Of(0.55f, 0.6f), 1f); Near(NameShrink.Of(0f), 0.55f); Near(NameShrink.Of(null, 0.7f), 0.7f);
+            Near(NameShrink.Of(1f), 1f); Near(NameShrink.Of(0.9f, 0.6f), 1f); Near(NameShrink.Of(0f), 0.5f); True(NameShrink.Of(0.45f) <= 0.76f, "clearly smaller at half zoom"); Near(NameShrink.Of(null, 0.7f), 0.7f);
             float size = 1f;
             var seen = new HashSet<float>();
             for (float zoom = 1f; zoom >= 0f; zoom -= 0.001f) seen.Add(size = NameShrink.Of(zoom, size));
-            True(seen.Count <= 10, $"{seen.Count} sizes");
+            True(seen.Count <= 11, $"{seen.Count} sizes");
             float there = NameShrink.Of(0.3f, 1f);
             Near(NameShrink.Of(0.31f, there), there); Near(NameShrink.Of(0.29f, there), there);
         });
@@ -68,6 +68,8 @@ internal static class MapChoiceTests
             Same("5 6 7 8 9", string.Join(" ", c.Shown)); Same(7, c.Index);
             True(c.ScrollTo(1f), "to the end"); Same("9 10 11 12 13", string.Join(" ", c.Shown)); Same(9, c.Index); Same(1f, c.Place);
             True(!c.ScrollTo(1f), "nothing more"); True(c.ScrollTo(0f), "to the top"); Same(8, c.Index);
+            c.Pick(6); True(c.Scroll(1), "the wheel moves the page"); Same("5 6 7 8 9", string.Join(" ", c.Shown)); Same(6, c.Index); Same(1, c.First); Same(5, c.At(c.First));
+            c.Scroll(1); c.Scroll(1); Same("7 8 9 10 11", string.Join(" ", c.Shown)); Same(7, c.Index); True(c.Scroll(9), "to the end"); True(!c.Scroll(1), "and no further"); Same("Loot", c.Group); Same(10, c.Count); c.Scroll(-20); Same(0, c.First);
             c.Pick(13); c.Move(1); Same("Reset", c.Section); Same("14", string.Join(" ", c.Shown)); Same(1f, c.Size);
             c.Move(-1); Same("9 10 11 12 13", string.Join(" ", c.Shown));
         });

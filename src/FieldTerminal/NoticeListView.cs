@@ -40,7 +40,7 @@ internal sealed class NoticeListView
         _width = width - 2f * Side;
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
-        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _emptyHint = screen.Note(panel, 0f, height / 2f - 2f, width, 40f, 12.5f, Palette.Ash, TextAlignmentOptions.Top);
         _scroll = new PageScroll(_content, height, before?._scroll);
     }
 
@@ -58,7 +58,7 @@ internal sealed class NoticeListView
             _notices = notices.Where(n => n.Kind == NoticeKind.Achievement ? achievements : objectives).ToList();
             _filled = state;
             PdaScreen.Set(_empty, notices.Count > 0 ? "Nothing to show" : "Nothing finished yet");
-            PdaScreen.Set(_emptyHint, notices.Count > 0 ? "The buttons above hide it." : "Achievements and objectives you finish in this raid show up here.");
+            PdaScreen.Set(_emptyHint, notices.Count > 0 ? "The buttons above hide it." : "What you finish in this raid shows up here.");
         }
         Count = _notices.Count;
         if (changed) Fill();
@@ -121,6 +121,7 @@ internal sealed class NoticeListView
         RectTransform root = PdaScreen.Place(_content, 0f, 0f, _width, 10f);
         Image back = PdaScreen.Box(root, 0f, 0f, _width, 10f, Palette.Raised), picture = PdaScreen.Box(root, 4f, 4f, Face, Face, Palette.Ink);
         _screen.Skin.Edge(back);
+        _screen.Skin.Round(back);
         TextMeshProUGUI title = _screen.Text(root, Left, 20f, _width - Left - 8f, 20f, 15.5f, Palette.Text, TextAlignmentOptions.Left);
         title.overflowMode = TextOverflowModes.Ellipsis;
         TextMeshProUGUI text = _screen.Text(root, Left, 41f, 10f, 10f, 13f, Palette.Soft, TextAlignmentOptions.TopLeft);

@@ -33,6 +33,8 @@ internal sealed class PowerView
 
     /// <summary>Nothing of the page is to be seen.</summary>
     public bool IsDark => _dark >= 1f;
+    /// <summary>How much of the page is to be seen, 0 to 1.</summary>
+    public float Lit => 1f - Mathf.Clamp01(_dark);
 
     /// <summary>Returns true while something changes.</summary>
     public bool Show(ScreenState state, float progress)

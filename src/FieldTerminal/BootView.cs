@@ -57,12 +57,14 @@ internal sealed class BootView
     }
 
     /// <summary>The boot screen gives the page free: each to its own side.</summary>
-    private void Open(PdaInterface kind, float ease)
+    private void Open(PdaStyle kind, float ease)
     {
         switch (kind)
         {
-            case PdaInterface.Handheld: _page!.gameObject.SetActive(ease < 0.5f); break;                 // is simply gone
-            case PdaInterface.Field: _page!.sizeDelta = new Vector2(W, H * (1f - ease)); break;          // rolls up
+            case PdaStyle.Handheld: _page!.gameObject.SetActive(ease < 0.5f); break;                 // is simply gone
+            case PdaStyle.Field: _page!.sizeDelta = new Vector2(W, H * (1f - ease)); break;          // rolls up
+            case PdaStyle.Console: _page!.gameObject.SetActive(false); break;
+            case PdaStyle.Slate: _page!.anchoredPosition = new Vector2(0f, H * ease); break;             // slides up, like a sheet
             default: _page!.sizeDelta = new Vector2(W * (1f - ease), H); break;
         }
     }
@@ -80,7 +82,7 @@ internal sealed class BootView
         Clear();
         _page = PdaScreen.Box(_root, 0f, 0f, W, H, screen.Skin.IsHandheld ? Palette.Panel : Palette.Ink).rectTransform;
         _page.gameObject.AddComponent<RectMask2D>();
-        _load = screen.Skin.Kind switch { PdaInterface.Handheld => Handheld(screen), PdaInterface.Field => Field(screen), _ => Zone(screen) };
+        _load = screen.Skin.Kind switch { PdaStyle.Handheld => Handheld(screen), PdaStyle.Field => Field(screen), PdaStyle.Command => Command(screen), PdaStyle.Slate => Slate(screen), PdaStyle.Console => Console(screen), _ => Zone(screen) };
     }
 
     private static float Between(float part, float from, float to) => Mathf.Clamp01((part - from) / (to - from));
@@ -98,15 +100,89 @@ internal sealed class BootView
         {
             name.alpha = Between(part, 0f, 0.16f);
             what.alpha = Between(part, 0.08f, 0.24f);
-            float done = Between(part, 0.15f, 0.9f);
-            // It loads in jerks, as such things do.
-            done = Mathf.Lerp(done, Mathf.Floor(done * 6f) / 6f, 0.6f);
-            fill.rectTransform.sizeDelta = new Vector2(wide * done, 2.4f);
+            fill.rectTransform.sizeDelta = new Vector2(wide * Reboot.Bar(part), 2.4f);
             PdaScreen.Set(step, part < 0.12f ? "" : steps[Math.Min(steps.Length - 1, (int)(Between(part, 0.12f, 0.95f) * steps.Length))]);
         };
     }
 
-    /// <summary>A grey box with blocks that run through it.</summary>
+    /// <summary>The lines of a map sheet are drawn, then its title block is filled in.</summary>
+    private Action<float> Command(PdaScreen screen)
+    {
+        const float cell = 36f;
+        var across = new List<Image>();
+        var down = new List<Image>();
+        for (float y = cell / 2f; y < H; y += cell) across.Add(PdaScreen.Box(_page!, 0f, y, 0f, 0.8f, Palette.Line));
+        for (float x = cell / 2f; x < W; x += cell) down.Add(PdaScreen.Box(_page!, x, 0f, 0.8f, 0f, Palette.Line));
+        const float wide = 236f, high = 104f, left = (W - wide) / 2f, top = Middle - high / 2f;
+        Image block = PdaScreen.Box(_page!, left, top, wide, high, Palette.Case);
+        Skin.Lines(block.transform, Palette.Edge, Palette.Edge, 1f);
+        PdaScreen.Box(block.transform, 0f, 38f, wide, 1f, Palette.Edge);
+        PdaScreen.Box(block.transform, 0f, 72f, wide, 1f, Palette.Edge);
+        screen.Text(block.transform, 12f, 3f, 150f, 33f, 25f, Palette.Text, TextAlignmentOptions.Left, "TP-9M2");
+        screen.Text(block.transform, wide - 92f, 3f, 80f, 33f, 13f, Palette.Accent, TextAlignmentOptions.Right, "Command");
+        TextMeshProUGUI step = screen.Text(block.transform, 12f, 39f, wide - 24f, 32f, 13f, Palette.Soft, TextAlignmentOptions.Left);
+        PdaScreen.Box(block.transform, 12f, 84f, wide - 24f, 8f, Palette.Line);
+        Image fill = PdaScreen.Box(block.transform, 12f, 84f, 0f, 8f, Palette.Accent);
+        string[] steps = ["Drawing the map sheet", "Finding the position", "Marking the tasks", "Ready"];
+        return part =>
+        {
+            for (int i = 0; i < across.Count; i++) across[i].rectTransform.sizeDelta = new Vector2(W * Between(part, i * 0.02f, 0.2f + i * 0.02f), 0.8f);
+            for (int i = 0; i < down.Count; i++) down[i].rectTransform.sizeDelta = new Vector2(0.8f, H * Between(part, 0.05f + i * 0.015f, 0.22f + i * 0.015f));
+            block.gameObject.SetActive(part > 0.2f);
+            fill.rectTransform.sizeDelta = new Vector2((wide - 24f) * Reboot.Bar(part), 8f);
+            PdaScreen.Set(step, steps[Math.Min(steps.Length - 1, (int)(Between(part, 0.2f, 0.95f) * steps.Length))]);
+        };
+    }
+
+    /// <summary>Four tiles that appear one after the other, and dots that run below them.</summary>
+    private Action<float> Slate(PdaScreen screen)
+    {
+        const float tile = 25f, gap = 5f, side = 2f * tile + gap;
+        float left = (W - side) / 2f, top = Middle - 62f;
+        Color[] colours = [Palette.Accent, Palette.Edge, Palette.Edge, Palette.Accent];
+        Image[] tiles = [.. Enumerable.Range(0, 4).Select(i => PdaScreen.Box(_page!, left + i % 2 * (tile + gap), top + i / 2 * (tile + gap), tile, tile, colours[i]))];
+        foreach (Image one in tiles) screen.Skin.Round(one);
+        TextMeshProUGUI name = screen.Text(_page!, 0f, Middle + 8f, W, 30f, 24f, Palette.Text, TextAlignmentOptions.Center, "TP-9M2");
+        const int dots = 5;
+        Image[] dot = [.. Enumerable.Range(0, dots).Select(i => PdaScreen.Box(_page!, W / 2f + (i - (dots - 1) / 2f) * 14f - 3f, Middle + 56f, 6f, 6f, Palette.Accent))];
+        foreach (Image one in dot) screen.Skin.Round(one, null, 3f);
+        return part =>
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                float open = Between(part, i * 0.07f, 0.16f + i * 0.07f), size = tile * open * (2f - open);
+                tiles[i].rectTransform.sizeDelta = new Vector2(size, size);
+                tiles[i].rectTransform.anchoredPosition = new Vector2(left + i % 2 * (tile + gap) + (tile - size) / 2f, -(top + i / 2 * (tile + gap) + (tile - size) / 2f));
+                Skin.Show(tiles[i], size > 10f);
+            }
+            name.alpha = Between(part, 0.28f, 0.45f);
+            for (int i = 0; i < dots; i++)
+            {
+                Skin.Show(dot[i], part > 0.35f);
+                dot[i].color = Reboot.Bar(part) * dots > i ? Palette.Accent : Palette.Line;
+            }
+        };
+    }
+
+    /// <summary>What a computer says while it starts, line after line.</summary>
+    private Action<float> Console(PdaScreen screen)
+    {
+        (string What, string Is)[] lines = [("TP-9M2 console", ""), ("memory", "ok"), ("battery", "ok"), ("display", "ok"), ("receiver", "ok"), ("map", "loaded"), ("tasks", "loaded"), ("diary", "loaded"), ("start pages", "")];
+        const float row = 17f, left = 16f;
+        (TextMeshProUGUI What, TextMeshProUGUI Is)[] rows = [.. lines.Select((line, i) => (screen.Text(_page!, left, 18f + i * row, 200f, row, 13f, i == 0 ? Palette.Accent : Palette.Text, TextAlignmentOptions.Left, line.What),
+            screen.Text(_page!, left + 150f, 18f + i * row, 100f, row, 13f, Palette.Green, TextAlignmentOptions.Left, line.Is)))];
+        Image cursor = PdaScreen.Box(_page!, left, 0f, 7f, 12f, Palette.Accent);
+        return part =>
+        {
+            float at = Between(part, 0.04f, 0.92f) * rows.Length;
+            int last = Math.Min(rows.Length - 1, (int)at);
+            for (int i = 0; i < rows.Length; i++) (rows[i].What.enabled, rows[i].Is.enabled) = (at > 0f && i <= last, i < last || at - i > 0.6f);
+            cursor.rectTransform.anchoredPosition = new Vector2(left, -(18f + (last + 1) * row + 2.5f));
+            cursor.enabled = part * 16f % 2f < 1.2f;
+        };
+    }
+
+    /// <summary>A grey box with a row of blocks that fills from one block into the next.</summary>
     private Action<float> Handheld(PdaScreen screen)
     {
         const float wide = 232f, high = 122f, blocks = 14f;
@@ -129,9 +205,8 @@ internal sealed class BootView
         string[] steps = ["Loading the map", "Loading your tasks", "Loading your settings"];
         return part =>
         {
-            float done = Between(part, 0.06f, 0.92f);
-            int count = (int)(done * blocks + 0.01f);
-            for (int i = 0; i < full.Length; i++) full[i].enabled = i < count;
+            float done = Reboot.Bar(part);
+            for (int i = 0; i < full.Length; i++) full[i].rectTransform.sizeDelta = new Vector2((each - 1.8f) * Mathf.Clamp01(done * blocks - i), 12f);
             PdaScreen.Set(step, steps[Math.Min(steps.Length - 1, (int)(done * steps.Length))]);
         };
     }
@@ -172,7 +247,7 @@ internal sealed class BootView
                 rows[i].Name.enabled = at > 0f;
                 PdaScreen.Set(rows[i].Is, at >= 1f ? "Ready" : at > 0f ? "..." : "");
             }
-            line.rectTransform.sizeDelta = new Vector2(W * Between(part, 0.05f, 0.92f), 5f);
+            line.rectTransform.sizeDelta = new Vector2(W * Reboot.Bar(part), 5f);
         };
     }
 }

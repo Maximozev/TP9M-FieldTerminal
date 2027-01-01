@@ -14,6 +14,7 @@ internal sealed class SatelliteOptions
     private readonly ConfigEntry<bool>[] _kinds = new ConfigEntry<bool>[SatelliteChoice.Kinds], _extras = new ConfigEntry<bool>[SatelliteChoice.Extras];
     private readonly ConfigEntry<SatelliteWorth> _worth;
     private readonly ConfigEntry<float> _marks, _names;
+    private readonly ConfigEntry<bool> _shrink;
     private readonly List<PdaOption> _options = [];
 
     public readonly ConfigEntry<SatelliteTurn> Turn;
@@ -29,7 +30,7 @@ internal sealed class SatelliteOptions
     public SatelliteOptions(ConfigFile c)
     {
         static AcceptableValueRange<float> Range(float least, float most) => new(least, most);
-        _show = c.Bind(Main, "Show", SatellitePreset.Navigation, "What is on the map. Navigation: you, your team, exits, transits, quests and airdrops. Loot: also loot, containers and doors you have keys for. Everything: all of it, enemies too. Own: what you switch on and off yourself. Changing a single switch goes to Own.");
+        _show = c.Bind(Main, "Show", SatellitePreset.Navigation, Settings.Inside("What is on the map. Navigation: you, your team, exits, transits, quests and airdrops. Loot: also loot, containers and doors you have keys for. Everything: all of it, enemies too. Own: what you switch on and off yourself. Changing a single switch goes to Own."));
         Turn = c.Bind(Main, "Which way is up", SatelliteTurn.NorthUp, Settings.Inside("North up: the map stays still and your arrow turns. With me: the map turns, and up is where you look."));
         ZoomIndoors = c.Bind(Main, "Closer indoors", true, Settings.Inside("Zooms in when you go into a building and back out when you leave it."));
         Floor = c.Bind(Main, "Floor", SatelliteFloor.MyFloor, Settings.Inside("Which floor of the building you are in is shown. When you are outside, a chosen floor is that of the building in the middle of the map."));
@@ -37,6 +38,7 @@ internal sealed class SatelliteOptions
         Brightness = c.Bind(Main, "Brightness", 1f, Settings.Inside("How bright the photographs are.", Range(0.5f, 1.8f)));
         _marks = c.Bind(Main, "Size of signs", 1f, Settings.Inside("Size of everything drawn on the map.", Range(0.6f, 1.8f)));
         _names = c.Bind(Main, "Size of names", 1f, Settings.Inside("Size of the letters on the map.", Range(0.7f, 1.6f)));
+        _shrink = c.Bind(Main, "Smaller when zoomed out", true, Settings.Inside("Signs and names get smaller the further the map is zoomed out, so that they do not cover each other."));
         Pace = c.Bind(Main, "Movement", SatellitePace.Normal, Settings.Inside("How often the map moves on: 8, 15 or 30 times a second. Fewer is easier on slow computers."));
         _worth = c.Bind(Loot, "Least value", SatelliteWorth.From50k, Settings.Inside("Loot and containers worth less than this are left out. Things on your wishlist are always shown."));
 
@@ -46,6 +48,7 @@ internal sealed class SatelliteOptions
         Number(Main, "Light around a floor", Around, 0.1f, 1f);
         _options.Add(PdaOption.Switch(Tab(Main), "Closer indoors", () => ZoomIndoors.Value, v => ZoomIndoors.Value = v));
         Number(Main, "Brightness", Brightness, 0.5f, 1.8f);
+        _options.Add(PdaOption.Switch(Tab(Main), "Smaller when zoomed out", () => _shrink.Value, v => _shrink.Value = v));
         Number(Main, "Size of signs", _marks, 0.6f, 1.8f);
         Number(Main, "Size of names", _names, 0.7f, 1.6f);
         _options.Add(PdaOption.Choice(Tab(Main), "Movement", () => Pace.Value, v => Pace.Value = v));
@@ -93,7 +96,7 @@ internal sealed class SatelliteOptions
         Extra(Loot, MapExtra.WishesOnly, "Wishlist only", "Only what is on your wishlist or needed for a quest.");
         Extra(Loot, MapExtra.LootNames, "Names and values", "What it is and what it is worth.");
 
-        foreach (ConfigEntryBase one in (ConfigEntryBase[])[_show, _worth, _marks, _names, .. _kinds, .. _extras]) Watch(one);
+        foreach (ConfigEntryBase one in (ConfigEntryBase[])[_show, _worth, _marks, _names, _shrink, .. _kinds, .. _extras]) Watch(one);
         Read();
     }
 
@@ -113,7 +116,7 @@ internal sealed class SatelliteOptions
     private void Read()
     {
         if (_isCopying) return;
-        var now = new SatelliteChoice { LeastWorth = SatelliteChoice.Roubles(_worth.Value), MarkSize = _marks.Value, NameSize = _names.Value };
+        var now = new SatelliteChoice { LeastWorth = SatelliteChoice.Roubles(_worth.Value), MarkSize = _marks.Value, NameSize = _names.Value, Shrinks = _shrink.Value };
         for (int i = 0; i < _kinds.Length; i++) now[(SatelliteKind)i] = Has((SatelliteKind)i);
         for (int i = 0; i < _extras.Length; i++) now[(MapExtra)i] = Has((MapExtra)i);
         Choice = now;

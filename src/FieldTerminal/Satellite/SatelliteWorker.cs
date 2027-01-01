@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
-using FieldTerminal.Core;
 using FieldTerminal.Core.Satellite;
 
 namespace FieldTerminal;

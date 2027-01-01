@@ -125,6 +125,11 @@ public sealed class PosePlayer
     public Pose Current { get; private set; }
     public bool DeviceVisible { get; private set; }
 
+    /// <summary>On its way out it stays below, in the hand, for as long as this is set. Once it is coming up this changes nothing.</summary>
+    public bool Waits { get; set; }
+
+    public bool IsWaiting => Waits && Phase == PosePhase.Drawing && _time == _grabTime;
+
     /// <summary>Seconds into taking out or putting away.</summary>
     public float Seconds => _time;
 
@@ -267,7 +272,7 @@ public sealed class PosePlayer
         switch (Phase)
         {
             case PosePhase.Drawing:
-                _time += deltaTime;
+                _time = Waits && _time <= _grabTime ? Math.Min(_time + deltaTime, _grabTime) : _time + deltaTime;
                 if (_time >= _draw.Duration)
                 {
                     Phase = PosePhase.Holding;

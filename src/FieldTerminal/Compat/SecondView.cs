@@ -15,7 +15,7 @@ namespace FieldTerminal.Compat;
 
 /// <summary>
 /// The game draws the sky, the light from all sides, grass, bushes and distant shadows for two cameras only: the player's own and that of a scope. While the PDA's camera
-/// is open the PDA is in both hands, so no scope can be looked through, and the PDA's camera takes the scope's place. Closing it puts everything back as it was.
+/// is open the PDA is in both hands or beside a pistol that has none, so no scope can be looked through, and the PDA's camera takes the scope's place. Closing it puts everything back as it was.
 /// </summary>
 /// <param name="without">What it does without, a place in Steps.</param>
 internal sealed class SecondView(Camera camera, int without)
@@ -31,7 +31,8 @@ internal sealed class SecondView(Camera camera, int without)
 
     private readonly record struct Plants(GPUInstancerManager Manager, Camera Before, GPUInstancerHiZOcclusionGenerator? Hidden, bool Hides);
     private readonly List<Plants> _plants = [];
-    private DistantShadow[] _shadows = [];
+    private DistantShadow[] _shadows = [], _knownShadows = [];
+    private AmbientLight[] _knownLights = [];
     private OpticCameraManager? _manager;
     private Camera? _scope;
     private bool _lent;
@@ -42,6 +43,16 @@ internal sealed class SecondView(Camera camera, int without)
     private bool OwnMist => without == 2;
     private bool NoMist => without == 3;
     private bool Bare => without >= 4;
+
+    /// <summary>
+    /// Looking through a whole map takes a tenth of a second, and opening and closing the camera each did it. It is done once while the raid is loading, and again
+    /// only when nothing was found or something of it is gone.
+    /// </summary>
+    private static T[] Known<T>(ref T[] known) where T : Component
+    {
+        if (known.Length == 0 || Array.Exists(known, one => one == null)) known = UnityEngine.Object.FindObjectsOfType<T>();
+        return Array.FindAll(known, one => one.gameObject.activeInHierarchy);
+    }
 
     /// <returns>What has been joined, for the log.</returns>
     public string Enter()
@@ -63,7 +74,7 @@ internal sealed class SecondView(Camera camera, int without)
             manager.isOcclusionCulling = false;
             manager.cameraData.SetCamera(camera);
         }
-        _shadows = UnityEngine.Object.FindObjectsOfType<DistantShadow>();
+        _shadows = Known(ref _knownShadows);
         LensEnd end = camera.GetComponent<LensEnd>() is { } there && there != null ? there : camera.gameObject.AddComponent<LensEnd>();
         end.Over = Over;
         foreach (DistantShadow shadow in _shadows) Cast(shadow, camera);
@@ -159,7 +170,7 @@ internal sealed class SecondView(Camera camera, int without)
         foreach (DistantShadow shadow in _shadows) if (shadow != null && ShadowCamera(shadow) == camera) Cast(shadow, null);
         _shadows = [];
         if (camera != null)
-            foreach (AmbientLight light in UnityEngine.Object.FindObjectsOfType<AmbientLight>())
+            foreach (AmbientLight light in Known(ref _knownLights))
             {
                 if (!LitCameras(light).TryGetValue(camera, out AmbientLight.CamSettings lit)) continue;
                 camera.RemoveCommandBuffer(CameraEvent.BeforeLighting, lit.CbStencil);
@@ -175,6 +186,8 @@ internal sealed class SecondView(Camera camera, int without)
 #else
     private RenderStack? _stack;
     private CameraRenderer? _own, _scopes;
+    /// <summary>What draws for this camera. Null: it has not joined.</summary>
+    public CameraRenderer? Own => _in ? _own : null;
     // Two parts of the game keep one entry for each kind of camera, and a second of that kind would throw out the first.
     private RenderStackStructure.SnowStructure.SnowRenderer? _ownSnow, _scopeSnow;
     private HiZGpuCullingRenderer? _ownHidden, _scopeHidden;
@@ -262,6 +275,8 @@ internal sealed class SecondView(Camera camera, int without)
         for (int i = all.Count - 1; i >= 0; i--) if (all[i]?.Buffer is not { } buffer || buffer.m_Ptr == IntPtr.Zero) all.RemoveAt(i);
     }
 
+    private static InjectionPoint[] _points = [];
+
     private static void Each(CameraRenderer renderer, Action<OrderedBufferCollection> what)
     {
         try
@@ -269,7 +284,9 @@ internal sealed class SecondView(Camera camera, int without)
             if (renderer._context?._renderOrderManager?._map is not { } map) return;
             // Several places in the order share one collection.
             var seen = new HashSet<IntPtr>();
-            foreach (InjectionPoint point in Resources.FindObjectsOfTypeAll<InjectionPoint>())
+            // Looking through everything that is loaded takes long. Only when the camera has a place that is not known yet.
+            if (_points.Count(point => point != null && map.ContainsKey(point)) != map.Count) _points = Resources.FindObjectsOfTypeAll<InjectionPoint>();
+            foreach (InjectionPoint point in _points)
                 if (point != null && map.ContainsKey(point) && map[point] is { } work && seen.Add(work.Pointer)) what(work);
         }
         catch (Exception e) { Plugin.Logger.LogWarning($"What other mods draw for a camera could not be looked after: {e.Message}"); }

@@ -42,6 +42,12 @@ internal sealed class Hands(Player player)
             || now.TryCast<Player.FirearmController.FoldStockOperation>() != null;
     }
 
+    /// <summary>Closes the inventory as its key does. Only when it is open: the game would open it otherwise.</summary>
+    public void CloseInventory()
+    {
+        if (player.IsInventoryOpened) player.GetComponent<GamePlayerOwner>()?.CloseInventoryIfOpen();
+    }
+
     private float _loadsSince = -1f;
 
     /// <summary>Before this a loaded magazine has just been put back, and more may follow. Whoever loads it takes the weapon back himself.</summary>
@@ -67,9 +73,37 @@ internal sealed class Hands(Player player)
         return caliber == "9x18PMM" ? "9x18PM" : caliber; // the cartridges of both have the same name
     }
 
+    /// <summary>
+    /// The weapon may come back into the hands. The game does that with the inventory open as well, after a med for example. Only a magazine that is
+    /// being loaded there would be broken off.
+    /// </summary>
+    public bool MayRestore(PlayerContext now) => !now.LongAction || player.IsInventoryOpened && !IsClimbing && player.InventoryController?.TryCast<Player.PlayerInventoryController>()?._loadProcess == null;
+
     public bool AreEmpty => Held() == null;
 
     public bool HaveWeapon => player.HandsController?.TryCast<Player.FirearmController>() != null;
+
+    /// <summary>The arms are used up, by whatever it was.</summary>
+    public bool AreTired => player.Physical?.HandsStamina is { ForceMode: false } arms && arms.Current < ArmStrain.Tired;
+
+    /// <summary>Of what is in the hands, with all that is on it.</summary>
+    public float Weight => Held()?.TotalWeight ?? 0f;
+
+    /// <summary>Takes from the game's own strength of the arms, so its sign shows it, the gun sways and it comes back as after aiming.</summary>
+    /// <returns>False: nothing is left.</returns>
+    public bool Strain(float weight, float dt)
+    {
+        // ForceMode: something keeps the player from getting tired at all.
+        if (player.Physical?.HandsStamina is not { ForceMode: false } arms) return true;
+        int before = (int)arms.Current;
+        arms.Current = Mathf.Max(0f, arms.Current - ArmStrain.PerSecond(weight, player.Pose == EPlayerPose.Duck, player.Pose == EPlayerPose.Prone) * arms.Multiplier * dt);
+        arms.DisableRestoration = Mathf.Max(arms.DisableRestoration, Time.time + 1f);
+        if ((int)arms.Current != before) arms.InvokeChangedAction();
+        return arms.Current > 0f;
+    }
+
+    /// <summary>At a machine gun that stands there. It needs both hands.</summary>
+    public bool IsStationary => player.CurrentStateName == EPlayerState.Stationary;
 
     /// <summary>Going over something, with the left hand on it.</summary>
     public bool IsVaulting => player.CurrentStateName == EPlayerState.ClimbOver;
@@ -100,7 +134,14 @@ internal sealed class Hands(Player player)
     public void Empty()
     {
         Item? held = Held();
-        if (held == null) return;
+        if (held == null)
+        {
+            // The weapon was still on its way back. Without this nothing was given back later, and the hands stayed empty for good.
+            _stowed ??= player.LastEquippedWeaponOrKnifeItem;
+            // One that the game has been asked for but does not show yet would come up over the PDA.
+            if (IsChanging) player.SetEmptyHands(null!);
+            return;
+        }
         _stowed = held;
         StopInspecting();
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -165,15 +206,34 @@ internal sealed class Hands(Player player)
     /// </summary>
     public bool Restore()
     {
+        Returns = false;
         if (_stowed == null) return true;
         Item? held = Held();
         if (held != null && held.Pointer == _stowed.Pointer) return false;
+        // While the game still puts something away it can lose what it is asked for.
+        if (held == null && IsChanging) return false;
         _stowed = null;
         if (held != null) return true;
         ActionLog.Did("weapon taken back into the hands");
         player.TrySetLastEquippedWeapon(true);
-        return true;
+        return Returns = true;
     }
+
+    /// <summary>The game is busy with a change of what is in the hands.</summary>
+    private bool IsChanging => player.ProcessStatus != Player.EProcessStatus.None;
+
+    /// <summary>The game was asked for the weapon, is not busy with it, and still there is nothing in the hands.</summary>
+    public bool IsMissing => AreEmpty && !IsChanging;
+
+    /// <summary>Asks once more for the weapon that did not come.</summary>
+    public void AskAgain()
+    {
+        ActionLog.Did("the weapon did not come, asked for it again");
+        player.TrySetLastEquippedWeapon(true);
+    }
+
+    /// <summary>The last Restore has asked the game for a weapon, so one is on its way into the hands.</summary>
+    public bool Returns { get; private set; }
 
     private Item? Held()
     {

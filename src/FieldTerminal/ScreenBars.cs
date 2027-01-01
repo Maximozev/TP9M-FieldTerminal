@@ -11,7 +11,8 @@ namespace FieldTerminal;
 /// <param name="Moved">The map is not where the player is.</param>
 /// <param name="Battery">Whole percent. Null: none that counts.</param>
 /// <param name="Blinks">Its sign blinks, and this is the moment without it.</param>
-internal readonly record struct PageState(string Message, string Note, bool TwoHands, string Place, string Who, float? Zoom, bool Moved, int? Battery = null, bool Blinks = false);
+/// <param name="IsLook">It is only out for as long as its key is held.</param>
+internal readonly record struct PageState(string Message, string Note, bool TwoHands, string Place, string Who, float? Zoom, bool Moved, int? Battery = null, bool Blinks = false, bool IsLook = false);
 
 /// <summary>How much is left in the battery, beside the clock and a little higher than its digits: a thin frame with a bar in it, or a solid one with a number.</summary>
 internal sealed class BatterySign
@@ -89,7 +90,7 @@ internal sealed class BatterySign
 internal sealed class ContextBar
 {
     private const float Size = 11.5f;
-    private readonly SegmentBar _segments;
+    private readonly SegmentBar _segments, _end;
     private readonly TextMeshProUGUI _title, _side, _initial;
     private readonly Image _face, _back;
     private readonly float _x, _width, _height;
@@ -109,6 +110,7 @@ internal sealed class ContextBar
         _side = screen.Text(canvas, x + width - 130f, y, 128f, height, Size, Palette.Ash, TextAlignmentOptions.Right);
         // On a layer of its own: its buttons are made later, and would lie over the pointer.
         _segments = new SegmentBar(screen, PdaScreen.Place(canvas, 0f, 0f, PdaScreen.PageWidth, PdaScreen.PageHeight), x, y, height, width);
+        _end = new SegmentBar(screen, PdaScreen.Place(canvas, 0f, 0f, PdaScreen.PageWidth, PdaScreen.PageHeight), x, y, height, width) { AtRight = true };
         screen.Buttons.Add(new ScreenButton(() => $"picked task above the map: {screen.Tasks.Selected?.Name}", x, y, width - 100f, height, () => screen.Page == PdaPage.Map && _hasTask, () => actions.Open(PdaPage.Tasks)) { Does = Deed.Page, Hover = over => _over = over });
     }
 
@@ -123,7 +125,7 @@ internal sealed class ContextBar
         switch (screen.Page)
         {
             case PdaPage.Map:
-                title = task != null ? TaskPage.Title(task) : now.Place;
+                title = task == null ? now.Place : TaskPage.Progress(task) is { Length: > 0 } far ? $"{TaskPage.Title(task)}, {far}" : TaskPage.Title(task);
                 side = tasks.Here == 0 ? "" : tasks.Here == 1 ? "1 task here" : $"{tasks.Here} tasks here";
                 _segments.Show("map");
                 break;
@@ -141,10 +143,14 @@ internal sealed class ContextBar
                 _segments.Show("stats");
                 break;
             default:
-                OptionCursor cursor = screen.Options.Cursor;
-                _segments.Show("settings", cursor.Sections.Select(s => new SegmentBar.Item(s, null, s == cursor.Section, () => cursor.Open(s))).ToArray());
+                AppsView apps = screen.Apps;
+                title = apps.Title;
+                _segments.Show("apps", apps.Before is { } before ? [new SegmentBar.Item($"<  {before}", null, false, () => apps.Back())] : []);
+                // The buttons are for the pointer. The keys have their own way to both.
+                _end.Show("apps", set.UsesPointer.Value && apps.IsGrid ? [new SegmentBar.Item(apps.IsArranging ? "Done" : "Edit", null, apps.IsArranging, () => apps.Arrange(!apps.IsArranging))] : []);
                 break;
         }
+        if (screen.Page != PdaPage.Settings) _end.Show("none");
         PdaScreen.Set(_title, title);
         // The game's letters are wider than those of the preview, so what does not fit beside the buttons is left out.
         if (side.Length > 0 && _segments.End > 0f)
@@ -155,7 +161,7 @@ internal sealed class ContextBar
         PdaScreen.Set(_side, side);
         _title.color = _over && task != null ? Palette.Bright : Palette.Text;
         _back.enabled = _face.enabled = _initial.enabled = task != null;
-        _title.rectTransform.anchoredPosition = new Vector2(_x + (task != null ? _height + 7f : 4f), _title.rectTransform.anchoredPosition.y);
+        _title.rectTransform.anchoredPosition = new Vector2(_x + (task != null ? _height + 7f : screen.Page == PdaPage.Settings && _segments.End > 0f ? _segments.End - _x + 9f : 4f), _title.rectTransform.anchoredPosition.y);
         if (task == null) return;
         if (_measured != title)
         {
@@ -190,13 +196,13 @@ internal sealed class FootBar
     private readonly RectTransform _root;
     private readonly TextMeshProUGUI _message;
     private readonly List<Hint> _hints = [];
-    private readonly float _height;
+    private readonly float _height, _width;
     private (string, string, int, PdaPage, PdaUnit, int)? _shown;
 
     public FootBar(PdaScreen screen, Transform canvas, Spot at)
     {
         (float x, float y, float width, float height) = at;
-        (_screen, _skin, _height) = (screen, screen.Skin, height);
+        (_screen, _skin, _height, _width) = (screen, screen.Skin, height, width);
         _root = PdaScreen.Place(canvas, x, y, width, height);
         _message = screen.Text(_root, 3f, 0f, width - 4f, height, 12.5f, Palette.Text, TextAlignmentOptions.Left);
     }
@@ -206,24 +212,30 @@ internal sealed class FootBar
         PdaPage page = screen.Page;
         TaskListView tasks = screen.Tasks;
         bool scrolls = page == PdaPage.Notices ? screen.Notices.CanScroll : page == PdaPage.Stats && screen.Stats.CanScroll, zooms = page == PdaPage.Map && now.Zoom != null, show = Plugin.Settings.Hints.Value;
-        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, grouped = page == PdaPage.Settings && screen.Options.Cursor.Groups.Count > 0, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value;
+        bool layers = page == PdaPage.Map && screen.Layers.IsOpen, map = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.LayersList.Value,
+            marks = page == PdaPage.Map && PdaMap.Now != null && Plugin.Settings.Pinging.Value && Plugin.Settings.Ping.Value != KeyCode.None;
         static int Bits(params bool[] all) { int bits = 0; foreach (bool on in all) bits = bits << 1 | (on ? 1 : 0); return bits; }
-        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, grouped, show, now.Battery <= LowBattery.Low), page, screen.Unit.Kind, Plugin.Settings.KeyState);
+        var state = (now.Message, now.Note, Bits(now.TwoHands, scrolls, zooms, tasks.Count > 0, map, now.Moved, layers, show, now.Battery <= LowBattery.Low, marks, now.IsLook), page, screen.Unit.Kind, HashCode.Combine(Plugin.Settings.KeyState, screen.Apps.HintState, screen.Update.HintState, tasks.IsOpen));
         if (state == _shown) return;
         _shown = state;
         PdaScreen.Touched = true;
 
         bool refused = now.Message.Length > 0, alone = refused || now.Note.Length > 0;
-        PdaScreen.Set(_message, refused ? now.Message : now.Note);
+        string text = refused ? now.Message : now.Note;
+        if (_skin.IsSlate) _screen.Fit(_message, text, 12.5f, _width - 4f); else PdaScreen.Set(_message, text);
         _message.color = refused ? Palette.Rust : Palette.Text;
 
         Settings keys = Plugin.Settings;
         var hints = new List<(string, string)>();
         if (alone || !show) { }
-        else if (!now.TwoHands)
+        else if (screen.Update.IsOpen) hints.AddRange(screen.Update.Hints());
+        else if (!now.TwoHands && !layers && page != PdaPage.Settings)
         {
-            hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
-            if (screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
+            hints.Add((Name(keys.Right.Value), "Page"));
+            if (marks) hints.Add((Name(keys.Ping.Value), "Mark"));
+            if (now.IsLook) hints.Add((Name(keys.Key.Value), "Let go to close"));
+            else hints.Add(($"{Name(keys.HandsModifier.Value)} + {Name(keys.Key.Value)}", "Two hands"));
+            if (hints.Count < 3 && screen.Unit.Lamp != null && keys.HasTorch.Value && keys.Torch.Value != KeyCode.None) hints.Add((Name(keys.Torch.Value), "Light"));
         }
         else if (layers)
         {
@@ -231,16 +243,18 @@ internal sealed class FootBar
             hints.Add((Name(keys.Select.Value), "Pick"));
             hints.Add((Name(keys.Left.Value), "Close"));
         }
+        else if (page == PdaPage.Settings) hints.AddRange(screen.Apps.Hints());
         else
         {
             string? turned = keys.WheelModifier.Value == KeyCode.None ? null : $"{Name(keys.WheelModifier.Value)} + Wheel";
-            bool closer = keys.Wheel.Value == PdaWheel.Distance, moves = page == PdaPage.Map ? zooms : page == PdaPage.Settings || (page == PdaPage.Tasks ? tasks.Count > 0 : scrolls);
+            bool closer = keys.Wheel.Value == PdaWheel.Distance, moves = page == PdaPage.Map ? zooms : page == PdaPage.Tasks ? tasks.Count > 0 : scrolls;
             if (now.Battery <= LowBattery.Low && keys.ChangeBattery.Value != KeyCode.None) hints.Add((Name(keys.ChangeBattery.Value), "Battery"));
             if (page == PdaPage.Map && now.Moved) hints.Add((Name(keys.Select.Value), "Centre"));
+            if (page == PdaPage.Tasks && tasks.Count > 0) hints.Add((Name(keys.Select.Value), tasks.IsOpen ? "Close" : "Open"));
             if ((closer ? "Wheel" : turned) is { } near) hints.Add((near, "Closer"));
-            if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page switch { PdaPage.Map => "Zoom", PdaPage.Settings => "Pick", _ => "Scroll" }));
+            if (hints.Count < 3 && moves && (closer ? turned : "Wheel") is { } wheel) hints.Add((wheel, page == PdaPage.Map ? "Zoom" : "Scroll"));
             if (hints.Count < 3 && map) hints.Add((Name(keys.Down.Value), "Layers"));
-            if (hints.Count < 3 && grouped && keys.TabModifier.Value != KeyCode.None) hints.Add(($"{Name(keys.TabModifier.Value)} + {Name(keys.Down.Value)}", "Group"));
+            if (hints.Count < 3 && marks) hints.Add((Name(keys.Ping.Value), "Mark"));
             // Three at most, or they reach the raid time.
             if (hints.Count < 3 && keys.UsesPointer.Value && keys.Look.Value != KeyCode.None) hints.Add((Name(keys.Look.Value), "Look"));
         }
@@ -256,6 +270,8 @@ internal sealed class FootBar
             PdaScreen.Set(hint.Key, key);
             PdaScreen.Set(hint.What, what);
             float cap = Wide(hint.Key) + 9f;
+            // Beside the dock there is only so much room. The last ones matter least.
+            if (_skin.IsSlate && x + cap + 4f + Wide(hint.What) > _width) { hint.Root.gameObject.SetActive(false); hints.RemoveRange(i, hints.Count - i); continue; }
             hint.Root.anchoredPosition = new Vector2(x, 0f);
             hint.Edge.rectTransform.sizeDelta = new Vector2(cap, _height - 3f);
             hint.Face.rectTransform.sizeDelta = new Vector2(cap - 1.4f, _height - 4.4f);
@@ -280,6 +296,6 @@ internal sealed class FootBar
     {
         KeyCode.UpArrow => "Up", KeyCode.DownArrow => "Down", KeyCode.LeftArrow => "Left", KeyCode.RightArrow => "Right",
         KeyCode.Return => "Enter", KeyCode.LeftControl or KeyCode.RightControl => "Ctrl", KeyCode.LeftAlt or KeyCode.RightAlt => "Alt",
-        KeyCode.LeftShift or KeyCode.RightShift => "Shift", KeyCode.PageUp => "PgUp", KeyCode.PageDown => "PgDn", KeyCode.LeftBracket => "[", KeyCode.RightBracket => "]", KeyCode.Mouse0 => "Left mouse", KeyCode.Mouse1 => "Right mouse", KeyCode.Mouse2 => "Middle mouse", _ => key.ToString(),
+        KeyCode.LeftShift => "Shift", KeyCode.RightShift => "R Shift", KeyCode.PageUp => "PgUp", KeyCode.PageDown => "PgDn", KeyCode.LeftBracket => "[", KeyCode.RightBracket => "]", KeyCode.Mouse0 => "Left mouse", KeyCode.Mouse1 => "Right mouse", KeyCode.Mouse2 => "Middle mouse", _ => key.ToString(),
     };
 }
