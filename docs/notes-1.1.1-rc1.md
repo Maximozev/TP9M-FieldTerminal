@@ -113,6 +113,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 ### Fixed
 
+- The PDA did not come out at all in the tutorial, or in another raid without a map, if you had last used the other PDA. "Listen" only said "Your hands are busy".
 - Your hands could stay empty after you pressed the PDA key and `Tab` together, or put the PDA away and took it out again quickly
 - Healing or changing weapons right after the PDA key: the PDA came up over your hands
 - Opening the inventory right after putting the PDA away: your weapon did not come up

@@ -263,6 +263,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
     {
         bool hidden = _poses.Phase == PosePhase.Hidden && _device == null, still = !now.LongAction && !now.ShortAction && _waiting == null;
         bool called = _swap.IsCalled; // by the key: else it comes back the way it was held
+        if (_swap.IsOn && _nextModel is { IsReady: true }) EndWarmUp(); // the player waits for it, and taking a PDA out ends that too
         SwapStep step = _swap.Step(Wanted, hidden, held: _rules.Mode != PdaMode.Hidden && _poses.Phase == PosePhase.Holding && _lowered <= 0f && _rules.Mode == _lastMode && still,
             ready: _nextModel is { IsReady: true } && _warm == 0, free: still && (_swap.IsCalled || !now.HoldingOtherItem) && !_hands!.IsVaulting, Time.deltaTime);
         switch (step)
@@ -3558,7 +3559,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
                 case < 460:
                     // One in a frame: the page would ask for all of them at once when it is first opened.
                     if (_faces.TryDequeue(out string? face)) Traders.Picture(face);
-                    if (PdaMap.Now != null && !_warmMap && _warm % 20 == 2)
+                    if (PdaMap.Now != null && !_warmMap && _warm < 430 && _warm % 20 == 2) // from 430 on it was given up: a raid without a map, as the tutorial
                     {
                         // Looking for it goes through everything that is loaded, so not in every other frame.
                         if (Time.time < _nextWarmMap) { _warm = 401; break; }

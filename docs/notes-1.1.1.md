@@ -11,6 +11,7 @@ The newest first. In brackets is the build that a line came with.
 - ⬜ **With Batteries Recharged:** put its rechargeable AA (NiMH) into the PDA, in the inventory and with `R`. It should run like an AA. Its other batteries and its packs should not go in. (1.2.0)
 - ⬜ **A sealed pack of batteries in your backpack** should stay whole when you press `R`. (1.2.0)
 - ⬜ **"Realistic battery charge" of Batteries Recharged on:** the PDA's icon should have no number, and the window you get while you hold `R` should say "?" below each battery. (1.2.0)
+- ⬜ **The other PDA in a raid without a map:** play a raid with one PDA, then start one with only the other kind on a map that your map mod does not have. It should come out with one press of `J`. (1.2.0)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**
@@ -24,6 +25,10 @@ You and your friend both need dev25 or newer for these. A friend with dev23 or d
 - ⬜ **Both PDAs with you:** friends should see the one you have out. (dev25)
 
 ### Tested in dev26 to RC1 on SPT 5.0
+
+**From 1.2.0-rc1, SPT 5.0 only**
+
+- ✅ **A new character after you used a TP-9M2:** in the tutorial the TP-9M should come out with `J`, and "Listen" should play the drive. (1.2.0)
 
 **From RC1 (SPT 4.1 and 5.0)**
 
