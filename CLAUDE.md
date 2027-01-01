@@ -81,9 +81,14 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**1.2.0 is the release (2027-01-01).** It is RC1's last version: the same built files, packed as a release, from `13df51d` (5.0) and `16e96d1` (4.1); only LICENSE and the pages changed after that. Patch notes: `docs/notes-1.2.0.md` on `dev` and `main`. New work starts on `dev` again with the next version number.
+**1.2.0 is merged into `main` and `spt-4.1` and pushed (Joel, 2027-01-01). The release post is not published yet.** Joel was told what is not tried (the list below) and that both people have to agree, and then said to push. Still to do, when a person says so:
 
-**Mod page for 1.2.0:** `MOD-PAGE.md` on `main`, the same text as `docs/forge/1.2.0/MOD-PAGE.md`, with its pictures beside it. Paste it into the Forge only after `main` is pushed, because the pictures load from there. Never move or delete `docs/forge` or `docs/page`.
+1. Publish `v1.2.0`, tagged on `main`, as Latest, with `dist/TP9M-FieldTerminal-1.2.0-SPT5.0.zip` and `-SPT4.1.zip` and the text `.work/release-1.2.0.md` (all on Joel's PC). Until then the 1.2.0 links in the README lead nowhere.
+2. Paste `MOD-PAGE.md` into the Forge, with both zips there.
+
+The zips hold RC1's last build, from `13df51d` (5.0) and `16e96d1` (4.1); only LICENSE differs. Tests: 463 on 5.0, 453 on 4.1, all pass. Run them with `-c Release`, one after the other: the speed test of the weather fails in a debug build. On 4.1 add `-f net10.0`. Patch notes: `docs/notes-1.2.0.md` on `dev` and `main`.
+
+**Mod page for 1.2.0:** `MOD-PAGE.md` on `main`, the same text as `docs/forge/1.2.0/MOD-PAGE.md`, with its pictures beside it. Its pictures load from `main`. New ones are made with `.work/page/build12.py`, the preview with `.work/page/preview.py`. The video is https://youtu.be/jS9kjivSVbM: a link alone on its line becomes a player on the Forge. Never move or delete `docs/forge` or `docs/page`.
 
 **Not tried yet.** Joel took the list "Please try" out of the post and the notes on 2027-01-01, so it is kept here. They are not confirmed: take a line out when a person says it worked.
 
@@ -94,7 +99,7 @@ Read this first when you pick the work up again, and keep it current: change it 
 - Both, with its "Realistic battery charge": no number on the PDA's icon, and "?" below each battery while `R` is held
 - Both: Enter on the number pad works like Enter
 
-**The video for 1.2.0** is being made on Joel's PC, not in this repo. Its last picture says "Update 1.2.0 available now", so it goes online only after the release.
+**The video for 1.2.0** is online since 2027-01-01 (https://youtu.be/jS9kjivSVbM) and says "Update 1.2.0 available now".
 
 | Dev build | For | What is new in it | Where it is | Tried |
 |---|---|---|---|---|
