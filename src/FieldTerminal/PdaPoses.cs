@@ -103,7 +103,7 @@ internal static class PdaPoses
     public static readonly Vector3 LeftElbow = new(-0.7f, -1f, 0.3f),
         HangingElbow = new(-0.1476f, -0.9841f, 0.0984f), BackElbow = new(-1.05f, -0.8f, 0.1f), WipeElbow = new(-2.09f, -2.08f, 1.38f), SunkElbow = new(-0.9f, -0.5f, -0.8f),
         // During a battery change: the left one, the right one at the battery, and that one while the arm is down at the pocket.
-        ChangeElbow = LeftElbow, WorkElbow = new(-0.475f, -0.287f, -0.324f), PocketElbow = new(-0.9f, -0.75f, -0.45f);
+        WorkElbow = new(-0.475f, -0.287f, -0.324f), PocketElbow = new(-0.9f, -0.75f, -0.45f);
 
     public static Vector3 Way((float X, float Y, float Z) to) => new(to.X, to.Y, to.Z);
 
@@ -138,9 +138,9 @@ internal static class PdaPoses
         draw: new PoseTimeline(
         [
             new(0.00f, Away with { Weight = 0f, Grip = 0f }, Ease.Linear),
-            new(0.24f, Away with { Grip = 0f }, Ease.Sweep),     // left hand down for it
-            new(0.36f, Away, Ease.Sweep),                        // closes around the edge
-            new(1.24f, Raised, Ease.Sweep, Up, 0.15f),           // up in an arc, levelling out in the hand
+            new(0.16f, Away with { Grip = 0f }, Ease.Sweep),     // left hand down for it
+            new(0.24f, Away, Ease.Sweep),                        // closes around the edge
+            new(1.02f, Raised, Ease.Sweep, Up, 0.15f),           // up in an arc, levelling out in the hand
             new(DeviceTimes.Drawn, Hold, Ease.Sweep),            // and settles in both
         ]),
         putAway: new PoseTimeline(

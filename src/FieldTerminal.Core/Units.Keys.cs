@@ -19,6 +19,21 @@ public sealed partial record DeviceUnit
             [new(new(0.7182f, 0.4593f, 0.1153f, 0.5098f), 49.7f, 57.7f)]),
     ];
 
+    private static DeviceKey[] RuggedKeys =>
+    [
+        new("Touch", false, 0.1045f, 0.0285f, 0.0000f, 0.0f, 0.018f,
+            [new(new(0.8399f, 0.3848f, 0.0535f, 0.3789f), 13.4f, 33.1f),
+                new(new(0.8734f, 0.3740f, 0.0087f, 0.3118f), 10.6f, 24.7f),
+                new(new(0.7892f, 0.3960f, 0.0846f, 0.4617f), 17.4f, 43.1f),
+                new(new(0.8732f, 0.3705f, 0.0535f, 0.3121f), 8.9f, 32.2f),
+                new(new(0.8418f, 0.4361f, 0.0061f, 0.3180f), 15.4f, 48.4f)],
+            [new(new(0.8611f, 0.3885f, 0.0232f, 0.3271f), 16.1f, 41.3f),
+                new(new(0.8861f, 0.3769f, -0.0110f, 0.2694f), 12.7f, 37.1f),
+                new(new(0.8408f, 0.4106f, 0.0456f, 0.3497f), 21.7f, 45.0f),
+                new(new(0.8901f, 0.3720f, 0.0352f, 0.2610f), 12.9f, 37.6f),
+                new(new(0.8318f, 0.4442f, -0.0101f, 0.3326f), 24.6f, 49.4f)]),
+    ];
+
     private static DeviceKey[] ConsoleKeys =>
     [
         new("Cross", true, -0.1262f, 0.0370f, 0.0008f, 5.0f, 0.000f,

@@ -8,7 +8,7 @@ namespace FieldTerminal;
 /// <summary>
 /// The player's own dark shape on the glass. The game shades the sun's glint with his head, but the sky that the glass
 /// mirrors is a picture (ours, the game's or that of a mod like ReflectSix), and the sun in it went through his head.
-/// Our own sky is taken back while he hides the sun in it. For the others GlassPasses takes the shine away where a mirror would show him.
+/// Our own sky is taken back while he hides the sun in it. For the others GlassPasses takes the shine away: all of it where he hides the sun, and half of it elsewhere, or he would be a black hole in ray-traced reflections.
 /// </summary>
 internal sealed class GlassShadow
 {
@@ -17,7 +17,7 @@ internal sealed class GlassShadow
     private Il2CppStructArray<Color32> _colours = new(0);
     private HeadShade? _shade;
     private Mesh? _mesh;
-    private float _width, _height, _hidden;
+    private float _width, _height, _hidden, _shines;
     private bool _failed;
 
     /// <summary>Black, and as solid as the player covers the place.</summary>
@@ -26,8 +26,9 @@ internal sealed class GlassShadow
     public Transform? Glass { get; private set; }
 
     /// <param name="body">The way the player's body faces, upright. With free look the head turns without it.</param>
+    /// <param name="shines">0 to 1: how much of the sun reaches the player.</param>
     /// <returns>0 to 1: how much of the sun or the moon on the glass he hides.</returns>
-    public float Update(Transform glass, float width, float height, Camera camera, Quaternion body, float dt)
+    public float Update(Transform glass, float width, float height, Camera camera, Quaternion body, float shines, float dt)
     {
         if (_failed) return 0f;
         try
@@ -40,7 +41,8 @@ internal sealed class GlassShadow
             Quaternion back = Quaternion.Inverse(glass.rotation);
             Numerics.Vector3 On(Vector3 place) => To(back * (place - at));
             var who = new Onlooker(On(eye), On(eye + view.rotation * new Vector3(0f, -0.01f, -0.07f)), On(middle + Vector3.down * 0.27f), On(middle + Vector3.down * 0.46f), To(back * (body * Vector3.right)));
-            float hidden = _shade!.Update(who, To(back * Light()));
+            _shines = Mathf.MoveTowards(_shines, shines, dt / 0.4f);
+            float hidden = _shade!.Update(who, To(back * Light()), _shines);
             // Only the change from the sun to the moon is not smooth by itself.
             _hidden = Mathf.MoveTowards(_hidden, hidden, dt / 0.12f);
 

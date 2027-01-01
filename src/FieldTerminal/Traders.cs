@@ -24,6 +24,20 @@ internal static class Traders
         return _place = LocalizationExtensions.Localized(location, EStringCase.None) ?? location;
     }
 
+    /// <summary>The same for a map that can be gone to. The game writes some of them with another first letter than its list of names has.</summary>
+    public static string PlaceTo(string location)
+    {
+        if (PlacesTo.TryGetValue(location, out string? known)) return known;
+        string text = LocalizationExtensions.Localized(location, EStringCase.None) ?? location;
+        if (text == location && location.Length > 0)
+        {
+            string large = char.ToUpperInvariant(location[0]) + location.Substring(1);
+            text = LocalizationExtensions.Localized(large, EStringCase.None) ?? large;
+        }
+        return PlacesTo[location] = text;
+    }
+
+    private static readonly Dictionary<string, string> PlacesTo = [];
     private static string _location = "", _place = "";
 
     /// <summary>Some letters of the game's language: Prapor's name.</summary>

@@ -1,3 +1,4 @@
+using System.Numerics;
 using FieldTerminal.Core;
 
 internal static class PoseTests
@@ -9,6 +10,8 @@ internal static class PoseTests
     {
         if (float.IsNaN(actual) || Math.Abs(expected - actual) > within) throw new Exception($"expected {expected}, got {actual}");
     }
+
+    private static void Eq<T>(T expected, T actual) { if (!Equals(expected, actual)) throw new Exception($"expected {expected}, got {actual}"); }
 
     private static void True(bool value, string what) { if (!value) throw new Exception($"not true: {what}"); }
 
@@ -48,6 +51,19 @@ internal static class PoseTests
             var a = new Pose(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             var b = new Pose(2, 4, 6, 8, 10, 12, 14, 16, 18, 20);
             if (Pose.Lerp(a, b, 0.5f) != new Pose(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) throw new Exception(Pose.Lerp(a, b, 0.5f).ToString());
+        });
+        test("the PDA waits below until the weapon is out of view, and then comes up as always", () =>
+        {
+            Vector3 hand = new(0.1f, -0.15f, 0.25f), muzzle = new(0.05f, -0.08f, 0.7f); Vector3 Sunk(Vector3 p, float by) => p with { Y = p.Y - by };
+            var gun = new GunLeaves(); gun.Look(hand, muzzle, 65f); gun.Update(false, 0.02f); Eq(false, gun.IsGone);
+            gun.Look(Sunk(hand, 0.2f), Sunk(muzzle, 0.2f), 65f); Eq(false, gun.IsGone); // the barrel is still to be seen
+            gun.Look(Sunk(hand, 0.4f), Sunk(muzzle, 0.45f), 65f); Eq(true, gun.IsGone); gun.Look(hand, muzzle, 65f); Eq(true, gun.IsGone);
+            gun.Reset(); gun.Look(new(0f, -0.4f, 0.2f), null, 65f); Eq(false, gun.IsGone); gun.Update(true, 0.02f); Eq(true, gun.IsGone);
+            gun.Reset(); float t = 0f; while (!gun.IsGone && t < 9f) { gun.Update(false, 0.02f); t += 0.02f; } Near(GunLeaves.Longest, t, 0.05f);
+            PosePlayer waits = Player(), usual = Player(); waits.Waits = true; waits.Draw(); usual.Draw(); Run(waits, 1.7f); Eq(true, waits.IsWaiting); Near(1f, waits.Seconds); Near(-10f, waits.Current.X, 0.05f);
+            waits.Waits = false; Run(usual, 1f); for (int i = 0; i < 102; i++) { waits.Update(0.01f); usual.Update(0.01f); Near(usual.Current.X, waits.Current.X, 0.15f); } Eq(PosePhase.Holding, waits.Phase);
+            waits = Player(); waits.Draw(); Run(waits, 1.5f); waits.Waits = true; Run(waits, 0.7f); Eq(PosePhase.Holding, waits.Phase); // it never goes back down for it
+            waits = Player(); waits.Waits = true; waits.Draw(); Run(waits, 1.5f); waits.PutAway(); Run(waits, 2f); Eq(PosePhase.Hidden, waits.Phase);
         });
         test("timeline holds its ends", () =>
         {

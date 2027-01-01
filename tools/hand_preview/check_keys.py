@@ -17,4 +17,4 @@ def run(a):
         if d[0] > 1.5: out.append(f"  {a} to {b}: {d.round(1)}")
     return "\n".join(out)
 if __name__ == "__main__":
-    with ProcessPoolExecutor(3) as ex: print("\n".join(ex.map(run, [("Pda", -1), ("Console", -1), ("Console", 1)])))
+    with ProcessPoolExecutor(4) as ex: print("\n".join(ex.map(run, [("Pda", -1), ("Rugged", -1), ("Console", -1), ("Console", 1)])))

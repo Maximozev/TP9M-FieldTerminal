@@ -21,6 +21,8 @@ public sealed class SatelliteChoice
     private readonly bool[] _kinds = new bool[Kinds], _extras = new bool[Extras];
     public int LeastWorth = 50000;
     public float MarkSize = 1f, NameSize = 1f;
+    /// <summary>Signs and names get smaller the further the map is zoomed out.</summary>
+    public bool Shrinks = true;
 
     public bool this[SatelliteKind kind] { get => _kinds[(int)kind]; set => _kinds[(int)kind] = value; }
     public bool this[MapExtra extra] { get => _extras[(int)extra]; set => _extras[(int)extra] = value; }

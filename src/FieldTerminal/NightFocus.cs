@@ -15,23 +15,29 @@ internal sealed class NightFocus
     private NewBlur? _new;
     private OldBlur? _old;
     private bool _taken, _failed, _reported;
+
+    /// <summary>Night vision is on. Only known while the PDA is out.</summary>
+    public static bool Night { get; private set; }
+
     private float _nextLook;
 
     /// <summary>Every frame.</summary>
     public void Update(bool pdaOut)
     {
         if (_failed) return;
+        if (!pdaOut) Night = false;
         if (!pdaOut && !_taken) { (_new, _old, _nextLook) = (null, null, 0f); return; } // the next time it may be another camera
         try
         {
             IEffectsController? effects = CameraManager.Exist ? CameraManager.Instance?.EffectsController : null;
             bool night = effects?.NightVision is { On: true };
-            if (pdaOut && night) Take(effects!);
+            Night = pdaOut && night;
+            if (Night) Take(effects!);
             else if (_taken) GiveBack(night);
         }
         catch (Exception e)
         {
-            _failed = true;
+            (_failed, Night) = (true, false);
             Plugin.Logger.LogWarning($"The blur of the night vision cannot be changed, so the PDA stays blurred with it: {e}");
         }
     }

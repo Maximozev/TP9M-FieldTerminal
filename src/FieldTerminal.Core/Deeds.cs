@@ -32,6 +32,8 @@ public sealed partial record DeviceUnit
     public IReadOnlyList<DeviceKey> Keys { get; init; } = [];
     /// <summary>The key that the thumb steers the pointer on. -1: it does that on the pad.</summary>
     public int Steers { get; init; } = -1;
+    /// <summary>The key that is a touch pad to swipe over, see PadThumb. -1: none.</summary>
+    public int Swipes { get; init; } = -1;
 
     /// <summary>The page that a deed opens.</summary>
     public static Deed For(PdaPage page) => page switch { PdaPage.Notices => Deed.Diary, PdaPage.Stats => Deed.Stats, PdaPage.Settings => Deed.Settings, _ => Deed.Page };
@@ -45,11 +47,11 @@ public sealed partial record DeviceUnit
         };
         return Kind switch
         {
-            // The signs on its four keys: a frame, F1, a house and an arrow that goes back.
-            PdaUnit.RuggedTablet => (-1, deed switch
+            // The arrows and OK are keys. Everything else is done on the touch pad above them: a tap, or a swipe for the wheel and to go back.
+            PdaUnit.RuggedTablet => deed switch
             {
-                Deed.Camera => ThumbSpot.Up, Deed.Layers => ThumbSpot.Left, Deed.Page or Deed.Diary or Deed.Stats or Deed.Settings or Deed.Follow => ThumbSpot.Right, Deed.Back => ThumbSpot.Down, _ => way,
-            }),
+                Deed.Up or Deed.Down or Deed.Left or Deed.Right or Deed.Ok => (-1, way), Deed.Back => (Find("Touch"), ThumbSpot.Left), _ => (Find("Touch"), way),
+            },
             PdaUnit.HandheldConsole => deed switch
             {
                 Deed.Up or Deed.Down or Deed.Left or Deed.Right => (Find("Cross"), way),

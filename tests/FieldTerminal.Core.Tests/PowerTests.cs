@@ -21,6 +21,10 @@ internal static class PowerTests
         return presses;
     }
 
+    private static float Turn(Pose p) => MathF.Sqrt(p.Pitch * p.Pitch + p.Yaw * p.Yaw + p.Roll * p.Roll);
+    private static float Place(Pose p) => MathF.Sqrt(p.X * p.X + p.Y * p.Y + p.Z * p.Z);
+    private static float LengthOf(InspectWay way) { var m = new InspectMotion(3); m.Start(way); return m.Length * 0.92f; }
+
     public static void Run(Action<string, Action> test)
     {
         test("turning, the PDA stays behind further the faster the turn is, without a hard stop, at any frame rate", () =>
@@ -65,6 +69,38 @@ internal static class PowerTests
             var p = new PadThumb(); p.Use(3, 2); p.Steer(1f, 0f); for (int i = 0; i < 40; i++) p.Update(Dt);
             True(p.At(2) > 0.99f && p.X > 0.3f, "over the touch pad"); p.Start(ThumbSpot.Ok, 0); p.Steer(1f, 0f); Same(0, p.Key);
             for (int i = 0; i < 40; i++) p.Update(Dt, true); True(p.IsDown && p.At(0) > 0.99f, "a press goes first"); p.Steer(0f, 0f); p.Update(Dt); Same(0, p.Key);
+        });
+        test("on the TP-9M2 the arrows and OK are keys, and the rest is done on its touch pad", () =>
+        {
+            DeviceUnit v2 = DeviceUnit.Rugged; Same("Touch", v2.Keys[v2.Steers].Part); Same(v2.Steers, v2.Swipes);
+            foreach (Deed deed in Enum.GetValues(typeof(Deed))) Same(deed is Deed.Ok or Deed.Up or Deed.Down or Deed.Left or Deed.Right ? -1 : v2.Swipes, v2.Button(deed).Key);
+            Same(ThumbSpot.Up, v2.Button(Deed.ScrollUp).Spot); Same(ThumbSpot.Left, v2.Button(Deed.Back).Spot); Same(ThumbSpot.Ok, v2.Button(Deed.Camera).Spot);
+        });
+        test("a swipe lands on the other side, counts at once, and crosses the touch pad before it lifts", () =>
+        {
+            foreach (var (spot, x, y) in new[] { (ThumbSpot.Up, 0f, 1f), (ThumbSpot.Down, 0f, -1f), (ThumbSpot.Left, -1f, 0f), (ThumbSpot.Right, 1f, 0f) })
+            {
+                var p = new PadThumb(); p.Use(1, 0, 0); p.Start(spot, 0); int downs = 0; float at = 0f, from = 0f, to = -1f;
+                for (int i = 1; i <= 120; i++) { if (p.Update(Dt)) { downs++; at = i * Dt; from = p.X * x + p.Y * y; } if (p.IsDown) to = p.X * x + p.Y * y; }
+                True(downs == 1 && at < 0.5f, $"{spot}: {downs} at {at}"); True(from < -0.5f && to > 0.6f, $"{spot} from {from} to {to}");
+                for (int i = 0; i < 300; i++) p.Update(Dt); True(p.IsIdle, "at rest");
+            }
+        });
+        test("held on the touch pad the thumb goes along with the mouse, and a tap stays where it is", () =>
+        {
+            var p = new PadThumb(); p.Use(1, 0, 0); p.StartHere(); while (!p.Update(Dt, true)) { }
+            True(MathF.Abs(p.X) < 0.01f, "a tap"); for (int i = 0; i < 40; i++) { p.Steer(3f, 0f); p.Update(Dt, true); } True(p.IsDown && p.X > 0.4f, $"dragged to {p.X}");
+            p.Steer(0f, 0f); for (int i = 0; i < 300; i++) p.Update(Dt); True(p.IsIdle && !p.IsDown, "at rest");
+        });
+        test("swipes one after the other never jump", () =>
+        {
+            var r = new Random(7); var p = new PadThumb(); p.Use(1, 0, 0); float[] last = new float[4], speed = new float[4];
+            for (int i = 0; i < 20000; i++)
+            {
+                if (r.Next(60) == 0) p.Start((ThumbSpot)r.Next(1, 6), r.Next(3) == 0 ? -1 : 0); if (r.Next(200) == 0) p.Cancel(); if (r.Next(20) == 0) p.Steer((float)r.NextDouble() * 8f - 4f, (float)r.NextDouble() * 8f - 4f);
+                p.Update(0.004f, r.Next(3) == 0); float[] now = [p.X, p.Y, p.Lift, p.Push];
+                for (int k = 0; k < 4; k++) { float v = (now[k] - last[k]) / 0.004f; True(MathF.Abs(v) < 22f && MathF.Abs(v - speed[k]) < 6.5f, $"value {k} at speed {v} after {speed[k]}"); last[k] = now[k]; speed[k] = v; }
+            }
         });
         test("a press reaches, goes down once and comes back to rest", () =>
         {
@@ -159,6 +195,18 @@ internal static class PowerTests
                 p.Start(spot); for (int i = 1; i <= 100 && second == 0f; i++) if (p.Update(Dt)) second = i * Dt;
                 True(second is > 0.08f and < 0.36f && second < first, $"{spot} again after {second}");
                 for (int i = 0; i < 400; i++) p.Update(Dt); True(p.IsIdle, "at rest");
+            }
+        });
+        test("a key is answered at once: the thumb is there within a tenth of a second, and sooner when it is still over that arrow", () =>
+        {
+            foreach ((int keys, int key) in new[] { (0, -1), (8, 2) })
+            foreach (var spot in new[] { ThumbSpot.Ok, ThumbSpot.Up, ThumbSpot.Down, ThumbSpot.Left, ThumbSpot.Right })
+            {
+                var p = new PadThumb(); p.Use(keys, -1);
+                float Takes() { p.Start(spot, key, true); for (int i = 1; i < 60; i++) if (p.Update(Dt)) return i * Dt; return 9f; }
+                float first = Takes(); True(first is > 0.05f and < 0.1f, $"{spot}: {first}");
+                foreach (float wait in new[] { 0.1f, 0.3f, 0.8f }) { for (float t = 0f; t < wait; t += Dt) p.Update(Dt); float again = Takes(); True(again < 0.07f, $"{spot} again after {wait}: {again}"); }
+                for (int i = 0; i < 400; i++) True(!p.Update(Dt), "a press too many"); True(p.IsIdle, "at rest");
             }
         });
         test("the thumb never jumps or jerks", () =>
@@ -283,7 +331,7 @@ internal static class PowerTests
         });
         foreach (PdaUnit unit in Enum.GetValues<PdaUnit>()) test($"looking the {DeviceUnit.Of(unit).Name} over starts and ends at the hold, and moves smoothly", () =>
         {
-            var m = new InspectMotion { Room = DeviceUnit.Of(unit).Room }; m.Start(); Pose last = default, speed = default; bool freed = false; float most = 0f;
+            var m = new InspectMotion { Room = DeviceUnit.Of(unit).Room }; m.Start(InspectWay.Plain); Pose last = default, speed = default; bool freed = false; float most = 0f;
             for (int i = 0; m.IsOn; i++)
             {
                 m.Update(0.004f); Pose v = Pose.Add(default, Pose.Add(m.Now, last, -1f), 250f); freed |= m.FreesRight; most = MathF.Max(most, MathF.Abs(m.Now.Yaw));
@@ -293,12 +341,44 @@ internal static class PowerTests
         });
         test("looking it over can be broken off anywhere without a jump", () =>
         {
-            for (float at = 0.1f; at < InspectMotion.Length; at += 0.25f)
+            foreach (InspectWay way in Enum.GetValues<InspectWay>()) for (float at = 0.1f, all = LengthOf(way); at < all; at += 0.25f)
             {
-                var m = new InspectMotion(); m.Start(); for (float t = 0f; t < at; t += 0.004f) m.Update(0.004f); float yaw = m.Now.Yaw, taken = 0f; m.End(); True(!m.FreesRight && !m.IsRunning, "over");
+                var m = new InspectMotion(3); m.Start(way); for (float t = 0f; t < at; t += 0.004f) m.Update(0.004f); float yaw = m.Now.Yaw, taken = 0f; m.End(); True(!m.FreesRight && !m.IsRunning, "over");
                 while (m.IsOn) { m.Update(0.004f); True(MathF.Abs(m.Now.Yaw - yaw) < 4f, $"jumps from {yaw} to {m.Now.Yaw}"); yaw = m.Now.Yaw; taken += 0.004f; }
                 True(taken < 0.72f, $"took {taken}");
             }
+        });
+        foreach (DeviceUnit unit in new[] { DeviceUnit.Pda, DeviceUnit.Rugged }) foreach (InspectWay way in new[] { InspectWay.Look, InspectWay.Snap, InspectWay.Edges }) test($"looking the {unit.Name} over ({way}) flows: no jerk, no dead stop, and it ends at the hold", () =>
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var m = new InspectMotion(seed); m.Use(unit); m.Start(way); Pose last = default, speed = default; bool freed = false; float still = 0f, longest = 0f, low = 0f, over = 0f, lowBefore = 0f, end = m.Length;
+                for (float t = 0f; m.IsOn; t += 0.004f)
+                {
+                    m.Update(0.004f); Pose v = Pose.Add(default, Pose.Add(m.Now, last, -1f), 250f); freed |= m.FreesRight; low = MathF.Max(low, m.Low); over = MathF.Max(over, m.Now.HandAngle);
+                    True(Turn(v) < (way == InspectWay.Snap ? 460f : 260f) && Turn(Pose.Add(v, speed, -1f)) < (way == InspectWay.Snap ? 9f : 3f) && Place(v) < 0.35f && Place(Pose.Add(v, speed, -1f)) < 0.01f, $"{seed} at {t}: {v} after {speed}");
+                    True(MathF.Abs(m.Low - lowBefore) < 0.02f, "the hand jumps along the case"); True(m.Low <= 0f || !m.IsOn || m.FreesRight || m.Low < 0.02f, $"{seed} at {t}: the left hand is low with the right one there ({m.Low})");
+                    bool rests = Turn(v) < 0.4f && t > 0.3f && t < end * 0.88f; still = rests ? still + 0.004f : 0f; longest = MathF.Max(longest, still); (last, speed, lowBefore) = (m.Now, v, m.Low);
+                }
+                True(longest < 0.25f, $"{seed}: stands still for {longest}"); True(m.Now == default && m.Low == 0f && m.Amount == 0f, "ends at the hold");
+                True(way == InspectWay.Edges ? !freed && low == 0f && over == 0f : freed && low > 0.99f && over > 0.99f, $"{freed} {low} {over}");
+            }
+        });
+        test("looking the PDA over: every way is as likely, whatever came before, and never twice the same", () =>
+        {
+            const int all = 9000; var m = new InspectMotion(5) { Varied = true }; var turns = new HashSet<float>(); var after = new int[4, 4]; int before = 0;
+            for (int i = 0; i < all; i++)
+            {
+                m.Start(); after[before, (int)m.Way]++; before = (int)m.Way;
+                if (i < 60) { for (int k = 0; k < 200; k++) m.Update(0.01f); turns.Add(m.Now.Yaw); }
+                m.Reset();
+            }
+            Same(60, turns.Count); Same(4, Enum.GetValues<InspectWay>().Length);
+            for (int a = 1; a < 4; a++) { Same(0, after[a, 0]); for (int b = 1; b < 4; b++) True(after[a, b] is > all / 9 - 150 and < all / 9 + 150, $"{(InspectWay)b} after {(InspectWay)a}: {after[a, b]} of {all}"); }
+            var other = new InspectMotion(5); for (int i = 0; i < 5; i++) { other.Start(); Same(InspectWay.Plain, other.Way); other.Reset(); }
+            True(DeviceUnit.Pda.LowGrip != null && DeviceUnit.Rugged.LowGrip != null && DeviceUnit.Console.LowGrip == null, "both PDAs have a lower grip");
+            other.Use(DeviceUnit.Rugged); var seen = new HashSet<InspectWay>(); for (int i = 0; i < 60; i++) { other.Start(); seen.Add(other.Way); other.Reset(); }
+            Same(3, seen.Count); True(!seen.Contains(InspectWay.Plain), "the TP-9M2 has the same three ways");
         });
         test("idle hands move a little, smoothly, and rest while the player works", () =>
         {
@@ -408,7 +488,7 @@ internal static class PowerTests
         });
         test("it is wiped when it is wet and the hands are free, and not again at once", () =>
         {
-            True(WipeMotion.IsDue(0.6f, 2f, 60f), "wet"); True(!WipeMotion.IsDue(0.3f, 9f, 60f), "a few drops"); True(!WipeMotion.IsDue(0.6f, 1f, 60f), "in use"); True(WipeMotion.IsDue(0.9f, 1f, 60f), "very wet"); True(!WipeMotion.IsDue(1f, 9f, 10f), "just wiped"); True(WipeMotion.IsDue(0.4f, 2f, 100f) && !WipeMotion.IsDue(0.3f, 9f, 1000f), "a light rain, after a while");
+            True(WipeMotion.IsDue(0.6f, 2f, 60f), "wet"); True(!WipeMotion.IsDue(0.1f, 9f, 60f), "a few drops"); True(WipeMotion.IsDue(0.2f, 2f, 60f), "a fifth is enough"); True(!WipeMotion.IsDue(0.6f, 1f, 60f), "in use"); True(WipeMotion.IsDue(0.9f, 1f, 60f), "very wet"); True(!WipeMotion.IsDue(1f, 9f, 10f), "just wiped"); True(WipeMotion.IsDue(0.16f, 2f, 100f) && !WipeMotion.IsDue(0.14f, 9f, 1000f), "a light rain, after a while");
             True(WipeMotion.IsDue(0.12f, 2f, 6f, 0.1f, 5f) && !WipeMotion.IsDue(0.12f, 2f, 4f, 0.1f, 5f), "as often as it gets"); True(!WipeMotion.IsDue(0.7f, 9f, 200f, 1f, 120f) && WipeMotion.IsDue(1f, 2f, 121f, 1f, 120f), "as seldom as it gets");
         });
         test("rain wets the glass, runs down, can be wiped, and dries", () =>

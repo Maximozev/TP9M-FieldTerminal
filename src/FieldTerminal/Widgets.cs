@@ -14,8 +14,18 @@ internal sealed class PdaActions
     public required Action<PdaPage> Open;
     public required Action<float> Zoom, ZoomTo;
     public required Action<float, float> Pan;
-    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady;
+    public required Action Follow, Shoot, CloseCamera, Flash, CameraKind, Steady, Heat, Hot;
     public required Action<float> CameraZoom;
+    /// <summary>For an update from a USB drive: its button was clicked, or the pointer came to it. True for Install.</summary>
+    public Action<bool> AnswerUpdate = _ => { }, PickUpdate = _ => { };
+    /// <summary>What the start-up screen says about the updates of this PDA, or nothing.</summary>
+    /// <summary>The games, which go on where they were when the page is made anew. Each app is only on a PDA with its update.</summary>
+    public SnakeApp Snake = new(() => "", _ => { });
+    public BlocksApp Blocks = new(() => "", _ => { });
+    public Func<DriveUpdate, bool> Has = _ => false;
+    /// <summary>The PDA is up and nothing else has its keys: else the game waits.</summary>
+    public Func<bool> CanPlay = () => false;
+    public Action<GameCue> GameSound = _ => { };
 }
 
 /// <summary>A place on the page that can be clicked. The mouse is over it in units of the page, from the top left.</summary>
@@ -26,18 +36,27 @@ internal sealed class ScreenButton(Func<string> name, float x, float y, float wi
 
     /// <summary>While it is held down: where, 0 to 1 across and down, and for how long since the last time.</summary>
     public Action<float, float, float>? Hold;
+    /// <summary>The same with places on the whole page, also outside of it. For what can be carried away.</summary>
+    public Action<float, float, float>? Carry;
+    /// <summary>The mouse has let go of it. False: something came in between.</summary>
+    public Action<bool>? Release;
     /// <summary>It stops when the mouse leaves it.</summary>
     public bool HoldsInside;
     public Action<bool>? Hover;
+    /// <summary>The pointer moves on it. Not when it only comes to lie under a pointer that rests, such as with another page.</summary>
+    public Action? Points;
     /// <summary>What it does: the thumb presses the button of the device that is for this.</summary>
     public Deed Does = Deed.Choose;
 
     public string Name => name();
     public bool Shown => shown();
     public void Press() => press();
-    public bool Contains(float px, float py) => px >= X && px < X + Width && py >= Y && py < Y + Height;
+    /// <summary>Only this part of it counts, from its upper left corner. Null: all of it.</summary>
+    public Func<float, float, bool>? Shape;
+    public bool Contains(float px, float py) => px >= X && px < X + Width && py >= Y && py < Y + Height && Shape?.Invoke(px - X, py - Y) != false;
     public void HoldAt(float px, float py, float seconds)
     {
+        Carry?.Invoke(px, py, seconds);
         if (!HoldsInside || Contains(px, py)) Hold?.Invoke(Mathf.Clamp01((px - X) / Width), Mathf.Clamp01((py - Y) / Height), seconds);
     }
 }
@@ -110,6 +129,8 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
 
     /// <summary>Where the last button ends. 0 without any.</summary>
     public float End { get; private set; }
+    /// <summary>They end at the right side of the room instead of beginning at the left.</summary>
+    public bool AtRight { get; init; }
 
     public void Show(string page, params Item[] items)
     {
@@ -129,6 +150,7 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
         rest -= Gap;
         float pad = Mathf.Clamp((room - words - rest) / Math.Max(1, items.Length), LeastPad, Pad), letters = Mathf.Clamp((room - rest - items.Length * pad) / Math.Max(1f, words), 0.6f, 1f);
         float at = x;
+        if (AtRight) at += room - rest - items.Sum(_ => pad) - Enumerable.Range(0, items.Length).Sum(i => pad < Pad ? _all[i].Wide * letters : Mathf.Round(_all[i].Wide));
         for (int i = 0; i < _all.Count; i++)
         {
             Segment s = _all[i];
@@ -175,6 +197,7 @@ internal sealed class SegmentBar(PdaScreen screen, Transform canvas, float x, fl
             Dot = PdaScreen.Sign(root, Icon.Off, 4.5f, height / 2f - 5f, 10f, Palette.Ash), Text = screen.Text(root, 7f, 0f, 160f, height, Size, Palette.Ash, TextAlignmentOptions.Left),
         };
         if (screen.Skin.IsHandheld) screen.Skin.Edge(segment.Back);
+        screen.Skin.Round(segment.Back, null, 4f);
         screen.Buttons.Add(button);
         return segment;
     }

@@ -14,6 +14,9 @@ public static class Darkroom
     /// <summary>How bright the middle of a photo becomes, and how far the camera goes for that. A night stays a night.</summary>
     private const float Grey = 0.16f, Least = 0.12f, Most = 4f;
 
+    /// <summary>For a thermal picture, which makes its own light: the hottest is just white.</summary>
+    public const float Heat = 0.62f;
+
     public static float Exposure(float stops) => Math.Clamp(Grey / MathF.Pow(2f, stops), Least, Most);
 
     // The bright parts, the sky most of all, keep their colour: they are not made brighter than this, but for that nothing gets darker than by a good stop.
@@ -82,11 +85,13 @@ public static class Darkroom
     }
 
     /// <param name="seen">Red, green, blue and alpha of each point as half numbers, two bytes each, the lowest row first.</param>
+    /// <param name="fixedExposure">Not what is right for this picture, but this.</param>
     /// <returns>Red, green and blue of each point, the highest row first. Null when the lens saw nothing at all.</returns>
-    public static byte[]? Develop(byte[] seen, int wide, int high, PictureLook? look = null)
+    public static byte[]? Develop(byte[] seen, int wide, int high, PictureLook? look = null, float? fixedExposure = null)
     {
         if (seen.Length < wide * high * 8) throw new ArgumentException($"{seen.Length} bytes are too few for {wide} x {high}");
         if (Exposure(seen, wide * high, 37) is not { } exposure) return null;
+        exposure = fixedExposure ?? exposure;
         look ??= PictureLook.Plain;
         var tones = new byte[65536];
         for (int i = 0; i < tones.Length; i++) tones[i] = (byte)(255f * Written(Math.Min(1f, Curve((HalfNumber.Of((ushort)i) is > 0f and var v ? Math.Min(v, 64f) : 0f) * exposure) * look.Brightness)) + 0.5f);

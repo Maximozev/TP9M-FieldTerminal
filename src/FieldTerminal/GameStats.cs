@@ -32,7 +32,8 @@ internal sealed class GameStats(Player player)
     private double _value, _bestValue, _walked, _healthLost;
     private float _health = -1f, _nextHealth;
     private readonly float _start = Time.time;
-    private bool _listed;
+    private bool _listed, _shown;
+    private float _noCountBefore;
     private Brought? _brought;
     private string _best = "";
     private Vector3? _lastPlace;
@@ -47,13 +48,16 @@ internal sealed class GameStats(Player player)
             Walk();
             WatchHealth();
             if (shown || _startValue == null) CountItems();
-            if (Time.time < _nextCount) return;
-            _nextCount = Time.time + 1f;
+            bool comes = shown && !_shown;
+            _shown = shown;
+            if (Time.time < _nextCount && !(comes && Time.time >= _noCountBefore)) return;
+            // Nobody sees it: seldom, but never not at all, or the game's own start from zero would be missed.
+            _nextCount = Time.time + (shown || Time.time < _start + 60f ? 1f : 10f);
             Count();
         }
         catch (Exception e)
         {
-            _nextCount = _nextItems = Time.time + 5f;
+            _nextCount = _nextItems = _noCountBefore = Time.time + 5f;
             _items = null;
             if (!_reportedError) Plugin.Logger.LogWarning($"Raid statistics could not be read: {e}");
             _reportedError = true;

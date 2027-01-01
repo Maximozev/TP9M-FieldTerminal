@@ -25,7 +25,8 @@ internal interface IMapSource
     bool IsVisible { get; }
     void Hide();
     /// <summary>The PDA is put away. What takes long to open again may stay ready, as long as the player's own map does not need it.</summary>
-    void Rest();
+    /// <param name="comesBack">Only for a moment: another device comes out right after it.</param>
+    void Rest(bool comesBack);
     /// <summary>The place has another size now. False: it has to be shown again.</summary>
     bool Refit();
     /// <summary>Every frame while the map page is open.</summary>
@@ -43,6 +44,11 @@ internal interface IMapSource
     bool ZoomTo(float level);
     /// <summary>0 to 1. Null: nothing to zoom.</summary>
     float? ZoomLevel { get; }
+
+    /// <summary>Where a place in the raid is on the page, from its middle. Null: the map cannot say.</summary>
+    Vector2? OnPage(Vector3 place);
+    /// <summary>What lies at a point of the page: x and z in the raid.</summary>
+    Vector2? Under(float right, float up);
 
     /// <summary>One floor up (1) or down (-1). It stays with that one until it follows the player again. Null: there is only one here.</summary>
     MapLevel? ChangeLevel(int by);

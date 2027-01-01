@@ -8,7 +8,7 @@ namespace FieldTerminal;
 /// <summary>The tasks page: rows with the trader's picture and the name, grouped by map. The picked one can be unfolded.</summary>
 internal sealed class TaskListView
 {
-    private const float Side = 6f;
+    private const float Side = 6f, ProgressWide = 38f;
     private const int FirstRows = 12, MoreRows = 4; // made in the first frame, and in each one after it
 
     private sealed class Row
@@ -17,6 +17,9 @@ internal sealed class TaskListView
         public required Image Back, Face, Mark; // Mark: the bar at the right end
         public required TextMeshProUGUI Initial, Title;
         public TextMeshProUGUI? Trader; // beside or under the name
+        public required TextMeshProUGUI Progress;
+        public float Room; // for the name, when there is no progress to show
+        public bool IsDone;
         public string Id = "";
         public float Lit; // 0 to 1, how much it looks picked
     }
@@ -69,7 +72,7 @@ internal sealed class TaskListView
         _content = PdaScreen.Place(panel, Side, 0f, _width, 10f);
         _card = new TaskCard(screen, _content, _width);
         _empty = screen.Text(panel, 0f, height / 2f - 26f, width, 22f, 15.5f, Palette.Text, TextAlignmentOptions.Center);
-        _emptyHint = screen.Text(panel, 0f, height / 2f - 3f, width, 18f, 12.5f, Palette.Ash, TextAlignmentOptions.Center);
+        _emptyHint = screen.Note(panel, 0f, height / 2f - 2f, width, 40f, 12.5f, Palette.Ash, TextAlignmentOptions.Top);
         if (before != null) Empty();
     }
 
@@ -187,6 +190,10 @@ internal sealed class TaskListView
             if (row.Trader != null) PdaScreen.Set(row.Trader, trader);
         }
         PdaScreen.Set(row.Title, TaskPage.Title(task));
+        string progress = TaskPage.Progress(task);
+        PdaScreen.Set(row.Progress, progress);
+        row.IsDone = progress == "Done";
+        row.Title.rectTransform.sizeDelta = new Vector2(row.Room - (progress.Length > 0 ? ProgressWide + 6f : 0f), row.Title.rectTransform.sizeDelta.y);
     }
 
     private bool StartsGroup(int i) => i == 0 || _where[i] != _where[i - 1];
@@ -227,12 +234,13 @@ internal sealed class TaskListView
 
             float lit = row.Id == _cursor.Selected ? 1f : i == Pointed ? 0.3f : 0f;
             moving |= row.Lit != lit;
-            row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.09f);
+            row.Lit = Mathf.MoveTowards(row.Lit, lit, deltaTime / 0.045f);
             bool picked = row.Lit > 0.5f;
             row.Back.color = Color.Lerp(_skin.Ground, _skin.PickedGround, row.Lit);
             row.Mark.color = Color.Lerp(Palette.Line, Palette.Accent, row.Lit);
             row.Title.color = picked ? _skin.PickedText : Palette.Text;
             if (row.Trader != null) row.Trader.color = !picked ? Palette.Ash : _skin.Inverse ? Palette.Ink : Palette.Soft;
+            row.Progress.color = picked && _skin.Inverse ? _skin.PickedText : row.IsDone ? Palette.Green : picked ? Palette.Text : Palette.Soft;
             if (_skin.Face <= 0f) (row.Initial.enabled, row.Initial.color) = (picked, _skin.PickedText);
             else if (row.Face.sprite == null && Traders.Picture(_tasks[i].TraderId) is { } picture)
             {
@@ -256,7 +264,7 @@ internal sealed class TaskListView
         IsMoving = moving;
         _rests = !moving && Mathf.Abs(_scroll - _cursor.Scroll) < 0.01f;
 
-        _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-16f * deltaTime));
+        _scroll = Mathf.Lerp(_scroll, _cursor.Scroll, 1f - Mathf.Exp(-24f * deltaTime));
         _content.anchoredPosition = new Vector2(Side, _scroll);
     }
 
@@ -290,18 +298,23 @@ internal sealed class TaskListView
     private Row NewRow()
     {
         RectTransform root = PdaScreen.Place(_content, 0f, 0f, _width, RowHeight);
-        float size = _skin.Face, inset = (RowHeight - size) / 2f, left = size > 0f ? size + 2f * inset + (_skin.IsHandheld ? 5f : 10f) : 16f, beside = _skin.Bare ? 96f : 0f, name = _width - left - 6f - beside;
+        float size = _skin.Face, inset = (RowHeight - size) / 2f, left = size > 0f ? size + 2f * inset + (_skin.IsHandheld ? 5f : 10f) : 16f, beside = _skin.Bare ? 72f : 0f, name = _width - left - 6f - beside;
         Image back = PdaScreen.Box(root, 0f, 0f, _width, RowHeight, _skin.Ground), face = PdaScreen.Box(root, inset, inset, size, size, Palette.Ink);
         // With the trader under it on the field interface, and at the end of the line where the list is plain.
-        TextMeshProUGUI title = _screen.Text(root, left, _skin.IsField ? 3f : 0f, name, _skin.IsField ? 21f : RowHeight, _skin.TitleSize, Palette.Text, TextAlignmentOptions.Left);
+        TextMeshProUGUI title = _screen.Text(root, left, _skin.TwoLines ? 3f : 0f, name, _skin.TwoLines ? 21f : RowHeight, _skin.TitleSize, Palette.Text, TextAlignmentOptions.Left);
         title.overflowMode = TextOverflowModes.Ellipsis;
         Image mark = PdaScreen.Box(root, _skin.IsField ? 0f : _width - 3f, 0f, 3f, RowHeight, Palette.Line);
-        mark.enabled = !_skin.Bare;
-        return new Row
+        mark.enabled = !_skin.Bare && !_skin.IsSlate;
+        _skin.Round(back);
+        var row = new Row
         {
-            Root = root, Back = back, Face = face, Title = title, Mark = mark,
+            Root = root, Back = back, Face = face, Title = title, Mark = mark, Room = name,
+            Progress = _screen.Text(root, left + name - ProgressWide - (_skin.Bare ? 2f : 4f), 0f, ProgressWide, RowHeight, 12.5f, Palette.Soft, TextAlignmentOptions.Right),
             Initial = size > 0f ? _screen.Text(root, inset, inset, size, size, 16f * size / 34f, Palette.Ash, TextAlignmentOptions.Center) : _screen.Text(root, 4f, 0f, 12f, RowHeight, _skin.TitleSize, Palette.Ink, TextAlignmentOptions.Left),
-            Trader = _skin.IsField ? _screen.Text(root, left, 21f, name, 15f, 12f, Palette.Ash, TextAlignmentOptions.Left) : _skin.Bare ? _screen.Text(root, _width - beside - 4f, 0f, beside, RowHeight, 12f, Palette.Ash, TextAlignmentOptions.Right) : null,
+            Trader = _skin.TwoLines ? _screen.Text(root, left, 21f, name, 15f, 12f, Palette.Ash, TextAlignmentOptions.Left) : _skin.Bare ? _screen.Text(root, _width - beside - 4f, 0f, beside, RowHeight, 12f, Palette.Ash, TextAlignmentOptions.Right) : null,
         };
+        // Traders of other mods can have longer names.
+        if (row.Trader != null) row.Trader.overflowMode = TextOverflowModes.Ellipsis;
+        return row;
     }
 }

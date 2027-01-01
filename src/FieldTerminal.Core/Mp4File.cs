@@ -42,12 +42,10 @@ internal sealed unsafe class Mp4File : IDisposable
     private long _heard; // so much sound is in the file, in samples
     private long _ends;
 
-    /// <summary>The graphics card packs the pictures, if it can.</summary>
-    public bool OnCard { get; }
 
     public Mp4File(string path, int wide, int high, int rate, bool sound, PictureLook? look = null, bool card = true)
     {
-        (_wide, _high, _rate, OnCard, _colours) = (wide, high, rate, card, new FilmColours(look));
+        (_wide, _high, _rate, _colours) = (wide, high, rate, new FilmColours(look));
         try
         {
             Com.Check(MFStartup(0x00020070, 1), "Media Foundation");

@@ -8,8 +8,8 @@ namespace FieldTerminal.Core;
 /// <summary>The devices to choose from. All of them show the same pages.</summary>
 public enum PdaUnit
 {
-    [Description("Field PDA")] FieldPda,
-    [Description("Rugged tablet")] RuggedTablet,
+    [Description("TP-9M")] FieldPda,
+    [Description("TP-9M2")] RuggedTablet,
     [Description("Handheld console")] HandheldConsole,
 }
 
@@ -66,11 +66,9 @@ public sealed partial record DeviceUnit
     public required IReadOnlyList<Area> Busy { get; init; }
 
     /// <summary>The camera on the back, and the lamp beside it: the middle of the glass and of the lamp's window, in metres from the middle of the case
-    /// (x right, y up, z away from the player). Both look straight out of the back, along <see cref="Behind"/>. Null: it has none.</summary>
+    /// (x right, y up, z away from the player). Both look straight out of the back, along z. Null: it has none.</summary>
     public Vector3? Lens { get; init; }
     public Vector3? Lamp { get; init; }
-    /// <summary>Which way the lens and the lamp look, in the case's own space.</summary>
-    public static readonly Vector3 Behind = Vector3.UnitZ;
 
     public PadKind Pad { get; init; }
     /// <summary>How far the buttons go in, in metres, and how far the pad tilts, in degrees. The thumbs are fitted to these.</summary>
@@ -78,7 +76,11 @@ public sealed partial record DeviceUnit
     public float OkTravel { get; init; } = 0.0008f;
     public float PadSink { get; init; } = 0.0003f;
     public float PadTilt { get; init; } = 4.5f;
+    /// <summary>With a key for each direction: how far one leans to its outer edge while it is pressed, in degrees.</summary>
+    public float KeyTilt { get; init; }
 
+    /// <summary>The middle of the USB port's opening on the upper edge, as in layout.json. Null: it has none.</summary>
+    public (float X, float Y)? Usb { get; init; }
     /// <summary>Both hands hold it so far to the right that its screen is where the PDA's is.</summary>
     public float Aside { get; init; }
     /// <summary>From how far beside its place the right hand comes to it, in metres, see HandJoin.</summary>
@@ -96,6 +98,17 @@ public sealed partial record DeviceUnit
     /// <summary>Null: as the PDA is held, see ArmPoser.</summary>
     public Grip? Grip { get; init; }
     public required Thumbs Thumbs { get; init; }
+    /// <summary>The left hand while it holds the device alone to look it over: lower on the back, so the lens and the letters stay free. Null: it stays as it is.</summary>
+    public Grip? LowGrip { get; init; }
+    public ThumbAt LowThumb { get; init; }
+    /// <summary>Which way the left elbow points while the back is turned to the eyes with that grip.</summary>
+    public (float X, float Y, float Z) LookElbow { get; init; } = (-1.05f, -0.75f, 0.3f);
+    /// <summary>The left hand while it has the device alone for the USB stick: on its lower edge, with the thumb on the front. Null: it has no port.</summary>
+    public Grip? Cradle { get; init; }
+    public ThumbAt CradleThumb { get; init; }
+    public (float X, float Y, float Z) CradleElbow { get; init; }
+    /// <summary>And while it holds the device over for a battery change.</summary>
+    public (float X, float Y, float Z) ChangeElbow { get; init; } = (-0.7f, -1f, 0.3f);
 
     public static DeviceUnit Of(PdaUnit kind) => kind switch { PdaUnit.RuggedTablet => Rugged, PdaUnit.HandheldConsole => Console, _ => Pda };
 
@@ -103,8 +116,16 @@ public sealed partial record DeviceUnit
     {
         Kind = PdaUnit.FieldPda, Name = "field PDA", Mesh = "pda.mesh", Pictures = "T_PDA",
         Width = 0.235f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0045f, 0.0012f, 0.168f, 0.1108f),
-        Lens = new(-0.1057f, 0.04725f, 0.0124f), Lamp = new(-0.0895f, 0.04725f, 0.0131f),
+        Lens = new(-0.007f, 0.0619f, 0.0122880f), Lamp = new(0.0079f, 0.0619f, 0.0129320f), Usb = (0.0246f, 0.0789f),
         Busy = [new(0.141f, 0.01f, 0.118f, 0.064f), new(-0.104f, 0.008f, 0.018f, 0.024f)],
+        // From tools/hand_preview/fit_low.py.
+        LowGrip = new(-0.1761f, -0.1018f, 0.0467f, new(0.1338f, -0.6997f, -0.6832f, 0.1602f),
+            [[8.3f, 0.4f, 7.3f], [13.4f, 2.0f, 8.1f], [14.2f, 4.0f, 7.4f], [14.2f, 11.0f, 4.0f]], 0f),
+        LowThumb = new(new(-0.8797f, -0.3670f, 0.2827f, 0.1070f), 5.3f, 59.9f),
+        // From .work/stick/cradle2.py.
+        Cradle = new(0.0054f, -0.1617f, 0.0275f, new(0.7381f, -0.4016f, -0.3818f, 0.3850f),
+            [[25.0f, 3.6f, 3.4f], [32.6f, 13.0f, 1.8f], [40.2f, 13.5f, 16.6f], [55.1f, 18.7f, 4.1f]], 0f),
+        CradleThumb = new(new(0.8359f, 0.5034f, 0.0171f, 0.2179f), 35.9f, 36.0f), CradleElbow = (-0.82f, -1.78f, -1.26f),
         Thumbs = new(
             LeftRest: new(new(0.934f, 0.3456f, -0.089f, 0.0185f), 8.6f, 41.1f),
             LeftHover: new(new(0.7495f, 0.407f, 0.1036f, 0.5118f), 18.3f, 40.8f),
@@ -127,10 +148,17 @@ public sealed partial record DeviceUnit
     public static readonly DeviceUnit Rugged = new()
     {
         Kind = PdaUnit.RuggedTablet, Name = "rugged tablet", Mesh = "rugged.mesh", Pictures = "T_Rugged",
-        Width = 0.246f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.0225f, 0f, 0.1575f, 0.1038750f), Front = 0.0130f,
-        Lens = new(-0.0075f, 0.0565f, 0.0124f), Lamp = new(0.0087f, 0.0565f, 0.0131f),
-        Busy = [new(0.101f, -0.012f, 0.036f, 0.036f), new(-0.1158f, -0.004f, 0.014f, 0.020f), new(-0.1158f, 0.0358f, 0.012f, 0.016f)],
-        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, Aside = 0.018f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
+        Width = 0.246f, Height = 0.146f, Depth = 0.022f, Screen = new(-0.012875f, 0f, 0.17675f, 0.1165708f), Front = 0.0130f,
+        Lens = new(-0.0075f, 0.0565f, 0.0124f), Lamp = new(0.0087f, 0.0565f, 0.0131f), Usb = (0.0300f, 0.0744f),
+        Busy = [new(0.1035f, -0.022f, 0.036f, 0.036f), new(-0.1158f, -0.014f, 0.014f, 0.020f), new(-0.1158f, 0.0358f, 0.012f, 0.016f)],
+        // From tools/hand_preview/fit_low.py.
+        LowGrip = new(-0.1874f, -0.0976f, 0.0397f, new(0.1541f, -0.6996f, -0.6873f, 0.1203f),
+            [[12.0f, 3.2f, 12.6f], [18.8f, 2.5f, 8.8f], [9.9f, 25.1f, 10.8f], [6.0f, 34.7f, 36.0f]], 0f),
+        LowThumb = new(new(0.8033f, 0.5380f, -0.2433f, 0.0781f), 31.4f, 54.1f),
+        Cradle = new(0.0391f, -0.1499f, 0.0028f, new(0.7680f, -0.2849f, -0.4487f, 0.3574f),
+            [[37.1f, 10.0f, 10.3f], [56.3f, -5.8f, 0.7f], [52.5f, 17.0f, 6.5f], [58.8f, 31.4f, 1.8f]], 0f),
+        CradleThumb = new(new(0.8326f, 0.5308f, -0.0333f, 0.1550f), 33.8f, 26.7f), CradleElbow = (0.28f, -0.86f, 0.64f),
+        Pad = PadKind.Keys, OkTravel = 0.0009f, PadSink = 0.0009f, PadTilt = 0f, KeyTilt = 5f, Keys = RuggedKeys, Steers = 0, Swipes = 0, Aside = 0.008375f, JoinsFrom = (0.085f, -0.030f, 0.030f), LowElbow = (1.25f, -3.71f, -11.34f), RightElbow = (-0.8f, -1.35f, -0.3f), LookElbow = (-1.03f, -0.66f, -0.68f), ChangeElbow = (-0.6f, -1.2f, 0.2f), Room = 0.008f, WipeTurn = RuggedWipeTurn, WipeElbow = RuggedWipeElbow, Grip = RuggedGrip, Thumbs = RuggedThumbs,
     };
 
     public static readonly DeviceUnit Console = new()
@@ -169,6 +197,11 @@ public sealed class UnitSwap
     /// <summary>A device was made: there is nothing to change about it.</summary>
     public void Made(PdaUnit unit) => Shown = unit;
 
+    /// <summary>The player takes out a device that is not the one lying ready: it comes out as soon as it is there.</summary>
+    public void Call() => (IsOn, IsCalled, _waited) = (true, true, 0f);
+    /// <summary>Asked for while a weapon is in the hands, which goes away for it. After a change of the device they are empty instead.</summary>
+    public bool IsCalled { get; private set; }
+
     /// <summary>The player wants it away, or the hands do something else: nothing comes out by itself. False: nothing was going on.</summary>
     public bool Cancel()
     {
@@ -189,7 +222,7 @@ public sealed class UnitSwap
         if (!away)
         {
             if (IsOn || !held || wanted == Shown || _steady < Settle) return SwapStep.None;
-            (IsOn, _waited) = (true, 0f);
+            (IsOn, IsCalled, _waited) = (true, false, 0f);
             return SwapStep.PutAway;
         }
         if (wanted != Shown)

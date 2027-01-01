@@ -1,6 +1,6 @@
-"""Makes the bundle with the PDA's inventory model, without the Unity editor.
+"""Makes the bundle with the inventory model of a PDA, without the Unity editor.
 
-    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>]
+    python -I tools/item/make_item_bundle.py --game <SPT folder> [--unitypy <folder with UnityPy 1.25.4 or newer>] [--device rugged | snake | blocks | thermal]
 
 A bundle has to be written the way the game's own version of Unity reads it. So a small item of the installed game is opened for
 its layout, everything in it is replaced by our model, pictures and names, and nothing of its content is kept.
@@ -9,8 +9,9 @@ import argparse, hashlib, json, math, os, pathlib, struct, sys, zlib
 
 arguments = argparse.ArgumentParser()
 arguments.add_argument("--game", required=True, help="SPT folder of the game version the bundle is for")
+arguments.add_argument("--device", choices=("pda", "rugged", "snake", "blocks", "thermal"), default="pda", help="the first PDA, the TP-9M2, or a USB drive")
 arguments.add_argument("--unitypy", help="folder that holds UnityPy, when it is not installed")
-arguments.add_argument("--model", help="folder with pda.mesh and the packed pictures")
+arguments.add_argument("--model", help="folder with the mesh and the packed pictures")
 arguments.add_argument("--out", help="where the bundle goes")
 options = arguments.parse_args()
 if options.unitypy: sys.path.insert(0, options.unitypy)
@@ -19,10 +20,13 @@ import UnityPy
 from UnityPy.enums import ArchiveFlags
 
 root = pathlib.Path(__file__).resolve().parents[2]
-model = pathlib.Path(options.model) if options.model else root / "assets/model/build"
-KEY = "assets/content/items/fieldterminal/item_fieldterminal.bundle"
+model = pathlib.Path(options.model) if options.model else root / "assets/model" / dict(rugged="build_rugged").get(options.device, "build")
+MESH, PICTURES, NAME = dict(pda=("pda.mesh", "T_PDA", "item_fieldterminal"), rugged=("rugged.mesh", "T_Rugged", "item_fieldterminal_v2"), 
+    **{d: (f"pda_usb_{d}.mesh", f"T_PDA_Usb{d.title()}", f"item_fieldterminal_{d}") for d in ("snake", "blocks", "thermal")})[options.device]
+HAS_SCREEN = options.device in ("pda", "rugged")
+KEY = f"assets/content/items/fieldterminal/{NAME}.bundle"
 out = pathlib.Path(options.out) if options.out else root / "src/FieldTerminal.Server/bundles" / KEY
-NAME, ASSET = "item_fieldterminal", "Assets/FieldTerminal/item_fieldterminal.prefab"
+ASSET = f"Assets/FieldTerminal/{NAME}.prefab"
 SHADER = "p0/Reflective/Bumped Specular SMap"
 windows = pathlib.Path(options.game) / "EscapeFromTarkov_Data/StreamingAssets/Windows"
 LAYOUT = windows / "assets/content/items/barter/item_barter_electr_lcd/item_barter_electr_lcd_clean.bundle"
@@ -31,6 +35,8 @@ LAYOUT = windows / "assets/content/items/barter/item_barter_electr_lcd/item_bart
 # The model: all parts at rest, the battery cover closed. The mod holds the PDA with its screen towards -z, an item shows its front at +z.
 def read_model(path):
     data, at = path.read_bytes(), 4
+    # The USB drives have one part, and their files only its numbers.
+    if not HAS_SCREEN: data = struct.pack("<ii5s3f", 1, 5, b"Drive", 0, 0, 0) + data
     points, corners, names, count = [], [], [], 0
     for _ in range(struct.unpack_from("<i", data)[0]):
         length = struct.unpack_from("<i", data, at)[0]; at += 4
@@ -90,6 +96,7 @@ def dark_glass(p, corners):
     glass = within & (abs(c[:, :, 2] - plane) < 5e-5).all(1)
     if not .9 < area[glass].sum() / (screen["w"] * screen["h"]) < 1.1: sys.exit(f"The display was not found: {area[glass].sum() * 1e4:.1f} square cm")
     # The tile of 8 by 8 points nearest to the speck's middle that no other face's picture touches.
+    # Counted in points of a picture with 2048. In a larger one the tile has as many times more of them.
     width = 2048; middle = p[t[glass]][:, :, 6:].reshape(-1, 2); middle = (middle.min(0) + middle.max(0)) / 2 * width; others = p[t[~glass]][:, :, 6:] * width
     base = np.round(middle / 8 - .5).astype(int); tiles = sorted(((x, y) for x in range(-2, 3) for y in range(-2, 3)), key=lambda e: np.abs((base + e) * 8 + 4 - middle).max())
     free = next((base + e for e in tiles if np.abs((base + e) * 8 + 4 - middle).max() < 8 and not touches(others, (base + e) * 8 - .5, (base + e) * 8 + 8.5)), None)
@@ -101,7 +108,7 @@ def dark_glass(p, corners):
 
 
 def fill(pixels, width, kind, spot, colour, alpha=255):
-    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024."""
+    """Writes one colour over the speck in the largest size: 8 by 8 points of a picture with 2048, 4 by 4 of one with 1024, 16 by 16 of one with 4096."""
     step = 16 if kind == 12 else 8; blocks = max(1, width // 1024); r, g, b = colour
     block = struct.pack("<HHI", *[(r * 31 // 255 << 11) | (g * 63 // 255 << 5) | b * 31 // 255] * 2, 0)
     if kind == 12: block = bytes([alpha, alpha]) + bytes(6) + block
@@ -118,8 +125,14 @@ def around(x, y):
     return dict(x=math.sin(x) * math.cos(y), y=math.cos(x) * math.sin(y), z=math.sin(x) * math.sin(y), w=math.cos(x) * math.cos(y))
 
 
-names, p, corners = read_model(model / "pda.mesh")
-p, corners, spot = dark_glass(p, corners)
+def rolled(q, by):
+    """The same, turned in the picture: a long thing fills its square better from corner to corner."""
+    s, c = math.sin(math.radians(by) / 2), math.cos(math.radians(by) / 2)
+    return dict(x=c * q["x"] - s * q["y"], y=c * q["y"] + s * q["x"], z=c * q["z"] + s * q["w"], w=c * q["w"] - s * q["z"])
+
+
+names, p, corners = read_model(model / MESH)
+if HAS_SCREEN: p, corners, spot = dark_glass(p, corners)
 if len(p) > 65535: sys.exit("Too many points for one part")
 low, high = p[:, :3].min(0).astype(float), p[:, :3].max(0).astype(float)
 xyz = lambda v: dict(zip("xyz", map(float, v)))
@@ -155,7 +168,7 @@ colour = lambda r, g, b, a: dict(r=float(r), g=float(g), b=float(b), a=float(a))
 texture = lambda use: dict(m_Texture=here(use) if use else nothing, m_Scale=dict(x=1., y=1.), m_Offset=dict(x=0., y=0.))
 channel = lambda offset, count: dict(stream=0, offset=offset, format=0, dimension=count)
 
-pictures = dict(colour="T_PDA_DiffuseSpec", normal="T_PDA_NormalPacked", gloss="T_PDA_Gloss")
+pictures = dict(colour=PICTURES + "_DiffuseSpec", normal=PICTURES + "_NormalPacked", gloss=PICTURES + "_Gloss")
 changes = {
     "root": dict(m_Component=parts("root place", "preview"), m_Layer=0, m_Name=NAME, m_Tag=0, m_IsActive=True),
     "part": dict(m_Component=parts("part place", "filter", "renderer", "collider"), m_Layer=0, m_Name="PDA", m_Tag=0, m_IsActive=True),
@@ -164,7 +177,7 @@ changes = {
     "script": {},
     # The front, turned a little to the side and seen from slightly above.
     "preview": dict(m_GameObject=here("root"), m_Enabled=1, m_Script=here("script"), m_Name="", pivotPosition=centre, pivotRotation=around(0, 180), scale=xyz((1, 1, 1)),
-                    SpawnPosition=xyz((0, 0, 0)), Icon=dict(position=xyz((0, 0, 0)), hasOffset=1, rotation=around(-14, 204), boundsScale=.95, perspective=15., orthographic=0,
+                    SpawnPosition=xyz((0, 0, 0)), Icon=dict(position=xyz((0, 0, 0)), hasOffset=1, rotation=around(-14, 204) if HAS_SCREEN else rolled(around(-14, 204), 38), boundsScale=.95, perspective=15., orthographic=0,
                                                             orthographicSize=10., overrideIcon=nothing)),
     "filter": dict(m_GameObject=here("part"), m_Mesh=here("mesh")),
     "renderer": dict(m_GameObject=here("part"), m_Enabled=True, m_CastShadows=1, m_ReceiveShadows=1, m_LightProbeUsage=1, m_ReflectionProbeUsage=1, m_Materials=[here("material")]),
@@ -177,10 +190,11 @@ changes = {
     "material": dict(m_Name=NAME, m_Shader=dict(m_FileID=1, m_PathID=shader), m_ValidKeywords=[], m_InvalidKeywords=[], m_LightmapFlags=4, m_EnableInstancingVariants=False,
                      m_DoubleSidedGI=False, m_CustomRenderQueue=-1, stringTagMap=[], disabledShaderPasses=[], m_BuildTextureStacks=[], m_SavedProperties=dict(
         m_TexEnvs=[("_BumpMap", texture("normal")), ("_Cube", texture(None)), ("_MainTex", texture("colour")), ("_SpecMap", texture("gloss")), ("_TintMask", texture(None))], m_Ints=[],
+        # Stencil 1 is the mark of the game's own items: without one winter covers the PDA with snow.
         # The same as DeviceModel.cs sets: strength of the shine is the colour's alpha, its sharpness the gloss picture. The rest as the shader has it.
         m_Floats=[("USEHEAT", 0.), ("_BumpTiling", 1.), ("_DropsSpec", 128.), ("_Factor", 0.), ("_Glossness", 1.), ("_HasTint", 0.), ("_HeatTemp", 0.), ("_HeatVisible", 1.), ("_NdotLOffset", .4),
                   ("_NightRippleFakeLightOffset", .2), ("_NormalIntensity", 1.), ("_NormalUVMultiplier", 1.), ("_RippleFakeLightIntensityOffset", .7), ("_RippleTexScale", 4.),
-                  ("_SkinnedMeshMaterial", 0.), ("_Specularness", 1.), ("_StencilType", 0.), ("_USERAIN", 0.), ("_Units", 0.)],
+                  ("_SkinnedMeshMaterial", 0.), ("_Specularness", 1.), ("_StencilType", 1.), ("_USERAIN", 0.), ("_Units", 0.)],
         m_Colors=[("_BaseTintColor", colour(1, 1, 1, 1)), ("_Color", colour(1, 1, 1, 1)), ("_DefVals", colour(1, 1, 0, 0)), ("_HeatCenter", colour(0, 0, 0, 1)), ("_HeatColor1", colour(1, 0, 0, 1)),
                   ("_HeatColor2", colour(1, .34, 0, 1)), ("_HeatSize", colour(.02, .04, .02, 1)), ("_ReflectColor", colour(0, 0, 0, .5)), ("_SpecColor", colour(1, 1, 1, 1)),
                   ("_SpecVals", colour(1, 1, 0, 0)), ("_Temperature", colour(.1, .2, .28, 0))])),
@@ -189,8 +203,8 @@ changes = {
 }
 for use, name in pictures.items():
     width, height, kind, pixels = picture(name)
-    if use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
-    if use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
+    if HAS_SCREEN and use == "colour": pixels = fill(pixels, width, kind, spot, (14, 16, 16), 70)
+    if HAS_SCREEN and use == "gloss": pixels = fill(pixels, width, kind, spot, (150, 150, 150))
     changes[use] = {"m_Name": name, "m_IsAlphaChannelOptional": False, "m_Width": width, "m_Height": height, "m_CompleteImageSize": len(pixels), "m_TextureFormat": kind,
                     "m_MipCount": int(math.log2(max(width, height))) + 1, "m_IsReadable": False, "m_StreamingMipmaps": False, "m_ImageCount": 1, "m_TextureDimension": 2,
                     "m_TextureSettings": dict(m_FilterMode=1, m_Aniso=4, m_MipBias=0., m_WrapU=0, m_WrapV=0, m_WrapW=0), "m_LightmapFormat": 3 if use == "normal" else 0,

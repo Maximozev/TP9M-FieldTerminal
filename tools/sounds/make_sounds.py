@@ -69,7 +69,6 @@ S["on"] = save("pda_on", place(1.25, (0, 1.0 * clunk()), (.07, .13 * fade(hum(.9
 S["off"] = save("pda_off", place(.62, (0, speaker(place(.45, (0, .38 * tone(311, .12, decay=3)), (.13, .22 * fade(static(.14), .004, .10))))),
     (.30, .9 * clunk(1.1, bright=.8)), (.02, .10 * fade(hum(.34), .02, .28))), -8)
 # keys: mechanical only, no beeps
-S["tab"] = save("pda_tab", place(.17, (0, .9 * clunk(.7)), (.085, .3 * clunk(.4, .07))), -11)
 for i, b in enumerate((.9, 1.0, .8), 1):
     S[f"scroll{i}"] = save(f"pda_scroll{i}", clunk(.35, .035, b), -19)
 # objective update: radio keys up, the same flat tone twice, radio drops
@@ -86,6 +85,22 @@ for i, (low, tick) in enumerate(((150, 1.0), (138, .85), (162, .92)), 1):
 # camera: a small mechanical shutter, opens and closes
 S["shutter"] = save("pda_shutter", place(.16, (0, .8 * clunk(.35, .03)), (.028, .22 * fade(static(.05), .004, .03)), (.078, .6 * clunk(.3, .035, .8))), -13)
 
+# USB drive. In: the metal shell slides in and stops with a click, .20 s after the start. Out: it lets go, then slides.
+def shell(sec, lo, hi): x = t(sec); return band(rng.standard_normal(len(x)), lo, hi) * (.55 + .45 * np.abs(np.sin(2 * np.pi * 31 * x + 1))) * np.clip(x / .03, 0, 1) * np.clip((sec - x) / .02, 0, 1)
+S["usb_in"] = save("pda_usb_in", place(.36, (0, .5 * clunk(.12, .03, .35)), (.02, .20 * shell(.18, 900, 4200)), (.198, clunk(.55, .10, 1.0)), (.232, .22 * clunk(.2, .05, .8))), -9)
+# out: no click, it only lets go. A dull rub that gets quicker, and a soft tap when it is free
+S["usb_out"] = save("pda_usb_out", place(.30, (0, .22 * fade(shell(.17, 350, 1500), .09, .05)), (.155, .42 * clunk(.12, .035, .30))), -15)
+# its window: the receiver ticks, two short pips of one pitch. Loading begins: one low one. Ready: one long one, and the receiver closes
+S["usb_ask"] = save("pda_usb_ask", speaker(place(.52, (0, .5 * clunk(.3, .05)), (.02, .16 * fade(static(.12), .004, .08)), (.12, .42 * tone(523, .07)), (.24, .42 * tone(523, .07)), (.33, .12 * fade(static(.14), .01, .10)))), -11)
+S["usb_load"] = save("pda_usb_load", speaker(place(.40, (0, .5 * clunk(.4, .05)), (.05, .40 * tone(349, .12, decay=4)), (.16, .14 * fade(static(.20), .02, .14)))), -12)
+S["usb_done"] = save("pda_usb_done", speaker(place(.80, (0, .16 * fade(static(.16), .004, .10)), (.12, .45 * tone(466, .30, decay=2)), (.44, .20 * fade(static(.20), .01, .14)), (.66, .5 * clunk(.3, .05)))), -9)
+
+# the game on the Snake drive, from the same small speaker: an apple, a golden one, the end, a new best. Quieter than what the PDA has to say
+S["snake_eat"] = save("pda_snake_eat", speaker(place(.13, (0, .5 * tone(523, .04, attack=.003, release=.01)), (.045, .5 * tone(784, .06, decay=8, attack=.003))), hi=3000), -17)
+S["snake_bonus"] = save("pda_snake_bonus", speaker(place(.30, *[(i * .06, .5 * tone(f, .06 if i < 3 else .10, decay=6, attack=.003, release=.015)) for i, f in enumerate((523, 659, 784, 1047))]), hi=3200), -15)
+S["snake_crash"] = save("pda_snake_crash", speaker(place(.52, (0, .7 * clunk(.4, .05)), *[(.03 + i * .13, .45 * np.tanh(1.8 * tone(f, .12 if i < 2 else .20, decay=4, attack=.004))) for i, f in enumerate((311, 247, 175))])), -13)
+S["snake_record"] = save("pda_snake_record", speaker(place(.85, *[(at, .5 * tone(f, long, decay=3, attack=.004)) for at, f, long in ((0, 523, .09), (.11, 523, .06), (.19, 659, .09), (.31, 784, .12), (.46, 1047, .30))]), hi=3200), -13)
+
 gap = silence(.7)
-order = ["on", "tab", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "off"]
+order = ["on", "scroll1", "scroll2", "scroll3", "scroll1", "message", "denied", "usb_in", "usb_ask", "usb_load", "usb_done", "usb_out", "off"]
 save("preview_all", np.concatenate([np.concatenate((S[k], silence(.09) if k.startswith("scroll") and k != "scroll1" else gap)) for k in order]), -7)

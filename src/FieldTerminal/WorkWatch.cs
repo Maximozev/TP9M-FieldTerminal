@@ -9,7 +9,7 @@ internal sealed class WorkWatch
     private long _spent;
     private int _open;
     private long _since, _mark;
-    private readonly (string Name, long Spent)[] _parts = new (string, long)[24];
+    private readonly (string Name, long Spent)[] _parts = new (string, long)[32];
     private int _count, _tidied;
     private bool _tidies;
 
@@ -19,6 +19,11 @@ internal sealed class WorkWatch
     /// <summary>Milliseconds: the most of one frame, and the longest frame of the whole game.</summary>
     public double Most { get; private set; }
     public float LongestFrame { get; private set; }
+
+    /// <summary>Milliseconds in an ordinary frame: the average since the last report.</summary>
+    public double Usual => _frames > 0 ? _all / _frames : 0;
+    private double _all;
+    private int _frames;
 
     public readonly struct Part(WorkWatch watch) : IDisposable
     {
@@ -52,6 +57,7 @@ internal sealed class WorkWatch
     public void NextFrame(float last)
     {
         double spent = _spent * 1000.0 / Stopwatch.Frequency;
+        (_all, _frames) = (_all + spent, _frames + 1);
         if (spent > Most)
         {
             Most = spent;
@@ -67,7 +73,7 @@ internal sealed class WorkWatch
         return all.Length > 0 ? $" ({all})" : "";
     }
 
-    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where) = (0, 0, false, 0, 0f, "");
+    public void Reset() => (_spent, _count, _tidies, Most, LongestFrame, Where, _all, _frames) = (0, 0, false, 0, 0f, "", 0, 0);
 }
 
 /// <summary>
@@ -84,8 +90,44 @@ internal sealed class FirstRuns
     private double _spent;
 
 #if NETFRAMEWORK
-    public bool IsAwake => true;
-    public void Wake() { }
+    // 4.1: classes that set something up when they are first used are left out at the start, see All. By now the game is ready for that. The PDA itself, the arms and
+    // the screen are among them: a thousand methods, which were all compiled in the very frame in which the PDA came out.
+    private static IEnumerator<MethodBase>? _late;
+    private static bool _awake;
+    private static int _woken;
+    private static double _waking;
+
+    public bool IsAwake => _awake;
+
+    /// <summary>Every frame while a raid is loading, until all are done.</summary>
+    public void Wake()
+    {
+        if (_awake) return;
+        _late ??= Late().GetEnumerator();
+        _watch.Restart();
+        bool more = true;
+        while (_watch.Elapsed.TotalMilliseconds < 3.0 && (more = _late.MoveNext()))
+        {
+            // What cannot be done now says so itself once it is needed.
+            try { _late.Current.MethodHandle.GetFunctionPointer(); _woken++; }
+            catch (Exception) { }
+        }
+        _waking += _watch.Elapsed.TotalMilliseconds;
+        if (more) return;
+        (_awake, _late) = (true, null);
+        Plugin.Logger.LogInfo($"Compiled while the raid loads: {_woken} methods in {_waking:F0} ms");
+    }
+
+    private static IEnumerable<MethodBase> Late()
+    {
+        foreach (Assembly assembly in (Assembly[])[typeof(FirstRuns).Assembly, typeof(Core.PosePlayer).Assembly])
+        foreach (Type type in assembly.GetTypes())
+        {
+            if (type.ContainsGenericParameters || type.TypeInitializer == null) continue;
+            foreach (MethodBase method in type.GetMethods(Own).Cast<MethodBase>().Concat(type.GetConstructors(Own)))
+                if (!method.IsAbstract && !method.ContainsGenericParameters && method != type.TypeInitializer) yield return method;
+        }
+    }
 #else
     // 5.0: the first use of one of the game's classes looks up all of its functions by name, which takes up to a tenth of a second for the large ones. Dozens of them
     // were used for the first time in the very frame in which the PDA came out. So all that this plugin mentions are used once while the raid is loading.
@@ -180,14 +222,15 @@ internal sealed class FirstRuns
         Plugin.Logger.LogInfo($"Compiled ahead: {_count} methods in {_spent:F0} ms{(_failed > 0 ? $", {_failed} could not be" : "")}");
     }
 
+    private const BindingFlags Own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
     private static IEnumerable<MethodBase> All()
     {
-        const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         foreach (Assembly assembly in (Assembly[])[typeof(FirstRuns).Assembly, typeof(Core.PosePlayer).Assembly])
         foreach (Type type in assembly.GetTypes())
         {
             if (type.ContainsGenericParameters || type.TypeInitializer != null) continue; // 4.1: Mono would also run that one, long before the game is ready for it
-            foreach (MethodBase method in type.GetMethods(own).Cast<MethodBase>().Concat(type.GetConstructors(own)))
+            foreach (MethodBase method in type.GetMethods(Own).Cast<MethodBase>().Concat(type.GetConstructors(Own)))
                 if (!method.IsAbstract && !method.ContainsGenericParameters) yield return method;
         }
 #if !NETFRAMEWORK

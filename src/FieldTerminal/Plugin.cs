@@ -1,17 +1,16 @@
 using BepInEx;
-using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Bootstrap;
-using FieldTerminal.Core;
 using HarmonyLib;
 using UnityEngine;
 
 namespace FieldTerminal;
 
-[BepInPlugin(Id, "Maximozev-FieldTerminal", "1.1.0")]
+[BepInPlugin(Id, "Maximozev-FieldTerminal", "1.2.0")]
 [BepInDependency(DynamicMapsId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(SatelliteId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(MagazineLoading.Id, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(OtherPlayers.FikaId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(Compat.StanceOverhaul.Id, BepInDependency.DependencyFlags.SoftDependency)]
 public sealed partial class Plugin : BaseUnityPlugin
 {
@@ -42,7 +41,9 @@ public sealed partial class Plugin : BaseUnityPlugin
     {
         Logger = base.Logger;
         CarryOldSettings();
+        Settings.KeepOldNames(Config);
         Settings = new Settings(Config);
+        Settings.Arrange();
         Settings.KeepSaved();
         PdaMap.Begin(Config);
         var pda = gameObject.AddComponent<PdaController>();
@@ -53,8 +54,14 @@ public sealed partial class Plugin : BaseUnityPlugin
         PdaMouse.Patch(harmony);
         MagazineLoading.Patch(harmony);
         PdaInInventory.Patch(harmony);
+        PdaWear.Patch(harmony); PdaWearLine.Patch(harmony);
+        OtherPlayers.Patch(harmony);
+        GunGrip.Patch(harmony);
         Compat.StanceOverhaul.Patch(harmony);
         Compat.EyeLight.Begin(harmony);
+#if USB_DRIVES
+        Logger.LogInfo("Dev build, with the USB drives");
+#endif
         Logger.LogInfo($"Loaded. Dynamic Maps found: {Chainloader.PluginInfos.ContainsKey(DynamicMapsId)}, Satellite found: {Chainloader.PluginInfos.ContainsKey(SatelliteId)}");
     }
 }

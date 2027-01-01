@@ -26,7 +26,20 @@ public static class Batteries
         new("5e2aedd986f7746d404f3aa4", "GreenBat", 180, BatteryShape.Green),
     ];
 
-    public static BatteryType? Of(string? template) => All.FirstOrDefault(b => b.Template == template);
+    /// <summary>The rechargeable AA of the mod Batteries Recharged: the same size, so for the PDA it is an AA in everything.</summary>
+    public const string NiMhCells = "5095364572822821c3033f4c";
+
+    /// <summary>The sealed packs of Batteries Recharged. They are made as bags with batteries in them, but have to be opened first.</summary>
+    private static readonly HashSet<string> Sealed =
+    [
+        "2c3cd8c960d209a50920263e", "70108fc11f472643535369c5", "f7c157e8ccd97a39689c14ea", "d05785399a0c162b5e82eb5d",
+        "0acf96521acdcd77ffdfc773", "65552ba1469d188fbee6bb19", "ce6a4e1208f5ca7bd241ecae", "ce43d814c852670fefc8583a",
+    ];
+
+    public static BatteryType? Of(string? template) => template == NiMhCells ? All[0] : All.FirstOrDefault(b => b.Template == template);
+
+    /// <summary>Nothing is taken out of this one.</summary>
+    public static bool IsSealed(string? template) => template != null && Sealed.Contains(template);
 
     /// <summary>
     /// Which of the batteries at hand goes in: the fullest one, and of equally full ones the one that lasts longer. -1: none is

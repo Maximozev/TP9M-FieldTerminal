@@ -142,6 +142,14 @@ internal static class RaidTests
             string maps = OldSettings.Carry("[Satellite map]\nShow = Loot\nLeast value of loot = From100k\nBrightness of the photographs = 1.4\nMovement = Normal\n", out told) ?? "";
             Eq(3, told.Count); Eq(true, maps.Contains("[Satellite view]\n\nShow = Loot\n") && maps.Contains("[Satellite loot]\n\nLeast value = From100k\n") && maps.Contains("[Satellite view]\n\nBrightness = 1.4\n")); Eq(null, OldSettings.Carry("", out _)); Eq(null, OldSettings.Carry("[Look]\nTheme = Neon\nCase paint = Gold", out _));
         });
+        test("a default that is another one now reaches those who never changed it, once", () =>
+        {
+            static string File(string usual, string value) => $"[Weather]\n\n## How much of the glass is covered\n# Setting type: Single\n# Default value: {usual}\n# Acceptable value range: From 0.1 to 1\nWipe at = {value}\n\n# Default value: 0.5\nWeather amount = 0.5\n";
+            Eq("0.2", WipeMotion.UsualAt.ToString(System.Globalization.CultureInfo.InvariantCulture)); // the same number as in OldSettings
+            Eq(File("0.5", "0.2"), OldSettings.Carry(File("0.5", "0.5"), out IReadOnlyList<string> told)); Eq(1, told.Count);
+            Eq(null, OldSettings.Carry(File("0.5", "0.2"), out _)); Eq(null, OldSettings.Carry(File("0.5", "0.35"), out _)); // a choice of the player's
+            Eq(null, OldSettings.Carry(File("0.2", "0.5"), out _)); // picked with the new default there
+        });
         test("the page to open on", () => { Eq(PdaPage.Stats, PdaPages.First(PdaStart.LastPage, PdaPage.Stats)); Eq(PdaPage.Notices, PdaPages.First(PdaStart.Diary, PdaPage.Map)); });
         test("a number setting goes in whole steps and stops at its ends", () =>
         {

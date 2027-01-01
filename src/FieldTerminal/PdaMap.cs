@@ -93,7 +93,7 @@ internal static class PdaMap
     public static bool TryShow(RectTransform host) => Works(Now) && Ask(static (m, at) => m.TryShow(at), host, false);
     public static bool IsVisible => Ask(static (m, _) => m.IsVisible, 0, false);
     public static void Hide() { if (Now is { } now) GiveBack(now); }
-    public static void Rest() { if (Now is { } now) Guard(now, static m => m.Rest()); }
+    public static void Rest(bool comesBack) { if (Now is { } now) { if (comesBack) Guard(now, static m => m.Rest(true)); else Guard(now, static m => m.Rest(false)); } }
     public static bool Refit() => Ask(static (m, _) => m.Refit(), 0, false);
     public static void Update(float deltaTime) => Ask(static (m, dt) => { m.Update(dt); return true; }, deltaTime, false);
     public static bool IsMoving => Ask(static (m, _) => m.IsMoving, 0, false);
@@ -103,6 +103,8 @@ internal static class PdaMap
     public static bool Zoom(float notches, float right = 0f, float up = 0f) => Ask(static (m, at) => m.Zoom(at.notches, at.right, at.up), (notches, right, up), false);
     public static bool ZoomTo(float level) => Ask(static (m, to) => m.ZoomTo(to), level, false);
     public static MapLevel? ChangeLevel(int by) => Ask(static (m, way) => m.ChangeLevel(way), by, null);
+    public static Vector2? OnPage(Vector3 place) => Ask(static (m, at) => m.OnPage(at), place, null);
+    public static Vector2? Under(float right, float up) => Ask(static (m, at) => m.Under(at.right, at.up), (right, up), null);
     public static float? ZoomLevel => Ask(static (m, _) => m.ZoomLevel, 0, null);
     public static IReadOnlyList<PdaOption> Options => Ask(static (m, _) => m.Options, 0, []);
 

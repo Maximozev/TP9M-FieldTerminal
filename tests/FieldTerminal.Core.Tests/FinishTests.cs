@@ -74,7 +74,7 @@ internal static class FinishTests
             foreach (var (folder, picture) in Devices)
             {
                 using var unpacked = new DeflateStream(File.OpenRead(Path.Combine(Models(), folder, picture + ".mask")), CompressionMode.Decompress); using var whole = new MemoryStream(); unpacked.CopyTo(whole); byte[] mask = whole.ToArray();
-                Same(2048 * 2048, mask.Length); float paint = mask.Count(b => b >> 4 == 15) / (float)mask.Length, ink = mask.Count(b => (b & 15) > 7) / (float)mask.Length; True(paint is > 0.25f and < 0.8f && ink is > 0.0005f and < 0.03f, $"{picture}: {paint} {ink}");
+                using var header = new BinaryReader(File.OpenRead(Path.Combine(Models(), folder, picture + "_DiffuseSpec.tex"))); Same(header.ReadInt32() * header.ReadInt32(), mask.Length); float paint = mask.Count(b => b >> 4 == 15) / (float)mask.Length, ink = mask.Count(b => (b & 15) > 7) / (float)mask.Length; True(paint is > 0.25f and < 0.8f && ink is > 0.0005f and < 0.03f, $"{picture}: {paint} {ink}");
             }
         });
         test("cases have names one can read", () => { Same("Rose gold", Themes.Words("RoseGold")); Same("Gold", Themes.Words("Gold")); });

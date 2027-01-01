@@ -1,4 +1,3 @@
-using EFT;
 using EFT.CameraControl;
 using UnityEngine;
 using UnityEngine.Rendering;

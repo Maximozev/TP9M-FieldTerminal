@@ -6,6 +6,10 @@ from PIL import Image
 def to565(c): return (np.round(c[..., 0] * 31 / 255).astype(int) << 11) | (np.round(c[..., 1] * 63 / 255).astype(int) << 5) | np.round(c[..., 2] * 31 / 255).astype(int)
 def from565(v): return np.stack([(v >> 11 & 31) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31], -1)
 def blocks(im): h, w = im.shape[:2]; return im.reshape(h//4, 4, w//4, 4, -1).swapaxes(1, 2).reshape(-1, 16, im.shape[2])
+def sliced(work):
+    """A picture of 4096 has a million blocks: a part of them at a time, or it takes several gigabytes."""
+    return lambda b: np.concatenate([work(b[i:i + 65536]) for i in range(0, len(b), 65536)])
+@sliced
 def colour(b):
     """Four colours on a line through the block's own: along its main direction, then twice moved to fit best."""
     n = len(b); mean = b.mean(1, keepdims=True); d = b - mean; cov = np.einsum("nij,nik->njk", d, d); v = np.ones((n, 3)) * (.6, .7, .4)
@@ -19,6 +23,7 @@ def colour(b):
         w = np.array([1, 0, 2/3, 1/3])[idx]; aa, ab, bb = (w*w).sum(1), (w*(1-w)).sum(1), ((1-w)**2).sum(1); det = aa*bb - ab*ab; ok = abs(det) > 1e-6; det = np.where(ok, det, 1); pa, pb = np.einsum("ni,nij->nj", w, b), np.einsum("ni,nij->nj", 1-w, b)
         a, c = np.where(ok[:, None], (pa*bb[:, None] - pb*ab[:, None]) / det[:, None], p), np.where(ok[:, None], (pb*aa[:, None] - pa*ab[:, None]) / det[:, None], q)
     _, x, y, idx = best; bits = (idx.astype(np.uint64) << (2 * np.arange(16, dtype=np.uint64))).sum(1).astype("<u4"); out = np.zeros(n, [("x", "<u2"), ("y", "<u2"), ("i", "<u4")]); out["x"], out["y"], out["i"] = x, y, bits; return out.view(np.uint8).reshape(n, 8)
+@sliced
 def alpha(b):
     n = len(b); hi, lo = b.max(1).round().astype(int), b.min(1).round().astype(int); pal = np.stack([hi, lo] + [((7-k)*hi + k*lo) / 7 for k in range(1, 7)], 1); idx = abs(b[:, :, None] - pal[:, None]).argmin(2); idx[hi == lo] = 0
     bits = (idx.astype(np.uint64) << (3 * np.arange(16, dtype=np.uint64))).sum(1); out = np.zeros((n, 8), np.uint8); out[:, 0], out[:, 1] = hi, lo

@@ -10,7 +10,6 @@ namespace FieldTerminal;
 /// </summary>
 internal sealed class BackCamera
 {
-    public const float MostZoom = 6f;
     private const int Wide = 800, High = 600, DrawnWide = 1200, DrawnHigh = 900, MeterWide = 32, MeterHigh = 24;
     // The picture changes its size for a photo, and what the game keeps from frame to frame has to follow.
     private const int Settles = 4;
@@ -19,6 +18,8 @@ internal sealed class BackCamera
     private Compat.WorldCamera? _scope, _kept; // the one that is open, and the one that is there
     private readonly PhotoFlash _flash = new();
     private bool _flashes;
+    private bool _heated, _heats; // the picture is a thermal one now, and that of the photo is
+    private PdaHeat _warm, _warmTaken; // what is warm in it now, and in the photo
     private readonly SteadyView _steady = new();
     private PdaFlash _shinesFor;
     private float? _seen; // how bright the last picture was, in stops
@@ -33,6 +34,12 @@ internal sealed class BackCamera
     private Compat.PictureReader? _measures, _reads;
     private Task<(string? Path, float? Exposure)>? _saves;
     private int _settle;
+    // It joins the game's drawing a moment after its page is there, and draws a moment after that: never all of it in one frame. It then stays joined for as long as
+    // both hands are on the PDA, because joining costs the game and other mods a lot, and nobody can look through a scope meanwhile. Beside the pistol only while it is open.
+    private const int JoinsAfter = 3, DrawsAfter = 3;
+    private int _joinsIn, _drawsIn;
+    private bool _joined;
+    private readonly FrameWatch _frames = new();
     private bool _drawn, _shoots, _hasLast;
     private float _next, _nextMeter, _exposure = 1f, _goal = 1f, _noteUntil;
     private string _note = "", _place = "";
@@ -57,6 +64,8 @@ internal sealed class BackCamera
     public float Zoom { get; private set; } = 1f;
     /// <summary>The light on the back stays on: the flash is switched on, and a video has no moment to flash in. It ends with the camera.</summary>
     public bool Shines { get; private set; }
+    /// <summary>The thermal picture is wanted. It stays so until it is switched off, also while the camera is closed.</summary>
+    public bool Heats { get; private set; }
     public string Note => Time.unscaledTime < _noteUntil ? _note : "";
     public Texture? View => _view;
     public Texture? Last => _hasLast ? _last : null;
@@ -70,16 +79,41 @@ internal sealed class BackCamera
     {
         if (IsOpen) return true;
         Ready();
-        if (_kept is { IsGone: true }) { _kept.Destroy(); _kept = null; }
+        if (_kept is { IsGone: true }) { _kept.Destroy(); (_kept, _joined) = (null, false); }
         if ((_kept ??= Compat.WorldCamera.Make(DrawnWide, DrawnHigh, _without)) is not { } scope) return false;
         scope.Resize(DrawnWide, DrawnHigh);
-        try { Plugin.Logger.LogInfo($"The camera draws the world: {scope.Wake()}"); }
-        catch (Exception e) { Plugin.Logger.LogWarning($"The camera sees only a part of the world: {e}"); }
-        (_scope, _dark, _again, _seen) = (scope, 0, false, RoomLight.Stops);
+        _frames.Begin(_joined ? "opened again" : "opened");
+        (_joinsIn, _drawsIn) = (_joined ? 0 : JoinsAfter, _joined ? 0 : DrawsAfter);
+        Clear(_view!);
+        (_scope, _dark, _again, _seen, _heated) = (scope, 0, false, RoomLight.Stops, false);
         (_settle, _drawn, _next, _nextMeter, Zoom, _noteUntil) = (Settles, false, 0f, 0f, 1f, 0f);
         _exposure = _goal = Darkroom.Exposure(RoomLight.Stops);
         _steady.Reset();
         return true;
+    }
+
+    private void Join(Compat.WorldCamera scope)
+    {
+        _frames.Mark("joins");
+        _joined = true;
+        try { Plugin.Logger.LogInfo($"The camera draws the world: {scope.Wake()}"); }
+        catch (Exception e) { Plugin.Logger.LogWarning($"The camera sees only a part of the world: {e}"); }
+    }
+
+    /// <summary>The scopes get their place in the game's drawing back. In every frame in which the hands may be needed for one.</summary>
+    public void GiveBack()
+    {
+        if (!_joined || IsOpen) return;
+        _joined = false;
+        _frames.Begin("gives its place back");
+        if (_kept is not { } kept) return;
+        try { kept.Rest(); }
+        catch (Exception e)
+        {
+            Plugin.Logger.LogWarning($"The camera could not be laid to rest, the next opening makes a new one: {e}");
+            _kept = null;
+            kept.Destroy();
+        }
     }
 
     /// <summary>
@@ -97,9 +131,11 @@ internal sealed class BackCamera
                 return (_kept ??= Compat.WorldCamera.Make(DrawnWide, DrawnHigh, _without)) == null ? "camera, not there yet" : "camera";
             }
             if (_kept is not { IsGone: false } kept) return null;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             kept.Wake();
+            double joined = watch.Elapsed.TotalMilliseconds;
             kept.Rest();
-            return "camera, joined and left";
+            return $"camera, joined in {joined:F1} ms and left";
         }
         catch (Exception e)
         {
@@ -131,21 +167,48 @@ internal sealed class BackCamera
         var made = new RenderTexture(wide, high, 0, format) { name = "FieldTerminal camera", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
         made.Create();
         // Nothing has been seen yet: black instead of what was in that memory before.
-        RenderTexture before = RenderTexture.active;
-        RenderTexture.active = made;
-        GL.Clear(false, true, Color.black);
-        RenderTexture.active = before;
+        Clear(made);
         return made;
     }
 
-    public void Turn(float notches) => Zoom = Mathf.Clamp(Zoom * Mathf.Pow(1.25f, notches), 1f, MostZoom);
+    private static void Clear(RenderTexture picture)
+    {
+        RenderTexture before = RenderTexture.active;
+        RenderTexture.active = picture;
+        GL.Clear(false, true, Color.black);
+        RenderTexture.active = before;
+    }
+
+    /// <summary>The thermal picture on or off. A photo that is being taken stays what it is.</summary>
+    public void Heat(bool on) => Heats = on;
+
+    private void SwitchHeat(Compat.WorldCamera scope, bool on)
+    {
+        _heated = on;
+        _warm = _shoots ? _warmTaken : Plugin.Settings.Heat.Value;
+        if (scope.Heat(_heated, _warm == PdaHeat.BlackHot) is { } why)
+        {
+            Plugin.Logger.LogWarning($"The thermal picture could not be switched {(_heated ? "on" : "off")}: {why}");
+            if (_heated) Tell("Thermal does not work here");
+            Heats = _heated = false;
+            if (_shoots) _heats = false;
+        }
+        // It has a light of its own, always the same: warm is as bright in the night as at noon.
+        _exposure = _goal = _heated ? Darkroom.Heat : Darkroom.Exposure(RoomLight.Stops);
+        (_settle, _drawn, _nextMeter, _measures) = (Math.Max(_settle, 1), false, 0f, _heated ? Dropped(_measures) : _measures);
+    }
+
+    private static Compat.PictureReader? Dropped(Compat.PictureReader? reader) { reader?.Drop(); return null; }
+
+    public void Turn(float notches) => Zoom = LensZoom.Turned(Zoom, notches);
 
     /// <param name="place">The name of the map, for the file.</param>
     /// <returns>False: the last one is not done yet.</returns>
     public bool Shoot(string place)
     {
         if (!IsOpen || IsBusy || IsFilming) return false;
-        (_shoots, _place, _settle, _flashes) = (true, place, Settles, Darkroom.Flashes(Plugin.Settings.Flash.Value, _seen));
+        (_shoots, _place, _settle, _heats, _warmTaken) = (true, place, Settles, Heats, Plugin.Settings.Heat.Value);
+        _flashes = !Heats && Darkroom.Flashes(Plugin.Settings.Flash.Value, _seen);
         (int wide, int high) = Plugin.Settings.PhotoSize.Value switch { PdaPhotoSize.Small => (1024, 768), PdaPhotoSize.Large => (2048, 1536), _ => (1600, 1200) };
         _size = (wide, high);
         int more = SystemInfo.graphicsMemorySize >= 7500 ? 2 : 1;
@@ -184,7 +247,7 @@ internal sealed class BackCamera
         }
         _scope!.Resize(drawnWide, drawnHigh);
         (_settle, _drawn) = (Settles, false);
-        PictureLook look = Look();
+        PictureLook look = Heats ? PictureLook.Plain : Look();
         (string folder, DateTime when) = (Films, DateTime.Now);
         // Its memory and the file are made beside the game too.
         _starts = Task.Run(() =>
@@ -294,23 +357,29 @@ internal sealed class BackCamera
     }
 
     /// <summary>While the PDA is away: the last photo or video may still be on its way.</summary>
-    public void Step() { UpdatePhoto(); UpdateFilm(); }
+    public void Step() { GiveBack(); _frames.Step(); UpdatePhoto(); UpdateFilm(); }
 
     /// <summary>Every frame after the PDA has been placed, also while it is closed: the last photo may still be on its way.</summary>
     /// <param name="lens">Where the lens is.</param>
+    /// <param name="shakes">One hand alone holds it in a gunfight: no stabilizer can help there.</param>
     /// <returns>There is something new to see.</returns>
-    public bool Update(Vector3 eyes, Vector3 lens, Quaternion way, float dt)
+    public bool Update(Vector3 eyes, Vector3 lens, Quaternion way, bool shakes, float dt)
     {
         bool news = UpdatePhoto() | UpdateFilm();
         if (_again) Repair();
+        _frames.Step();
         if (_scope is not { } scope) return news;
+        if (_joinsIn > 0) { if (--_joinsIn == 0) Join(scope); return news; }
+        if (_drawsIn > 0 && --_drawsIn > 0) return news;
         Camera camera = scope.Camera;
         scope.Before();
         PdaFlash flash = Plugin.Settings.Flash.Value;
-        Shines = TakesVideos && Darkroom.Shines(flash, _seen, Shines && flash == _shinesFor);
+        // Another colour for warm: off now, and on with it in the next frame. Nothing is shown in between.
+        if (_heated != (_shoots ? _heats : Heats) || _heated && _warm != (_shoots ? _warmTaken : Plugin.Settings.Heat.Value)) SwitchHeat(scope, !_heated);
+        Shines = TakesVideos && !_heated && Darkroom.Shines(flash, _seen, Shines && flash == _shinesFor);
         _shinesFor = flash;
         // In every frame, also when none is drawn: it has to know how the view moves.
-        (System.Numerics.Vector3 calm, System.Numerics.Quaternion calmly) = _steady.Update(TakesVideos ? Plugin.Settings.Steady.Value : PdaSteady.Off, new(eyes.x, eyes.y, eyes.z), new(lens.x, lens.y, lens.z), new(way.x, way.y, way.z, way.w), Zoom, dt);
+        (System.Numerics.Vector3 calm, System.Numerics.Quaternion calmly) = _steady.Update(TakesVideos && !shakes ? Plugin.Settings.Steady.Value : PdaSteady.Off, new(eyes.x, eyes.y, eyes.z), new(lens.x, lens.y, lens.z), new(way.x, way.y, way.z, way.w), Zoom, dt);
         (lens, way) = (new Vector3(calm.X, calm.Y, calm.Z), new Quaternion(calmly.X, calmly.Y, calmly.Z, calmly.W));
         if (_drawn)
         {
@@ -320,7 +389,7 @@ internal sealed class BackCamera
             else if (_shoots) { Take(scope); return true; }
             else
             {
-                Measure(scope.Picture);
+                if (!_heated) Measure(scope.Picture);
                 // About what the film's curve makes of the middle tones.
                 _copy!.color = Color.white * (1.45f * _exposure);
                 if (IsFilming && _cut != null)
@@ -338,6 +407,7 @@ internal sealed class BackCamera
             }
         }
         _exposure = Mathf.Lerp(_exposure, _goal, 1f - Mathf.Exp(-4f * dt));
+        if (_frames.IsOn && !_drawn && _settle == Settles) _frames.Mark("draws");
         bool due = _settle > 0 || _shoots || Time.unscaledTime >= _next;
         if (camera.enabled != due) camera.enabled = due;
         if (!due) return news;
@@ -409,7 +479,7 @@ internal sealed class BackCamera
             old.Rest();
             if (Compat.WorldCamera.Make(DrawnWide, DrawnHigh, next) is not { } made) { old.Wake(); return; }
             old.Destroy();
-            (_scope, _kept, _without, _worked) = (made, made, next, false);
+            (_scope, _kept, _without, _worked, _heated) = (made, made, next, false, false);
             Plugin.Logger.LogInfo($"The camera is made anew{(next > 0 ? $", {Compat.SecondView.Steps[next]}" : "")}: {made.Wake()}");
         }
         catch (Exception e) { Plugin.Logger.LogWarning($"The camera could not be made anew: {e}"); }
@@ -439,11 +509,12 @@ internal sealed class BackCamera
             _reads = null;
             if (read == null) { DropPhoto(); ActionLog.Did("photo could not be read"); Tell("The photo did not work out"); return true; }
             DateTime when = DateTime.Now;
-            PictureLook look = Look();
+            bool heats = _heats;
+            PictureLook look = heats ? PictureLook.Plain : Look();
             _saves = Task.Run(() =>
             {
                 byte[] seen = read();
-                return (Darkroom.Develop(seen, wide, high, look) is { } photo ? Darkroom.Save(Darkroom.Sharpened(photo, wide, high), wide, high, folder, when, place) : null, Darkroom.Exposure(seen, wide * high, 37));
+                return (Darkroom.Develop(seen, wide, high, look, heats ? Darkroom.Heat : null) is { } photo ? Darkroom.Save(Darkroom.Sharpened(photo, wide, high), wide, high, folder, when, place) : null, heats ? Darkroom.Heat : Darkroom.Exposure(seen, wide * high, 37));
             });
             return false;
         }
@@ -489,18 +560,18 @@ internal sealed class BackCamera
         (_scope, _shoots, _drawn, Shines) = (null, false, false, false);
         _flash.Off();
         if (scope == null) return;
-        try { scope.Rest(); }
-        catch (Exception e)
-        {
-            Plugin.Logger.LogWarning($"The camera could not be laid to rest, the next opening makes a new one: {e}");
-            _kept = null;
-            scope.Destroy();
-        }
+        _frames.Begin("closed");
+        if (scope.IsGone) return;
+        if (_heated && scope.Heat(false, false) is { } why) Plugin.Logger.LogWarning($"The thermal picture could not be switched off: {why}");
+        _heated = false;
+        scope.Before();
+        scope.Camera.enabled = false;
     }
 
     public void Destroy()
     {
         Close();
+        GiveBack();
         _kept?.Destroy();
         _kept = null;
         _flash.Destroy();

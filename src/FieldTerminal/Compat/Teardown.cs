@@ -17,7 +17,8 @@ public sealed partial class Plugin
     {
         _teardown.Add(ForgetFiles);
         _teardown.Add(() => { if (pda) Destroy(pda); });
-        _teardown.Add(pda.TearDown);
+        // One by one, so that one that fails does not keep the others from running.
+        foreach (Action step in pda.TearDownSteps().Reverse()) _teardown.Add(step);
         _teardown.Add(harmony.UnpatchSelf); // the steps run backwards: first the game stops calling us
     }
 
@@ -27,7 +28,7 @@ public sealed partial class Plugin
     private static void ForgetFiles()
     {
         var files = new HashSet<string>(typeof(Plugin).Assembly.GetManifestResourceNames().SelectMany(n => new[] { n, Path.GetFileNameWithoutExtension(n) }));
-        foreach (Type kind in new[] { typeof(Mesh), typeof(Texture2D), typeof(Material), typeof(AudioClip) })
+        foreach (Type kind in new[] { typeof(Mesh), typeof(Texture2D), typeof(RenderTexture), typeof(Material), typeof(AudioClip) })
         foreach (Object thing in Resources.FindObjectsOfTypeAll(kind))
             if ((thing.hideFlags & HideFlags.DontUnloadUnusedAsset) != 0 && (thing.name.StartsWith("FieldTerminal", StringComparison.Ordinal) || files.Contains(thing.name))) Destroy(thing);
     }
@@ -36,23 +37,29 @@ public sealed partial class Plugin
 public sealed partial class PdaController
 {
     /// <summary>As if the raid was over, and nothing stays ready for the next one.</summary>
-    internal void TearDown()
-    {
-        if (Instance == this) Instance = null;
-        enabled = false;
-        EndWarmUp();
-        Remove(); // gives the arms and the map back
-        Drop();
-        _lens.Destroy();
-        _lamp.Destroy();
-        PdaMap.Release();
-        _sounds.Close();
-        _nextModel?.Destroy();
-        _model?.Destroy();
-        Plugin.Settings.Save(true);
-    }
+    internal IEnumerable<Action> TearDownSteps() =>
+    [
+        () => { if (Instance == this) Instance = null; enabled = false; },
+        EndWarmUp,
+        Remove, // gives the arms and the map back
+        Drop,
+        _lens.Destroy,
+        _lamp.Destroy,
+        PdaMap.Release,
+        OtherPlayers.Stop,
+        _sounds.Close,
+        () => _nextModel?.Destroy(),
+        () => _model?.Destroy(),
+        () => Plugin.Settings.Save(true),
+    ];
 
-    private void OnDestroy() { if (Instance == this) TearDown(); }
+    private void OnDestroy()
+    {
+        if (Instance != this) return;
+        foreach (Action step in TearDownSteps())
+            try { step(); }
+            catch (Exception e) { Plugin.Logger.LogWarning($"Clean-up: {e}"); }
+    }
 }
 
 internal sealed partial class PdaSounds

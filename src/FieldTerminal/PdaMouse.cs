@@ -66,7 +66,7 @@ internal static class PdaMouse
         if (command is ECommand.ChamberUnload or ECommand.UnloadMagazine or ECommand.FoldStock) return BeforeUnload(__instance, command, ref __result);
         try
         {
-            if (!(command == ECommand.ExamineWeapon && PdaController.Instance is { UsesBothHands: true } || IsButton(command) && PdaController.Instance is { HasButtons: true } || IsWheel(command) && PdaController.Instance is { UsesWheel: true } && !MagazineLoading.HasKey)) return true;
+            if (!(command == ECommand.ExamineWeapon && PdaController.Instance is { KeepsExamine: true } || IsButton(command) && PdaController.Instance is { HasButtons: true } || IsWheel(command) && PdaController.Instance is { UsesWheel: true } && !MagazineLoading.HasKey)) return true;
             __result = InputNode.ETranslateResult.Block;
             return false;
         }

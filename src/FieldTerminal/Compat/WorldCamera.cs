@@ -20,6 +20,8 @@ internal sealed class WorldCamera
 
     private GameObject? _thing;
     private readonly SecondView _view;
+    private readonly HeatView _heat;
+    private readonly float _far;
 
     public Camera Camera { get; }
     public RenderTexture Picture { get; }
@@ -46,6 +48,10 @@ internal sealed class WorldCamera
             {
                 if (part == null || !Scope.Contains(NameOf(part))) continue;
                 part.enabled = false;
+#if NETFRAMEWORK
+                // The first is switched on for the thermal picture, see HeatView, and does not wake up without the second, which stays off.
+                if (part is ThermalVision or ChromaticAberration) { if (part is ThermalVision heat) heat.On = false; continue; }
+#endif
                 UnityEngine.Object.DestroyImmediate(part);
             }
             // The crosshair hangs below it.
@@ -54,13 +60,13 @@ internal sealed class WorldCamera
             Camera.enabled = false;
             Picture.Create();
             Camera.targetTexture = Picture;
-            (Camera.nearClipPlane, Camera.farClipPlane) = (0.12f, eye.farClipPlane);
+            (Camera.nearClipPlane, Camera.farClipPlane) = (0.12f, _far = eye.farClipPlane);
             Camera.useOcclusionCulling = eye.useOcclusionCulling;
             Camera.ResetProjectionMatrix();
             Camera.aspect = (float)wide / high;
             _thing.transform.SetParent(null, false);
             _thing.transform.localScale = UnityEngine.Vector3.one;
-            _view = new SecondView(Camera, without);
+            (_view, _heat) = (new SecondView(Camera, without), new HeatView());
         }
         catch (Exception)
         {
@@ -88,6 +94,23 @@ internal sealed class WorldCamera
             foreach (UnityEngine.Rendering.CommandBuffer work in Camera.GetCommandBuffers(when)) parts.Add($"{when}: {work.name}");
 #endif
         return string.Join(", ", parts);
+    }
+
+    /// <summary>The thermal picture, once it has joined. It ends at a certain distance, and with that the camera draws less than usual.</summary>
+    /// <returns>Null: done. Else why not, and then all is as before.</returns>
+    /// <param name="black">Warm is black, not white.</param>
+    public string? Heat(bool on, bool black)
+    {
+        string? why;
+        try { why = _heat.Set(on, black, _view, Camera); }
+        catch (Exception e) { why = e.ToString(); }
+        if (on && why != null)
+        {
+            try { _heat.Set(false, false, _view, Camera); }
+            catch (Exception e) { why += $" And it cannot be switched off: {e.Message}"; }
+        }
+        if (Camera != null) Camera.farClipPlane = on && why == null ? Mathf.Min(_far, HeatView.Far) : _far;
+        return why;
     }
 
     /// <summary>At the beginning of the PDA's part of a frame.</summary>

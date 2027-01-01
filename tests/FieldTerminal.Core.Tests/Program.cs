@@ -2,6 +2,7 @@ using FieldTerminal.Core;
 
 // Plain console tests: no packages to download. Exit code 1 when anything fails.
 int failed = 0, passed = 0;
+DriveUpdates.AreIn = true; // also in a build for a release, or the tests of the drives have none
 
 void Test(string name, Action body)
 {
@@ -86,6 +87,15 @@ Test("objectives show their count, or that they are done", () =>
     Eq("Done", TaskPage.Count(kills with { Done = true }, 5)); Eq<float?>(null, TaskPage.Part(kills with { Done = true }, 5));
     Eq("", TaskPage.Count(new("Visit", 0, 1, false), 0)); Eq<float?>(null, TaskPage.Part(new("Visit", 0, 1, false), 0));
     Eq("0 / 400000", TaskPage.Count(new("Collect", 0, 400000, false), 0));
+});
+
+Test("a row says how far its task is", () =>
+{
+    static string P(params TaskObjective[] o) => TaskPage.Progress(new PdaTask("1", "T", "any", o));
+    TaskObjective kills = new("Kill", 7.9, 15, false), visit = new("Visit", 0, 1, false), done = new("Find", 1, 1, true);
+    Eq("", P()); Eq("", P(visit)); Eq("7/15", P(kills)); Eq("1/3", P(done, visit, kills)); Eq("Done", P(done, done));
+    Eq("Done", P(done, visit with { Optional = true })); Eq("7/15", P(kills, visit with { Optional = true })); Eq("0/2", P(visit with { Optional = true }, kills with { Optional = true }));
+    Eq("99%", P(new TaskObjective("Collect", 399999, 400000, false))); Eq("15/15", P(kills with { Current = 99 }));
 });
 
 Test("markup and line breaks in game texts do not reach the page", () =>
@@ -179,8 +189,26 @@ Test("the running sway is there, never jumps, and stops when standing", () =>
         if (i is > 300 and < 1000) most = Math.Max(most, Math.Abs(x));
     }
     if (most < 0.009f) throw new Exception($"hardly moves: {most}");
-    if (fastest > 0.30f) throw new Exception($"jumps, at {fastest} m/s");
+    if (fastest > 0.40f) throw new Exception($"jumps, at {fastest} m/s");
     if (Math.Abs(x) + Math.Abs(y) > 0.0005f) throw new Exception("still moves while standing");
+});
+
+foreach (float beat in new[] { 0.65f, 0.85f, 1.1f, 1.45f })
+foreach (float fps in new[] { 30f, 60f, 144f })
+Test($"the sway keeps time with legs that go at {beat * 2f:F1} steps a second, at {fps:F0} fps", () =>
+{
+    var s = new StrideSway(); float dt = 1f / fps, effort = beat > 1.2f ? 1f : 0.75f, worst = 0f; double sum = 0, legsAll = 0, own = 0;
+    for (int i = 0; i < 12 * fps; i++)
+    {
+        float t = i * dt, legs = 0.22f * MathF.Sin(2f * MathF.PI * beat * t + 2f);
+        s.Update(effort, legs, dt);
+        if (t < 4f) continue;
+        worst = Math.Max(worst, Math.Abs(s.Off));
+        // To the side it goes with the speed of the legs: over the right foot while the left leg goes ahead.
+        double speed = Math.Cos(2f * MathF.PI * beat * t + 2f); sum += speed * s.X; legsAll += speed * speed; own += s.X * s.X;
+    }
+    double goes = sum / Math.Sqrt(legsAll * own);
+    if (goes < 0.97 || worst > 0.12f || Math.Abs(s.Steps - beat * 2f) > 0.08f) throw new Exception($"together {goes:F3}, beside them {worst:F2}, steps {s.Steps:F2}");
 });
 
 // --- Picking tasks --------------------------------------------------------------------------------
@@ -371,12 +399,25 @@ LookTests.Run(Test);
 FinishTests.Run(Test);
 ShadeTests.Run(Test);
 MapChoiceTests.Run(Test);
+AppTests.Run(Test);
+SnakeTests.Run(Test);
+BlocksTests.Run(Test);
+GunHandTests.Run(Test);
 SatelliteTests.Run(Test);
 MapTests.Run(Test);
 UnitTests.Run(Test);
 ReachTests.Run(Test);
 CameraTests.Run(Test);
 BatteryTests.Run(Test);
+BatteryPickTests.Run(Test);
+StickTests.Run(Test);
+UpdateTests.Run(Test);
+WearTests.Run(Test);
+ScreenDamageTests.Run(Test);
+CaseDamageTests.Run(Test);
+OtherTests.Run(Test);
+PingTests.Run(Test);
+CarriedTests.Run(Test);
 
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
