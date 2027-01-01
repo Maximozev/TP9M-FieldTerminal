@@ -131,7 +131,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
     /// <summary>The screen was on for this long.</summary>
     public void Use(float seconds)
     {
-        if (Source != PowerSource.Charged || _charge == null || _battery == null || !Plugin.Settings.Battery.ContainsKey(_battery.StringTemplateId)) return;
+        if (Source != PowerSource.Charged || _charge == null || _battery == null || Batteries.Of(_battery.StringTemplateId) == null) return;
         int? before = Percent;
         _charge.Value = PdaItem.Drain(_charge.Value, _charge.MaxResource, seconds, Lasts(_battery.StringTemplateId));
         if (_charge.Value <= 0f) Source = PowerSource.Empty;
@@ -193,7 +193,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
             foreach (Item item in Drives())
                 if (DriveUpdates.Of(item.StringTemplateId) is { } what) plugs.Add((item, what));
         if (plugged != null && plugs.FindIndex(d => d.What == plugged) is >= 0 and var there) plugs.RemoveAt(there);
-        IReadOnlyList<Pick> all = BatteryPick.List(left, [.. plugs.Select(d => d.What)], installed);
+        IReadOnlyList<Pick> all = BatteryPick.List(left, [.. plugs.Select(d => d.What)], installed, Compat.BatteriesRecharged.HidesCharge);
         start = BatteryPick.Start(all, inside, left, installed);
         return [.. all.Select(p => (p, p.Drive == null ? found[p.At].Item : plugs[p.At].Item))];
     }
@@ -333,7 +333,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
         {
             if (item.TryCast<BarterItem>() is not { } battery) continue;
             ResourceComponent? charge = battery.ResourceHolderComponent;
-            bool accepted = Plugin.Settings.Battery.TryGetValue(item.StringTemplateId, out var chosen) && chosen.Accepted.Value;
+            bool accepted = Batteries.Of(item.StringTemplateId) is { } type && Plugin.Settings.Battery[type.Template].Accepted.Value;
             return (item, charge, !accepted ? PowerSource.NotAccepted : charge is { Value: > 0f } ? PowerSource.Charged : PowerSource.Empty);
         }
         return (null, null, PowerSource.None);
@@ -366,7 +366,7 @@ internal sealed class CarriedPda(Player player, Func<PdaUnit?> held)
                 if (search != null && !search.IsItemKnown(item, null)) continue;
                 yield return item;
                 // Only bags and cases: a weapon has a lot of parts, and none of them holds anything.
-                if (PdaItem.Is(item.StringTemplateId) || item.TryCast<CompoundItem>()?.Grids is not { Length: > 0 }) continue;
+                if (PdaItem.Is(item.StringTemplateId) || Batteries.IsSealed(item.StringTemplateId) || item.TryCast<CompoundItem>()?.Grids is not { Length: > 0 }) continue;
                 foreach (Item deeper in Inside(item)) yield return deeper;
             }
         }
@@ -773,7 +773,7 @@ internal static class PdaInInventory
     {
         try
         {
-            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.NeedsBatteries) return;
+            if (__instance.Item is not { } item || !PdaItem.Is(item.StringTemplateId) || !CarriedPda.NeedsBatteries || Compat.BatteriesRecharged.HidesCharge) return;
             if (!__instance.IsSearched || !__instance.Examined || CarriedPda.ChargeIn(item) is not { MaxResource: > 0f } charge) return;
             __instance.UpdateItemValue($"<color=#dadabc>{(int)charge.Value}/{charge.MaxResource:F0}</color>");
             __instance.SetValueVisibility(true);
@@ -784,13 +784,13 @@ internal static class PdaInInventory
 
     /// <summary>
     /// The server part gives the three batteries a charge for everyone, and the game writes it on them. Without batteries in
-    /// use it means nothing, so it is left out and the items look as they always did.
+    /// use it means nothing, so it is left out and the items look as they always did. With Batteries Recharged it means something, and that mod writes it.
     /// </summary>
     private static void HideCharge(EFT.UI.DragAndDrop.GridItemView __instance)
     {
         try
         {
-            if (CarriedPda.HasServerPart() != true || CarriedPda.NeedsBatteries) return;
+            if (CarriedPda.HasServerPart() != true || CarriedPda.NeedsBatteries || Compat.BatteriesRecharged.IsThere) return;
             if (__instance.Item?.TryCast<BarterItem>() is not { ResourceHolderComponent: not null } item || Batteries.Of(item.StringTemplateId) == null) return;
             if (__instance.ItemValue is { } label && label != null) label.text = "";
         }

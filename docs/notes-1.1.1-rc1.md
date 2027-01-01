@@ -94,6 +94,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - The PDA's light goes out while you reload and comes back afterwards
 - "Map from" is called "Map Type"
 - UI Fixes' unload key (`U`) takes the battery out of the PDA
+- **With Batteries Recharged:** the PDA runs on its rechargeable AA too, `R` leaves sealed packs alone, and its "Realistic battery charge" hides the charge on the PDA's icon and in the window for batteries
 - PDAs no longer turn up at Fence, in the scav case or as rewards, where they came without a battery
 - Easier to read: the picked task and setting stand out more, and the line at the bottom names the right keys
 - The mouse has its switch in the Settings app and its tile, so its button in the corner is gone

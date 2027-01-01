@@ -31,6 +31,13 @@ static class BatteryTests
             Eq(0f, PdaItem.Drain(1f, 100f, 1e6f, 20f)); Eq(30f, PdaItem.Drain(30f, 100f, 0f, 20f)); Eq(30f, PdaItem.Drain(30f, 100f, 1f, 0f));
             Eq(100, PdaItem.Percent(100f, 100f)); Eq(1, PdaItem.Percent(0.01f, 100f)); Eq(0, PdaItem.Percent(0f, 100f)); Eq(50, PdaItem.Percent(30f, 60f)); Eq(0, PdaItem.Percent(5f, 0f));
         });
+        test("the rechargeable AA of Batteries Recharged is an AA, and its sealed packs stay closed", () =>
+        {
+            Eq(Batteries.Of("5672cb124bdc2d1a0f8b4568"), Batteries.Of(Batteries.NiMhCells)); Eq("AA", Batteries.Of(Batteries.NiMhCells)!.Name); Eq(3, Batteries.All.Count);
+            Eq(null, Batteries.Of(null)); Eq(null, Batteries.Of("ce6a4e1208f5ca7bd241ecae")); True(Batteries.IsSealed("ce6a4e1208f5ca7bd241ecae"), "AA pack");
+            foreach (BatteryType b in Batteries.All) True(!Batteries.IsSealed(b.Template), b.Name);
+            True(!Batteries.IsSealed(Batteries.NiMhCells) && !Batteries.IsSealed(null), "no pack");
+        });
         test("Flogger's line in the menu of the PDA is short, and keeps what it sells for", () =>
         {
             Eq("Quick sell (2 items, ~136,697 ₽)", PdaItem.ShortSell("Quick sell (2 items, ~136,697 ₽, ~89,417 ₽ lost to flea locks)"));

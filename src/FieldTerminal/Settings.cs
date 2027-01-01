@@ -265,7 +265,7 @@ internal sealed class Settings(ConfigFile c)
     public readonly ConfigEntry<string> ShowWear = OfDrives(c).Bind(Realism, "Show wear", PdaCondition.Real, !DriveUpdates.AreIn ? Inside("Only in dev builds.") : new ConfigDescription("Only to look at: shows both PDAs as worn as you choose here, with the screen, the case and the lost battery cover. The real condition of your PDA stays as it is. Hold the PDA while you change it. Choose \"New, 100\" and then a worn one again, and it breaks in another way each time.", new AcceptableValueList<string>(PdaCondition.Previews), At(93)));
     public readonly ConfigEntry<float> BatteryLife = c.Bind(Realism, "Battery life", 1f, new ConfigDescription("How long all batteries last. 1 is normal, 2 is twice as long, 0.5 is half as long. How long each kind lasts is in the advanced settings.", new AcceptableValueRange<float>(Batteries.LeastLife, Batteries.MostLife), At(97)));
     /// <summary>How many minutes a full one of this kind keeps the screen on, with everything the player has chosen.</summary>
-    public float Lasts(string template) => Battery[template].Minutes.Value * BatteryLife.Value;
+    public float Lasts(string template) => Battery[Batteries.Of(template)!.Template].Minutes.Value * BatteryLife.Value;
     /// <summary>For each battery whether the PDA runs on it, and how long. Use Lasts for the latter.</summary>
     public readonly IReadOnlyDictionary<string, (ConfigEntry<bool> Accepted, ConfigEntry<float> Minutes)> Battery = Batteries.All.Select((b, i) => (b.Template,
         Accepted: c.Bind(Realism, $"{b.Name} - accepted", true, new ConfigDescription("Off: the PDA does not run on this battery. One that is already inside stays there with its charge.", null, At(90 - 2 * i, advanced: true))),

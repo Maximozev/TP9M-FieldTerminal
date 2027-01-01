@@ -108,7 +108,7 @@ public class ItemSetup(ISptLogger<ItemSetup> logger, TemplateTable templates, Tr
     // The three batteries that the client part knows. The filter always lets all of them in, and the player chooses in the
     // game which ones the PDA runs on: that needs no restart of the server.
     private const string Cells = "5672cb124bdc2d1a0f8b4568";
-    private static readonly string[] BatteryItems = [Cells, "590a358486f77429692b2790", "5e2aedd986f7746d404f3aa4"];
+    internal static readonly string[] BatteryItems = [Cells, "590a358486f77429692b2790", "5e2aedd986f7746d404f3aa4"];
     private const double Charge = 100;
     // About what they cost on the flea market. The handbook says 652, and at that price they could be sold on with a large profit.
     private const double CellsPrice = 13_000;

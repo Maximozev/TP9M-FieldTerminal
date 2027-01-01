@@ -8,6 +8,9 @@ The newest first. In brackets is the build that a line came with.
 
 **SPT 4.1 and 5.0**
 
+- ⬜ **With Batteries Recharged:** put its rechargeable AA (NiMH) into the PDA, in the inventory and with `R`. It should run like an AA. Its other batteries and its packs should not go in. (1.2.0)
+- ⬜ **A sealed pack of batteries in your backpack** should stay whole when you press `R`. (1.2.0)
+- ⬜ **"Realistic battery charge" of Batteries Recharged on:** the PDA's icon should have no number, and the window you get while you hold `R` should say "?" below each battery. (1.2.0)
 - ⬜ **Enter on the number pad** works like Enter everywhere on the PDA.
 
 **SPT 5.0 only**

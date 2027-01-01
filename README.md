@@ -210,6 +210,7 @@ You need none of these.
 | [Satellite](https://github.com/mrfums/satellite/releases) 2.0.1 | Photographs from above, with the floors inside buildings. For SPT 5.0 take the zip with `spt5` in its name. The first time, take the full zip: `NoMaps` has no pictures in it. With Satellite alone the map page works too. |
 | [UI Fixes](https://github.com/tyfon7/UIFixes) | Its unload key (`U`) takes the battery out when the cursor is on the PDA in your inventory. The PDA keeps its name on its icon, and a tag you give it is shown as you set it there. |
 | [Flogger](https://sp-mod.com/mod/3227/flogger) by Fums | Its Quick sell line works on the PDA too. If the right-click menu gets too wide, turn off "Show where it goes in the menu" in Flogger's settings |
+| [Batteries Recharged](https://github.com/OmniArcher/BatteriesRecharged) by OmniArcher | The PDA runs on its rechargeable AA (NiMH) as it does on an AA. Sealed packs stay closed until you open them yourself. With its "Realistic battery charge" on, the PDA's icon and the window for batteries do not show how full they are. |
 
 ## If something does not work
 
