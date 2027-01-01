@@ -24,6 +24,13 @@ static class BatteryPickTests
             Same(0, BatteryPick.List([B(0f)], [], _ => false).Count);
             for (int i = 1; i <= 100; i++) Same($"{i}%", BatteryPick.List([B(i / 100f)], [], _ => false)[0].Text);
         });
+        test("with the charge hidden the window only says ?, and chooses the same", () =>
+        {
+            BatteryLeft[] left = [B(0.1f), B(0f), B(0.95f)];
+            var all = BatteryPick.List(left, [one], _ => false, true);
+            Same($"? ? {one.Name}", Words(all)); Same("2 0 0", string.Join(" ", all.Select(p => p.At))); True(all.All(p => !p.IsLow), "not red");
+            Same(0, BatteryPick.Start(all, null, left, _ => false));
+        });
         test("many batteries leave room for the drives and for cancel in one row", () =>
         {
             var all = BatteryPick.List([.. Enumerable.Range(1, 30).Select(i => B(i / 30f))], [one, two], _ => false);

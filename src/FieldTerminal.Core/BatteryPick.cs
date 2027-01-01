@@ -22,13 +22,14 @@ public static class BatteryPick
     public const float HoldFor = 0.25f;
 
     /// <summary>The fullest battery first and no empty ones, then one drive of each kind, those with something new first.</summary>
-    public static IReadOnlyList<Pick> List(IReadOnlyList<BatteryLeft> batteries, IReadOnlyList<DriveUpdate> drives, Func<DriveUpdate, bool> installed)
+    /// <param name="hidden">The player does not see how full a battery is, see Compat.BatteriesRecharged.</param>
+    public static IReadOnlyList<Pick> List(IReadOnlyList<BatteryLeft> batteries, IReadOnlyList<DriveUpdate> drives, Func<DriveUpdate, bool> installed, bool hidden = false)
     {
         Pick[] plugs = [.. drives.Select((d, i) => new Pick(i, d, d.Name, false)).GroupBy(p => p.Drive!.Template).Select(g => g.First()).OrderBy(p => installed(p.Drive!)).Take(MostDrives)];
         return
         [
             .. batteries.Select((b, i) => (Left: b, At: i)).Where(b => b.Left.Part > 0f).OrderByDescending(b => b.Left.Part).ThenByDescending(b => b.Left.Minutes).Take(Most - plugs.Length)
-                .Select(b => PdaItem.Percent(b.Left.Part, 1f) is var percent ? new Pick(b.At, null, $"{percent}%", percent <= LowBattery.Low) : null!),
+                .Select(b => PdaItem.Percent(b.Left.Part, 1f) is var percent && hidden ? new Pick(b.At, null, "?", false) : new Pick(b.At, null, $"{percent}%", percent <= LowBattery.Low)),
             .. plugs,
         ];
     }
