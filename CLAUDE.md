@@ -77,9 +77,22 @@ A bug that only SPT 4.1 has is fixed in `dev-4.1`, and goes out with the next re
 
 SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod. A Zone-style PDA, made by two people together. Players read `README.md`; this file is for whoever works on the code.
 
-## Where we left off (2026-12-31)
+## Where we left off (2027-01-01)
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
+
+**RC1 is complete and up to date (Joel, 2027-01-01).** The post `v1.1.1-rc1` (title `1.2.0-rc1`) has the eleventh version, made from `13df51d` (5.0) and `16e96d1` (4.1), and Joel's three installs have the same files. Nothing waits to go in. The tag stays on `13df51d`: later commits are only notes.
+
+**Not tried yet.** Joel took the list "Please try" out of the post and the notes on 2027-01-01, so it is kept here. They are not confirmed: ask for them at release step 6, and take a line out when a person says it worked.
+
+- SPT 4.1: everything in RC1. The last raids there were on 2026-12-30 with an older build. Try the tutorial or another raid without a map after using the other PDA, too.
+- SPT 5.0 with FIKA, in a group: the cassettes in the Labs stay, and the one who takes a cassette has the drive after the raid
+- Both, with Batteries Recharged: its rechargeable AA (NiMH) runs the PDA, its other batteries and packs do not go in
+- Both, with Batteries Recharged: `R` leaves a sealed pack in the backpack whole
+- Both, with its "Realistic battery charge": no number on the PDA's icon, and "?" below each battery while `R` is held
+- Both: Enter on the number pad works like Enter
+
+**The video for 1.2.0** is being made on Joel's PC, not in this repo. Its last picture says "Update 1.2.0 available now", so it goes online only after the release.
 
 | Dev build | For | What is new in it | Where it is | Tried |
 |---|---|---|---|---|
@@ -167,7 +180,7 @@ What to try is at the top of `docs/notes-1.1.1.md`. Tick a box only when a perso
 
 ## State
 
-- **1.1.1, release candidate 1** (2026-12-31; zips `-rc1-` in `dist`, installed for Joel, all checks pass; pushed, posted as the pre-release `v1.1.1-rc1` beside dev55; not run in the game yet), Joel's wish: dev build 55 without the games, the thermal camera and their own USB drives. **SPT 5.0 keeps the recordings** (the Player, the folder with a USB drive, "Listen", the first PDA for everyone); SPT 4.1 never had them and has no USB drive at all. The `F4` test key is only in dev builds. Built from the dev branches, nothing is merged into `main` or `spt-4.1` for it. Dev builds go on with the drives.
+- **1.1.1, release candidate 1** (2026-12-31; zips `-rc1-` in `dist`, installed for Joel, all checks pass; pushed, posted as the pre-release `v1.1.1-rc1` beside dev55; played on 5.0, not on 4.1 yet), Joel's wish: dev build 55 without the games, the thermal camera and their own USB drives. **SPT 5.0 keeps the recordings** (the Player, the folder with a USB drive, "Listen", the first PDA for everyone); SPT 4.1 never had them and has no USB drive at all. The `F4` test key is only in dev builds. Built from the dev branches, nothing is merged into `main` or `spt-4.1` for it. Dev builds go on with the drives.
   - **All 18 tapes are USB drives (Joel, 2026-12-31), second version of RC1:** `Recordings.All` and `ItemSetup.Drives` have the 13 that were missing (`...d046` to `...d04f`, `...d081` to `...d083`). Eleven lie on maps (`Maps`, checked by `.work/start` against the game's own loot, as are their sounds). The recorder is needed for nothing: no quest, craft or dialogue asks for it.
   - **Moreman's two** are crafts: `CraftedTapes` (server) changes what the recipe makes, the reward that unlocks it (the server finds the recipe by its product) and the link in the notes. The server puts a crafted task item into the stash, so `CraftedTapesTaken` moves it to `QuestRaidItems` in the profile and in the answer to `/client/game/profile/items/moving`, and notes the tape as found. The game has the sounds of the two the other way around.
   - **No room for a folder** (`FlatPlace.IsGood`: in something, or on fewer than 6 of 9 points): only the drive lies there. The log says which. Not seen in the game yet for the eleven new places.

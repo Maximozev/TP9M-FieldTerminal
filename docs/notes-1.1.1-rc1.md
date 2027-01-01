@@ -1,6 +1,6 @@
 ## Everything new since 1.1.0
 
-Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried in raids on SPT 5.0, except the lines under "Please try".
+Three lists: only SPT 5.0, only SPT 4.1, and what both have.
 
 # Only SPT 5.0
 
@@ -32,7 +32,7 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 
 - **Smoother:** taking the PDA out for the first time in a raid
 - The USB drives, the Player and the free first PDA are not in the 4.1 version
-- The last raids on 4.1 were with an older test build, so reports from there help the most
+- The last raids on 4.1 were with an older test build
 
 # SPT 5.0 and 4.1
 
@@ -131,9 +131,3 @@ Three lists: only SPT 5.0, only SPT 4.1, and what both have. All of it was tried
 - With a high screen brightness, full sun and a grey day looked the same
 - The diary chime played without a PDA on you. Now you need one with a charged battery.
 - The note on the empty Diary page was cut off (Field)
-
-# Please try
-
-- ⬜ **SPT 5.0 with FIKA:** in a group the cassettes in the Labs stay. The one who takes a cassette has the drive after the raid.
-- ⬜ **SPT 4.1:** everything in its list and in the shared one
-- ⬜ **Both, Enter on the number pad** works like Enter everywhere on the PDA
