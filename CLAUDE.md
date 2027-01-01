@@ -70,9 +70,11 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
-**RC1 is complete and up to date (Joel, 2027-01-01).** The post `v1.1.1-rc1` (title `1.2.0-rc1`) has the eleventh version, made from `13df51d` (5.0) and `16e96d1` (4.1), and Joel's three installs have the same files. Nothing waits to go in. The tag stays on `13df51d`: later commits are only notes.
+**1.2.0 is the release (2027-01-01).** It is RC1's last version: the same built files, packed as a release, from `13df51d` (5.0) and `16e96d1` (4.1); only LICENSE and the pages changed after that. Patch notes: `docs/notes-1.2.0.md` on `dev` and `main`. New work starts on `dev` again with the next version number.
 
-**Not tried yet.** Joel took the list "Please try" out of the post and the notes on 2027-01-01, so it is kept here. They are not confirmed: ask for them at release step 6, and take a line out when a person says it worked.
+**Mod page for 1.2.0:** `MOD-PAGE.md` on `main`, the same text as `docs/forge/1.2.0/MOD-PAGE.md`, with its pictures beside it. Paste it into the Forge only after `main` is pushed, because the pictures load from there. Never move or delete `docs/forge` or `docs/page`.
+
+**Not tried yet.** Joel took the list "Please try" out of the post and the notes on 2027-01-01, so it is kept here. They are not confirmed: take a line out when a person says it worked.
 
 - SPT 4.1: everything in RC1. The last raids there were on 2026-12-30 with an older build. Try the tutorial or another raid without a map after using the other PDA, too.
 - SPT 5.0 with FIKA, in a group: the cassettes in the Labs stay, and the one who takes a cassette has the drive after the raid
