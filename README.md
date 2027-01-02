@@ -64,6 +64,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.
 | Mouse | Turns your view as usual. With **Use the mouse on the PDA** on: point and click on the screen, drag the map and the sliders. |
 | Hold `Enter` | On the app screen: arrange the icons. In the settings: pin the picked one to the app screen. |
 | `Alt` + `Up` / `Down` | In the settings: next or previous group |
+| Middle mouse button | Mouse on the PDA on or off. Needs both hands on it. |
 | Hold right mouse button | Turn your view while the mouse is on the PDA |
 | Right `Shift` | Mark the place you look at on the map, or the one under the PDA's pointer. Hold it to take your mark away. With FIKA your friends see it on their PDA. |
 | Free look key | Look around while the PDA stays where it is |
@@ -117,7 +118,7 @@ The [release](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.
 
 - **Ready at once:** one press and the page you left is there.
 - **Real buttons:** your thumbs press the button that is for what you do, and the screen reacts when it is down.
-- **Mouse, if you want it:** switch on **Use the mouse on the PDA**, and it works right on the PDA's screen while you keep walking.
+- **Mouse, if you want it:** switch on **Use the mouse on the PDA**, and it works right on the PDA's screen while you keep walking. The middle mouse button switches it on and off.
 - **Weight:** the PDA moves with your steps, trails when you turn and dips when you land. Standing still, the hands tap, shift their grip or rest.
 - **Sprinting:** the PDA goes down to your chest and comes back up afterwards. You can switch that off.
 - **As close as you like:** `Alt` and the wheel bring it nearer, further away or out of the way, and it stays like that.
