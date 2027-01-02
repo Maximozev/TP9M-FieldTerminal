@@ -81,6 +81,15 @@ SPT 5.0 client mod (BepInEx 6 IL2CPP, .NET 10, Harmony) with a small server mod.
 
 Read this first when you pick the work up again, and keep it current: change it with every build and every decision.
 
+**New after 1.2.0, for Butt (Maximozev, 2027-01-02):** two additions, on `dev` for SPT 5.0. Patch notes: `docs/notes-next.md` on `dev`; rename it once the next version has a number. No dev build is posted.
+
+- **Mouse key:** `Settings.PointerKey` (middle mouse button, F12, Keys) switches "Use the mouse on the PDA" on and off, with both hands on the PDA and its screen on. Not in the camera, nor while a battery is picked. The game nods on the same button: `PdaMouse` keeps that from it only for a press the PDA took.
+- **Camo And Stickers by 7Bpencil, 1.22 or newer:** `PaintMod` (Core) finds that mod by its names, `PaintedCase` hands it the case in the hands. None of its code is copied. It finds camos by the name of the case's material (`PdaItem.MaterialOf`): keep that the same as in the item's bundle.
+- **Tried** by Maximozev on SPT 5.0 (Ground Zero, TP-9M): the mouse key and the camos are good. By the log the stickers were on it too. Not tried: the TP-9M2, FIKA.
+- **Not there yet:** stickers and camos on the PDAs of FIKA friends.
+- **SPT 4.1, please take it from here:** both are ported on the branch `claude/project-thread-6wcuxl`, made from `dev-4.1`. Its 453 tests and the new ones pass, 459 in all, but the game part was **never built or run**, because Maximozev's PC has no SPT 4.1. That is why it is not in `dev-4.1`. Build it, try it, then merge it into `dev-4.1`.
+- 469 tests pass on 5.0. The four checks (`jitcheck` and the others) were not run: those tools are only on Joel's PC.
+
 **1.2.0 is released (2027-01-01):** [`v1.2.0`](https://github.com/Maximozev/TP9M-FieldTerminal/releases/tag/v1.2.0), Latest, tagged on `main`, with both zips. Joel and Maximozev both agreed. The list below was not tried; Joel knew that. Joel puts it on the Forge: the text is `MOD-PAGE.md`. New work starts on `dev` with the next version number.
 
 The zips hold RC1's last build, from `13df51d` (5.0) and `16e96d1` (4.1); only LICENSE differs. Tests: 463 on 5.0, 453 on 4.1, all pass. Run them with `-c Release`, one after the other: the speed test of the weather fails in a debug build. On 4.1 add `-f net10.0`. Patch notes: `docs/notes-1.2.0.md` on `dev` and `main`.
