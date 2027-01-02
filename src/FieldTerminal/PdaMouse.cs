@@ -13,6 +13,9 @@ namespace FieldTerminal;
 /// </summary>
 internal static class PdaMouse
 {
+    /// <summary>Nodding, which the game has on the middle mouse button. By its name, because not every version of the game has it.</summary>
+    private static readonly ECommand? Nod = Enum.TryParse("Nidnod", out ECommand nod) ? nod : null;
+
     public static void Patch(Harmony harmony)
     {
         Try(harmony, typeof(GamePlayerOwner), nameof(GamePlayerOwner.TranslateAxes), nameof(BeforeAxes));
@@ -66,7 +69,7 @@ internal static class PdaMouse
         if (command is ECommand.ChamberUnload or ECommand.UnloadMagazine or ECommand.FoldStock) return BeforeUnload(__instance, command, ref __result);
         try
         {
-            if (!(command == ECommand.ExamineWeapon && PdaController.Instance is { KeepsExamine: true } || IsButton(command) && PdaController.Instance is { HasButtons: true } || IsWheel(command) && PdaController.Instance is { UsesWheel: true } && !MagazineLoading.HasKey)) return true;
+            if (!(command == ECommand.ExamineWeapon && PdaController.Instance is { KeepsExamine: true } || command == Nod && PdaController.Instance is { KeepsPointerKey: true } || IsButton(command) && PdaController.Instance is { HasButtons: true } || IsWheel(command) && PdaController.Instance is { UsesWheel: true } && !MagazineLoading.HasKey)) return true;
             __result = InputNode.ETranslateResult.Block;
             return false;
         }

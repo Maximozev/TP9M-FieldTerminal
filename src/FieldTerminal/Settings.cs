@@ -152,6 +152,7 @@ internal sealed class Settings(ConfigFile c)
         Inside("How close both hands hold the PDA to your eyes. 0 is the usual distance, 1 fills the view. The wheel changes this too, and it is remembered.", new AcceptableValueRange<float>(0f, 1f)));
     public readonly ConfigEntry<bool> UsesPointer = c.Bind("Mouse", "Use the mouse on the PDA", false, Shown("On: with both hands on the PDA the mouse moves a pointer on its screen, and you only turn while you hold the look key. Off: the mouse turns you as always, and the PDA is used with its keys and the wheel."));
     public readonly ConfigEntry<KeyCode> Look = c.Bind("Mouse", "Look around", KeyCode.Mouse1, Shown("Hold this to turn the view while the mouse is on the PDA. The pointer waits where it is."));
+    public readonly ConfigEntry<KeyCode> PointerKey = c.Bind("Mouse", "Mouse on or off", KeyCode.Mouse2, Shown("Switches the mouse on the PDA on and off, the same as Use the mouse on the PDA. Needs both hands on the PDA, with its screen on."));
     public readonly ConfigEntry<PdaPointer> PointerShape = c.Bind("Mouse", "Cursor", PdaPointer.Arrow, Inside("What the mouse pointer on the PDA looks like."));
     public readonly ConfigEntry<float> PointerSize = c.Bind("Mouse", "Cursor size", 1f, Inside("1 is normal.", new AcceptableValueRange<float>(0.6f, 2f)));
     public readonly ConfigEntry<PdaPointerColour> PointerColour = c.Bind("Mouse", "Cursor colour", PdaPointerColour.Light, Inside("Theme: the accent colour of the screen."));
@@ -302,7 +303,7 @@ internal sealed class Settings(ConfigFile c)
         }
         Group("Keys",
             (Key, null), (HandsModifier, "One or two hands (hold, then PDA key)"), (Inspect, null), (ChangeBattery, null), (StickKey, null), (Torch, null), (CameraKey, null),
-            (Ping, null), (LevelUp, null), (LevelDown, null), (Wipe, null), (Look, "Look around (hold, with the mouse on the PDA)"),
+            (Ping, null), (LevelUp, null), (LevelDown, null), (Wipe, null), (PointerKey, "Mouse on the PDA, on or off"), (Look, "Look around (hold, with the mouse on the PDA)"),
             (Up, "Up"), (Down, "Down"), (Left, "Page before"), (Right, "Next page"), (Select, "OK"), (TabModifier, "Next page (hold, then PDA key)"),
             (WheelModifier, "Wheel does the other thing (hold)"), (Dimmer, null), (Brighter, null), (SpawnKey, null));
         Group("In your hands",

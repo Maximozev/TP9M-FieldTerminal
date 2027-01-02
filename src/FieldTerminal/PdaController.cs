@@ -926,6 +926,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         _longAction = now.LongAction;
         ReadLight();
         ReadTorch();
+        ReadPointerKey(now);
         ReadMouse(now);
         if (_screen == null) return;
         ReadBattery(now);
@@ -1149,6 +1150,29 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
 
     /// <summary>The game's free look key is held and the mouse moves: the pointer waits.</summary>
     internal void LooksFreely() => _looksUntil = Time.time + 0.12f;
+
+    private bool _pointerKeyIsOurs; // the last press of the key for the mouse was for the PDA
+
+    /// <summary>The game acts when a key such as the middle mouse button comes up. A press that the PDA took stays with it until then.</summary>
+    internal bool KeepsPointerKey => _pointerKeyIsOurs && (Input.GetKey(Plugin.Settings.PointerKey.Value) || Input.GetKeyUp(Plugin.Settings.PointerKey.Value));
+
+    /// <summary>The key that switches the mouse on the PDA on and off. Not in the camera, where the mouse aims, nor while the wheel picks a battery.</summary>
+    private void ReadPointerKey(PlayerContext now)
+    {
+        Settings keys = Plugin.Settings;
+        if (keys.PointerKey.Value == KeyCode.None || !Input.GetKeyDown(keys.PointerKey.Value)) return;
+        _pointerKeyIsOurs = UsesBothHands && IsUp && _poses.DeviceVisible && _lowered < OutOfView && _power.State == ScreenState.On && !now.LongAction && !_lens.IsOpen && !_picks.IsOpen && !Cursor.visible;
+        if (!_pointerKeyIsOurs)
+        {
+            if (IsOut) ActionLog.Did($"key for the mouse, not possible now ({_rules.Mode}, {_poses.Phase})");
+            return;
+        }
+        keys.UsesPointer.Value = !keys.UsesPointer.Value;
+        _lastUse = Time.time;
+        _contentMoves = 3;
+        _sounds.Pad();
+        ActionLog.Did($"key for the mouse, now {(keys.UsesPointer.Value ? "on" : "off")}");
+    }
 
     /// <summary>The pointer goes with the mouse at once. The thumb leans after it, and a click happens when the pad is down.</summary>
     private void ReadMouse(PlayerContext now)
