@@ -25,6 +25,9 @@ public static class PdaItem
 
     public static bool Is(string? template) => UnitOf(template) != null;
 
+    /// <summary>The name of the material of the item's case, from its bundle. Camo And Stickers keeps its camos by it.</summary>
+    public static string MaterialOf(PdaUnit unit) => unit == PdaUnit.RuggedTablet ? "item_fieldterminal_v2" : "item_fieldterminal";
+
     /// <summary>How many times as long as in the first PDA a battery lasts.</summary>
     public static float Life(PdaUnit? unit) => unit == PdaUnit.RuggedTablet ? LifeV2 : 1f;
 

@@ -388,6 +388,7 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
             if (!_wearFailed) Plugin.Logger.LogWarning($"The PDA could not be worn: {e}");
             _wearFailed = true;
         }
+        if (((_body ?? _kept?.Body)?.Paint) is { } paint && paint != null && (!CarriedPda.IsNeeded || _item!.Unit == _model.Unit.Kind)) paint.Step(CarriedPda.IsNeeded ? _item!.PdaId : null, _model.Colour);
         ShowDropped();
         UpdateFolder();
         UpdatePlayer();
@@ -3519,7 +3520,9 @@ public sealed class PdaController(IntPtr pointer) : MonoBehaviour(pointer)
         catch (Exception e) { Plugin.Logger.LogWarning($"The PDA's screen could not be removed cleanly: {e.Message}"); }
         try { weather?.Destroy(); }
         catch (Exception e) { Plugin.Logger.LogWarning($"The rain and snow on the PDA could not be removed cleanly: {e.Message}"); }
-        if (device != null) Destroy(device);
+        if (device == null) return;
+        if (device.GetComponentInChildren<PaintedCase>(true) is { } paint && paint != null) paint.TakeOff(); // while there still is something to take them off
+        Destroy(device);
     }
 
     private void BuildDevice()

@@ -180,6 +180,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
         {
             _material = Made(_color, _normal, _gloss);
             if (_material == null) return null;
+            _material.name = PdaItem.MaterialOf(unit.Kind); // Camo And Stickers goes by it, see PaintedCase
             Paint();
             Plugin.Logger.LogInfo($"PDA shader: {_material.shader.name}");
         }
@@ -199,6 +200,12 @@ internal sealed class DeviceModel(DeviceUnit unit)
         var others = new Transform?[unit.Keys.Count];
         var all = new List<GameObject>();
         Renderer? red = null, green = null, flash = null;
+        // The item shows its front the other way, see make_item_bundle.py.
+        var place = new GameObject("FieldTerminal paint");
+        all.Add(place);
+        place.transform.SetParent(device, false);
+        place.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        PaintedCase paint = place.AddComponent<PaintedCase>();
         foreach (Part part in _parts)
         {
             var body = new GameObject(part.Name);
@@ -208,6 +215,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
             body.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
             MeshRenderer renderer = body.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _material;
+            if (part.Name is not ("LedRed" or "LedGreen" or "Flash")) paint.Add(renderer, part.Pivot);
             for (int i = 0; i < others.Length; i++) if (unit.Keys[i].Part == part.Name) others[i] = body.transform;
             switch (part.Name)
             {
@@ -227,7 +235,7 @@ internal sealed class DeviceModel(DeviceUnit unit)
         return power == null || pad == null || ok == null || red == null || green == null
             ? throw new InvalidDataException("the PDA model has no buttons")
             : new DeviceBody(unit, all, power, pad, ok, keys, others, red, _red, green, _green, flash, _flash, _material, cover == null || _batteryMaterial == null ? null : new BatteryBay(cover, _batteries, _batteryMaterial, all),
-                Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLamps!));
+                Array.Exists(_stickMaterials, m => m == null) ? null : new UsbStick(device, _sticks, _stickMaterials, unit, all, _driveLamps!)) { Paint = paint };
     }
 
     private static DriveLamp LampOf(string mesh, Color lit, Color dark, int steps = 2)
@@ -427,6 +435,8 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
     public BatteryBay? Bay => bay;
     /// <summary>What can be in its USB port. Null: this device has none.</summary>
     public UsbStick? Stick => stick;
+    /// <summary>The stickers and camos of another mod.</summary>
+    public PaintedCase? Paint { get; init; }
 
     /// <summary>Buttons go down exactly as far as the thumbs are on them.</summary>
     /// <param name="leftKeys">The left thumb, on the keys beside the pad.</param>
@@ -465,7 +475,7 @@ internal sealed class DeviceBody(DeviceUnit unit, IReadOnlyList<GameObject> all,
     }
 
     /// <summary>Another case takes its place.</summary>
-    public void Destroy() { foreach (GameObject part in all) if (part != null) UnityEngine.Object.Destroy(part); }
+    public void Destroy() { if (Paint is { } paint && paint != null) paint.TakeOff(); foreach (GameObject part in all) if (part != null) UnityEngine.Object.Destroy(part); }
 
     /// <summary>Red: something new in the diary. Green: it is on.</summary>
     public void Light(ScreenState state, float since, bool unread)

@@ -48,6 +48,7 @@ public sealed class Plugin : BasePlugin
         PdaMap.Begin(Config);
         // Before the first one is put on the PDA: a class of ours is unknown to the game until then.
         ClassInjector.RegisterTypeInIl2Cpp<GlassPasses>();
+        ClassInjector.RegisterTypeInIl2Cpp<PaintedCase>();
         AddComponent<PdaController>();
         var harmony = new Harmony(Id);
         harmony.PatchAll(typeof(Plugin).Assembly);
